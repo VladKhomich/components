@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 -->
 <script setup lang="ts">
 import { host } from '@wippy-fe/proxy'
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { useHostVisibilityRefresh } from '@wippy-fe/webcomponent-vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import Button from 'primevue/button'
 import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
@@ -100,7 +101,9 @@ async function loadSettings() {
   try { ready.value = await ensureTag('kickside-work-board-settings') }
   finally { widgetLoading.value = false }
 }
-onMounted(loadSettings)
+useHostVisibilityRefresh(async () => {
+  if (!ready.value) await loadSettings()
+})
 async function created(id: string) {
   creating.value = false
   await load()

@@ -1,20 +1,20 @@
-import { defineComponent as X, openBlock as t, createElementBlock as s, createElementVNode as d, createVNode as c, unref as e, toDisplayString as m, renderSlot as ue, createTextVNode as D, createCommentVNode as h, createBlock as Z, createSlots as ce, withCtx as B, normalizeClass as re, Fragment as q, ref as u, computed as J, watch as E, withModifiers as ne, renderList as te, onUnmounted as ve, useId as me, onMounted as fe, isRef as ke, nextTick as be } from "vue";
-import { u as pe, a as ye, e as ge, b as he, c as we, d as _e } from "./mount-BjEzswH5.js";
+import { defineComponent as X, openBlock as t, createElementBlock as s, createElementVNode as d, createVNode as c, unref as e, toDisplayString as f, renderSlot as ce, createTextVNode as D, createCommentVNode as h, createBlock as Z, createSlots as ve, withCtx as B, normalizeClass as re, Fragment as q, ref as u, computed as M, watch as E, withModifiers as ne, renderList as te, onUnmounted as fe, useId as me, isRef as ke, nextTick as be } from "vue";
+import { u as pe, a as de, e as ye, b as ge, c as he, d as we } from "./mount-BjEzswH5.js";
 import "pinia";
-import { on as Ce, host as oe, define as $e } from "@wippy-fe/proxy";
+import { on as _e, host as oe, define as Ce } from "@wippy-fe/proxy";
 import U from "primevue/button";
-import xe from "primevue/iconfield";
-import Se from "primevue/inputicon";
+import $e from "primevue/iconfield";
+import xe from "primevue/inputicon";
 import le from "primevue/inputtext";
-import { u as Be, a as Ve, c as Ie, p as Le, _ as Ue, e as ie, w as se, f as de, l as Ae, b as W, d as De } from "./usePackDiscovery-zeOQlV5t.js";
+import { u as Se, a as Be, c as Ve, p as Ie, _ as Le, e as ie, w as se, f as ue, l as Ue, b as J, d as Ae } from "./usePackDiscovery-zeOQlV5t.js";
 import { Icon as T } from "@iconify/vue";
-import Re from "primevue/selectbutton";
-import Te from "primevue/toggleswitch";
-import Ne from "primevue/textarea";
-const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: "kx-empty-title" }, Fe = {
+import De from "primevue/selectbutton";
+import Re from "primevue/toggleswitch";
+import Te from "primevue/textarea";
+const Ne = { class: "kx-empty" }, qe = { class: "kx-empty-ico" }, Ee = { class: "kx-empty-title" }, Oe = {
   key: 0,
   class: "kx-empty-sub"
-}, Pe = /* @__PURE__ */ X({
+}, Fe = /* @__PURE__ */ X({
   __name: "EmptyState",
   props: {
     icon: {},
@@ -25,30 +25,30 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
   },
   emits: ["cta"],
   setup(k) {
-    return ($, f) => (t(), s("div", qe, [
-      d("div", Ee, [
+    return (x, m) => (t(), s("div", Ne, [
+      d("div", qe, [
         c(e(T), {
           icon: k.icon,
           "aria-hidden": "true"
         }, null, 8, ["icon"])
       ]),
-      d("div", Oe, m(k.title), 1),
-      k.hint || $.$slots.hint ? (t(), s("p", Fe, [
-        ue($.$slots, "hint", {}, () => [
-          D(m(k.hint), 1)
+      d("div", Ee, f(k.title), 1),
+      k.hint || x.$slots.hint ? (t(), s("p", Oe, [
+        ce(x.$slots, "hint", {}, () => [
+          D(f(k.hint), 1)
         ])
       ])) : h("", !0),
       k.cta ? (t(), Z(e(U), {
         key: 1,
         label: k.cta,
-        onClick: f[0] || (f[0] = (x) => $.$emit("cta"))
-      }, ce({ _: 2 }, [
+        onClick: m[0] || (m[0] = (S) => x.$emit("cta"))
+      }, ve({ _: 2 }, [
         k.ctaIcon ? {
           name: "icon",
-          fn: B(({ class: x }) => [
+          fn: B(({ class: S }) => [
             c(e(T), {
               icon: k.ctaIcon,
-              class: re(x),
+              class: re(S),
               "aria-hidden": "true"
             }, null, 8, ["icon", "class"])
           ]),
@@ -57,20 +57,20 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
       ]), 1032, ["label"])) : h("", !0)
     ]));
   }
-}), je = /* @__PURE__ */ X({
+}), Pe = /* @__PURE__ */ X({
   __name: "SettingsDirectoryActions",
   props: {
     createLabel: {}
   },
   emits: ["create", "defaults"],
   setup(k) {
-    return ($, f) => (t(), s(q, null, [
+    return (x, m) => (t(), s(q, null, [
       c(e(U), {
         type: "button",
         text: "",
         "aria-label": k.createLabel,
         title: k.createLabel,
-        onClick: f[0] || (f[0] = (x) => $.$emit("create"))
+        onClick: m[0] || (m[0] = (S) => x.$emit("create"))
       }, {
         icon: B(() => [
           c(e(T), {
@@ -85,7 +85,7 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
         text: "",
         "aria-label": "Application defaults",
         title: "Application defaults",
-        onClick: f[1] || (f[1] = (x) => $.$emit("defaults"))
+        onClick: m[1] || (m[1] = (S) => x.$emit("defaults"))
       }, {
         icon: B(() => [
           c(e(T), {
@@ -97,47 +97,47 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
       })
     ], 64));
   }
-}), ze = { class: "work-stack work-tight" }, Ke = { class: "work-muted work-small" }, Me = { class: "work-muted work-small" }, We = { class: "work-stack work-tight" }, Je = { class: "work-stack work-tight" }, Ze = { class: "work-stack work-tight" }, Ge = { class: "work-muted work-small" }, He = {
+}), je = { class: "work-stack work-tight" }, ze = { class: "work-muted work-small" }, Ke = { class: "work-muted work-small" }, We = { class: "work-stack work-tight" }, Je = { class: "work-stack work-tight" }, Me = { class: "work-stack work-tight" }, Ze = { class: "work-muted work-small" }, Ge = {
   key: 0,
   class: "work-muted",
   role: "status"
-}, Ye = {
+}, He = {
   key: 1,
   class: "kx-err work-alert-actions"
-}, Qe = { role: "alert" }, Xe = { class: "work-pack-choice" }, ea = { class: "work-row" }, aa = {
+}, Ye = { role: "alert" }, Qe = { class: "work-pack-choice" }, Xe = { class: "work-row" }, ea = {
   key: 0,
   class: "work-muted work-small"
-}, ta = { class: "work-muted work-small" }, la = {
+}, aa = { class: "work-muted work-small" }, ta = {
   key: 0,
   class: "work-pack-unavailable"
-}, sa = {
+}, la = {
   key: 2,
   class: "work-row work-small"
-}, oa = ["disabled"], ia = ["disabled", "schema", "config", "choices", "onConfigChanged", "onValidityChanged"], ra = {
+}, sa = ["disabled"], oa = ["disabled", "schema", "config", "choices", "onConfigChanged", "onValidityChanged"], ia = {
   key: 1,
   role: "alert",
   class: "kx-err"
-}, na = {
+}, ra = {
   key: 2,
   role: "status",
   class: "work-muted work-small"
-}, da = { class: "work-settings-card work-stack work-tight" }, ua = {
+}, na = { class: "work-settings-card work-stack work-tight" }, da = {
   key: 0,
   class: "work-muted work-small"
-}, ca = { class: "work-mono work-muted" }, va = { class: "work-muted work-small" }, ma = {
+}, ua = { class: "work-mono work-muted" }, ca = { class: "work-muted work-small" }, va = {
   key: 2,
   class: "kx-err",
   role: "alert"
-}, fa = { class: "work-dialog-actions" }, ka = /* @__PURE__ */ X({
+}, fa = { class: "work-dialog-actions" }, ma = /* @__PURE__ */ X({
   __name: "CreateBoard",
   props: {
     visible: { type: Boolean }
   },
   emits: ["close", "created"],
-  setup(k, { emit: $ }) {
-    const f = k, x = $, b = u(""), w = u(""), V = u("WORK"), _ = u(""), v = u(!1), i = u(1), r = u(!1), S = u(""), { packs: N, loading: ee, error: G, load: z, reset: O } = Be(), C = u(""), L = u({}), I = u(/* @__PURE__ */ new Set()), H = {}, F = J(() => {
+  setup(k, { emit: x }) {
+    const m = k, S = x, b = u(""), w = u(""), V = u("WORK"), _ = u(""), v = u(!1), i = u(1), r = u(!1), $ = u(""), { packs: N, loading: ee, error: G, load: z, reset: O } = Se(), C = u(""), L = u({}), I = u(/* @__PURE__ */ new Set()), H = {}, F = M(() => {
       const p = N.value.find((a) => a.id === _.value);
-      return !p || !Ve(p) ? [] : p.plugins.flatMap((a) => a.config_schema && Ie(a.config_schema).length ? [{ id: a.plugin, title: a.title || "Required plugin", schema: a.config_schema }] : []);
+      return !p || !Be(p) ? [] : p.plugins.flatMap((a) => a.config_schema && Ve(a.config_schema).length ? [{ id: a.plugin, title: a.title || "Required plugin", schema: a.config_schema }] : []);
     }), P = pe("wc-schema-form"), K = u(/* @__PURE__ */ new Set());
     E(F, (p) => {
       K.value = new Set(p.map((a) => a.id)), p.length && P.load();
@@ -148,17 +148,17 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
       K.value.delete(p), a.valid ? I.value.delete(p) : I.value.add(p);
     }
     let A = crypto.randomUUID(), R = "";
-    const Q = J(() => [{ id: "", title: "Empty board", description: "Set up the fields and process in Board settings.", icon: "tabler:square", version: "", disabled: !1 }, ...N.value.map(Le)]), j = J(() => Q.value.find((p) => p.id === _.value)), M = J(() => !!b.value.trim() && /^[A-Z][A-Z0-9]{1,9}$/.test(V.value) && !!j.value && !j.value.disabled && !I.value.size && (i.value === 1 || !K.value.size));
-    E(() => f.visible, (p) => {
-      O(), p && (C.value = "", L.value = {}, I.value.clear(), i.value = 1, S.value = "", b.value = "", w.value = "", V.value = "WORK", _.value = "", v.value = !1, A = crypto.randomUUID(), R = "", z());
+    const Q = M(() => [{ id: "", title: "Empty board", description: "Set up the fields and process in Board settings.", icon: "tabler:square", version: "", disabled: !1 }, ...N.value.map(Ie)]), j = M(() => Q.value.find((p) => p.id === _.value)), W = M(() => !!b.value.trim() && /^[A-Z][A-Z0-9]{1,9}$/.test(V.value) && !!j.value && !j.value.disabled && !I.value.size && (i.value === 1 || !K.value.size));
+    E(() => m.visible, (p) => {
+      O(), p && (C.value = "", L.value = {}, I.value.clear(), i.value = 1, $.value = "", b.value = "", w.value = "", V.value = "WORK", _.value = "", v.value = !1, A = crypto.randomUUID(), R = "", z());
     }, { immediate: !0 });
     async function ae() {
-      if (!M.value || r.value) return;
+      if (!W.value || r.value) return;
       if (i.value === 1) {
         i.value = 2;
         return;
       }
-      r.value = !0, S.value = "";
+      r.value = !0, $.value = "";
       const p = _.value ? { pack: _.value, version: j.value?.version, starter: v.value, ...Object.keys(L.value).length ? { plugin_configs: L.value } : {} } : {}, a = { key_prefix: V.value }, o = JSON.stringify([b.value.trim(), w.value, a, p]);
       R && R !== o && (A = crypto.randomUUID()), R = o;
       try {
@@ -166,28 +166,28 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
           const l = await se.createBoard(b.value.trim(), a, A, p);
           C.value = l.board_id;
         }
-        w.value && await se.updateBoard(C.value, { description: w.value }), x("created", C.value), x("close");
+        w.value && await se.updateBoard(C.value, { description: w.value }), S("created", C.value), S("close");
       } catch (l) {
-        S.value = (C.value ? "Board created. Description was not saved. " : "") + de(l, "Could not save the board.");
+        $.value = (C.value ? "Board created. Description was not saved. " : "") + ue(l, "Could not save the board.");
       } finally {
         r.value = !1;
       }
     }
-    return (p, a) => (t(), Z(Ue, {
+    return (p, a) => (t(), Z(Le, {
       visible: k.visible,
       label: "New board",
       busy: r.value,
-      onClose: a[8] || (a[8] = (o) => x("close"))
+      onClose: a[8] || (a[8] = (o) => S("close"))
     }, {
       default: B(() => [
         d("form", {
           class: "work-dialog-box",
           onSubmit: ne(ae, ["prevent"])
         }, [
-          d("header", ze, [
-            d("span", Ke, "Step " + m(i.value) + " of 2", 1),
-            d("h2", null, m(i.value === 1 ? "Name your board" : "Choose a pack"), 1),
-            d("p", Me, m(i.value === 1 ? "Give this work a home and a recognizable item key." : "Packs give your board a starting process and settings you can edit later."), 1)
+          d("header", je, [
+            d("span", ze, "Step " + f(i.value) + " of 2", 1),
+            d("h2", null, f(i.value === 1 ? "Name your board" : "Choose a pack"), 1),
+            d("p", Ke, f(i.value === 1 ? "Give this work a home and a recognizable item key." : "Packs give your board a starting process and settings you can edit later."), 1)
           ]),
           i.value === 1 ? (t(), s(q, { key: 0 }, [
             d("label", We, [
@@ -204,7 +204,7 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
             ]),
             d("label", Je, [
               a[10] || (a[10] = D("Description", -1)),
-              c(e(Ne), {
+              c(e(Te), {
                 id: "board-description",
                 modelValue: w.value,
                 "onUpdate:modelValue": a[1] || (a[1] = (o) => w.value = o),
@@ -213,7 +213,7 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
                 placeholder: "What does this board help the team deliver?"
               }, null, 8, ["modelValue", "disabled"])
             ]),
-            d("label", Ze, [
+            d("label", Me, [
               a[11] || (a[11] = D("Item key prefix", -1)),
               c(e(le), {
                 id: "board-prefix",
@@ -225,11 +225,11 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
                 disabled: r.value || !!C.value
               }, null, 8, ["modelValue", "disabled"])
             ]),
-            d("p", Ge, " Keys look like " + m(V.value || "WORK") + "-1. The prefix must be unique in this installation. ", 1)
+            d("p", Ze, " Keys look like " + f(V.value || "WORK") + "-1. The prefix must be unique in this installation. ", 1)
           ], 64)) : (t(), s(q, { key: 1 }, [
-            e(ee) ? (t(), s("p", He, "Loading packs…")) : h("", !0),
-            e(G) ? (t(), s("div", Ye, [
-              d("p", Qe, m(e(G)), 1),
+            e(ee) ? (t(), s("p", Ge, "Loading packs…")) : h("", !0),
+            e(G) ? (t(), s("div", He, [
+              d("p", Ye, f(e(G)), 1),
               c(e(U), {
                 label: "Reload packs",
                 severity: "secondary",
@@ -237,7 +237,7 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
                 onClick: a[3] || (a[3] = (o) => e(z)())
               })
             ])) : h("", !0),
-            c(e(Re), {
+            c(e(De), {
               modelValue: _.value,
               "onUpdate:modelValue": a[4] || (a[4] = (o) => _.value = o),
               class: "work-pack-choices",
@@ -250,23 +250,23 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
               "aria-label": "Board pack"
             }, {
               option: B(({ option: o }) => [
-                d("span", Xe, [
-                  d("span", ea, [
+                d("span", Qe, [
+                  d("span", Xe, [
                     c(e(T), {
                       icon: o.icon,
                       "aria-hidden": "true"
                     }, null, 8, ["icon"]),
-                    d("strong", null, m(o.title), 1),
-                    o.version ? (t(), s("span", aa, m(o.version), 1)) : h("", !0)
+                    d("strong", null, f(o.title), 1),
+                    o.version ? (t(), s("span", ea, f(o.version), 1)) : h("", !0)
                   ]),
-                  d("span", ta, m(o.description), 1),
-                  o.disabled ? (t(), s("span", la, m(o.unavailable), 1)) : h("", !0)
+                  d("span", aa, f(o.description), 1),
+                  o.disabled ? (t(), s("span", ta, f(o.unavailable), 1)) : h("", !0)
                 ])
               ]),
               _: 1
             }, 8, ["modelValue", "options", "disabled"]),
-            _.value ? (t(), s("label", sa, [
-              c(e(Te), {
+            _.value ? (t(), s("label", la, [
+              c(e(Re), {
                 modelValue: v.value,
                 "onUpdate:modelValue": a[5] || (a[5] = (o) => v.value = o),
                 disabled: r.value || !!C.value,
@@ -283,7 +283,7 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
                 key: _.value + ":" + o.id,
                 class: "work-settings-card work-stack work-tight"
               }, [
-                d("h3", null, m(o.title), 1),
+                d("h3", null, f(o.title), 1),
                 e(P).state.value === "ready" ? (t(), s("wc-schema-form", {
                   key: 0,
                   class: "work-config-widget",
@@ -293,7 +293,7 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
                   choices: JSON.stringify({ board_item_types: [] }),
                   onConfigChanged: (l) => L.value[o.id] = e(ie)(l),
                   onValidityChanged: (l) => Y(o.id, e(ie)(l))
-                }, null, 40, ia)) : e(P).state.value === "failed" ? (t(), s("p", ra, [
+                }, null, 40, oa)) : e(P).state.value === "failed" ? (t(), s("p", ia, [
                   a[13] || (a[13] = D("The configuration form is unavailable. ", -1)),
                   c(e(U), {
                     label: "Reload configuration form",
@@ -302,30 +302,30 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
                     size: "small",
                     onClick: a[6] || (a[6] = (l) => e(P).load())
                   })
-                ])) : (t(), s("p", na, "The configuration form is loading."))
+                ])) : (t(), s("p", ra, "The configuration form is loading."))
               ]))), 128))
-            ], 8, oa)) : h("", !0),
-            d("div", da, [
-              d("strong", null, m(b.value), 1),
-              w.value ? (t(), s("p", ua, m(w.value), 1)) : h("", !0),
-              d("span", ca, m(V.value) + "-1", 1),
-              d("p", va, m(j.value?.title), 1)
+            ], 8, sa)) : h("", !0),
+            d("div", na, [
+              d("strong", null, f(b.value), 1),
+              w.value ? (t(), s("p", da, f(w.value), 1)) : h("", !0),
+              d("span", ua, f(V.value) + "-1", 1),
+              d("p", ca, f(j.value?.title), 1)
             ])
           ], 64)),
-          S.value ? (t(), s("p", ma, m(S.value), 1)) : h("", !0),
+          $.value ? (t(), s("p", va, f($.value), 1)) : h("", !0),
           d("footer", fa, [
             c(e(U), {
               label: i.value === 1 ? "Cancel" : "Back",
               severity: "secondary",
               disabled: r.value || !!C.value,
-              onClick: a[7] || (a[7] = (o) => i.value === 1 ? x("close") : i.value = 1),
+              onClick: a[7] || (a[7] = (o) => i.value === 1 ? S("close") : i.value = 1),
               outlined: ""
             }, null, 8, ["label", "disabled"]),
             c(e(U), {
               type: "submit",
               label: i.value === 1 ? "Continue" : C.value ? "Save description" : "Create board",
               loading: r.value,
-              disabled: !M.value || r.value
+              disabled: !W.value || r.value
             }, null, 8, ["label", "loading", "disabled"])
           ])
         ], 32)
@@ -334,62 +334,62 @@ const qe = { class: "kx-empty" }, Ee = { class: "kx-empty-ico" }, Oe = { class: 
     }, 8, ["visible", "busy"]));
   }
 });
-function ba() {
-  const k = u([]), $ = u(!0), f = u(""), x = u(""), b = u(!1), w = J(() => k.value.filter((i) => `${i.title} ${i.description ?? ""} ${i.key_prefix ?? ""}`.toLocaleLowerCase().includes(x.value.trim().toLocaleLowerCase()))), V = Ae();
+function ka() {
+  const k = u([]), x = u(!0), m = u(""), S = u(""), b = u(!1), w = M(() => k.value.filter((i) => `${i.title} ${i.description ?? ""} ${i.key_prefix ?? ""}`.toLocaleLowerCase().includes(S.value.trim().toLocaleLowerCase()))), V = Ue();
   async function _(i = !1) {
     const r = V();
-    i && ($.value = !0, f.value = "");
+    i && (x.value = !0, m.value = "");
     try {
-      const S = await se.boards();
+      const $ = await se.boards();
       if (!r()) return;
-      k.value = S, b.value = !0, f.value = "";
-    } catch (S) {
-      r() && (f.value = de(S, "Could not load boards."));
+      k.value = $, b.value = !0, m.value = "";
+    } catch ($) {
+      r() && (m.value = ue($, "Could not load boards."));
     } finally {
-      r() && ($.value = !1);
+      r() && (x.value = !1);
     }
   }
   const v = /* @__PURE__ */ new Map();
   return E(k, (i) => {
-    for (const [r, S] of v) i.some((N) => N.board_id === r) || (S(), v.delete(r));
-    for (const r of i) v.has(r.board_id) || v.set(r.board_id, Ce(`component.${r.board_id}`, () => {
+    for (const [r, $] of v) i.some((N) => N.board_id === r) || ($(), v.delete(r));
+    for (const r of i) v.has(r.board_id) || v.set(r.board_id, _e(`component.${r.board_id}`, () => {
       _();
     }));
-  }), ye(_), ve(() => {
+  }), de(_), fe(() => {
     V();
     for (const i of v.values()) i();
-  }), { boards: k, loading: $, error: f, search: x, visibleBoards: w, hasLoaded: b, load: _ };
+  }), { boards: k, loading: x, error: m, search: S, visibleBoards: w, hasLoaded: b, load: _ };
 }
-const pa = {
+const ba = {
   key: 0,
   class: "kx-loading",
   role: "status"
-}, ya = {
+}, pa = {
   key: 1,
   class: "kx-err work-alert-actions"
-}, ga = { role: "alert" }, ha = {
+}, ya = { role: "alert" }, ga = {
   key: 0,
   class: "picker-group"
-}, wa = { class: "picker-list" }, _a = ["aria-label", "aria-describedby", "aria-current", "disabled", "onClick"], Ca = { class: "picker-name" }, $a = ["id"], xa = {
+}, ha = { class: "picker-list" }, wa = ["aria-label", "aria-describedby", "aria-current", "disabled", "onClick"], _a = { class: "picker-name" }, Ca = ["id"], $a = {
   key: 3,
   class: "picker-message",
   role: "status"
-}, Sa = ["route", "board-id", "focus-back"], Ba = {
+}, xa = ["route", "board-id", "focus-back"], Sa = {
   key: 1,
   class: "kx-loading",
   role: "status"
-}, Va = {
+}, Ba = {
   key: 2,
   class: "kx-err",
   role: "alert"
-}, Ia = /* @__PURE__ */ X({
+}, Va = /* @__PURE__ */ X({
   __name: "AdminApp",
   props: {
     route: {}
   },
   emits: ["navigate", "dirty-change"],
-  setup(k, { emit: $ }) {
-    const f = k, x = $, b = u(!1), w = u(!1);
+  setup(k, { emit: x }) {
+    const m = k, S = x, b = u(!1), w = u(!1);
     async function V() {
       if (w.value) return !1;
       if (!b.value) return !0;
@@ -400,27 +400,27 @@ const pa = {
         w.value = !1;
       }
     }
-    const _ = u(!1), v = u(""), i = u(""), r = u(!1), S = u(!1), N = u(!0), ee = u(), G = u(), z = u(), { boards: O, loading: C, error: L, search: I, visibleBoards: H, hasLoaded: F, load: P } = ba(), K = me(), Y = J(() => [
-      { heading: "Available", boards: H.value.filter((l) => W(l.access)) },
-      { heading: "Admin access required", boards: H.value.filter((l) => !W(l.access)) }
+    const _ = u(!1), v = u(""), i = u(""), r = u(!1), $ = u(!1), N = u(!0), ee = u(), G = u(), z = u(), { boards: O, loading: C, error: L, search: I, visibleBoards: H, hasLoaded: F, load: P } = ka(), K = me(), Y = M(() => [
+      { heading: "Available", boards: H.value.filter((l) => J(l.access)) },
+      { heading: "Admin access required", boards: H.value.filter((l) => !J(l.access)) }
     ].filter((l) => l.boards.length));
     let A = !0;
     E(I, () => {
       A = !1;
     });
     const R = u("");
-    E(b, (l) => x("dirty-change", l), { flush: "sync" });
+    E(b, (l) => S("dirty-change", l), { flush: "sync" });
     function Q(l) {
-      f.route !== void 0 && l !== f.route && x("navigate", l);
+      m.route !== void 0 && l !== m.route && S("navigate", l);
     }
     function j(l) {
       const n = v.value;
-      !n || f.route === void 0 || (R.value = l, Q(l ? encodeURIComponent(n) + "/" + l : encodeURIComponent(n)));
+      !n || m.route === void 0 || (R.value = l, Q(l ? encodeURIComponent(n) + "/" + l : encodeURIComponent(n)));
     }
-    function M(l, n = !0) {
+    function W(l, n = !0) {
       A = !1, _.value = n, n && ee.value?.focus({ preventScroll: !0 }), i.value = v.value = l, j("general");
     }
-    E(() => f.route, (l) => {
+    E(() => m.route, (l) => {
       if (l === void 0) return;
       const [n, ...g] = l.split("/");
       let y;
@@ -438,27 +438,29 @@ const pa = {
       A = !1, r.value = !0;
     }
     E(O, (l) => {
-      if (i.value && !l.some((g) => g.board_id === i.value && W(g.access)) && (i.value = v.value = "", b.value = !1), !A) return;
+      if (i.value && !l.some((g) => g.board_id === i.value && J(g.access)) && (i.value = v.value = "", b.value = !1), !A) return;
       A = !1;
       const n = l[0];
-      l.length === 1 && n && W(n.access) && M(n.board_id, !1);
+      l.length === 1 && n && J(n.access) && W(n.board_id, !1);
     });
     async function a() {
       N.value = !0;
       try {
-        S.value = await ge("kickside-work-board-settings");
+        $.value = await ye("kickside-work-board-settings");
       } finally {
         N.value = !1;
       }
     }
-    fe(a);
+    de(async () => {
+      $.value || await a();
+    });
     async function o(l) {
-      r.value = !1, await P(), M(l);
+      r.value = !1, await P(), W(l);
     }
     return (l, n) => (t(), s("main", {
-      class: re(["kx-shell kx-settings-shell work-admin-shell", { "work-board-selected": v.value && S.value }])
+      class: re(["kx-shell kx-settings-shell work-admin-shell", { "work-board-selected": v.value && $.value }])
     }, [
-      !v.value || !S.value ? (t(), Z(De, {
+      !v.value || !$.value ? (t(), Z(Ae, {
         key: 0,
         settings: "",
         class: "work-board-directory",
@@ -466,7 +468,7 @@ const pa = {
         count: e(F) ? e(O).length : void 0
       }, {
         actions: B(() => [
-          c(je, {
+          c(Pe, {
             "create-label": "Create board",
             onCreate: p,
             onDefaults: n[0] || (n[0] = (g) => e(oe).navigate("/system/settings"))
@@ -478,9 +480,9 @@ const pa = {
             ref: z,
             class: "picker-search"
           }, [
-            c(e(xe), null, {
+            c(e($e), null, {
               default: B(() => [
-                c(e(Se), null, {
+                c(e(xe), null, {
                   default: B(() => [
                     c(e(T), {
                       icon: "tabler:search",
@@ -522,8 +524,8 @@ const pa = {
           ], 512)
         ]),
         default: B(() => [
-          e(C) ? (t(), s("p", pa, "Loading boards…")) : e(L) ? (t(), s("div", ya, [
-            d("p", ga, m(e(L)), 1),
+          e(C) ? (t(), s("p", ba, "Loading boards…")) : e(L) ? (t(), s("div", pa, [
+            d("p", ya, f(e(L)), 1),
             c(e(U), {
               label: "Retry",
               severity: "secondary",
@@ -548,8 +550,8 @@ const pa = {
             (t(!0), s(q, null, te(Y.value, (g) => (t(), s("li", {
               key: g.heading
             }, [
-              Y.value.length > 1 || g.heading !== "Available" ? (t(), s("h2", ha, m(g.heading), 1)) : h("", !0),
-              d("ul", wa, [
+              Y.value.length > 1 || g.heading !== "Available" ? (t(), s("h2", ga, f(g.heading), 1)) : h("", !0),
+              d("ul", ha, [
                 (t(!0), s(q, null, te(g.boards, (y) => (t(), s("li", {
                   key: y.board_id
                 }, [
@@ -559,28 +561,28 @@ const pa = {
                     "aria-label": "Settings for " + (y.title || "Untitled board"),
                     "aria-describedby": e(K) + "-" + y.board_id,
                     "aria-current": i.value === y.board_id ? "true" : void 0,
-                    disabled: !e(W)(y.access),
-                    onClick: (Aa) => M(y.board_id)
+                    disabled: !e(J)(y.access),
+                    onClick: (Ua) => W(y.board_id)
                   }, [
-                    d("span", Ca, m(y.title || "Untitled board"), 1),
+                    d("span", _a, f(y.title || "Untitled board"), 1),
                     d("span", {
                       id: e(K) + "-" + y.board_id,
                       class: "work-sr-only"
                     }, [
                       y.key_prefix ? (t(), s(q, { key: 0 }, [
-                        D(m(y.key_prefix) + " · ", 1)
+                        D(f(y.key_prefix) + " · ", 1)
                       ], 64)) : h("", !0),
-                      D(m(y.open_count ?? 0) + "/" + m(y.item_count ?? 0) + " open", 1),
-                      e(W)(y.access) ? h("", !0) : (t(), s(q, { key: 1 }, [
+                      D(f(y.open_count ?? 0) + "/" + f(y.item_count ?? 0) + " open", 1),
+                      e(J)(y.access) ? h("", !0) : (t(), s(q, { key: 1 }, [
                         D(" · Admin access required")
                       ], 64))
-                    ], 8, $a)
-                  ], 8, _a)
+                    ], 8, Ca)
+                  ], 8, wa)
                 ]))), 128))
               ])
             ]))), 128))
           ], 512)) : h("", !0),
-          e(F) && !e(C) && !e(L) && !e(H).length ? (t(), s("p", xa, m(e(O).length ? "No boards match. Try another name or key." : "Create a board or ask a board administrator to grant you access."), 1)) : h("", !0)
+          e(F) && !e(C) && !e(L) && !e(H).length ? (t(), s("p", $a, f(e(O).length ? "No boards match. Try another name or key." : "Create a board or ask a board administrator to grant you access."), 1)) : h("", !0)
         ]),
         _: 1
       }, 8, ["count"])) : h("", !0),
@@ -591,8 +593,8 @@ const pa = {
         "aria-label": "Board settings detail",
         tabindex: "-1"
       }, [
-        v.value && S.value ? (t(), s("kickside-work-board-settings", {
-          route: f.route === void 0 ? void 0 : R.value,
+        v.value && $.value ? (t(), s("kickside-work-board-settings", {
+          route: m.route === void 0 ? void 0 : R.value,
           onNavigate: n[4] || (n[4] = ne((g) => j(g.detail.route), ["stop"])),
           key: v.value,
           "board-id": v.value,
@@ -600,7 +602,7 @@ const pa = {
           "focus-back": String(_.value),
           onBackToBoards: ae,
           onDirtyChange: n[5] || (n[5] = (g) => b.value = g.detail.dirty)
-        }, null, 40, Sa)) : v.value && N.value ? (t(), s("p", Ba, "Loading board settings…")) : v.value ? (t(), s("p", Va, [
+        }, null, 40, xa)) : v.value && N.value ? (t(), s("p", Sa, "Loading board settings…")) : v.value ? (t(), s("p", Ba, [
           n[7] || (n[7] = D("Board settings are unavailable.", -1)),
           c(e(U), {
             label: "Back to boards",
@@ -619,30 +621,30 @@ const pa = {
             ]),
             _: 1
           })
-        ])) : e(F) && !e(L) ? (t(), Z(Pe, {
+        ])) : e(F) && !e(L) ? (t(), Z(Fe, {
           key: 3,
           icon: "tabler:adjustments",
           title: e(O).length ? "Choose a board" : "No boards yet",
           hint: e(O).length ? "Select a board to manage its items, workflow, access and plugins." : "Create a board to set up its items, workflow, access and plugins."
         }, null, 8, ["title", "hint"])) : h("", !0)
       ], 512),
-      c(ka, {
+      c(ma, {
         visible: r.value,
         onClose: n[6] || (n[6] = (g) => r.value = !1),
         onCreated: o
       }, null, 8, ["visible"])
     ], 2));
   }
-}), La = /* @__PURE__ */ X({
+}), Ia = /* @__PURE__ */ X({
   __name: "AdminRoot",
   setup(k) {
-    const $ = he(), f = we();
-    return (x, b) => (t(), Z(Ia, {
-      route: e($).route,
-      onNavigate: b[0] || (b[0] = (w) => e(f)("navigate", { route: w })),
-      onDirtyChange: b[1] || (b[1] = (w) => e(f)("dirty-change", { dirty: w }))
+    const x = ge(), m = he();
+    return (S, b) => (t(), Z(Va, {
+      route: e(x).route,
+      onNavigate: b[0] || (b[0] = (w) => e(m)("navigate", { route: w })),
+      onDirtyChange: b[1] || (b[1] = (w) => e(m)("dirty-change", { dirty: w }))
     }, null, 8, ["route"]));
   }
-}), Ua = _e(La, { type: "object", properties: { route: { type: "string", default: "" } } });
-$e(import.meta.url, Ua);
+}), La = we(Ia, { type: "object", properties: { route: { type: "string", default: "" } } });
+Ce(import.meta.url, La);
 //# sourceMappingURL=admin.js.map

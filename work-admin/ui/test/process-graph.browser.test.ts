@@ -131,7 +131,7 @@ it.each([1500, 900])('renders every CI/CD route after Fit and inspector resizing
     expect(errors).toEqual([])
     if (process.env.WORK_ADMIN_SCREENSHOTS) {
       await mkdir(process.env.WORK_ADMIN_SCREENSHOTS, { recursive: true })
-      await page.screenshot({ path: resolve(process.env.WORK_ADMIN_SCREENSHOTS, `W02-cicd-fit-${width}.png`), fullPage: true })
+      await page.screenshot({ path: resolve(process.env.WORK_ADMIN_SCREENSHOTS, `cicd-fit-${width}.png`), fullPage: true })
     }
   } finally { await page.close() }
 })
