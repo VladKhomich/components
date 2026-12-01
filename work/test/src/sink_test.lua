@@ -6,6 +6,14 @@ local steps = require("steps")
 local scoped = require("scoped")
 local funcs = require("funcs")
 type Map = { [string]: unknown }
+-- pullable_port finds the Work automation port with the given title whose binding pulls.
+local function pullable_port(title: string): Map
+    for _, port in ipairs(assert(registry.find({ ["meta.type"] = "kickside.automation.port", ["meta.class"] = "kickside.work", ["meta.title"] = title }))) do
+        local binding = registry.get(port.data.binding)
+        if binding and binding.data.contracts[1].contract == "kickside.data:pullable" then return port :: Map end
+    end
+    error("no pullable Work port titled " .. title)
+end
 local function write_method(): string
     local binding = assert(registry.get("kickside.work.sink:items"))
     return binding.data.contracts[1].methods.write
@@ -49,10 +57,16 @@ local function define()
             test.is_false(rejected.success)
             test.eq(rejected.error.kind, errors.INVALID)
             test.eq(rejected.error.code, "invalid_config")
-            test.eq(write_method(), "kickside.work.binding:write")
+            test.eq(assert(registry.get(write_method())).kind, "function.lua")
         end)
         test.it("leaves Work event publication to the board apply binding", function()
-            local writer = assert(registry.get("kickside.work.binding:apply"))
+            local apply
+            for _, binding in ipairs(assert(registry.find({ [".kind"] = "contract.binding" }))) do
+                for _, implementation in ipairs(binding.data.contracts or {}) do
+                    if implementation.contract == "kickside.work:board" and implementation.default then apply = implementation.methods.apply end
+                end
+            end
+            local writer = assert(registry.get(assert(apply)))
             local policy_id = "kickside.work.security:apply_output_publish"
             local producers = assert(registry.get(policy_id)).meta.producers
             local apply_only = false
@@ -87,7 +101,7 @@ local function define()
         test.it("accepts the immutable item identity a Work source supplies", function()
             local h = fixture.board({ policy = "app:sink_fixture_sources" })
             local id = steps.create(h, "task", { title = "Before" })
-            local port = assert(registry.get("kickside.work.binding:items_port"))
+            local port = pullable_port("Work items")
             local page = steps.call(h, "contract_request", { contract = "kickside.data:pullable", binding = port.data.binding,
                 method = "pull", value = { config = { board_id = h.id } } })
             test.eq(page.items[1].item_key, id)

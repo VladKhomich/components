@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: access_policy_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 300s
+    comment: Members are refused private framework callbacks, workers and internal entries.
+  source: file://access_policy_test.lua
+  method: run
+  modules: [registry, security]
+  imports:
+    test: wippy.test:test
+    scoped: app:scoped
+    rows: app:rows
+    steps: app:steps
+- name: blocks_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 300s}
+  source: file://blocks_test.lua
+  method: run
+  modules: [registry, funcs]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    blocks: kickside.blocks:blocks
+    scoped: app:scoped
+- name: conformance_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://conformance_test.lua
+  method: run
+  modules: [registry, security]
+  imports:
+    test: wippy.test:test
+- name: hardening_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 300s}
+  source: file://hardening_test.lua
+  method: run
+  modules: [security]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+- name: plugin_lifecycle_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 120s}
+  source: file://plugin_lifecycle_test.lua
+  method: run
+  modules: [funcs]
+  imports:
+    test: wippy.test:test
+    scoped: app:scoped
+    steps: app:steps
+- name: public_api_unit_test
+  kind: function.lua
+  meta: {type: test, suite: work_public_api}
+  source: file://public_api_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    test: wippy.test:test
+- name: read_surface_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 600s}
+  source: file://read_surface_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    test: wippy.test:test
+- name: scope_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 600s}
+  source: file://scope_test.lua
+  method: run
+  modules: [funcs, security]
+  imports:
+    test: wippy.test:test

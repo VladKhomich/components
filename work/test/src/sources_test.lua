@@ -6,8 +6,16 @@ local fixture = require("fixture")
 local steps = require("steps")
 local scoped = require("scoped")
 type Map = { [string]: unknown }
+-- pullable_port finds the Work automation port with the given title whose binding pulls.
+local function pullable_port(title: string): Map
+    for _, port in ipairs(assert(registry.find({ ["meta.type"] = "kickside.automation.port", ["meta.class"] = "kickside.work", ["meta.title"] = title }))) do
+        local binding = registry.get(port.data.binding)
+        if binding and binding.data.contracts[1].contract == "kickside.data:pullable" then return port :: Map end
+    end
+    error("no pullable Work port titled " .. title)
+end
 local function source(h: fixture.Handle, name: string, args: Map): Map
-    local port = assert(registry.get("kickside.work.binding:" .. name .. "_port"))
+    local port = pullable_port("Work " .. name)
     return steps.call(h, "contract_request", {
         contract = "kickside.data:pullable", binding = port.data.binding, method = "pull", value = args,
     })
@@ -77,13 +85,13 @@ local function define()
             test.eq(#page.items[1].comments, 0)
         end)
         test.it("declares standalone items and changes ports with board pickers", function()
+            local pulls: { [string]: boolean } = {}
             for _, name in ipairs({ "items", "changes" }) do
-                local id = "kickside.work.binding:" .. name
-                local port = assert(registry.get(id .. "_port"))
-                test.eq(port.data.binding, id)
+                local port = pullable_port("Work " .. name)
                 local binding = assert(registry.get(port.data.binding))
-                test.eq(binding.data.contracts[1].contract, "kickside.data:pullable")
-                test.eq(binding.data.contracts[1].methods.pull, "kickside.work.binding:pull_" .. name)
+                test.eq(assert(registry.get(binding.data.contracts[1].methods.pull)).kind, "function.lua", name)
+                test.is_nil(pulls[binding.data.contracts[1].methods.pull], name)
+                pulls[binding.data.contracts[1].methods.pull] = true
                 test.eq(port.data.config_schema.board_id.class, "work_board")
                 test.eq(port.data.config_schema.board_id.role, "primary")
             end

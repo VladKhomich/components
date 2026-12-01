@@ -59,9 +59,19 @@ local function define()
                     else test.is_true(listed[id] == true, id) end
                 end
             end
-            for _, name in ipairs({ "pull_items", "pull_changes", "write", "stage_launch" }) do
-                test.is_nil(listed["kickside.work.binding:" .. name], name)
+            local methods = 0
+            for _, port in ipairs(assert(registry.find({ ["meta.type"] = "kickside.automation.port" }))) do
+                if tostring(port.id):find("^kickside%.work[.:]") then
+                    local binding = assert(registry.get(port.data.binding))
+                    for _, implementation in ipairs(binding.data.contracts) do
+                        for _, method in pairs(implementation.methods) do
+                            methods = methods + 1
+                            test.is_nil(listed[method], method)
+                        end
+                    end
+                end
             end
+            test.is_true(methods >= 4)
         end)
         test.it("emits schema-valid command, schema, item, relation, comment and lifecycle bodies", function()
             local h = fixture.board({ declaration = fixture.workflow(fixture.fresh_prefix()) })
