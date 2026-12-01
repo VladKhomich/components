@@ -4,7 +4,7 @@ local scoped = require("scoped")
 local jobs = require("jobs")
 local fixture=require("fixture")
 local steps=require("steps")
-local database = require("database")
+local sql = require("sql")
 local operations=require("operations")
 local gates=require("gates")
 local durations=require("durations")
@@ -43,12 +43,12 @@ local function define()
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
             operations.page_gate(h,false)
-            local db=assert(database.open())
+            local db=assert(sql.get("app:db"))
             assert(db:execute("UPDATE work_bulk_page_gate SET interrupt=2 WHERE board_id=$1",{h.id}));db:release()
             local started=assert(h.call("bulk",{key="settings-replay",query={},ops_template={{op="set",values={estimate=2}}}}))
             operations.gate(h,true)
             steps.wait_for("first accepted chunk",function(): boolean
-                local db=assert(database.open())
+                local db=assert(sql.get("app:db"))
                 local gate=assert(db:query("SELECT arrived FROM work_bulk_page_gate WHERE board_id=$1",{h.id}))[1]
                 db:release();return tonumber(gate.arrived)==1
             end)
@@ -73,7 +73,7 @@ local function define()
             }}))
             local facts = steps.recompute_facts(h, 5)
             local ranges=0
-            local db=assert(database.open())
+            local db=assert(sql.get("app:db"))
             for _,event in ipairs(facts) do
                 local span=event.body.recompute
                 test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
@@ -82,9 +82,7 @@ local function define()
             db:release();test.eq(ranges,5)
             assert(h.call("apply_schema",{declaration={processes={{id="delivery",initial="backlog",migration="follow",map={open="backlog"},states={{id="backlog",category="started"}}}}}}))
             steps.wait_for("five migrated items",function(): boolean
-                local db=assert(database.open())
-                local n=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
-                db:release();return n==5
+                return assert(h.call("count",{where={field="state",op="eq",value="backlog"}})).total==5
             end)
             local times: {[string]:integer}={}
             for _,event in ipairs(steps.events(h)) do

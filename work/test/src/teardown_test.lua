@@ -3,7 +3,7 @@ local test = require("test")
 local component = require("component")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
+local sql = require("sql")
 local funcs = require("funcs")
 local retention = require("retention")
 local boards = require("boards")
@@ -22,7 +22,7 @@ local function define()
                 local applied = assert(steps.apply(h, ops))
                 for _, outcome in ipairs(applied.outcomes :: { steps.Map }) do test.eq(outcome.status, "applied") end
             end
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local dialect = db:type()
             local tx = assert(db:begin())
             local pages, removed = 0, 0

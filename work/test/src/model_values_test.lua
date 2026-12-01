@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local item_repo = require("item_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
 local clock = require("clock")
 local policy = require("policy")
 local time = require("time")
@@ -47,10 +45,7 @@ local function define()
             check("absent")
             test.eq(steps.one(h, { op = "set", item = id, clear = { "estimate" } }).status, "applied")
             check("cleared")
-            local db = assert(database.open())
-            local held = assert(item_repo.get(db, h.id, id))
-            db:release()
-            test.eq(held.document["2"].c, 1)
+            test.eq(steps.get(h, id).item.value_states.estimate, "cleared")
             test.eq(#assert(h.call("query", { where = { field = "estimate", op = "is_null", value = true } })).items, 1)
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 0 } }).status, "applied")
             check("provided")
@@ -142,9 +137,7 @@ local function define()
                 end
                 test.eq(#assert(h.call("query", { where = { history = { field = "estimate", changed = true, from = 6, to = 3 } } })).items, 0)
                 if intervals then
-                    local db = assert(database.open())
-                    local times = assert(db:query("SELECT started_at FROM kickside_work_interval WHERE board_id = $1 AND item_id = $2 AND field_id = '2' ORDER BY start_seq", { h.id, id }))
-                    db:release()
+                    local times = assert(h.call("get_time_in_state", { item = { id = id }, field = "estimate" })).periods
                     test.eq(#times, 2)
                     test.eq(#times[2].started_at, 30)
                     local at = times[2].started_at
@@ -179,11 +172,12 @@ local function define()
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 3 })
             test.eq(steps.one(h, { op = "set", item = id, clear = { "estimate" } }).status, "applied")
-            local db = assert(database.open())
-            local periods = assert(db:query("SELECT ended_at FROM kickside_work_interval WHERE board_id=$1 AND item_id=$2 AND field_id='2'", { h.id, id }))
-            db:release()
+            local closed
+            for _, period in ipairs(assert(h.call("get_time_in_state", { item = { id = id }, field = "estimate" })).periods) do
+                if period.value == 3 then closed = period end
+            end
             retire_audit(h)
-            local at = periods[1].ended_at
+            local at = assert(assert(closed).ended_at)
             local page = assert(h.call("query", { where = { history = { field = "estimate", changed = true, from = 3,
                 by = h.actor:id(), during = { at, at } } } }))
             test.eq(#page.items, 1)

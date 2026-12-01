@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local item_repo = require("item_repo")
 -- Item commands: create, set, parent, link, comment, delete and restore, and the reads over them.
 local test = require("test")
 local time = require("time")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
-local database = require("database")
 local json = require("json")
 local registry = require("registry")
 
@@ -209,10 +207,19 @@ local function define()
             test.eq(assert(steps.get(h, story)).item.parent, e2)
             test.eq(#assert(steps.get(h, e1, { "children" })).children, 0)
             test.eq(#assert(steps.get(h, e2, { "children" })).children, 1)
-            local db = assert(database.open())
-            local t = assert(item_repo.get(db, h.id, task))
-            db:release()
-            test.eq(t.path, "/" .. e2 .. "/" .. story .. "/" .. task .. "/")
+            local function under(ancestor: string): string
+                local ids = {}
+                for _, item in ipairs(assert(h.call("query", { where = { field = "path_under", op = "has", value = ancestor } })).items) do
+                    ids[#ids + 1] = item.id
+                end
+                table.sort(ids)
+                return table.concat(ids, ",")
+            end
+            local subtree = { story, task }
+            table.sort(subtree)
+            test.eq(under(e2), table.concat(subtree, ","))
+            test.eq(under(story), task)
+            test.eq(under(e1), "")
             local detached = steps.one(h, { op = "parent", item = story, parent = false })
             test.eq(detached.status, "applied")
             test.is_nil(assert(steps.get(h, story)).item.parent)
