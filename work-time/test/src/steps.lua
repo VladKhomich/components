@@ -35,13 +35,13 @@ local function allow_notices(resources: { string })
     assert(changes:apply())
 end
 
-function M.wait_for_change(id: string, what: string, start: () -> (), check: () -> boolean)
+function M.wait_for_change(id: string, what: string, start: (() -> ())?, check: () -> boolean, until_at: time.Time?)
     local topic = "work.time.fixture.realtime.component." .. id
     local inbox = assert(process.listen(topic))
     assert(process.registry.register(topic))
     allow_notices({ assert(process.pid()) })
-    local deadline = time.after("60s")
-    start()
+    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now())) or 60 * time.SECOND)
+    if start then start() end
     local ready = check()
     while not ready do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
@@ -62,11 +62,11 @@ local function settled(job: Map): boolean
         or (job.slot == true and job.status == "pending" and job.scheduled_at == nil)
 end
 
-local function wait_jobs(ids: { string }, what: string)
+local function wait_jobs(ids: { string }, what: string, until_at: time.Time?)
     assert(#ids > 0, "missing Jobs record for " .. what)
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
-    local deadline = time.after("60s")
+    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now())) or 60 * time.SECOND)
     local current, err
     repeat
         current = {}
@@ -107,18 +107,23 @@ function M.moved(board: fixture.Handle, move: Map)
     assert(status.status == "done", json.encode(status))
 end
 
-function M.deleted(board: fixture.Handle, id: string, job_id: string?)
+function M.deleted(board: fixture.Handle, id: string, job_id: string?, start: (() -> ())?)
+    local until_at = time.now():add(60 * time.SECOND)
     local function exists(): boolean
         local reply = M.call(board, "components", { component_id = id })
         return #reply.components > 0
     end
-    if not exists() then return end
     if not job_id then
-        local rows = assert(jobs.list_owner_jobs({ kind = "component", id = id }))
-        if #rows == 0 and not exists() then return end
-        job_id = assert(rows[1], "missing deletion job for " .. id).id
+        M.wait_for_change(id, "component deletion admission", start, function(): boolean
+            if not exists() then return true end
+            local rows = assert(jobs.list_owner_jobs({ kind = "component", id = id },
+                { job_type = "kickside.component:delete_worker" }, 1))
+            job_id = rows[1] and rows[1].id or nil
+            return job_id ~= nil or not exists()
+        end, until_at)
     end
-    wait_jobs({ job_id :: string }, "component deletion " .. id)
+    if not job_id or not exists() then return end
+    wait_jobs({ job_id }, "component deletion " .. id, until_at)
     assert(not exists(), "component deletion left " .. id .. " present")
 end
 
