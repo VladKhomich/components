@@ -12,7 +12,8 @@ setup: ui-setup
 
 ui-kit:
 	cd build-inputs && $(WIPPY) install
-	$(WIPPY) artifacts materialize build-inputs/.wippy/vendor/kickside/ui-kit-1.7.8.wapp kickside.ui_kit:package_fs --root ui/.wippy
+	@version="$$(awk '$$1 == "version:" {print $$2; exit}' build-inputs/wippy.lock)"; \
+	$(WIPPY) artifacts materialize "build-inputs/.wippy/vendor/kickside/ui-kit-$$version.wapp" kickside.ui_kit:package_fs --root ui/.wippy
 
 ui-setup: ui-kit
 	npm --prefix ui ci --cache "$(CURDIR)/.wippy/npm-cache"

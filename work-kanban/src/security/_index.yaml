@@ -10,6 +10,7 @@ entries:
     comment: Group that can discover Kanban and load its bundle.
   targets:
   - {entry: 'kickside.work.kanban.security:module_access', path: '.groups +='}
+  - {entry: 'kickside.work.kanban.security:page_access', path: '.groups +='}
   - {entry: 'kickside.work.kanban.security:static_access', path: '.groups +='}
 - name: module_access
   kind: security.policy
@@ -17,7 +18,7 @@ entries:
     title: Work Kanban
     surface: kickside.work.kanban
     intent: module_access
-    includes: ['kickside.work.kanban.security:static_access']
+    includes: ['kickside.work.kanban.security:page_access', 'kickside.work.kanban.security:static_access']
   groups: []
   policy:
     resources:
@@ -29,7 +30,15 @@ entries:
     - kickside.work.kanban:backlog_view
     - kickside.work.kanban:list_view
     - kickside.work.kanban:table_view
-    actions: [registry.get, registry.find, access]
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: page_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources: ['kickside.work.kanban:page']
+    actions: [access]
     effect: allow
 - name: static_access
   kind: security.policy
