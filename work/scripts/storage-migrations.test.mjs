@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { parseYamlDocuments, run } from '../../../scripts/module-rules.mjs'
+import { parseYamlDocuments, run } from '../../scripts/module-rules.mjs'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const capture = `
 local direction, engine = arg[2], arg[3]
 local db = { execute = function(_, statement)

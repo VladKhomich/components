@@ -46,8 +46,8 @@ check-conformance:
 check-module: structure check-plugin-docs check-plugin-ids
 	node scripts/generate-contracts.mjs --check
 	node scripts/check-module.test.mjs
-	node test/src/check-module.test.mjs
-	node test/src/storage-migrations.test.mjs
+	node scripts/module-layout.test.mjs
+	node scripts/storage-migrations.test.mjs
 	node test/src/published-harness.test.mjs
 	WIPPY="$(WIPPY)" node scripts/check-module.mjs
 verify: setup
