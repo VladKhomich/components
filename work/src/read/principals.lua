@@ -13,13 +13,35 @@ function M.unavailable(message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = message, details = { code = "contract_unavailable" } })
 end
 
-function M.groups_of(id: string): ({ string }?, boolean, error?)
+type Directory = {
+    exists: (self: Directory, input: { type: string, id: string }) -> (unknown, error?),
+    groups: (self: Directory, input: { id: string }) -> (unknown, error?),
+}
+
+local function open_directory(): (Directory?, error?)
     local definition, err = contract.get("kickside.contract:directory")
-    if err then return nil, false, errors.wrap(err, "principal directory cannot resolve") end
-    if not definition then return nil, false, M.unavailable("principal directory is unavailable") end
+    if err then return nil, errors.wrap(err, "principal directory cannot resolve") end
+    if not definition then return nil, M.unavailable("principal directory is unavailable") end
     local directory, oerr = definition:open()
-    if oerr then return nil, false, errors.wrap(oerr, "principal directory cannot open") end
-    if not directory then return nil, false, M.unavailable("principal directory cannot open") end
+    if oerr then return nil, errors.wrap(oerr, "principal directory cannot open") end
+    if not directory then return nil, M.unavailable("principal directory cannot open") end
+    return directory :: Directory, nil
+end
+
+function M.group_exists(id: string): (boolean, error?)
+    local directory, err = open_directory()
+    if not directory then return false, err end
+    local answer, eerr = directory:exists({ type = "group", id = id })
+    if eerr then return false, errors.wrap(eerr :: error, "holder group cannot resolve") end
+    if type(answer) ~= "table" or type((answer :: { exists: unknown }).exists) ~= "boolean" then
+        return false, M.unavailable("holder group answer is malformed")
+    end
+    return (answer :: { exists: boolean }).exists, nil
+end
+
+function M.groups_of(id: string): ({ string }?, boolean, error?)
+    local directory, err = open_directory()
+    if not directory then return nil, false, err end
     local answer, gerr = directory:groups({ id = id })
     if gerr then return nil, false, errors.wrap(gerr :: error, "live groups cannot resolve") end
     if type(answer) ~= "table" then return nil, false, M.unavailable("live groups cannot resolve") end

@@ -340,7 +340,6 @@ entries:
     - kickside.work.security:principal_directory_get
     - kickside.work.security:principal_directory_open
     - kickside.work.security:principal_directory_groups
-    - kickside.work.security:principal_groups
 - name: item_view
   kind: library.lua
   source: file://item_view.lua
@@ -473,7 +472,6 @@ entries:
     - kickside.work.security:principal_directory_get
     - kickside.work.security:principal_directory_open
     - kickside.work.security:principal_directory_groups
-    - kickside.work.security:principal_groups
 
 - name: threads
   kind: library.lua
