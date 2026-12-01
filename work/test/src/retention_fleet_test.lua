@@ -2,7 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
-local database = require("database")
+local sql = require("sql")
 local retention = require("retention")
 
 local function define()
@@ -16,7 +16,7 @@ local function define()
                 board_after = ids[1], board_through = ids[#ids], inclusive = 1, board_scan = "all",
                 discovery_turn = 0, pending_page_budget = 0,
             }
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local index = 1
             while index <= #ids do
                 local page = assert(retention.boards(db, position, 7))

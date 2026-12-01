@@ -3,7 +3,7 @@ local test = require("test")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
+local sql = require("sql")
 local json = require("json")
 local process = require("process")
 local reindex = require("reindex")
@@ -68,7 +68,7 @@ local function define()
                     test.eq(response.status, 200)
                     committed = true
                 end
-                local db = assert(database.open())
+                local db = assert(sql.get("app:db"))
                 local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2",
                     { member.id, "component." .. h.id }))
                 db:release()
@@ -102,7 +102,7 @@ local function define()
             local cursor = assert(member.call("list_changes", {}, destination.id)).next
             local topic = "component." .. destination.id
             local function invalidations(): integer
-                local db = assert(database.open())
+                local db = assert(sql.get("app:db"))
                 local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2", { member.id, topic }))
                 db:release()
                 local found = 0

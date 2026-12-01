@@ -12,11 +12,11 @@ entries:
   method: run
   modules:
   - json
+  - sql
   imports:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
 - name: deferred_gate_test
   kind: function.lua
   meta:

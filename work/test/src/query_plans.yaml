@@ -16,6 +16,7 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://query_plans_test.lua
   method: run
+  modules: [sql]
   imports:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
@@ -23,7 +24,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
     tables: kickside.work.persist:generated
     process_repo: kickside.work.persist:process_repo
     item_index: kickside.work.persist:item_index

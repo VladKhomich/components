@@ -9,26 +9,10 @@ local funcs = require("funcs")
 local automations = require("automations")
 local registry = require("registry")
 local component_envelope = require("component_envelope")
-local threads = require("threads")
 local uuid = require("uuid")
 local json = require("json")
 
 local M = {}
-
-function M.register_schemaless(): (unknown, error?)
-    local id = uuid.v4()
-    local result, err = assert(component.get_service()):register({
-        component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
-        additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
-            access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
-    })
-    if err then return nil, err end
-    local failure = component_envelope.error_of(result, "register")
-    if failure then return nil, failure end
-    local _, thread_err = assert(threads.open()):ensure_thread({ component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
-    if thread_err then return nil, thread_err end
-    return { board_id = id }, nil
-end
 
 local BOARD_METHODS = { schema_options = true, plugin_context = true, list_packs = true, pack_plan = true, pack_apply = true, update = true, move_status = true, bulk = true, bulk_status = true, cancel_bulk = true, plan_move = true, move = true, approve = true, report = true, create = true, list = true, get_schema = true, plan_schema = true, apply_schema = true, apply = true,
     list_links = true, list_comments = true, list_stage_runs = true, configure_plugin = true, explain = true, query = true, count = true, get = true, list_changes = true, list_history = true, get_time_in_state = true, resume_migration = true }
@@ -52,6 +36,23 @@ local function invoke(service: Service, method: string, arg: unknown): (unknown,
     local fn = service[method]
     if not fn then return nil, errors.new({ kind = errors.INVALID, message = "no method " .. method }) end
     return fn(service, arg)
+end
+
+function M.register_schemaless(): (unknown, error?)
+    local id = uuid.v4()
+    local result, err = assert(component.get_service()):register({
+        component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
+        additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
+            access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
+    })
+    if err then return nil, err end
+    local failure = component_envelope.error_of(result, "register")
+    if failure then return nil, failure end
+    local threads, open_err = open("kickside.core:threads")
+    if not threads then return nil, open_err end
+    local _, thread_err = invoke(threads, "ensure_thread", { component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
+    if thread_err then return nil, thread_err end
+    return { board_id = id }, nil
 end
 
 function M.run(input: unknown): (unknown, error?)
@@ -118,9 +119,9 @@ function M.run(input: unknown): (unknown, error?)
         return invoke(threads, "list_projections", { thread_id = id, limit = 1000 })
     end
     if op == "projection_feed_probe" then
-        local client, err = threads.open()
+        local client, err = open("kickside.core:threads")
         if not client then return nil, err end
-        local pair = client:get_projection_cursor({ thread_id = id, kind = req.kind,
+        local pair = invoke(client, "get_projection_cursor", { thread_id = id, kind = req.kind,
             projection_key = "kickside.work.plugin:" .. req.plugin })
         local projection = pair and pair.projection
         local body = projection and json.decode(projection.body)

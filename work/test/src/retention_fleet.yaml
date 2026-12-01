@@ -19,10 +19,10 @@ entries:
     timeout: 120s
   source: file://retention_fleet_test.lua
   method: run
+  modules: [sql]
   imports:
     test: wippy.test:test
     fixture: app:fixture
-    database: kickside.work.persist:db
     retention: kickside.work.persist:retention_repo
     scoped: app:scoped
 - name: retention_instant_test
@@ -30,13 +30,12 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 120s}
   source: file://retention_instant_test.lua
   method: run
-  modules: [channel, funcs, time]
+  modules: [channel, funcs, sql, time]
   security:
     policies: [app:retention_at_call, kickside.work.security:database_config]
   imports:
     test: wippy.test:test
     clock: kickside.work.domain:clock
-    database: kickside.work.persist:db
     fixture: app:fixture
     items: kickside.work.persist:item_repo
     policy: kickside.work.domain:policy
@@ -64,7 +63,7 @@ entries:
   kind: function.lua
   source: file://retention_at.lua
   method: run
-  modules: [time]
+  modules: [sql, time]
   security:
     actor: {id: 'system:kickside.work.retention'}
     policies:
@@ -73,11 +72,9 @@ entries:
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:retention_output_publish
   imports:
-    database: kickside.work.persist:db
     defaults: kickside.work.settings:defaults
     limits: kickside.work.settings:limits
     owner: kickside.work.jobs:retention
-    types: kickside.work.jobs:types
 - name: retention_at_call
   kind: security.policy
   policy:

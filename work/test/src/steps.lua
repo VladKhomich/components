@@ -9,14 +9,10 @@ local funcs = require("funcs")
 local fixture = require("fixture")
 local actors = require("actors")
 local retention = require("retention")
-local retention_types = require("retention_types")
-local codec = require("codec")
-local database = require("database")
 local policy = require("policy")
 local retention_rules = require("retention_rules")
 local domain = require("domain")
 local clock = require("clock")
-local read_threads = require("read_threads")
 local component = require("component")
 local jobs = require("jobs")
 
@@ -78,19 +74,25 @@ end
 function M.retention_visit(db: sql.DB, board_id: string, base: domain.Policy, now: domain.Deadline?): domain.RetentionVisit
     local board = assert(retention.boards(db, { board_after = board_id, board_through = board_id,
         inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 }, 1))[1]
-    local compiled = assert(codec.compiled(board.compiled))
+    local compiled = assert(json.decode(board.compiled :: string)) :: { policy_overrides: domain.JsonObject? }
     local effective = assert(policy.effective(base :: domain.JsonObject, compiled.policy_overrides))
+    local boundary, boundary_err = funcs.call("app:work_call", { op = "contract_request", board_id = board_id,
+        request = { contract = "kickside.core:threads", method = "prune_boundary", value = { thread_id = board_id } } })
+    assert(not boundary_err and boundary, M.detail(boundary_err))
+    local retention_after = type(board.retention_after) == "string" and board.retention_after :: string or nil
     return assert(retention_rules.prepare(board_id, board.tombstone_floor_seq :: integer,
-        assert(read_threads.prune_boundary(board_id)), codec.text(board.retention_after), effective, now or clock.deadline(0, time.now()), {}))
+        boundary.max_pruned_seq :: integer, retention_after, effective, now or clock.deadline(0, time.now()), {}))
 end
 
-function M.retention_prune(board_id: string, base: domain.Policy, limit: integer, cursor: string?, at: domain.Deadline?): retention_types.Pruned
+function M.retention_prune(board_id: string, base: domain.Policy, limit: integer, cursor: string?, at: domain.Deadline?)
     local db = assert(sql.get("app:db"))
     local visit = M.retention_visit(db, board_id, base, at)
+    local tx = assert(db:begin())
+    local pruned, err = retention.prune_page(tx, db:type(), board_id, limit, cursor, visit.cutoffs, visit.boundary)
+    if err then tx:rollback() else assert(tx:commit()) end
     db:release()
-    return assert(database.with_tx(function(tx, dialect)
-        return retention.prune_page(tx, dialect, board_id, limit, cursor, visit.cutoffs, visit.boundary)
-    end))
+    assert(not err, M.detail(err))
+    return assert(pruned)
 end
 
 function M.count_rows(name: string, board_id: string, suffix: string?): integer
