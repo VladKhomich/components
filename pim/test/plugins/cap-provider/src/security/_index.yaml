@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.cap.provider.security
+entries:
+  - name: inspection_open
+    kind: security.policy
+    meta: { private: true }
+    groups: [example.cap.consumer.security:inspection_providers]
+    policy:
+      resources: [example.cap.provider.binding:inspection]
+      actions: [contract.open]
+      effect: allow

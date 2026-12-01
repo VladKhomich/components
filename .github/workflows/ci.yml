@@ -367,6 +367,7 @@ jobs:
             wippy lint --ns kickside.work_search --ns app --level warning "${profile[@]}"
             bash run.sh "${profile[@]}"
         - module: pim
+          wippy_version: 0.3.70a
           engine: sqlite
           timeout_minutes: 45
           commands: |
@@ -376,6 +377,7 @@ jobs:
             mkdir -p "$TMPDIR"
             make -C pim setup
             make -C pim lint strict check pack
+            make -C pim test-bare
             cd pim/test
             mkdir -p .wippy
             ./run.sh 2>&1 | tee .wippy-test.log
@@ -385,6 +387,7 @@ jobs:
             version=$(jq -r '.pim // "0.1.0"' .release-please-manifest.json)
             wippy publish --config pim --version "$version" --dry-run --create --module-visibility private --module-type plugin
         - module: pim
+          wippy_version: 0.3.70a
           engine: postgres
           timeout_minutes: 45
           commands: |
@@ -408,6 +411,7 @@ jobs:
             version=$(jq -r '.pim // "0.1.0"' .release-please-manifest.json)
             wippy publish --config pim --version "$version" --dry-run --create --module-visibility private --module-type plugin
         - module: pim-admin
+          wippy_version: 0.3.70a
           engine: sqlite
           commands: |
             set -euo pipefail
@@ -417,6 +421,7 @@ jobs:
             make -C pim-admin test
             make -C pim-admin pack
         - module: pim-admin
+          wippy_version: 0.3.70a
           engine: postgres
           commands: |
             set -euo pipefail
@@ -426,7 +431,7 @@ jobs:
             database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_pim_admin"
             createdb "$database"
             trap 'dropdb "$database"' EXIT
-            make -C pim-admin test-pg PIM_ADMIN_PG_PORT="$PGPORT" WIPPY_ARGS="--set vars.pg_database=$database --set vars.pg_host=127.0.0.1"
+            make -C pim-admin test WIPPY_ARGS="--profile postgres --set vars.pg_database=$database --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT"
             make -C pim-admin pack
         - module: work-admin
           engine: sqlite
@@ -579,6 +584,14 @@ jobs:
       run: |
         python3 -B scripts/test_check_structure.py
         make structure-mail-platform
+    - name: Require PIM structure conformance
+      if: ${{ matrix.module == 'pim' && matrix.engine == 'sqlite' }}
+      env:
+        STRUCTURE_PLATFORM: ${{ github.workspace }}/kickside
+      run: |
+        python3 -B scripts/test_check_structure.py
+        make -C pim structure plugin-structure
+        python3 -B scripts/check_structure.py pim-admin --greenfield pim-admin --peer pim --platform "$STRUCTURE_PLATFORM"
     - name: Build, lint and Lua module tests
       env:
         PGPORT: '5433'
@@ -591,6 +604,9 @@ jobs:
         else
           bash -eo pipefail -c "$MODULE_COMMANDS"
         fi
+    - name: Verify PostgreSQL export snapshot
+      if: ${{ matrix.module == 'pim' && matrix.engine == 'postgres' }}
+      run: make -C pim test-pg-snapshot
     - name: Upload PostgreSQL server log
       if: ${{ failure() && matrix.engine == 'postgres' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

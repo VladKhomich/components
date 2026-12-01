@@ -12,7 +12,7 @@ const wrappers: VueWrapper[] = []
 afterEach(() => wrappers.splice(0).forEach(w => w.unmount()))
 beforeEach(() => {
   vi.mocked(pim.schema).mockResolvedValue(createSchema())
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], link_kinds: [] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] })
 })
 it('layout displays titles without opaque identifiers, including missing catalog titles', async () => {
   for (const title of ['Apparel', '']) {

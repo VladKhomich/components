@@ -7,6 +7,7 @@ local scoped = require("scoped")
 local steps = require("steps")
 local types = require("types")
 local json = require("json")
+local registry = require("registry")
 
 type Map = { [string]: unknown }
 
@@ -28,6 +29,28 @@ end
 
 local function define()
     test.describe("sink requests", function()
+        test.it("declares both encodings of empty value lists and contexts in the port schema", function()
+            local port = assert(registry.get("kickside.pim.sink:products_port"))
+            local schema = assert(json.decode(port.data.input_schema))
+            for _, raw in ipairs({
+                '{"sku":"S","set":{},"clear":[],"unset":{}}',
+                '{"sku":"S","set":[{"attr":"core.gtin","ctx":[],"value":"0"}]}',
+            }) do
+                test.is_true(json.validate_string(schema, raw), raw)
+            end
+            test.is_false(json.validate_string(schema, '{"sku":"S","set":{"attr":"core.gtin"}}'))
+            test.is_false(json.validate_string(schema, '{"sku":"S","set":[{"attr":"core.gtin","ctx":["en"]}]}'))
+        end)
+
+        test.it("accepts empty value lists and contexts", function()
+            local h = fixture.catalog()
+            local empty_lists = write(h.call, "empty-lists", { sku = "EMPTY-LISTS", set = {}, clear = {}, unset = {} })
+            test.is_true(empty_lists.success, json.encode(empty_lists))
+            local empty_context = write(h.call, "empty-context", { sku = "EMPTY-CONTEXT",
+                set = { { attr = "core.gtin", ctx = {}, value = "0" } } })
+            test.is_true(empty_context.success, json.encode(empty_context))
+        end)
+
         test.it("keeps one scoped destination across stable-identity deliveries and replays their own receipts", function()
             local h = scoped.catalog(scoped.member())
             local identity = { identity_key = "stable-product" }
@@ -83,6 +106,12 @@ local function define()
             test.eq(write(h.call, "k", { sku = "S" }, nil, { origin = "" }).success, false)
         end)
 
+        test.it("refuses fields outside the writable port before mapping to apply", function()
+            local h = fixture.catalog()
+            local out = write(h.call, "extra-field", { sku = "UNKNOWN", product = { sku = "OTHER" } })
+            test.eq(code(out), "invalid_request")
+        end)
+
         test.it("answers malformed values as an invalid request", function()
             local h = fixture.catalog()
             for _, input in ipairs({
@@ -93,7 +122,7 @@ local function define()
                 { sku = 5 },
             } :: { Map }) do
                 local out = write(h.call, "k-shape", input)
-                test.eq(out.success, false)
+                test.eq(out.success, false, json.encode(input))
                 test.eq(code(out), "invalid_request")
             end
         end)
@@ -126,6 +155,20 @@ local function define()
     end)
 
     test.describe("sink writes", function()
+        test.it("publishes the committed create once under the delivery actor", function()
+            local h = scoped.catalog(scoped.member())
+            local before = #fixture.events(h)
+            local input = { sku = "SINK-EVENT" }
+            local created = write(h.call, "sink-event", input)
+            test.is_true(created.success, json.encode(created))
+            test.eq(write(h.call, "sink-event", input).dest_ref.product_id, created.dest_ref.product_id)
+            local events = fixture.events(h)
+            test.eq(#events, before + 1)
+            local event = events[before + 1]
+            test.eq(event.type, "kickside.pim.events:product.created")
+            test.eq(event.body.product_id, created.dest_ref.product_id)
+        end)
+
         test.it("creates a variant under a parent sku in its family", function()
             local h = fixture.catalog()
             fixture.boot(h)

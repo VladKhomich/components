@@ -1,11 +1,29 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { checkDependencies, checkEndpoints, parseYamlDocuments, run } from './module-rules.mjs'
+import { spawnSync } from 'node:child_process'
 import { access, readFile, readdir, stat } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 let failed = false
+
+function checkStructure() {
+  const checker = resolve(root, '../scripts/check_structure.py')
+  const peer = resolve(root, '../pim-admin')
+  const args = ['-B', checker, root, '--greenfield', 'pim', '--peer', peer]
+  if (process.env.STRUCTURE_PLATFORM) args.push('--platform', process.env.STRUCTURE_PLATFORM)
+  console.log('PIM structure check')
+  const { error, status, signal } = spawnSync('python3', args, { stdio: 'inherit' })
+  if (error) throw error
+  if (status === 1) process.exit(1)
+  if (status !== 0) {
+    throw new Error(`PIM structure checker failed (${signal || status})`)
+  }
+}
+
+checkStructure()
+if (process.argv[2] === '--structure-only') process.exit(0)
 
 function report(message) {
   console.error(`check-module: ${message}`)
@@ -16,13 +34,13 @@ async function exists(path) {
   try { await access(path); return true } catch { return false }
 }
 
-async function walk(directory) {
+async function walk(directory, includeSymlinks = false) {
   const out = []
   for (const item of await readdir(directory, { withFileTypes: true })) {
     if (item.isDirectory() && ['.git', '.wippy', '.local', 'node_modules'].includes(item.name)) continue
     const full = resolve(directory, item.name)
-    if (item.isDirectory()) out.push(...await walk(full))
-    else if (item.isFile()) out.push(full)
+    if (item.isDirectory()) out.push(...await walk(full, includeSymlinks))
+    else if (item.isFile() || (includeSymlinks && item.isSymbolicLink())) out.push(full)
   }
   return out
 }
@@ -68,6 +86,59 @@ for (const entry of entries) {
 const sourceIds = new Set(entries.map(entry => entry.id))
 for (const entry of installed) {
   if (!sourceIds.has(entry.id)) report(`${entry.id} is absent from the source registry; run make setup`)
+}
+
+const sourceFiles = await walk(resolve(root, 'src'))
+const shippedLua = new Map()
+const adminSources = await walk(resolve(root, '../pim-admin/src'))
+for (const file of [...sourceFiles, ...adminSources].filter(path => path.endsWith('.lua'))) {
+  shippedLua.set(await readFile(file, 'utf8'), relative(root, file))
+}
+const retentionTestImports = new Map(Object.entries({
+  'test/src/_index.yaml:catalog_cleanup_test': ['maintenance_repo', 'receipt_repo'],
+  'test/src/_index.yaml:collection_sources_test': ['release_repo'],
+  'test/src/_index.yaml:durability_test': ['history_repo'],
+  'test/src/_index.yaml:idempotency_test': ['receipt_repo'],
+  'test/src/_index.yaml:model_release_test': ['maintenance_repo'],
+  'test/src/_index.yaml:trash_retention_test': ['history_repo', 'maintenance_repo', 'product_repo'],
+  'test/src/full_schema.yaml:full_schema_media_cases': ['asset_repo'],
+  'test/src/retention_cases.yaml:archive_retention_test': ['catalog_repo', 'maintenance_repo'],
+  'test/src/retention_cases.yaml:creation_retention_test': ['creation_repo'],
+  'test/src/retention_cases.yaml:retention_fixture': ['maintenance_repo'],
+  'test/src/safety_tests.yaml:spec_contracts_test': ['receipt_repo'],
+  'test/src/subject_retirement.yaml:subject_retirement_test': ['maintenance_repo'],
+}))
+for (const harness of ['test', '../pim-admin/test']) {
+  const harnessRoot = resolve(root, harness)
+  const harnessFiles = await walk(harnessRoot, true)
+  for (const file of harnessFiles.filter(path => path.endsWith('.lua'))) {
+    const original = shippedLua.get(await readFile(file, 'utf8'))
+    if (original) report(`${relative(root, file)} duplicates ${original}`)
+  }
+  const registrations = harnessFiles.filter(path => path.includes(`${sep}src${sep}`) && /\.ya?ml$/.test(path))
+  const harnessRegistries = await parseYamlDocuments(await Promise.all(registrations.map(file => readFile(file, 'utf8'))))
+  for (const [index, registry] of harnessRegistries.entries()) {
+    for (const entry of registry.entries || []) {
+      const registration = `${relative(root, registrations[index])}:${entry.name}`
+      for (const id of Object.values(entry.imports || {})) {
+        if (!/^kickside\.pim[.:]/.test(id) || /^kickside\.pim(?::(?:client|types)$|\.domain:)/.test(id)) continue
+        if (registration === 'test/src/retention_cases.yaml:retention_pass' && id === 'kickside.pim.jobs:retention') continue
+        const allowed = retentionTestImports.get(registration) || []
+        if (!allowed.some(name => id === `kickside.pim.persist:${name}`)) {
+          report(`${registration} imports private PIM entry ${id}`)
+        }
+      }
+    }
+  }
+}
+for (const file of sourceFiles.filter(path => /\.(lua|ya?ml)$/.test(path))) {
+  const content = await readFile(file, 'utf8')
+  const contentWithoutCustody = content.replace(/^\s+kickside\.pim\.plugin: \[kickside\.pim\.jobs:plugins_batch\]$/m, '')
+  const oldManifest = /['"]kickside\.pim\.plugin['"]|\btype:\s*kickside\.pim\.plugin\b|\bmanifest_(?:reader|metadata)\b/
+  const pluginDiscovery = /(?:^|\/)plugins\/(?:catalog|schemas|lifecycle_calls)\.lua$/.test(file)
+  if (oldManifest.test(contentWithoutCustody) || (pluginDiscovery && /\bregistry\s*\.\s*(?:get|find)\b/.test(content))) {
+    report(`${relative(root, file)} must discover plugins through kickside.pim:plugin`)
+  }
 }
 
 const markdownFiles = [resolve(root, 'README.md')]

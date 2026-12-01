@@ -7,10 +7,10 @@ entries:
     kind: library.lua
     meta: { comment: Shared JSON response and contract call of the catalog endpoints. }
     source: file://access.lua
-    modules: [http, json, security]
+    modules: [http, json]
     imports:
-      consts: kickside.pim:consts
-      native_failure: kickside.pim:failure
+      api_types: kickside.pim.api:types
+      types: kickside.pim:types
       catalog_client: kickside.pim:client
       http_errors: kickside.contract:http_errors
       http_params: kickside.contract:http_params
@@ -20,8 +20,9 @@ entries:
     meta: { comment: "GET /pim/catalogs - the catalogs the caller can read." }
     source: file://list.lua
     method: handler
-    imports:
+    imports: &catalog_endpoint_imports
       access: kickside.pim.api:access
+      types: kickside.pim:types
 
   - name: list.endpoint
     kind: http.endpoint
@@ -36,8 +37,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/summary - exact actor-scoped catalog summary." }
     source: file://get_catalog.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: get_catalog.endpoint
     kind: http.endpoint
@@ -52,8 +52,7 @@ entries:
     meta: { comment: "POST /pim/catalogs - create a catalog, idempotent per caller and key." }
     source: file://create.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: create.endpoint
     kind: http.endpoint
@@ -67,7 +66,7 @@ entries:
     kind: function.lua
     source: file://update.lua
     method: handler
-    imports: { access: 'kickside.pim.api:access' }
+    imports: *catalog_endpoint_imports
 
   - name: update.endpoint
     kind: http.endpoint
@@ -81,8 +80,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/schema - the declaration and compiled schema." }
     source: file://get_schema.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: get_schema.endpoint
     kind: http.endpoint
@@ -97,8 +95,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/schema - apply a schema change." }
     source: file://apply_schema.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: apply_schema.endpoint
     kind: http.endpoint
@@ -113,8 +110,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/schema/plan - classify a schema change without applying it." }
     source: file://plan_schema.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: plan_schema.endpoint
     kind: http.endpoint
@@ -129,8 +125,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/product - one product by sku or id, with resolved values." }
     source: file://get.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: get.endpoint
     kind: http.endpoint
@@ -145,8 +140,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/query - items by filter tree, text and hierarchy." }
     source: file://query.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: query.endpoint
     kind: http.endpoint
@@ -161,8 +155,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/history - change history newest first." }
     source: file://list_history.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_history.endpoint
     kind: http.endpoint
@@ -177,8 +170,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/apply - product and term changes." }
     source: file://apply.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: apply.endpoint
     kind: http.endpoint
@@ -193,8 +185,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/proposals - store changes for a decision." }
     source: file://propose.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: propose.endpoint
     kind: http.endpoint
@@ -209,8 +200,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/proposals - proposals for review." }
     source: file://list_proposals.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_proposals.endpoint
     kind: http.endpoint
@@ -225,8 +215,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/proposals/{proposal_id}/decision - accept or reject a proposal." }
     source: file://decide.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: decide.endpoint
     kind: http.endpoint
@@ -241,8 +230,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/releases - release products to channels." }
     source: file://release.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: release.endpoint
     kind: http.endpoint
@@ -257,8 +245,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/terms - a vocabulary's terms by code." }
     source: file://list_terms.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_terms.endpoint
     kind: http.endpoint
@@ -273,8 +260,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/schema/options - the types, scopes, plugins and link kinds a schema may name." }
     source: file://schema_options.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: schema_options.endpoint
     kind: http.endpoint
@@ -289,8 +275,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/releases - a product's releases newest first." }
     source: file://list_releases.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_releases.endpoint
     kind: http.endpoint
@@ -305,8 +290,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/releases/{release_id} - one release snapshot." }
     source: file://get_release.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: get_release.endpoint
     kind: http.endpoint
@@ -321,8 +305,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/model-releases/{request_id} - model release job status." }
     source: file://get_model_release.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: get_model_release.endpoint
     kind: http.endpoint
@@ -337,8 +320,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/withdrawals - withdraw products from channels." }
     source: file://withdraw.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: withdraw.endpoint
     kind: http.endpoint
@@ -353,8 +335,7 @@ entries:
     meta: { comment: "POST /pim/catalogs/{id}/rebuild - resume a parked rebuild." }
     source: file://rebuild.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: rebuild.endpoint
     kind: http.endpoint
@@ -369,8 +350,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/links - products referencing a target." }
     source: file://list_links.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_links.endpoint
     kind: http.endpoint
@@ -385,8 +365,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/explain - how a value resolved." }
     source: file://explain.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: explain.endpoint
     kind: http.endpoint
@@ -401,8 +380,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/changes - the product change feed." }
     source: file://list_changes.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_changes.endpoint
     kind: http.endpoint
@@ -417,8 +395,7 @@ entries:
     meta: { comment: "GET /pim/catalogs/{id}/publications - a channel publication feed." }
     source: file://list_publications.lua
     method: handler
-    imports:
-      access: kickside.pim.api:access
+    imports: *catalog_endpoint_imports
 
   - name: list_publications.endpoint
     kind: http.endpoint
@@ -432,7 +409,7 @@ entries:
     kind: function.lua
     source: file://configure_plugin.lua
     method: handler
-    imports: { access: 'kickside.pim.api:access' }
+    imports: *catalog_endpoint_imports
 
   - name: configure_plugin.endpoint
     kind: http.endpoint
@@ -440,3 +417,8 @@ entries:
     method: POST
     func: configure_plugin
     path: /pim/catalogs/{id}/plugins/configure
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua

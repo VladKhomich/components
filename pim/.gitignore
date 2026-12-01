@@ -1,2 +1,3 @@
 .wippy/
 *.runtime.lock
+/wippy.lock

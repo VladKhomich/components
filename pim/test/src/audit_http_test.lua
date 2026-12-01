@@ -1,25 +1,21 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local test=require("test")
-local fixture=require("fixture")
-local api=require("api")
+local scoped = require("scoped")
+local test = require("test")
+
 local function define()
-    test.describe("HTTP admission audit",function()
-        test.it("bounds raw whitespace while reading before decoding or contract work",function()
-            fixture.reset(string.rep(" ",4194305).."{}",nil)
-            api.command("apply")
-            local out=fixture.result()
-            test.eq(out.max_body,4194304)
-            test.eq(out.calls,0)
-            test.eq(out.status,400)
-        end)
-        test.it("returns body read failures without invoking the contract",function()
-            fixture.reset("",errors.new({kind=errors.INVALID,retryable=false,message="read failed",details={code="body_read_failed",probe=true}}))
-            api.command("apply")
-            local out=fixture.result()
-            test.eq(out.calls,0)
-            test.eq(out.status,400)
-            test.eq((out.payload :: {[string]:unknown}).details.code,"body_read_failed")
+    test.describe("HTTP request admission", function()
+        test.it("refuses an oversized raw body before applying its product", function()
+            local owner = scoped.member()
+            local h = scoped.catalog(owner, true)
+            local body = string.rep(" ", 4194305) ..
+                '{"items":[{"product":{"sku":"OVERSIZED"},"create":{}}]}'
+            local response = owner.raw("POST", "/" .. h.id .. "/apply", body)
+            test.eq(response.status, 400)
+            local product, err = h.call("get", { product = { sku = "OVERSIZED" } })
+            test.is_nil(product)
+            test.eq(assert(err):kind(), errors.NOT_FOUND)
         end)
     end)
 end
-return {run=test.run_cases(define)}
+
+return { run = test.run_cases(define) }

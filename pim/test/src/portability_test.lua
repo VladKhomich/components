@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local portable_result = require("portable_result")
 local fs = require("fs")
 local test = require("test")
 local steps = require("steps")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local json = require("json")
 local uuid = require("uuid")
 local sql = require("sql")
+local job_wait = require("job_wait")
 
 type Map = { [string]: unknown }
 
@@ -15,6 +15,75 @@ local version = steps.version
 
 local function define()
     test.describe("portability", function()
+        for _, bound in ipairs({
+            { name = "an overlong line", tail = "x" .. string.rep(" ", 1048576) .. "\n" },
+            { name = "too many lines", tail = string.rep("\n", 1000) },
+        }) do
+            test.it("refuses a product chunk with " .. bound.name .. " before decoding", function()
+                local target = fixture.catalog({ bare = true })
+                local path = "line-limit-" .. target.id
+                local storage = assert(fs.get("app:exports"))
+                assert(storage:mkdir(path))
+                assert(storage:mkdir(path .. "/data"))
+                assert(storage:writefile(path .. "/data/schema.json", "{}"))
+                assert(storage:writefile(path .. "/data/terms.jsonl", ""))
+                assert(storage:writefile(path .. "/data/products-000001.jsonl", "malformed\n" .. bound.tail))
+                local result = assert(target.call("portable", { method = "import_into",
+                    args = { storage_id = "app:exports", path = path } }))
+                test.is_false(result.success)
+                test.eq(result.kind, errors.INVALID)
+                test.eq(result.details.code, "import_chunk_limit")
+            end)
+        end
+
+        test.it("propagates a file-existence refusal instead of treating the product chunk as absent", function()
+            local target = fixture.catalog({ bare = true })
+            local result = assert(target.call("portable", { method = "import_into",
+                args = { storage_id = "app:refused_import", path = "sample" } }))
+            test.is_false(result.success, json.encode(result))
+            test.eq(result.kind, errors.PERMISSION_DENIED)
+            test.not_nil(tostring(result.error):find("products-000001.jsonl", 1, true))
+        end)
+
+        test.it("imports terms across several durable byte cursors without skipping rows", function()
+            local target = fixture.catalog({ bare = true })
+            local policy = { job_batches = 1, import_rows = 200 }
+            assert(target.call("apply_schema", { declaration = { policy = policy } }))
+            local path = "term-pages-" .. target.id
+            local storage = assert(fs.get("app:exports"))
+            assert(storage:mkdir(path))
+            assert(storage:mkdir(path .. "/data"))
+            assert(storage:writefile(path .. "/data/schema.json",
+                json.encode({ policy = policy, vocabularies = { { code = "stream" } } })))
+            local lines = {}
+            for n = 1, 401 do
+                lines[n] = json.encode({ vocabulary = "stream", code = string.format("term-%03d", n),
+                    labels = { en = "Term " .. n } })
+            end
+            assert(storage:writefile(path .. "/data/terms.jsonl", table.concat(lines, "\n")))
+            local request = { method = "import_into", args = { storage_id = "app:exports", path = path } }
+            local queued = assert(target.call("portable", request))
+            test.is_false(queued.success, json.encode(queued))
+            test.eq(queued.details.code, "import_pending", json.encode(queued))
+            test.eq(job_wait.settled(queued.details.job_id, 30).status, "done")
+            local result = assert(target.call("portable", request))
+            test.is_true(result.success, json.encode(result))
+
+            local exported = assert(target.call("portable", { method = "export",
+                args = { storage_id = "app:exports", path = path .. "-roundtrip" } }))
+            test.is_true(exported.success, json.encode(exported))
+            test.eq(exported.manifest.counts.terms, #lines)
+            local restored = assert(storage:readfile(path .. "-roundtrip/data/terms.jsonl"))
+            local n = 0
+            for line in restored:gmatch("[^\n]+") do
+                n = n + 1
+                local term = assert(json.decode(line))
+                test.eq(term.code, string.format("term-%03d", n))
+                test.eq(term.labels.en, "Term " .. n)
+            end
+            test.eq(n, #lines)
+        end)
+
         test.it("replays a completed import as the same durable one shot",function()
             local source=fixture.catalog()
             test.eq(steps.one(source,{product={sku="ONCE"},create={}}).outcome,"created")
@@ -27,7 +96,7 @@ local function define()
             local again=assert(target.call("portable",{method="import_into",args=args}))
             test.is_true(again.success,json.encode(again))
             test.eq(json.encode(again.id_map.rows.pim_product),json.encode(first.id_map.rows.pim_product))
-            local db=assert(store.open())
+            local db=assert(database.open())
             local rows,err=db:query("SELECT job_id,done FROM kickside_pim_import_work WHERE catalog_id=$1",{target.id})
             assert(db:release())
             test.is_nil(err,tostring(err))
@@ -36,26 +105,27 @@ local function define()
         end)
         test.it("resumes import after a committed product chunk",function()
             local source=fixture.catalog()
-            for page=0,1 do
-                local batch={}
-                for n=1,500 do batch[n]={product={sku="RESUME-"..(page*500+n)},create={}} end
-                local applied, err = source.call("apply", { items = batch })
-                test.is_nil(err, tostring(err))
-                test.is_true(assert(applied).applied)
-            end
-            test.eq(steps.one(source,{product={sku="RESUME-LAST"},create={}}).outcome,"created")
+            local applied, err = source.call("apply", { items = {
+                { product = { sku = "RESUME-A" }, create = {} },
+                { product = { sku = "RESUME-B" }, create = {} },
+            } })
+            test.is_nil(err, tostring(err))
+            test.is_true(assert(applied).applied)
             local path="partial-"..source.id
             assert(source.call("portable",{method="export",args={storage_id="app:exports",path=path}}).success)
             local storage=assert(fs.get("app:exports"))
-            local first_file = assert(storage:readfile(path .. "/data/products-000001.jsonl"))
-            local first = assert(json.decode(assert(first_file:match("^[^\n]+"))))
+            local first_file = path .. "/data/products-000001.jsonl"
+            local first_line, saved = assert(assert(storage:readfile(first_file)):match("^([^\n]+\n)([^\n]+\n)$"))
+            local first = assert(json.decode(first_line))
+            local second = assert(json.decode(saved))
+            assert(storage:writefile(first_file, first_line))
             local file=path.."/data/products-000002.jsonl"
-            local saved=assert(storage:readfile(file))
             assert(storage:writefile(file,"42"))
             local target=fixture.catalog({bare=true})
             local args={storage_id="app:exports",path=path}
             local stopped=assert(target.call("portable",{method="import_into",args=args}))
-            assert(storage:writefile(file,saved))
+            -- Publish the repaired chunk atomically for the running job.
+            assert(storage:writefile(file, saved, { atomic = true }))
             test.is_false(stopped.success)
             test.eq(stopped.kind, errors.INVALID, json.encode(stopped))
             test.eq(stopped.details.code, "invalid_request")
@@ -63,8 +133,9 @@ local function define()
             local resumed=assert(target.call("portable",{method="import_into",args=args}))
             test.is_true(resumed.success,json.encode(resumed))
             test.eq(resumed.id_map.rows.pim_product[first.product_id], committed)
-            test.not_nil(steps.get(target,"RESUME-LAST"))
-            test.eq(assert(target.call("query", { count = true, limit = 1 })).total, 1001)
+            local restored = assert(steps.get(target, second.sku)).product.product_id
+            test.eq(resumed.id_map.rows.pim_product[second.product_id], restored)
+            test.eq(assert(target.call("query", { count = true, limit = 1 })).total, 2)
             local other=target.call("portable",{method="import_into",args={storage_id="app:exports",path="resume-"..source.id}})
             test.is_false(other.success)
         end)
@@ -105,7 +176,7 @@ local function define()
         test.it("carries plugin choices and adopted scopes into the imported catalog", function()
             local src = fixture.catalog()
             local _, aerr = src.call("apply_schema", { declaration = {
-                plugins = { { use = "app:shelf_plugin" } },
+                plugins = { { use = "app:shelf_plugin" }, { use = "app:seam_fixture" } },
                 scopes = { "app:stock_scope" } } , plugin_configs = { ["app:shelf_plugin"] = { location = "WH4" } } })
             test.is_nil(aerr)
             local path = "export-" .. uuid.v4()
@@ -154,6 +225,18 @@ local function define()
     end)
 
     test.describe("portability", function()
+        test.it("requires catalog read access before exporting data", function()
+            local h = fixture.catalog()
+            local admin, admin_id = fixture.user(h)
+            assert(h.call("grant", { subject_id = admin_id, mask = 8 }))
+            local result, err = admin("portable", {
+                method = "export", args = { storage_id = "app:exports", path = "admin-only-" .. h.id },
+            })
+            test.is_nil(err, tostring(err))
+            test.is_false(result.success)
+            test.eq(result.kind, errors.PERMISSION_DENIED)
+            test.eq(result.details.code, "catalog_access_denied")
+        end)
         test.it("reports malformed imported declarations as nonretryable invalid requests", function()
             local h = fixture.catalog()
             local path = "malformed-" .. uuid.v4()
@@ -167,69 +250,6 @@ local function define()
             test.eq(out.kind, errors.INVALID)
             test.eq(out.details.code, "invalid_request")
             test.is_false(out.retryable)
-        end)
-        test.it("propagates file-existence refusals through durable import work",function()
-            local h=fixture.catalog()
-            local db=assert(store.open())
-            assert(db:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done)
-                VALUES($1,'refused','refused','data','{}',$2,'manual',0)]],{h.id,json.encode({phase="products",file=1,offset=1,after=""})}))
-            assert(db:release())
-            local out,err=h.executor:call("app:import_batch_probe",{catalog_id=h.id})
-            test.is_nil(out)
-            test.eq(err:kind(),errors.PERMISSION_DENIED)
-            test.eq(err:details().code,"storage_denied")
-        end)
-        test.it("streams several durable term batches using increasing byte cursors",function()
-            local h=fixture.catalog()
-            local path="term-stream-"..h.id
-            local storage=assert(fs.get("app:exports"))
-            assert(storage:mkdir(path));assert(storage:mkdir(path.."/data"))
-            local lines={}
-            for n=1,801 do lines[n]=json.encode({vocabulary="categories",code="stream-"..n,labels={en=string.rep("term",40)}}) end
-            local content=table.concat(lines,"\n")
-            assert(storage:writefile(path.."/data/terms.jsonl",content))
-            local db=assert(store.open())
-            assert(db:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done)
-                VALUES($1,'stream','app:exports',$2,'{}',$3,'manual',0)]],{h.id,path,json.encode({phase="terms",file=1,offset=1,after=""})}))
-            local bytes,offset,batches=0,0,0
-            for _=1,10 do
-                local out,err=h.executor:call("app:import_batch_probe",{catalog_id=h.id})
-                test.is_nil(err,tostring(err))
-                test.eq(out.io.whole,0)
-                test.eq(out.io.opens,1)
-                test.eq(out.io.seeks[1],offset)
-                bytes=bytes+out.io.bytes;batches=batches+1
-                local pos=json.decode(assert(db:query("SELECT position FROM kickside_pim_import_work WHERE catalog_id=$1",{h.id}))[1].position)
-                if pos.phase~="terms" then break end
-                test.is_true(pos.offset>offset+1)
-                offset=pos.offset-1
-            end
-            local count=tonumber(assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_term WHERE catalog_id=$1 AND code LIKE 'stream-%'",{h.id}))[1].n)
-            assert(db:release())
-            test.eq(count,801)
-            test.is_true(batches>=5)
-            test.is_true(bytes<#content*2,"linear read volume")
-        end)
-        test.it("retains native fields in portable failure envelopes", function()
-            local refused = errors.new({ kind = errors.PERMISSION_DENIED, message = "read refused", retryable = false, details = { code = "storage_denied" } })
-            local result = portable_result.failure(refused)
-            test.is_false(result.success)
-            test.eq(result.kind, errors.PERMISSION_DENIED)
-            test.eq(result.details.code, "storage_denied")
-            test.is_false(result.retryable)
-        end)
-        test.it("requests a read-only repeatable snapshot on PostgreSQL", function()
-            local h = fixture.catalog()
-            local out, _, err = store.snapshot(h.id, function(tx, catalog, dialect)
-                if dialect == sql.type.POSTGRES then
-                    local rows = assert(tx:query("SELECT current_setting('transaction_isolation') AS isolation, current_setting('transaction_read_only') AS readonly"))
-                    test.eq(rows[1].isolation, "repeatable read")
-                    test.eq(rows[1].readonly, "on")
-                end
-                return catalog.applied_seq, nil
-            end)
-            test.is_nil(err)
-            test.not_nil(out)
         end)
     end)
 

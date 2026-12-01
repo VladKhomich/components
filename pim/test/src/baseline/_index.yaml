@@ -31,6 +31,21 @@ entries:
       comment: Application baseline group of every signed-in user.
     policies: []
 
+  - name: admin
+    kind: security.scope
+    policies: []
+
+  - name: pim_tools
+    kind: security.scope
+    meta: {title: PIM tools}
+    policies: []
+
+  - name: pim_tools_access
+    kind: registry.entry
+    meta: {type: kickside.security.group_composition}
+    group_id: app.security:pim_tools
+    policies: [kickside.pim.security:tool_access]
+
   - name: user.unrestricted_runtime_actions
     kind: security.policy
     meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
@@ -54,7 +69,7 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.data, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [app:db, app:uploads, app:exports, kickside.models:cache, app:cache]
+      resources: [app:db, app:uploads, app:exports, app:refused_import, kickside.models:cache, app:cache]
       actions: [db.get, fs.get, store.get, store.info, store.key.get, store.key.list, store.key.set, store.key.delete, store.key.has]
       effect: allow
 
@@ -112,4 +127,12 @@ entries:
         - kickside.users.env:database_resource
         - kickside.users.env:default_group_id
       actions: env.get
+      effect: allow
+
+  - name: fixture_contracts
+    kind: security.policy
+    groups: [app.security:user]
+    policy:
+      resources: [app:fixture_threads, app:fixture_settings]
+      actions: [contract.open, contract.call]
       effect: allow

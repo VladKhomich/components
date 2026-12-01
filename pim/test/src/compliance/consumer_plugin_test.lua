@@ -1,14 +1,20 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local contract = require("contract")
 local fixture = require("fixture")
 local scoped = require("scoped")
+local steps = require("steps")
 local agent_cases = require("agent_cases")
 local registry = require("registry")
 local sql = require("sql")
 local time = require("time")
 local channel = require("channel")
-local prune = require("prune")
+local faults = require("faults")
 local fs = require("fs")
+local funcs = require("funcs")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
+local uuid = require("uuid")
 
 type Map = { [string]: unknown }
 local PLUGIN = "app.compliance:plugin"
@@ -22,6 +28,8 @@ local PEER = "app:folding_plugin"
 local KEY = "kickside.pim.plugin:" .. PLUGIN
 local TOOL = "app.compliance:approved_items"
 local UI = "app.compliance:catalog_ui"
+local PACK = "app.compliance:pack"
+local LINK = "compliance.supplier"
 
 local function execute(statement: string, params: { unknown }?)
     local db = assert(sql.get("app:db"))
@@ -51,6 +59,12 @@ local function count(catalog_id: string, events: boolean?): integer
     db:release()
     assert(not err, tostring(err))
     return math.tointeger(assert(rows)[1].n) :: integer
+end
+
+local function plugin_job(catalog_id: string): Map
+    local found = assert(jobs.list_owner_jobs({ kind = "component", id = catalog_id },
+        { job_type = "kickside.pim.jobs:plugins" }, 1))
+    return assert(found[1]) :: Map
 end
 
 local function call(h: fixture.Handle, op: string, request: Map?): Map
@@ -95,21 +109,18 @@ local function put(h: fixture.Handle, sku: string, value: string?): Map
     return call(h, "apply", { items = { item(sku, value) } }).outcomes[1]
 end
 
-local function await(read: () -> unknown, description: string): Map
-    for _ = 1, 250 do
-        local value = read()
-        if value then return value :: Map end
-        time.sleep("20ms")
-    end
-    error(description)
+local function idle_plugin_job(catalog_id: string): Map
+    local job = job_wait.settled(plugin_job(catalog_id).id, 5, true)
+    test.eq(job.status, "pending")
+    test.is_true(tonumber(job.execution_seq) > 0)
+    return job
 end
 
 local function ready(h: fixture.Handle, kind: string): Map
-    return await(function()
-        local state = plugin(h)
-        assert(state.lifecycle.state ~= "failed", tostring(state.lifecycle.error and state.lifecycle.error.message))
-        return state.lifecycle.state == "ready" and state.projections[kind]
-    end, "projection was not registered: " .. kind)
+    fixture.await_plugin_job(h, 5)
+    local state = plugin(h)
+    test.eq(state.lifecycle.state, "ready", tostring(state.lifecycle.error and state.lifecycle.error.message))
+    return assert(state.projections[kind], "projection was not registered: " .. kind)
 end
 
 local function settle(h: fixture.Handle, kind: string)
@@ -142,44 +153,92 @@ local function copy(value: Map): Map
 end
 
 local function version(revision: integer, interface_version: integer?): Map
-    local meta = copy(assert(registry.get(PLUGIN)).meta)
-    local replica = copy(meta.projections[2])
-    replica.revision = revision
-    meta.projections = { meta.projections[1], replica }
-    meta.interface_version = interface_version or 1
-    return meta
+    local installed = assert(assert(contract.get("kickside.pim:plugin")):open(PLUGIN))
+    local description = assert(installed:describe({}))
+    description.projections[2].revision = revision
+    description.interface_version = interface_version or 1
+    return description
+end
+
+local function description_source(description: Map): string
+    return 'return { describe = function() return require("json").decode(' ..
+        string.format("%q", assert(json.encode(description))) .. ') end }'
+end
+
+local function changed_description(description: Map, run: () -> ())
+    local id = "app.compliance:describe"
+    local data = copy(assert(registry.get(id)).data)
+    data.source = description_source(description)
+    data.modules = { "json" }
+    changed(id, nil, data, run)
 end
 
 local function define()
     test.describe("third-party supplier compliance", function()
-        test.it("installs a pack and panel, activates the provider, and serves a typed, indexed field through its scope and tool", function()
-            prepare_tables()
+        test.it("lists the app and pack from describe and resolves the pack on create", function()
             local h = fixture.catalog({ bare = true })
-            local inactive = fixture.catalog({ bare = true })
+            local options = call(h, "schema_options")
+            local apps, packs = {}, {}
+            for _, app in ipairs(options.ui_apps or {}) do apps[app.id] = app end
+            for _, pack in ipairs(options.packs or {}) do packs[pack.id] = pack end
+            local created, err = h.executor:call("app:pim_call", { op = "create", request = {
+                idempotency_key = "described-pack", title = "Described pack", pack = PACK,
+            } })
+            assert(created, tostring(err))
+            test.eq(assert(apps[UI]).component, "pim-test-compliance")
+            test.eq(assert(packs[PACK]).ui_app, UI)
+            local listed = assert(h.executor:call("app:pim_call", { op = "list", request = { ui_app = UI } }))
+            test.eq(listed.catalogs[1].catalog_id, created.catalog_id)
+        end)
+
+        test.it("publishes placements only while the active plugin is admitted", function()
+            prepare_tables()
+            local h = scoped.catalog(scoped.member(), true)
+            test.eq(#(plugin(h).placements or {}), 0)
+            activate(h)
+            local placements = plugin(h).placements or {}
+            test.eq(#placements, 5)
+            test.eq(placements[1].slot, "panel")
+            test.eq(placements[1].tag, "pim-test-compliance")
+            changed("app.compliance:pim_plugin", nil, nil, function()
+                local view = plugin(h)
+                test.is_true(view.active)
+                test.is_false(view.installed)
+                test.eq(#(view.placements or {}), 0)
+            end)
+        end)
+
+        test.it("refuses an update to an app when the provider is not admitted", function()
+            local h = scoped.catalog(scoped.member(), true)
+            changed("app.compliance:pim_plugin", nil, nil, function()
+                local result, err = h.call("update", { ui_app = UI })
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_ui_app")
+                local options = call(h, "schema_options")
+                for _, app in ipairs(options.ui_apps) do test.is_true(app.id ~= UI) end
+                for _, pack in ipairs(options.packs) do test.is_true(pack.id ~= PACK) end
+                for _, link in ipairs(options.link_kinds) do test.is_true(link.kind ~= LINK) end
+            end)
+        end)
+
+        test.it("publishes registered placement tags and serves a typed, indexed field through its scope and tool", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true, tools = true })
+            local inactive = fixture.catalog({ bare = true, tools = true })
             local option = plugin(h)
             test.is_true(option.installed)
             test.is_false(option.active)
             test.eq(option.interface_version, 1)
-            local created = assert(h.executor:call("app:pim_call", { op = "create", request = {
-                idempotency_key = "compliance-pack", title = "Supplier catalog", pack = "app.compliance:pack",
-            } }))
-            local listed = assert(h.executor:call("app:pim_call", { op = "list", request = { ui_app = UI } }))
-            test.eq(listed.catalogs[1].catalog_id, created.catalog_id)
-            local app = assert(registry.get(UI))
-            local panel = assert(registry.get("app.compliance:panel"))
-            test.eq(panel.meta.tag_name, app.meta.component)
-            test.eq(panel.meta.entry_point, "panel.js")
+            activate(h)
             local bundle = assert(assert(fs.get("app.compliance:files")):readfile("panel.js"))
-            for _, slot in ipairs({ "panel_slot", "certificate_editor", "supplier_link", "region_column", "audit_action" }) do
-                local meta = assert(registry.get("app.compliance:" .. slot)).meta
-                test.eq(meta.plugin, PLUGIN)
-                local tag = meta.tag or meta.picker
+            for _, placement in ipairs(plugin(h).placements) do
+                local tag = placement.tag
                 local view = assert(registry.find({ ["meta.type"] = "view.component", ["meta.tag_name"] = tag }))
                 test.eq(#view, 1)
                 test.eq(view[1].meta.entry_point, "panel.js")
                 test.not_nil(bundle:find(tag, 1, true))
             end
-            activate(h)
             test.eq(plugin(h).config.region, "EU")
             local schema = call(h, "get_schema")
             test.eq(schema.attributes["compliance.certificate"].type, CERT)
@@ -199,7 +258,7 @@ local function define()
             test.eq(delivered.result, "updated")
             local review = call(h, "apply", { items = { { product = { sku = "BOOT" }, expect_version = "any", set = {
                 { attr = "base.reviewer", value = h.actor:id() },
-                { attr = "base.reviewed_at", value = "2000-01-01T00:00:00Z" },
+                { attr = "base.reviewed_at", value = "2025-04-22T12:30:00Z" },
             } } } }).outcomes[1]
             test.eq(review.outcome, "updated")
             local reviewed = call(h, "query", { where = { ["and"] = {
@@ -228,21 +287,24 @@ local function define()
             test.eq(denied:details().code, "plugin_inactive")
         end)
 
-        test.it("finishes a state feed when the final catalog fact comes from an automation port", function()
+        test.it("publishes approvals on the attachment thread while the catalog feed stays independent", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             activate(h)
             local product = put(h, "APPROVED", "EU-207")
             settle(h, REPLICA)
             local port = assert(registry.get("app.compliance:approval_port"))
-            test.eq(port.data.binding, "kickside.pim.binding:catalog")
+            test.eq(port.data.binding, "app.compliance:attachment")
+            local attachment = call(h, "plugin_context", { plugin = PLUGIN }).attachment_id
             local event_type = port.data.event
             local request = { catalog_id = h.id, sku = "APPROVED" }
             assert(h.executor:call("app.compliance:approve", request))
             assert(h.executor:call("app.compliance:approve", request))
             test.is_true(call(h, "settle").done)
             local approvals = 0
-            for _, event in ipairs(call(h, "events").events) do
+            for _, event in ipairs(call(h, "events").events) do test.is_false(event.type == event_type) end
+            local own = assert(h.executor:call("app:pim_call", { op = "events", catalog_id = attachment }))
+            for _, event in ipairs(own.events) do
                 if event.type == event_type then
                     local body = type(event.body) == "string" and assert(require("json").decode(event.body)) or event.body
                     test.eq(body.product_id, product.product_id)
@@ -252,7 +314,7 @@ local function define()
             test.eq(approvals, 1)
             local page = call(h, "plugin_feed", { plugin = PLUGIN, kind = REPLICA })
             test.eq(#page.changes, 1)
-            test.is_true(page.done, "a filtered catalog fact cannot hold the feed open")
+            test.is_true(page.done)
         end)
 
         test.it("rejects a write-enforced broken check before committing the item", function()
@@ -297,10 +359,11 @@ local function define()
             test.eq(count(h.id), 1)
             call(h, "configure_plugin", { plugin = PLUGIN, config = { region = "EU", crash = true } })
             test.eq(put(h, "SECOND", "EU-101").outcome, "created")
-            local parked = await(function()
-                local projection = plugin(h).projections[REPLICA]
-                return projection and projection.parked and projection
-            end, "state worker did not park")
+            ready(h, REPLICA)
+            local _, refused = h.call("settle", { kind = REPLICA, projection_key = KEY })
+            test.eq(assert(refused):kind(), errors.CONFLICT)
+            local parked = assert(plugin(h).projections[REPLICA])
+            test.is_true(parked.parked)
             test.not_nil(parked.error)
             test.eq(count(h.id), 1)
             settle(h, EVENTS)
@@ -319,27 +382,124 @@ local function define()
             put(h, "VERSIONED", "EU-321")
             settle(h, REPLICA)
             local first = ready(h, REPLICA).last_seq
-            changed(PLUGIN, version(2), nil, function()
-                call(h, "plugin_sync")
+            changed_description(version(2), function()
+                call(h, "apply", { items = { item("AFTER-UPGRADE", "EU-322") } })
                 settle(h, REPLICA)
                 test.is_true(ready(h, REPLICA).last_seq > first)
-                test.eq(count(h.id), 1)
+                test.eq(count(h.id), 2)
             end)
-            call(h, "plugin_sync")
-            local downgraded = await(function()
-                local view = plugin(h)
-                local state = view.projections[REPLICA]
-                return state and state.last_seq > first + 1 and state
-            end, "downgraded projection did not reset")
+            call(h, "apply", { items = { item("AFTER-DOWNGRADE", "EU-323") } })
+            settle(h, REPLICA)
+            local downgraded = ready(h, REPLICA)
+            test.is_true(downgraded.last_seq > first + 1)
             test.is_false(downgraded.parked)
-            changed(PLUGIN, version(1, 2), nil, function()
+            changed_description(version(1, 2), function()
                 local state = plugin(h)
                 test.is_true(state.active)
                 test.eq(state.problem.code, "plugin_interface_version_unsupported")
                 test.eq(state.lifecycle.state, "failed")
                 local _, refused = h.call("plugin_context", { plugin = PLUGIN })
                 test.eq(refused:details().code, "plugin_interface_version_unsupported")
-                test.eq(#call(h, "query").items, 1)
+                test.eq(#call(h, "query").items, 3)
+            end)
+        end)
+
+        test.it("reports a stale description without changing catalog or job rows", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            local before = idle_plugin_job(h.id)
+            changed_description(version(2), function()
+                test.eq(plugin(h).lifecycle.state, "stale")
+                local context = call(h, "plugin_context", { plugin = PLUGIN })
+                test.eq(context.lifecycle.state, "stale")
+                test.is_nil(context.projections[REPLICA], "progress from the old revision stays hidden")
+                for _, option in ipairs(call(h, "schema_options").plugins) do
+                    if option.plugin == PLUGIN then test.eq(option.lifecycle.state, "stale") end
+                end
+                local after = plugin_job(h.id)
+                test.eq(after.plugin_state, before.plugin_state)
+                test.eq(after.wake_generation, before.wake_generation)
+                test.eq(after.execution_seq, before.execution_seq)
+                test.eq(after.scheduled_at, before.scheduled_at)
+            end)
+        end)
+
+        test.it("leaves a converged plugin slot idle without a scheduled run", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            test.is_nil(idle_plugin_job(h.id).scheduled_at)
+        end)
+
+        test.it("advances stale catalogs only during the reconciliation job", function()
+            prepare_tables()
+            local stale, current = fixture.catalog({ bare = true }), fixture.catalog({ bare = true })
+            activate(stale)
+            local first = ready(stale, REPLICA).last_seq
+            call(current, "apply_schema", { declaration = { plugins = { { use = PEER } } } })
+            local before = idle_plugin_job(current.id)
+            changed_description(version(2), function()
+                test.eq(plugin(stale).lifecycle.state, "stale")
+                local head = assert(math.tointeger(call(stale, "get_catalog").last_event_seq))
+                local rebuilt = fixture.watch_thread(stale, "plugin:" .. PLUGIN, head)
+                local sweep = uuid.v4()
+                local job = assert(jobs.enqueue({ namespace = "pim", scope = "plugins_reconcile", key = sweep,
+                    owner_locator = { kind = "installation", id = "kickside.pim" },
+                    job_type = "kickside.pim.jobs:plugins_reconcile", immutable_payload = { sweep = sweep, after = "" } }))
+                test.eq(job_wait.settled(job.id, 5).status, "done")
+                test.is_true(rebuilt() > first)
+                settle(stale, REPLICA)
+                test.is_true(ready(stale, REPLICA).last_seq > first)
+                test.eq(idle_plugin_job(current.id).wake_generation, before.wake_generation)
+            end)
+        end)
+
+        test.it("restamps existing products after a check revision changes", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            local original = put(h, "CHECK-BEFORE", "EU-324")
+            settle(h, REPLICA)
+            local before = call(h, "get_schema").as_of
+            local description = version(1)
+            description.checks[1].revision = description.checks[1].revision + 1
+            changed_description(description, function()
+                put(h, "CHECK-AFTER", "EU-325")
+                fixture.await_plugin_job(h, 5)
+                steps.checked(h)
+                local stamp
+                for _, event in ipairs(fixture.events(h)) do
+                    if event.type == "kickside.pim.events:product.checked" and event.seq > before
+                        and event.body.product_id == original.product_id then stamp = event end
+                end
+                test.not_nil(stamp, "the existing product did not receive a new check stamp")
+            end)
+        end)
+
+        test.it("converges when the last described check is removed", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            local description = version(1)
+            description.checks = nil
+            changed_description(description, function()
+                put(h, "CHECK-REMOVED", "EU-326")
+                settle(h, REPLICA)
+                test.eq(plugin(h).lifecycle.state, "ready")
+                local kind = "kickside.pim.events:plugin.rebuild"
+                local schema = assert(registry.get(kind)).data.schema
+                local rebuilt
+                for _, event in ipairs(fixture.events(h)) do
+                    if event.type == kind and event.body.checks_only then rebuilt = event.body end
+                end
+                local body = assert(rebuilt)
+                local valid, err = json.validate(schema, body)
+                test.is_true(valid, tostring(err))
+                test.eq(assert(json.encode(body.check_revisions)), "{}")
             end)
         end)
 
@@ -357,36 +517,59 @@ local function define()
             test.is_nil(view.projections[REPLICA])
         end)
 
-        test.it("does not allow an unused scope ownership conflict to block unrelated catalogs", function()
+        test.it("refuses scope and link conflicts when used and keeps unrelated schemas writable", function()
             local first = fixture.catalog({ bare = true })
             local second = fixture.catalog({ bare = true })
-            local namespace = "app.compliance:competing"
+            local competing = "app.compliance:competing"
+            local describe = "app.compliance:competing_describe"
+            local manifest = "app.compliance:competing_manifest"
+            local policy = "app.compliance:competing_admission"
             local changes = assert(registry.snapshot()):changes()
-            changes:create({ id = namespace, kind = "registry.entry",
-                meta = { type = "kickside.pim.plugin", attachment = "app:empty_plugin_attachment", seams = { SCOPE } },
-                data = {} })
+            changes:create({ id = describe, kind = "function.lua", meta = {},
+                data = { source = description_source({ interface_version = 1, title = "Competing",
+                    attachment = "app.compliance:attachment", manifest = manifest,
+                    link_kinds = { { kind = LINK, title = "Competing", binding = "app.compliance:competing_link" } },
+                    scopes = { { id = SCOPE, title = "Competing", access = "read", filters = {} } } }), method = "describe", modules = { "json" } } })
+            changes:create({ id = competing, kind = "contract.binding", meta = {},
+                data = { contracts = { { contract = "kickside.pim:plugin", methods = { describe = describe,
+                    validate_config = "app.compliance:plugin_ok", attached = "app.compliance:plugin_ok", detached = "app.compliance:plugin_ok" } } } } })
+            changes:create({ id = manifest, kind = "registry.entry",
+                meta = { type = "kickside.pim.plugin", attachment = "app.compliance:attachment", binding = competing } })
+            changes:create({ id = policy, kind = "security.policy", meta = { private = true },
+                data = { groups = { "kickside.pim.security:plugins" },
+                    policy = { resources = { competing }, actions = { "contract.open" }, effect = "allow" } } })
             assert(not select(2, changes:apply()))
             local ok, err = pcall(function()
                 local _, collision = first.call("apply_schema", { declaration = {
-                    plugins = { { use = PLUGIN }, { use = namespace } }, scopes = { SCOPE },
+                    plugins = { { use = PLUGIN }, { use = competing } }, scopes = { SCOPE },
                 } })
                 test.not_nil(collision)
+                test.eq(collision:details().code, "plugin_seam_conflict")
+                local _, link_collision = first.call("plan_schema", { declaration = { aspects = {
+                    { namespace = "links", attributes = {
+                        { code = "supplier", type = "kickside.pim.types:link", config = { target = LINK } },
+                    } },
+                } } })
+                test.eq(assert(link_collision):details().code, "plugin_seam_conflict")
+                test.eq(link_collision:details().seam, LINK)
                 call(second, "apply_schema", { declaration = { aspects = {
                     { namespace = "independent", attributes = { { code = "title", type = "kickside.pim.types:text" } } },
                 } } })
-                test.eq(collision:details().code, "plugin_seam_conflict")
             end)
             local restore = assert(registry.snapshot()):changes()
-            restore:delete(namespace)
+            restore:delete(policy)
+            restore:delete(manifest)
+            restore:delete(competing)
+            restore:delete(describe)
             assert(not select(2, restore:apply()))
             assert(ok, tostring(err))
         end)
 
         test.it("applies unrelated catalog schema while an inactive plugin has an unreadable worker", function()
             local h = scoped.catalog(scoped.member())
-            local manifest = version(1)
-            manifest.projections[2].worker_ref = "func://app:scoped_plugin_worker"
-            changed(PLUGIN, manifest, nil, function()
+            local description = version(1)
+            description.projections[2].worker = "app.compliance:unavailable_worker"
+            changed_description(description, function()
                 local result = call(h, "apply_schema", { declaration = { aspects = { {
                     namespace = "independent",
                     attributes = { { code = "title", type = "kickside.pim.types:text" } },
@@ -481,42 +664,41 @@ local function define()
             settle(h, EVENTS)
             settle(h, REPLICA)
             call(h, "remove_plugin_projection", { kind = REPLICA, projection_key = KEY })
-            local db = assert(sql.get("app:db"))
-            local cutoff = db:type() == "sqlite" and "2090-01-01 00:00:00" or "2090-01-01T00:00:00Z"
-            local pruned, err = prune.prune_thread(db, h.id, { cutoff = cutoff })
-            db:release()
-            assert(pruned, tostring(err))
-            test.is_true(pruned.max_pruned_seq >= activation.seq)
-            call(h, "plugin_sync")
-            local failed = await(function()
-                local state = plugin(h).lifecycle
-                return state.state == "failed" and state
-            end, "an unavailable registration start was not reported")
+            local events = fixture.events(h)
+            local floor = events[#events].seq
+            test.is_true(floor >= activation.seq)
+            faults.arm(h.id, "prune_boundary", nil, { max_pruned_seq = floor })
+            call(h, "demand_plugin_job")
+            fixture.await_plugin_job(h, 5)
+            local failed = plugin(h).lifecycle
+            test.eq(failed.state, "failed")
             test.eq(failed.error.code, "plugin_projection_history_pruned")
             test.eq(failed.error.projection, REPLICA)
             test.eq(failed.error.start_seq, activation.seq)
-            test.eq(failed.error.max_pruned_seq, pruned.max_pruned_seq)
+            test.eq(failed.error.max_pruned_seq, floor)
             test.not_nil(plugin(h).projections[EVENTS])
             test.eq(count(h.id), 1)
             local reset = call(h, "configure_plugin", { plugin = PLUGIN, config = { region = "EU" }, reset = true })
-            test.is_true(reset.seq > pruned.max_pruned_seq)
+            test.is_true(reset.seq > floor)
             settle(h, REPLICA)
             test.eq(count(h.id), 1)
         end)
 
-        test.it("reconciles a failed active manifest after the package is restored", function()
+        test.it("reconciles a failed active plugin after the package is restored", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             activate(h)
             settle(h, REPLICA)
-            changed(PLUGIN, version(1, 2), nil, function()
-                local result = assert(h.executor:call("kickside.pim.extensions:plugin_batch", { catalog_id = h.id }))
-                test.is_true(result.done)
+            changed_description(version(1, 2), function()
+                local demand = call(h, "demand_plugin_job")
+                local job = job_wait.settled(demand.id, 5, true)
+                test.eq(job.status, "pending")
+                test.is_nil(job.scheduled_at)
                 test.eq(plugin(h).problem.code, "plugin_interface_version_unsupported")
             end)
-            test.eq(plugin(h).lifecycle.state, "failed")
-            local recovered = assert(h.executor:call("kickside.pim.extensions:plugin_batch", { catalog_id = h.id }))
-            test.is_true(recovered.done)
+            test.eq(plugin(h).lifecycle.state, "stale")
+            put(h, "RESTORED-PACKAGE", "EU-704")
+            settle(h, REPLICA)
             test.eq(plugin(h).lifecycle.state, "ready")
         end)
 
@@ -532,11 +714,12 @@ local function define()
             config.properties = copy(config.properties)
             config.properties.issuer = { type = "string" }
             meta.config_schema = config
-            changed(PLUGIN, meta, nil, function()
+            changed_description(meta, function()
                 local before = call(h, "get_schema").as_of
-                local result = assert(h.executor:call("kickside.pim.extensions:plugin_batch", { catalog_id = h.id }))
-                test.is_true(result.done)
+                call(h, "demand_plugin_job")
+                fixture.await_plugin_job(h, 5)
                 local failed = plugin(h)
+                test.eq(failed.lifecycle.state, "failed")
                 test.eq(failed.problem.code, "plugin_config_invalid")
                 test.eq(failed.problem.field, "issuer")
                 test.eq(failed.lifecycle.error.field, "issuer")
@@ -555,7 +738,7 @@ local function define()
             for _, invalid_revision in ipairs({ false, 0, 0.5, 1e20 }) do
                 local malformed = version(1)
                 malformed.projections[2].revision = invalid_revision
-                changed(PLUGIN, malformed, nil, function()
+                changed_description(malformed, function()
                     local found = plugin(h)
                     test.eq(found.problem and found.problem.code, "plugin_projection_invalid")
                     local _, err = h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } })
@@ -571,10 +754,17 @@ local function define()
             put(h, "PERSISTENT", "EU-801")
             call(h, "update", { ui_app = UI })
             settle(h, REPLICA)
+            local attachment = assert(call(h, "plugin_context", { plugin = PLUGIN }).attachment_id)
             local _, in_use = h.call("apply_schema", { declaration = { remove = { plugins = { PLUGIN } } } })
             test.not_nil(in_use)
             local query = { where = { field = "compliance.certificate", op = "eq", value = "EU-801" },
                 scopes = { { id = SCOPE, where = { region = { eq = "EU" } } } } }
+            test.eq(#call(h, "query", query).items, 1)
+            changed(SCOPE, nil, nil, function()
+                local out, err = h.call("query", query)
+                test.is_nil(out)
+                test.not_nil(err)
+            end)
             changed(PLUGIN, nil, nil, function()
                 local state = plugin(h)
                 test.is_false(state.installed)
@@ -583,35 +773,36 @@ local function define()
                 test.eq(state.references.fields[1], "compliance.certificate")
                 test.eq(state.references.scopes[1], SCOPE)
                 test.eq(call(h, "get", { product = { sku = "PERSISTENT" } }).values["compliance.certificate"].value, "EU-801")
-                test.eq(#call(h, "query", query).items, 1)
-                changed(UI, nil, nil, function()
-                    test.eq(call(h, "get_catalog").ui_app, UI)
-                    test.eq(plugin(h).references.shell_bindings[1], UI)
-                    call(h, "update", { ui_app = "" })
-                    test.is_nil(call(h, "get_catalog").ui_app)
-                end)
-                changed(SCOPE, nil, nil, function()
-                    local _, stale = h.call("query", query)
-                    test.eq(stale:details().code, "unknown_scope")
-                    call(h, "apply_schema", { declaration = {
-                        families = { { code = "supplier_item", aspects = { "base" },
-                            requirements = { { id = "web", require = { "base.label" } } } } },
-                        remove = { plugins = { PLUGIN }, scopes = { SCOPE }, sources = { "supplier_compliance" } },
-                    } })
-                    local _, err = h.call("plugin_context", { plugin = PLUGIN })
-                    test.eq(err:details().code, "plugin_inactive")
-                end)
-                await(function() return count(h.id) == 0 and {} end, "disabled attachment did not clean its replica")
+                test.eq(#call(h, "query", { where = query.where }).items, 1)
+                local _, stale = h.call("query", query)
+                test.eq(assert(stale):details().code, "unknown_scope")
+                test.eq(call(h, "get_catalog").ui_app, UI)
+                test.eq(plugin(h).references.shell_bindings[1], UI)
+                call(h, "update", { ui_app = "" })
+                test.is_nil(call(h, "get_catalog").ui_app)
+                call(h, "apply_schema", { declaration = {
+                    families = { { code = "supplier_item", aspects = { "base" },
+                        requirements = { { id = "web", require = { "base.label" } } } } },
+                    remove = { plugins = { PLUGIN }, scopes = { SCOPE }, sources = { "supplier_compliance" } },
+                } })
+                local _, err = h.call("plugin_context", { plugin = PLUGIN })
+                test.eq(err:details().code, "plugin_inactive")
+                fixture.await_plugin_job(h, 5)
+                test.eq(count(h.id), 1)
             end)
+            call(h, "apply", { items = { item("AFTER-RESTORE") } })
+            fixture.await_plugin_job(h, 5, attachment)
+            test.eq(count(h.id), 0)
             local _, stale = h.call("query", query)
             test.not_nil(stale)
         end)
-        test.it("keeps a plugin active when its attachment deletion binding is absent", function()
+        test.it("leaves deactivation pending when its attachment deletion binding is absent", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             activate(h)
             put(h, "UNINSTALLED", "EU-802")
             settle(h, REPLICA)
+            local attachment = assert(call(h, "plugin_context", { plugin = PLUGIN }).attachment_id)
             local request = { declaration = {
                 families = { { code = "supplier_item", aspects = { "base" },
                     requirements = { { id = "web", require = { "base.label" } } } } },
@@ -619,36 +810,68 @@ local function define()
             } }
             changed(PLUGIN, nil, nil, function()
                 changed("app.compliance:attachment", nil, nil, function()
-                    local before = call(h, "get_schema")
                     test.eq(plugin(h).title, "Supplier compliance")
                     local option_title
                     for _, option in ipairs(call(h, "schema_options").plugins) do
                         if option.plugin == PLUGIN then option_title = option.title end
                     end
                     test.eq(option_title, "Supplier compliance")
-                    local _, review = h.call("plan_schema", request)
-                    test.not_nil(review)
-                    test.eq(review:details().code, "plugin_cleanup_unavailable")
-                    local _, refusal = h.call("apply_schema", request)
-                    test.not_nil(refusal)
-                    test.eq(refusal:details().code, "plugin_cleanup_unavailable")
-                    test.eq(call(h, "get_schema").schema_generation, before.schema_generation)
-                    test.is_true(plugin(h).active)
+                    call(h, "plan_schema", request)
+                    call(h, "apply_schema", request)
+                    fixture.await_plugin_job(h, 5)
+                    test.is_false(plugin(h).active)
                     test.eq(count(h.id), 1)
                 end)
-                call(h, "apply_schema", request)
-                await(function() return count(h.id) == 0 and {} end, "restored binding did not clean its replica")
+            end)
+            call(h, "apply", { items = { item("AFTER-RESTORE") } })
+            fixture.await_plugin_job(h, 5, attachment)
+            test.eq(count(h.id), 0)
+        end)
+        test.it("describes an admitted plugin once per installed registry revision across commands", function()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            idle_plugin_job(h.id)
+            execute("CREATE TABLE IF NOT EXISTS pim_test_compliance_describes (actor_id TEXT NOT NULL)")
+            local original = assert(registry.get("app.compliance:describe"))
+            local data = copy(original.data)
+            data.modules = { "sql", "security" }
+            data.source = (data.source :: string):gsub("local function describe%(", [[local function record()
+                local db = assert(require("sql").get("app:db"))
+                local _, err = db:execute("INSERT INTO pim_test_compliance_describes (actor_id) VALUES ($1)",
+                    { tostring(require("security").actor():id()) })
+                db:release()
+                assert(not err, tostring(err))
+            end
+            local function describe(]], 1):gsub("(local function describe%b())", "%1\n    record()", 1)
+            test.not_nil((data.source :: string):find("    record()", 1, true))
+            changed("app.compliance:describe", original.meta, data, function()
+                for _ = 1, 3 do
+                    call(h, "apply", { items = { { product = { sku = "MISSING" }, expect_version = "any" } } })
+                end
+                local db = assert(sql.get("app:db"))
+                local rows, err = db:query("SELECT COUNT(*) AS n FROM pim_test_compliance_describes WHERE actor_id=$1", { h.actor:id() })
+                db:release()
+                test.eq(tonumber(assert(rows, tostring(err))[1].n), 1)
             end)
         end)
+
+        test.it("allows a family check to finish within the command budget", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h, "delayed")
+            put(h, "DELAYED", "EU-123")
+            local found = call(h, "get", { product = { sku = "DELAYED" } })
+            test.eq(#found.readiness.web, 0)
+        end)
+
         local failure_messages = {
             error = "supplier check failed",
             timeout = "supplier check exceeded its deadline",
             scalar = "returned no result",
             oversized = "returned oversized findings",
-            slow = "exceeded the family check deadline",
-            blocked = "exceeded the family check deadline",
         }
-        for _, mode in ipairs({ "error", "timeout", "scalar", "oversized", "slow", "blocked" }) do
+        for _, mode in ipairs({ "error", "timeout", "scalar", "oversized" }) do
             test.it("records " .. mode .. " checks as unavailable without preventing an ordinary write", function()
                 prepare_tables()
                 local h = fixture.catalog({ bare = true })
@@ -666,6 +889,22 @@ local function define()
                 test.eq(found.readiness.web[1].code, "check_unavailable")
                 test.eq(found.readiness.web[1].check, CHECK)
                 test.not_nil(found.readiness.web[1].message:find(failure_messages[mode], 1, true))
+            end)
+        end
+
+        for _, mode in ipairs({ "slow", "blocked" }) do
+            test.it("returns a retryable command timeout for a " .. mode .. " check before append", function()
+                prepare_tables()
+                local h = fixture.catalog({ bare = true })
+                activate(h, mode)
+                call(h, "apply_schema", { declaration = { policy = { command_deadline_ms = 1000 } } })
+                local before = call(h, "get_schema").as_of
+                local result, err = h.call("apply", { items = { item("PROBE", "EU-123") } })
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.TIMEOUT)
+                test.eq(err:details().code, "check_timeout")
+                test.is_true(err:retryable())
+                test.eq(call(h, "get_schema").as_of, before)
             end)
         end
 

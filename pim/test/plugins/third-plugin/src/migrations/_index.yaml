@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.migrations
+entries:
+  - name: 01_inspection
+    kind: function.lua
+    meta: { type: migration, tags: [example_inspection], timestamp: "2026-11-27T00:00:00Z" }
+    source: file://01_inspection.lua
+    method: migrate
+    imports: { migration: 'wippy.migration:migration' }

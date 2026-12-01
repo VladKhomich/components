@@ -904,6 +904,17 @@ def owning_peer(ns, peers):
     return max(prefixed, key=lambda p: len(p.root_ns)) if prefixed else None
 
 
+def published_event(owner, ref, entry):
+    """An event the owner publishes through one of its automation ports is public."""
+    meta = entry.data.get("meta")
+    if not isinstance(meta, dict) or not str(meta.get("type", "")).endswith("threads.event"):
+        return False
+    for e in owner.by_id.values():
+        if isinstance(e.data, dict) and e.data.get("event") == ref:
+            return True
+    return False
+
+
 def foreign_private(m, ref, peers, key=None):
     """Returns a reason when ref ns:name is private to another module, else None.
 
@@ -924,6 +935,8 @@ def foreign_private(m, ref, peers, key=None):
             if name in PUBLIC_NAMES or (entry and entry.kind == "contract.definition"):
                 return None
             return f"{owner.name} root entry {ref} is not its contract, client or types"
+        if entry is not None and published_event(owner, ref, entry):
+            return None
         if ref in owner.public_groups:
             if key == "groups":
                 return None
@@ -960,6 +973,20 @@ def settings_tab_endpoint(m, entry, ref, line, key, peers):
     return not isinstance(target_meta, dict) or not target_meta.get("private")
 
 
+def pim_event_port_binding(m, entry, ref, line, key, peers):
+    """PIM exposes its catalog component kind to a plugin's event port."""
+    if (ref != "kickside.pim.binding:catalog" or key != "binding"
+            or entry.kind != "registry.entry" or entry.meta_type() != "kickside.automation.port"
+            or entry.data.get("binding") != ref or line != line_of(entry.data, "binding")):
+        return False
+    owner = owning_peer("kickside.pim.binding", peers)
+    if owner is None or owner.component not in m.dependencies or ref not in owner.by_id:
+        return False
+    event_id = entry.data.get("event")
+    event = m.by_id.get(event_id) if isinstance(event_id, str) else None
+    return event is not None and event.kind == "registry.entry" and event.meta_type() == "kickside.core.threads.event"
+
+
 def check_s6(m, peers, platform=None):
     seen = set()
     named = dependents(m, peers)
@@ -993,6 +1020,8 @@ def check_s6(m, peers, platform=None):
                                f"requirement {e.id} targets an entry of {whose}", "requirement target")
         for s, line, key in walk_strings(e.data):
             if key in PROSE_KEYS:
+                continue
+            if pim_event_port_binding(m, e, s, line, key, peers):
                 continue
             if REF_RE.fullmatch(s) and not settings_tab_endpoint(m, e, s, line, key, peers):
                 check_ref(e.yaml_rel, line, s, key, "reference")
@@ -1280,12 +1309,19 @@ def resource_items(rule, key="resources"):
                 yield str(r), res.item_lines[i]
 
 
+HOST_DEFAULTS = {"app:gateway", "app:processes"}
+
+
 def check_s15(m):
     for rel, doc in m.yaml_docs.items():
         if not rel.startswith("src/"):
             continue
         for s, line, key in walk_strings(doc):
             if key in PROSE_KEYS:
+                continue
+            if key == "default" and s in HOST_DEFAULTS:
+                # Owner rule 2026-11-03: a requirement added to a released module keeps
+                # existing installs booting, so the documented host defaults are allowed.
                 continue
             for mt in APP_ID_RE.finditer(s):
                 where = "requirement default" if key == "default" else "host id"
@@ -1375,6 +1411,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="KickSide module structure checker")
     ap.add_argument("module_dir")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--report-only", action="store_true", help="print findings without failing")
     ap.add_argument("--greenfield", action="append", default=[],
                     help="greenfield module name or root namespace (repeatable, comma separated)")
     ap.add_argument("--peer", action="append", default=[],
@@ -1396,7 +1433,7 @@ def main(argv=None):
             counts[f.rule] += 1
         summary = ", ".join(f"{r}={counts[r]}" for r in RULES if counts[r]) or "clean"
         print(f"{m.name} ({m.root_ns}): {len(m.findings)} findings: {summary}")
-    return 1 if m.findings else 0
+    return 1 if m.findings and not args.report_only else 0
 
 
 if __name__ == "__main__":

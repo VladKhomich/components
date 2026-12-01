@@ -7,8 +7,53 @@ entries:
     meta: { type: test, suite: kickside_pim_admin, timeout: 300s }
     source: file://admin_test.lua
     method: run
-    modules: [json, uuid, registry, fs, http_client, contract]
+    modules: [funcs, json, uuid, registry, fs, http_client, contract]
     imports:
       test: wippy.test:test
       gateway: app:gateway_url
       session: app:session
+      settings_fixture: app:settings_fixture
+
+  - name: settings_faults
+    kind: store.memory
+
+  - name: settings_fault_access
+    kind: security.policy
+    policy:
+      resources: [app:settings_faults]
+      actions: [store.get, store.key.get, store.key.delete]
+      effect: allow
+
+  - name: settings_fixture
+    kind: library.lua
+    source: file://settings_fixture.lua
+    modules: [contract, security, store]
+
+  - name: fixture_get_namespace
+    kind: function.lua
+    source: file://settings_fixture.lua
+    method: get_namespace
+    modules: [contract, security, store]
+    security: { policies: [app:settings_fault_access] }
+
+  - name: fixture_settings
+    kind: contract.binding
+    contracts:
+      - contract: kickside.settings:settings
+        default: true
+        methods:
+          get: kickside.settings:get
+          set: kickside.settings:set
+          unset: kickside.settings:unset
+          list: kickside.settings:list
+          get_namespace: app:fixture_get_namespace
+
+  - name: fixture_audit_days
+    kind: registry.entry
+    meta: { type: "kickside.settings:definition", comment: Audit days visible to Settings administrators. }
+    namespace: app.pim_admin_fixture
+    key: audit_days
+    value_type: int
+    default: 365
+    read_access: admin
+    scope: global

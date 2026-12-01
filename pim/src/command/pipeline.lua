@@ -1,44 +1,35 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- An append uses the guard from its plan. A conflict rebuilds the plan, and success waits for the projection.
 local clock = require("clock")
+local failure = require("failure")
 local receipts = require("receipts")
+local read_threads = require("read_threads")
 local threads = require("threads")
 local types = require("types")
+local command_types = require("command_types")
 
 local M = {}
 
-type Thread = { id: string, kind: string, source: string }
-type Attempt = { result: types.JsonObject, events: { types.Event }, expect: threads.Expect?,
-    as_of: integer, catalog_seq: integer, receipt_after_fold: boolean? }
-type ReceiptPosition = receipts.Position
-type Build = (integer) -> (Attempt?, error?)
-type Command = receipts.Callbacks & {
-    client: threads.Client, thread: Thread, actor: string, deadline_ms: integer, deadline: clock.Deadline?, fingerprint: unknown,
-    idempotency: types.Idempotency?, trace_context: types.TraceContext?, build: Build,
-}
-M.Thread = Thread
-M.Attempt = Attempt
-M.ReceiptPosition = ReceiptPosition
-M.Build = Build
-M.Command = Command
-
-M.apply_fingerprint = receipts.apply_fingerprint
-M.marker = receipts.marker
-
 -- Missing the requested projection position is a retryable unavailability.
-local function covered(c: Command, deadline: clock.Deadline, target_seq: integer?): (integer?, error?)
-    local caught, err = threads.catch_up(c.client, c.thread.id, c.thread.kind, deadline, target_seq)
+local function covered(c: command_types.Command, deadline: types.Deadline, target_seq: integer?): (integer?, error?)
+    local target = target_seq
+    if target == nil then
+        local head, err = c.client:find({ thread_id = c.thread.id })
+        if err then return nil, err end
+        if not head then return nil, failure.catalog_not_initialized() end
+        target = head.event_count
+    end
+    local caught, err = threads.catch_up(c.client, c.thread.id, c.thread.kind, deadline, target)
     if err or not caught then return nil, err end
     local last_seq = caught.last_seq
     if not caught.done or not last_seq then
         local position = target_seq and "the target sequence" or "the thread head"
-        return nil, errors.new({ details = { code = "projection_behind" }, kind = errors.UNAVAILABLE, retryable = true,
-            message = "the projection did not reach " .. position })
+        return nil, failure.projection_behind("the projection did not reach " .. position)
     end
     return last_seq, nil
 end
 
-function M.run(c: Command): (types.JsonObject?, error?)
+function M.run(c: command_types.Command): (types.JsonObject?, error?)
     local until_at = clock.deadline(c.deadline_ms)
     if c.deadline and c.deadline.ns < until_at.ns then until_at = c.deadline end
     local key, kerr = receipts.key(c.idempotency, c.actor, c.fingerprint)
@@ -57,7 +48,7 @@ function M.run(c: Command): (types.JsonObject?, error?)
             local replayed, rerr = receipts.replay(key, c.receipt, last_seq, cover)
             if rerr or replayed then return replayed, rerr end
         end
-        local attempt, berr = c.build(last_seq)
+        local attempt, berr = c.build(last_seq, until_at)
         if berr or not attempt then
             if key then
                 -- A winner can fold after the lookup and change the planner's inputs.
@@ -66,7 +57,7 @@ function M.run(c: Command): (types.JsonObject?, error?)
             end
             return nil, berr
         end
-        local position: receipts.Position = { catalog_seq = attempt.catalog_seq, as_of = attempt.as_of }
+        local position: types.ReceiptPosition = { catalog_seq = attempt.catalog_seq, as_of = attempt.as_of }
         local events = attempt.events
         if #events == 0 then
             local saved: boolean? = true
@@ -90,16 +81,17 @@ function M.run(c: Command): (types.JsonObject?, error?)
             if c.trace_context then
                 for _, event in ipairs(events) do event.trace_context = c.trace_context end
             end
-            local reserved, rerr = true, nil :: error?
-            if key and c.reserve then reserved, rerr = c.reserve(key.marker, key.request_hash, position, at) end
-            if rerr then return nil, rerr end
-            local max_seq: integer?
-            local aerr: error?
-            if reserved then
-                max_seq, aerr = threads.append(c.client, c.thread.id, events, attempt.expect)
-            else
-                aerr = errors.new({ kind = errors.CONFLICT, message = "projection moved", details = { reason = "head_mismatch" } })
+            local reserve, reservation_error = c.reserve, nil :: error?
+            local before_append: (() -> (boolean?, error?))? = nil
+            if key and reserve then
+                before_append = function(): (boolean?, error?)
+                    local reserved, err = reserve(key.marker, key.request_hash, position, at)
+                    reservation_error = err
+                    return reserved, err
+                end
             end
+            local max_seq, aerr = threads.append(c.client, c.thread.id, events, attempt.expect, before_append)
+            if reservation_error then return nil, reservation_error end
             if aerr then
                 if key and aerr:kind() == errors.CONFLICT then
                     if not c.receipt_requires_head then

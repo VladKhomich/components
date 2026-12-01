@@ -20,7 +20,7 @@ shares that draft and review; history reads the existing catalog audit endpoint.
 Bind `kickside.pim.admin:ui_server` to the host HTTP service and
 `kickside.pim.admin:api_router` to an authenticated router with `token_auth` and
 `endpoint_firewall`. The bundle is served at `/kickside-pim-admin`. The settings
-tab uses `kickside.pim.api:apply_schema.endpoint` for discovery. The optional
+tab uses `kickside.pim.admin:admin` for discovery. The optional
 `kickside.pim.admin.security:user_security_scope` binding defaults to platform
 Members. Its public `module_access` policy composes exact discovery, endpoint,
 and runtime grants for this module's entries; it grants no PIM catalog ACL.
@@ -37,9 +37,7 @@ schemas or configure plugins.
 ```sh
 make setup build typecheck test-ui
 make lint strict check test pack
-# Use a fresh dedicated database and drop it after this lane.
-make test-pg PIM_ADMIN_PG_PORT=5434 \
-  WIPPY_ARGS='--set vars.pg_host=localhost --set vars.pg_database=pim_admin_lane'
+make test-pg
 ```
 
 Use Wippy v0.3.60a or newer (`WIPPY=/path/to/wippy`). `test/.wippy.yaml` replaces
@@ -47,8 +45,9 @@ Use Wippy v0.3.60a or newer (`WIPPY=/path/to/wippy`). `test/.wippy.yaml` replace
 with the sibling `../../pim`. All platform dependencies remain published modules.
 The harness mounts real HTTP endpoints and resolves persisted users' installation
 scopes; it supplies no permissive policy to Members. SQLite runs start with a
-fresh file; PostgreSQL runs require a caller-owned disposable database. The runner
-fails on empty or failing suites. UI tests include Chromium checks of definition
+fresh file. The PostgreSQL target starts a fresh test container on an available
+port and removes it with its volume when the run ends. The runner fails on empty
+or failing suites. UI tests include Chromium checks of definition
 columns in page and embedded settings panes, plus stacked definition, term, and
 history rows at phone widths.
 

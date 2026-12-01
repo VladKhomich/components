@@ -5,7 +5,6 @@ local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
-local time = require("time")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -128,13 +127,8 @@ end
 local function activate_plugin(h: fixture.Handle)
     call_as(h.call, "apply_schema", { declaration = { plugins = { { use = PLUGIN } } },
         plugin_configs = { [PLUGIN] = { marker = "outdoor" } } })
-    for _ = 1, 300 do
-        local context = call_as(h.call, "plugin_context", { plugin = PLUGIN })
-        if context.lifecycle.state == "ready" then return end
-        assert(context.lifecycle.state ~= "failed", json.encode(context.lifecycle))
-        time.sleep("10ms")
-    end
-    error("outdoor catalog state plugin did not become ready")
+    fixture.await_plugin_job(h, 3)
+    test.eq(call_as(h.call, "plugin_context", { plugin = PLUGIN }).lifecycle.state, "ready")
 end
 
 local function assert_port_samples(h: fixture.Handle, events: { types.RawEvent })
@@ -148,12 +142,14 @@ local function assert_port_samples(h: fixture.Handle, events: { types.RawEvent }
             local event = assert(registry.get(fact.type))
             local ok, err = json.validate(event.data.schema, fact.body)
             test.is_true(ok, fact.type .. ": " .. tostring(err))
-            bodies[kind] = bodies[kind] or {}
-            table.insert(bodies[kind], fact.body)
+            if not event.meta.internal then
+                bodies[kind] = bodies[kind] or {}
+                table.insert(bodies[kind], fact.body)
+            end
         end
     end
     for kind, expected in pairs(bodies) do
-        local name = "kickside.pim.ports:" .. kind:gsub("%.", "_")
+        local name = EVENT .. kind:gsub("%.", "_") .. "_port"
         test.eq(assert(registry.get(name)).data.event, EVENT .. kind)
         local reply = observer.api("POST", "/automations/source-samples", {
             source = name, config = { thread_id = h.id }, limit = 100,
@@ -225,6 +221,7 @@ local function define()
             test.is_true(update.success, json.encode(update))
             test.eq(update.result, "updated")
             test.eq(update.dest_ref.product_id, ids[SKU])
+            steps.checked(h)
             local before = #fixture.events(h)
             test.eq(json.encode(sink(supplier, "corrected-barcode", delivery)), json.encode(update))
             local stale = sink(supplier, SKU .. ":1", { sku = SKU, parent_sku = MOSS, seq = 1, status = "draft",
@@ -299,6 +296,8 @@ local function define()
             test.eq(awaiting.base[ids[ROOT]], read(h, ROOT).product.version)
             test.eq(awaiting.created_by, agent_id)
             local schema = call_as(h.call, "apply_schema", { expected_generation = 2, declaration = { policy = { trash_days = 31 } } })
+            steps.rebuilt(h)
+            steps.checked(h)
             local before = #fixture.events(h)
             local _, conflict = h.call("decide", { proposal_id = stale, decision = "accept" })
             test.eq(assert(conflict):kind(), errors.CONFLICT)
@@ -315,6 +314,7 @@ local function define()
             test.eq(resumed.items[1].item_key, proposal)
             local approved = decide(h.call, proposal, "accept")
             test.eq(approved.status, "accepted")
+            steps.checked(h)
             test.eq(#read(h, SKU, DE).readiness.online_de, 0)
             test.eq(read(h, SKU, DE).values["copy.description"].value, DE_COPY)
             test.eq(steps.count(h, { family = "hiking_boots", ready = { set = "online_de", value = true } }), 4)
@@ -355,6 +355,8 @@ local function define()
             local ids = import_catalog(supplier)
             names(h)
             activate_plugin(h)
+            steps.rebuilt(h)
+            steps.checked(h)
             local initial = changed(h, nil, 50)
             test.eq(#initial.items, 7)
             local bootstrap = plugin_feed(h)
@@ -363,6 +365,7 @@ local function define()
 
             local update = edit(h, ROOT, { set = { { attr = "copy.description", ctx = DE, value = DE_COPY } } })
             test.eq(update.outcome, "updated")
+            steps.checked(h)
             local page = initial
             local by_sku: { [string]: types.ChangeItem } = {}
             for i = 1, 7 do

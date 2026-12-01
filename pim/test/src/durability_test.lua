@@ -2,18 +2,20 @@
 local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
-local store = require("store")
+local database = require("database")
+local retention = require("retention")
+local time = require("time")
+local history = require("history")
 local values = require("values")
 
 local function define()
     test.describe("durable catalog reads", function()
-        test.it("keeps history releases publications and products readable after the event log expires", function()
+        test.it("keeps releases, publications and products readable after audit history expires", function()
             local h = scoped.catalog(scoped.member())
             fixture.boot(h)
             local outcome = assert(h.call("release", { items = { { product = { sku = "RDG-moss-40" }, expect_version = 1, channels = { "web" } } } })).outcomes[1]
             test.eq(outcome.outcome, "released")
             local methods = {
-                { method = "list_history", request = { limit = 200 } },
                 { method = "get_release", request = { release_id = outcome.release_id } },
                 { method = "list_publications", request = { channel = "web" } },
                 { method = "list_changes", request = { limit = 500 } },
@@ -21,14 +23,14 @@ local function define()
             }
             local before: { string } = {}
             for i, probe in ipairs(methods) do before[i] = values.canonical(assert(h.call(probe.method, probe.request))) end
-            assert(h.call("settle", {}))
-            local db = assert(store.open())
-            local n = assert(db:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id = $1", { h.id }))[1].n
-            assert(db:execute("DELETE FROM kickside_event WHERE thread_id = $1", { h.id }))
-            local remaining = assert(db:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id = $1", { h.id }))[1].n
-            assert(db:release())
-            test.is_true(tonumber(n) > 0)
-            test.eq(tonumber(remaining), 0)
+            test.is_true(assert(h.call("settle", {})).done)
+            local existing = assert(h.call("list_history", { limit = 200 })).entries
+            test.is_true(#existing > 0)
+            local removed = assert(database.with_tx("expire audit history", function(tx)
+                return history.prune(tx, h.id, retention.at(time.now():unix() + retention.DAY), 200)
+            end))
+            test.eq(removed, #existing)
+            test.eq(#assert(h.call("list_history", { limit = 200 })).entries, 0)
             for i, probe in ipairs(methods) do
                 local out, err = h.call(probe.method, probe.request)
                 test.is_nil(err, tostring(err))

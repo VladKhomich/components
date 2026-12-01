@@ -3,35 +3,82 @@ version: "1.0"
 namespace: kickside.pim.jobs
 
 entries:
-  - name: types
+  - name: owner
+    kind: function.lua
+    meta:
+      private: true
+      type: kickside.retention.owner
+      comment: Purges trash past its window, prunes change history and tombstones past theirs, and advances each catalog's tombstone floor.
+    source: file://owner_entry.lua
+    method: run
+    modules: [time]
+    security:
+      actor: { id: system:kickside.pim.retention }
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
+    imports:
+      jobs_types: kickside.pim.jobs:types
+      database: kickside.pim.persist:db
+      defaults: kickside.pim.read:settings
+      owner: kickside.pim.jobs:retention
+
+  - name: retention
     kind: library.lua
-    source: file://types.lua
+    meta: {private: true}
+    source: file://owner.lua
+    modules: [json, time]
+    imports:
+      jobs_types: kickside.pim.jobs:types
+      assets: kickside.pim.jobs:assets
+      references: kickside.pim.domain:references
+      failure: kickside.pim.domain:failure
+      cleanup: kickside.pim.jobs:cleanup
+      history: kickside.pim.persist:history_repo
+      database: kickside.pim.persist:db
+      component: kickside.component:component
+      creation_repo: kickside.pim.persist:creation_repo
+      maintenance: kickside.pim.command:maintenance
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
+      release_repo: kickside.pim.persist:release_repo
+      receipt_repo: kickside.pim.persist:receipt_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      product_repo: kickside.pim.persist:product_repo
+      threads: kickside.pim.command:threads
+      policy: kickside.pim.domain:policy
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: rebuild
     kind: function.lua
     meta:
+      private: true
+      type: kickside.core.jobs.worker
       comment: Rebuild job - runs rewrite batches as the catalog's execution identity until the rebuild ends.
     source: file://rebuild.lua
     method: run
-    modules: [funcs]
+    modules: [funcs, logger]
     security:
       policies:
+        - kickside.pim.security:catalog_registry
         - kickside.pim.security:rebuild_defer
     imports: &rebuild_imports
-      job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
-      failure: kickside.pim:failure
+      jobs_types: kickside.pim.jobs:types
+      product_repo: kickside.pim.persist:product_repo
+      defaults: kickside.pim.read:settings
+      failure: kickside.pim.domain:failure
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       component: kickside.component:component
-      execution_identity: kickside.execution:execution_identity
-      store: kickside.pim.persist:store
-      rebuild_rows: kickside.pim.persist:rebuild_rows
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
+      rebuild_repo: kickside.pim.persist:rebuild_repo
       document: kickside.pim.domain:document
+      evaluate: kickside.pim.domain:evaluate
+      fold_checks: kickside.pim.persist:fold_checks
       item_index: kickside.pim.persist:item_index
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: rebuild_batch
     kind: function.lua
@@ -40,30 +87,68 @@ entries:
       comment: One rebuild batch - rewrites item rows and drops removed attribute values; the job calls it as the catalog's execution identity.
     source: file://rebuild.lua
     method: batch
-    modules: [funcs]
+    modules: [funcs, logger]
+    security:
+      policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry]
     imports: *rebuild_imports
+
+  - name: checks
+    kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
+    source: file://checks.lua
+    method: run
+    modules: [json]
+    security:
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:checks_defer]
+    imports: &checks_imports
+      jobs_types: kickside.pim.jobs:types
+      budget: kickside.pim.jobs:budget
+      catalog_repo: kickside.pim.persist:catalog_repo
+      checks: kickside.pim.command:checks
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      defaults: kickside.pim.read:settings
+      evaluate: kickside.pim.domain:evaluate
+      failure: kickside.pim.domain:failure
+      item_index: kickside.pim.persist:item_index
+      persist_types: kickside.pim.persist:types
+      product_repo: kickside.pim.persist:product_repo
+      read_threads: kickside.pim.read:threads
+      threads: kickside.pim.command:threads
+      types: kickside.pim:types
+
+  - name: checks_batch
+    kind: function.lua
+    meta: { private: true }
+    source: file://checks.lua
+    method: batch
+    modules: [json]
+    security:
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:checks_output_publish]
+    imports: *checks_imports
 
   - name: term_merge
     kind: function.lua
     meta:
+      private: true
+      type: kickside.core.jobs.worker
       comment: Term merge job - repeats the merge command as the asking actor until no value references the retired term.
     source: file://term_merge.lua
     method: run
     security:
       policies:
+        - kickside.pim.security:catalog_registry
         - kickside.pim.security:merge_defer
     imports: &merge_imports
-      job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
-      error_envelope: kickside.contract:error_envelope
+      jobs_types: kickside.pim.jobs:types
+      defaults: kickside.pim.read:settings
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
-      jobs: kickside.core.jobs:jobs
-      execution_identity: kickside.execution:execution_identity
-      store: kickside.pim.persist:store
-      merge_rows: kickside.pim.persist:merge_rows
-      writer: kickside.pim.command:writer
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      merge_repo: kickside.pim.persist:merge_repo
+      product_commands: kickside.pim.command:product_commands
       types: kickside.pim:types
 
   - name: term_merge_batch
@@ -74,7 +159,8 @@ entries:
     source: file://term_merge.lua
     method: batch
     security:
-      policies: [kickside.pim.security:item_output_publish]
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:item_output_publish]
     imports: *merge_imports
 
   - name: budget
@@ -82,30 +168,33 @@ entries:
     source: file://budget.lua
     modules: [time]
     imports:
-      job_types: kickside.pim.jobs:types
-      clock: kickside.pim:clock
+      clock: kickside.pim.time:clock
+      types: kickside.pim:types
+      jobs: kickside.core.jobs:jobs
+      component: kickside.component:component
+      execution_identity: kickside.execution:execution_identity
+      failure: kickside.pim.domain:failure
 
   - name: release_model
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://release_model.lua
     method: run
     security:
-      policies: [kickside.pim.security:release_defer]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:release_defer]
     imports: &release_imports
-      job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      jobs_types: kickside.pim.jobs:types
+      defaults: kickside.pim.read:settings
       component: kickside.component:component
-      failure: kickside.pim:failure
-      error_envelope: kickside.contract:error_envelope
-      jobs: kickside.core.jobs:jobs
-      execution_identity: kickside.execution:execution_identity
-      release_jobs: kickside.pim.persist:release_jobs
-      store: kickside.pim.persist:store
-      writer: kickside.pim.command:writer
-      consts: kickside.pim:consts
+      failure: kickside.pim.domain:failure
+      release_job_repo: kickside.pim.persist:release_job_repo
+      product_repo: kickside.pim.persist:product_repo
+      database: kickside.pim.persist:db
+      product_commands: kickside.pim.command:product_commands
+      consts: kickside.pim.domain:consts
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: release_model_batch
     kind: function.lua
@@ -113,46 +202,120 @@ entries:
     source: file://release_model.lua
     method: batch
     security:
-      policies: [kickside.pim.security:release_output_publish]
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:release_output_publish]
     imports: *release_imports
 
   - name: plugins
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://plugins.lua
     method: run
+    modules: &plugin_job_modules [uuid, logger]
     security:
-      policies: [kickside.pim.security:plugin_defer]
-    imports:
-      job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_defer]
+    imports: &plugin_job_imports
+      jobs_types: kickside.pim.jobs:types
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
+      defaults: kickside.pim.read:settings
+      database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
       types: kickside.pim:types
+      catalog_repo: kickside.pim.persist:catalog_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      schema_commands: kickside.pim.command:schema_commands
+
+  - name: plugins_boot
+    kind: function.lua
+    meta:
+      private: true
+      type: bootloader
+      requires: [wippy.migration:migration_bootloader]
+    source: file://plugins.lua
+    method: boot
+    modules: *plugin_job_modules
+    imports: *plugin_job_imports
+
+  - name: plugins_reconcile
+    kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
+    source: file://plugins.lua
+    method: reconcile
+    modules: *plugin_job_modules
+    security:
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
+    imports: *plugin_job_imports
 
   - name: import
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://import.lua
     method: run
     security:
-      policies: [kickside.pim.security:import_defer]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:import_defer]
     imports: &import_imports
-      job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
-      jobs: kickside.core.jobs:jobs
-      work: kickside.pim.portability:import_work
-      store: kickside.pim.persist:store
+      jobs_types: kickside.pim.jobs:types
+      types: kickside.pim:types
+      defaults: kickside.pim.read:settings
+      work: kickside.pim.command:import
+      import_repo: kickside.pim.persist:import_repo
+      database: kickside.pim.persist:db
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
       component: kickside.component:component
-      execution_identity: kickside.execution:execution_identity
   - name: import_batch
     kind: function.lua
     meta: {private: true}
     source: file://import.lua
     method: batch
     security:
-      policies: [kickside.pim.security:item_output_publish, kickside.pim.security:schema_output_publish]
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:item_output_publish, kickside.pim.security:schema_output_publish]
     imports: *import_imports
+
+  - name: cleanup
+    kind: library.lua
+    source: file://cleanup.lua
+    imports:
+      jobs_types: kickside.pim.jobs:types
+      assets: kickside.pim.jobs:assets
+      database: kickside.pim.persist:db
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      lifecycle_report: kickside.core.lifecycle:report
+      persist_types: kickside.pim.persist:types
+
+  - name: assets
+    kind: library.lua
+    source: file://assets.lua
+    modules: [time, funcs]
+    imports:
+      jobs_types: kickside.pim.jobs:types
+      failure: kickside.pim.domain:failure
+      policy: kickside.pim.domain:policy
+      asset_repo: kickside.pim.persist:asset_repo
+      database: kickside.pim.persist:db
+      maintenance: kickside.pim.command:maintenance
+      consts: kickside.pim.domain:consts
+      persist_types: kickside.pim.persist:types
+
+  - name: plugins_batch
+    kind: function.lua
+    meta: { private: true }
+    security:
+      groups: [kickside.pim.security:plugins, kickside.pim.security:attachment_custody]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:lifecycle_output_publish, kickside.pim.security:lifecycle_prune_boundary, kickside.component:attachment_seal_access]
+    source: file://plugins.lua
+    method: batch
+    modules: *plugin_job_modules
+    imports: *plugin_job_imports
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types

@@ -8,7 +8,7 @@
 
 `kickside/pim` keeps typed, contextual product information in catalogs. A catalog is a component: every change is an event on its thread, a projection folds events into product tables and a generated per-catalog item table, and commands validate against the projection at the thread head and append with a head check, so concurrent writers serialize without a lock of their own.
 
-Plugins extend a catalog through declared seams: attribute types (`kickside.pim.type`), checks (`kickside.pim.check`), scopes (`kickside.pim.scope`), link targets (`kickside.pim:link_target`, bound per ref kind for the entities a plugin owns and products point at) and plugin manifests (`kickside.pim.plugin`). A manifest may carry a schema source - a static `template` or a `kickside.pim:schema_provider` binding - whose aspects and vocabularies join a catalog's schema as the catalog's own data when its admin names the plugin; the provider resolves per catalog, as the caller, from wherever the plugin keeps its field declarations.
+Plugins describe their catalog contributions through `kickside.pim:plugin`. They can provide attribute types, family checks, product scopes through `kickside.pim:scope.match`, and link targets for their own entities. A plugin can contribute schema through a static template or a `kickside.pim:schema_provider` binding. The provider resolves the fragment for the catalog as the caller, and PIM stores the resolved schema as catalog data.
 
 This module lives in [kicksideai/components](https://github.com/kicksideai/components) and is published privately as `kickside/pim`. It contains the backend, HTTP contracts, agent tools and admin configuration contracts. The admin UI is delivered separately; consumer UI follows later. See the [module specification](docs/SPEC.md) for the full behavior and extension contracts.
 
@@ -71,7 +71,7 @@ Three public traits call `kickside.pim:catalog` as the calling agent. The readon
 - `PIMSchemaGet` → `get_schema`
 - `PIMSchemaOptions` → `schema_options`
 
-Catalog rebuild is product-owned maintenance in the administration trait. `schema_provider` and `link_target` remain provider seams outside the traits. The readonly trait uses `kickside.pim.traits:build_reads` and the working trait `kickside.pim.traits:build` to contribute tools declared by active catalog plugins, or all installed plugin declarations when context omits `catalog_id`. Readonly contributes only tools whose sole required scope is `state.read`. Administration contributes no plugin tools. Plugins ship exact `tool_access` policies and no traits. Missing or non-tool declarations fail with `plugin_tool_invalid`; inactive plugin contracts refuse with `plugin_inactive`.
+Catalog rebuild is product-owned maintenance in the administration trait. `schema_provider` and `link_target` remain provider seams outside the traits. The readonly trait uses `kickside.pim.binding:trait_build_reads` and the working trait `kickside.pim.binding:trait_build` to contribute tools declared by active catalog plugins, or all installed plugin declarations when context omits `catalog_id`. Readonly contributes only tools whose sole required scope is `state.read`. Administration contributes no plugin tools. Plugins ship exact `tool_access` policies and no traits. Missing or non-tool declarations fail with `plugin_tool_invalid`; inactive plugin contracts refuse with `plugin_inactive`.
 
 The platform MCP server expands static trait tools only; dynamic plugin contributions require upstream MCP support.
 
@@ -82,6 +82,7 @@ Inspect each release outcome. A `queued` model release supplies `request_id` and
 ```sh
 make setup
 make lint
+make structure   # Required source structure check
 make test        # SQLite
 make test-pg     # Fresh disk-backed PostgreSQL (Docker)
 ```
@@ -147,9 +148,43 @@ file, 1,000 product lines (including blank lines), 1 MiB per product line, depth
 entries. Term export streams parent-first; product and publication continuations
 use ordered tuple seeks.
 
-Use Wippy v0.3.60a or newer. `make setup` installs the committed locks from the Hub; `make lockrefresh` explicitly refreshes published dependencies. Only `kickside/pim` is replaced by local source in the harness. `make verify` runs setup, lint, strict type checking, module checks and SQLite tests; `make test-pg` runs the PostgreSQL suite. `make pack` writes the backend artifact under `.wippy/`; `make release-check` validates private publication without publishing. Node.js 20+, Python 3 with PyYAML, Lua and PostgreSQL are required for the checks.
+Use Wippy v0.3.60a or newer. `make setup` installs the committed locks from the Hub. `make lockrefresh` refreshes published dependencies. Only `kickside/pim` is replaced by local source in the harness. `make verify` runs setup, lint, strict type checking, module checks, pack and SQLite tests. The module checks require a clean structure scan, which also runs independently with `make structure`. `make test-pg` runs the PostgreSQL suite. `make pack` writes the backend artifact under `.wippy/`. `make release-check` validates private publication without publishing. Node.js 20+, Python 3 with PyYAML, Lua and PostgreSQL are required for the checks.
 
 Audit history always expires: `audit_days = 0` selects the 365-day default,
 including existing zero policies. Omitted catalog values inherit deployment
 settings. Audit retention accepts 0–106751 days; trash and tombstone retention
 accept 1–106751 days, consistently in settings and catalog declarations.
+
+### Harness retention coverage
+
+SQLite and PostgreSQL cases create rows through catalog commands and exercise the
+shipped PIM repositories at exact cutoff boundaries. They run the same sweep as
+the Core retention entry with an explicit instant to verify purge, tombstone
+expiry, subject retirement, feed gaps, and multi-page teardown. PIM finds the
+committed asset reap fence through the catalog's Threads topic. The adoption
+race where a reap wins during the fixed 15-minute reservation remains covered
+by the domain lease rule. The harness exercises the plugin reset against the
+public Threads prune-boundary response.
+
+### Harness limits
+
+- Reads and idempotency receipt replay after Threads event pruning are outside
+  coverage. Core exposes no public event prune operation with a supplied
+  instant. PIM's own history and receipt expiry are exercised by the sweep.
+- The creation retention test waits until the next whole second before
+  replaying a reservation. The command uses the runtime clock and its public
+  request cannot supply a timestamp.
+- The `schema_applying` read refusal requires a committed partial schema fold.
+  Pausing the projection before append commits the event with the previous
+  snapshot still readable. Threads exposes no public way to stop the fold
+  between cleanup pages.
+- The 440,000-product schema planning and sparse query cases are outside CI.
+  Their former fixtures wrote product, projection, and aggregate rows directly.
+  Creating 440,000 products through the public commands requires at least
+  880 bounded apply batches and their event and projection work. The harness
+  exercises schema planning with command-created products and checks indexed
+  access separately.
+
+The PIM PostgreSQL CI job also runs `make test-pg-snapshot` to verify that
+portable export reads its schema and products in a single read-only
+repeatable-read transaction.

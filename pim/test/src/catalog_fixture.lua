@@ -1,15 +1,22 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
-local store = require("store")
-local materializer = require("materializer")
+local database = require("database")
 local uuid = require("uuid")
 local types = require("types")
 local json = require("json")
+local job_wait = require("job_wait")
 local M = {}
 type Map = { [string]: unknown }
-function M.catalog(h: fixture.Handle): types.Catalog
-    local db = assert(store.open())
-    local c = assert(store.catalog(db, h.id))
+function M.delete(h: fixture.Handle)
+    local result, err = h.call("delete_component", {})
+    assert(result and result.success, tostring(err or (result and result.error)))
+    local job = job_wait.settled(assert(result.job_id), 30)
+    assert(job.status == "done", tostring(job.last_error or job.status))
+end
+
+function M.catalog(h: fixture.Handle): types.CatalogState
+    local db = assert(database.open())
+    local c = assert(database.catalog(db, h.id))
     db:release()
     return c
 end
@@ -27,15 +34,6 @@ function M.kind(err: unknown): string?
     return (err :: error):kind()
 end
 
-function M.fold(h: fixture.Handle, events: { types.RawEvent }, to_seq: integer, budget: integer): (materializer.FoldResult?, error?)
-    local db = assert(store.open())
-    local tx = assert(db:begin())
-    local out, err = materializer.fold(tx, db:type(), h.id, events, to_seq, budget)
-    tx:rollback()
-    db:release()
-    return out, err
-end
-
 function M.export(call: fixture.Call): (Map, string)
     local path = "export-" .. uuid.v4()
     local out, err = call("portable", { method = "export", args = { storage_id = "app:exports", path = path } })
@@ -50,7 +48,7 @@ function M.import(call: fixture.Call, path: string, id_map: Map?): Map
 end
 
 function M.count_rows(statement: string, params: { unknown }): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query(statement, params))
     db:release()
     return math.tointeger(tonumber(rows[1].n)) :: integer

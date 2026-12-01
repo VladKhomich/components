@@ -2,20 +2,23 @@
 local fixture = require("fixture")
 local json = require("json")
 local registry = require("registry")
-local retention_rows = require("retention_rows")
 local scoped = require("scoped")
-local sql = require("sql")
 local steps = require("steps")
 local test = require("test")
-local time = require("time")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
 local types = require("types")
 local catalog_fixture = require("catalog_fixture")
 local base64 = require("base64")
 local hash = require("hash")
 local http_client = require("http_client")
-local fs = require("fs")
 local funcs = require("funcs")
 local uuid = require("uuid")
+local asset_repo = require("asset_repo")
+local database = require("database")
+local retention = require("retention")
+local trash_fixture = require("trash_fixture")
+local time = require("time")
 
 type Map = { [string]: unknown }
 
@@ -93,13 +96,12 @@ local function upload(session: scoped.Session, filename: string, mime: string, b
     test.is_true(response.status_code >= 200 and response.status_code < 300, response.body)
     local id = (assert(json.decode(response.body)) :: {uuid: string}).uuid
     assert(id, response.body)
-    for _ = 1, 200 do
-        local complete = catalog_fixture.count_rows([[SELECT COUNT(*) AS n FROM kickside_uploads
-            WHERE uuid=$1 AND storage_state='completed']], {id})
-        if complete == 1 then return id end
-        time.sleep("25ms")
-    end
-    error("upload did not complete " .. id)
+    local queued = assert(jobs.list_owner_jobs({ kind = "user", id = session.id },
+        { job_type = "kickside.uploads.service:process_job_proc" }, 1))
+    local job = job_wait.settled(assert(queued[1]).id, 10)
+    test.eq(job.status, "done", tostring(job.last_error))
+    test.eq(send_media(session, "GET", "/uploads/" .. id .. "/raw").status_code, 200)
+    return id
 end
 
 local function attach(h: fixture.Handle, id: string): string
@@ -110,35 +112,6 @@ end
 
 local function media_value(id: string): types.ValueEntry
     return {attr = "item.packages", value = {{title = "Pack", details = {targets = {image = { ref = { "asset", id } }}}}}}
-end
-
-local function upload_exists(id: string): boolean
-    return catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_uploads WHERE uuid=$1", {id}) == 1
-end
-
-local function stored_path(id: string): string
-    local db = assert(sql.get("app:db"))
-    local rows = assert(db:query("SELECT storage_path FROM kickside_uploads WHERE uuid=$1", {id}))
-    db:release()
-    return rows[1].storage_path
-end
-
-local function retention_until(catalog_id: string, done: () -> boolean)
-    for _ = 1, 80 do
-        -- Start each bounded owner pass at the catalog whose assets we are checking.
-        local db = assert(sql.get("app:db"))
-        local cursor_err = retention_rows.advance(db, {catalog_id = catalog_id, inclusive = 1, product_after = ""})
-        db:release()
-        assert(not cursor_err, tostring(cursor_err))
-        local result, err = funcs.call("kickside.pim.retention:owner", {})
-        assert(not err and result and result.success, tostring(err) .. " " .. json.encode(result))
-        for _, blocked in ipairs(result.blocked or {}) do
-            assert(blocked.component_id ~= catalog_id, tostring(blocked.error))
-        end
-        if done() then return end
-        time.sleep("10ms")
-    end
-    error("media retention did not drain")
 end
 
 local function catalog_projection_inputs(): { {type: string, via: string} }
@@ -155,6 +128,42 @@ local function catalog_projection_inputs(): { {type: string, via: string} }
 end
 
 local function media_cases()
+    test.it("refuses an asset reference after the reap fence wins", function()
+        local owner = scoped.member()
+        local h = catalog(owner)
+        local asset = attach(h, upload(owner, "reap-wins.png", "image/png", PNG))
+        outcome(create(h, "FIRST-REFERENCE", {media_value(asset)}), "created")
+        test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
+        local before = assert(h.call("get_catalog", {})).last_event_seq
+        local reaping = fixture.watch_thread(h, "assets", before)
+        outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
+        local seq = reaping()
+        test.is_true(call(h, "settle", {}).done)
+        local fenced = false
+        for _, event in ipairs(fixture.events(h)) do
+            if event.seq == seq and event.type == "kickside.pim.events:assets.reaping" then
+                local schema = assert(registry.get(event.type)).data.schema
+                test.is_true(json.validate(schema, event.body))
+                fenced = event.body.ids[1] == asset
+            end
+        end
+        test.is_true(fenced)
+        outcome(create(h, "REAP-WINS", {media_value(asset)}), "invalid", "invalid_reference")
+    end)
+
+    test.it("preserves the bytes under retention when a reference wins", function()
+        local owner = scoped.member()
+        local h = catalog(owner)
+        local asset = attach(h, upload(owner, "reference-wins.png", "image/png", PNG))
+        outcome(create(h, "FIRST-REFERENCE", {media_value(asset)}), "created")
+        outcome(create(h, "REFERENCE-WINS", {media_value(asset)}), "created")
+        outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
+        test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
+        for _, event in ipairs(fixture.events(h)) do
+            test.is_false(event.type == "kickside.pim.events:assets.reaping")
+        end
+    end)
+
     test.it("adopts media through the catalog cursor while other cursors of the same kind are paused", function()
         local owner = scoped.member()
         local h = catalog(owner)
@@ -171,8 +180,14 @@ local function media_cases()
         local source = upload(owner, "sibling.png", "image/png", PNG)
         local asset = attach(h, source)
         test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
-        test.eq(catalog_fixture.count_rows([[SELECT COUNT(*) AS n FROM kickside_projection_cursor
-            WHERE thread_id=$1 AND status='paused']], {h.id}), 2)
+        for _, address in ipairs({
+            {projection_key = "default", cursor_key = "sibling"},
+            {projection_key = "archive", cursor_key = "default"},
+        }) do
+            local paused = call(h, "pause_plugin_projection", {kind = "kickside.pim:catalog_model",
+                projection_key = address.projection_key, cursor_key = address.cursor_key})
+            test.is_true(paused.already_paused)
+        end
     end)
 
     test.it("requires the materialized reservation before copying a personal upload", function()
@@ -189,8 +204,11 @@ local function media_cases()
         call(h, "register_catalog_projection", {inputs = previous})
         refused(h, "adopt_asset", {upload_id = source}, errors.CONFLICT, "asset_reservation_unavailable")
         test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", {h.id}), 0)
-        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_uploads WHERE actor_id=$1",
-            {"upload-component:" .. h.id}), 0)
+        for _, event in ipairs(fixture.events(h)) do
+            if event.type == "kickside.pim.events:asset.reserved" then
+                test.eq(send_media(owner, "GET", "/uploads/" .. event.body.asset_id .. "/raw").status_code, 404)
+            end
+        end
         test.eq(send_media(owner, "GET", "/uploads/" .. source .. "/raw").body, PNG)
 
         call(h, "register_catalog_projection", {inputs = current})
@@ -205,7 +223,40 @@ local function media_cases()
         outcome(create(h, "MEDIA-MISSING", {media_value("missing")}), "invalid", "invalid_reference")
     end)
 
-    test.it("reads catalog media as a reader, snapshots immutable bytes and collects replaced and deleted assets", function()
+    test.it("defers cleanup through an adoption lease without blocking healthy retention", function()
+        local owner = scoped.member()
+        local blocked = catalog(owner)
+        refused(blocked, "adopt_asset", { upload_id = uuid.v4() }, errors.NOT_FOUND, "upload_not_found")
+        local reservation
+        for _, event in ipairs(fixture.events(blocked)) do
+            if event.type == "kickside.pim.events:asset.reserved" then reservation = event.body end
+        end
+        local lease = assert(time.parse(time.RFC3339, assert(reservation).lease_until)):unix()
+        local function due(now)
+            return assert(database.with_db(function(db)
+                return asset_repo.due(db, blocked.id, 1, retention.at(now))
+            end)).ids
+        end
+        test.eq(#due(lease - 1), 0)
+        test.eq(due(lease)[1], reservation.asset_id)
+
+        local healthy = fixture.catalog()
+        assert(healthy.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+        assert(healthy.call("apply", { items = { { product = { sku = "keep-going" }, create = {} } } }))
+        local id = trash_fixture.trash(healthy, "keep-going")
+        catalog_fixture.delete(blocked)
+        local now = time.now():unix()
+        retention.drain(now)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_cleanup WHERE catalog_id=$1", { blocked.id }), 1)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { blocked.id }), 1)
+        retention.drain(now + 2 * retention.DAY)
+        test.is_true(assert(healthy.call("settle", {})).done)
+        test.eq(assert(trash_fixture.product(healthy, id)).state, "purged")
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_cleanup WHERE catalog_id=$1", { blocked.id }), 0)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { blocked.id }), 0)
+    end)
+
+    test.it("collects replaced and deleted media after immutable releases lose their protection", function()
         local owner, reader = scoped.member(), scoped.member()
         local h = catalog(owner)
         local personal = upload(owner, "primary.png", "image/png", PNG)
@@ -238,40 +289,32 @@ local function media_cases()
         outcome(edit(h, "MEDIA", {set = {media_value(second)}}), "updated")
         outcome(release(h, "MEDIA", {"web"}), "released")
         outcome(edit(h, "MEDIA", {unset = {{attr = "item.packages"}}}), "updated")
-        local first_path = stored_path(first)
-        local db = assert(sql.get("app:db"))
-        assert(db:execute("UPDATE kickside_pim_release SET created_at='2000-01-01T00:00:00Z' WHERE catalog_id=$1 AND release_id=$2",
-            {h.id, previous.release_id}))
-        db:release()
         test.eq(snapshot(h, previous.release_id).hash, captured.hash)
         test.eq(send_media(reader, "GET", first_raw).body, PNG)
-        retention_until(h.id, function() return not upload_exists(first) end)
-        test.is_false(assert(fs.get("app:exports")):exists(first_path))
-        local fence_id = "kickside.pim.events:assets.reaping"
-        local schema = assert(registry.get(fence_id)).data.schema
-        local fenced, reserved = false, false
-        for _, event in ipairs(call(h, "events", {}).events) do
-            if event.type == fence_id then
-                local body = type(event.body) == "string" and assert(json.decode(event.body)) or event.body
-                test.is_true(json.validate(schema, body))
-                fenced = fenced or body.ids[1] == first
-            elseif event.type == "kickside.pim.events:asset.reserved" then
-                local body = type(event.body) == "string" and assert(json.decode(event.body)) or event.body
-                local reservation_schema = assert(registry.get(event.type)).data.schema
-                test.is_true(json.validate(reservation_schema, body))
-                reserved = reserved or body.asset_id == first
+        local second_raw = "/uploads/" .. second .. "/raw"
+        test.eq(send_media(reader, "GET", second_raw).body, replacement_bytes)
+        local reserved = false
+        for _, event in ipairs(fixture.events(h)) do
+            if event.type == "kickside.pim.events:asset.reserved" then
+                test.is_true(json.validate(assert(registry.get(event.type)).data.schema, event.body))
+                reserved = reserved or event.body.asset_id == first
             end
         end
-        test.is_true(fenced)
         test.is_true(reserved)
-        test.eq(send_media(reader, "GET", first_raw).status_code, 404)
-        outcome(edit(h, "MEDIA", {set = {media_value(first)}}), "invalid", "invalid_reference")
-        test.eq(send_media(reader, "GET", "/uploads/" .. second .. "/raw").body, replacement_bytes)
 
-        local second_path = stored_path(second)
-        test.is_true(call(h, "delete_component", {}).success)
-        retention_until(h.id, function() return not upload_exists(second) end)
-        test.is_false(assert(fs.get("app:exports")):exists(second_path))
+        assert(h.call("apply_schema", { declaration = { policy = { audit_days = 1 } } }))
+        outcome(edit(h, "MEDIA", { delete = true }), "updated")
+        local expires = time.now():unix() + 2 * retention.DAY
+        retention.drain(expires)
+        test.is_true(assert(h.call("settle", {})).done)
+        retention.drain(expires)
+        test.eq(send_media(reader, "GET", first_raw).status_code, 404)
+        test.eq(send_media(reader, "GET", second_raw).status_code, 404)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { h.id }), 0)
+        catalog_fixture.delete(h)
+        test.eq(#assert(h.call("catalog_registrations", {})), 0)
+        local _, err = h.call("get_catalog", {})
+        test.eq(assert(err):details().code, "catalog_not_found")
     end)
 
     test.it("refuses cross-catalog, foreign, wrong-type, oversized and deleted upload references", function()
@@ -297,7 +340,7 @@ local function define()
     test.describe("full schema media", media_cases)
     test.describe("full schema agent tools", function()
         test.it("adopts a personal upload through the agent tool with catalog WRITE", function()
-            local owner, member = scoped.member(), scoped.member()
+            local owner, member = scoped.member(), scoped.member(true)
             local h = catalog(owner)
             local source = upload(member, "agent-photo.png", "image/png", PNG)
             local tool_id = "kickside.pim.traits:adopt_asset"

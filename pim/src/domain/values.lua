@@ -380,9 +380,6 @@ function M.members(shape: types.ValueShape, value: types.Value): { types.Scalar 
     return value :: { types.Scalar }
 end
 
--- dec_string renders a canonical decimal as plain decimal text.
-M.dec_string = dec_string
-
 -- key_error checks each member that would contribute an equality key.
 function M.key_error(shape: types.ValueShape, value: types.Value): error?
     if shape.cardinality == "one" then

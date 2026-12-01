@@ -102,17 +102,6 @@ entries:
     imports:
       policy: kickside.pim.domain:policy
 
-  - name: defaults
-    kind: library.lua
-    meta:
-      comment: Reads the PIM deployment defaults; a settings failure is an error, never a guess.
-    source: file://defaults.lua
-    modules: [contract]
-    imports:
-      policy: kickside.pim.domain:policy
-      store: kickside.pim.persist:store
-      types: kickside.pim:types
-
   - name: proposal_days
     kind: registry.entry
     meta: { type: kickside.settings:definition, comment: "Validated operating policy with a bounded maximum." }

@@ -3,6 +3,7 @@ local test = require("test")
 local schema = require("schema")
 local changes = require("changes")
 local json = require("json")
+local registry = require("registry")
 local declaration = require("declaration")
 
 local schema_fixture = require("schema_fixture")
@@ -11,6 +12,16 @@ local DECL, type_of = schema_fixture.declaration, schema_fixture.type_of
 
 local function define()
     test.describe("schema compile", function()
+        test.it("registers schema libraries in the domain namespace", function()
+            for _, name in ipairs({ "compile", "merge", "classify", "sections", "contexts", "declaration_shape" }) do
+                local id = "kickside.pim.domain:" .. name
+                local entry = assert(registry.get(id))
+                test.eq(entry.kind, "library.lua")
+                test.is_nil((registry.get("kickside.pim.schema:" .. name)))
+            end
+            test.is_nil((registry.get("kickside.pim.schema:types")))
+        end)
+
         test.it("merges explicit plugin membership and removes only named members", function()
             local first: types.Declaration = { plugins = { { use = "app:one" }, { use = "app:two" } } }
             test.is_nil(declaration.check_shape(first))
@@ -66,7 +77,7 @@ local function define()
             local dims: { types.DimensionDecl } = {}
             for _, name in ipairs({ "a", "b", "c", "d" }) do dims[#dims + 1] = { name = name, members = members } end
             local function refused(decl: types.Declaration)
-                test.not_nil(select(2, schema.compile(nil, decl, { type_of = type_of, check_digest = function() return "fixture-digest" end })))
+                test.not_nil(select(2, schema.compile(nil, decl, { type_of = type_of, check_revision = function() return 1 end })))
             end
             refused({ dimensions = dims, aspects = { { namespace = "core", attributes = { { code = "v", type = "text", scope = { "a", "b", "c", "d" } } } } } })
             refused({ dimensions = dims, aspects = { { namespace = "core", attributes = { { code = "v", type = "text", scope = { "a", "b" } } } } } })
@@ -335,9 +346,9 @@ local function define()
             test.eq(#c.channels.web.families, 0)
             local d = json.decode((json.encode(DECL))) :: types.Declaration
             d.families[1].checks = { { check = "app:x", cost = "lazy" } }
-            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_digest = function() return "fixture-digest", nil end })))
+            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_revision = function() return 1, nil end })))
             d.families[1].checks = { { check = "app:x", reads = { "core.nope" } } }
-            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_digest = function() return "fixture-digest", nil end })))
+            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_revision = function() return 1, nil end })))
             d.families[1].checks = { { check = "app:x" } }
             test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of })))
         end)

@@ -9,17 +9,11 @@ entries:
       comment: Products sink write - one sku upsert per call through the single write path.
     source: file://write.lua
     method: write
-    modules: [registry, json]
-    security:
-      policies:
-        - kickside.pim.security:item_output_publish
     imports:
-      shape: kickside.pim:shape
-      requests: kickside.pim:requests
-      data_error: kickside.pim:data_error
-      failure: kickside.pim:failure
+      sink_types: kickside.pim.sink:types
+      catalog_client: kickside.pim:client
+      data_error: kickside.pim.sink:data_error
       writable_sink: kickside.data:writable_sink
-      writer: kickside.pim.command:writer
       types: kickside.pim:types
 
   - name: products
@@ -73,10 +67,140 @@ entries:
           "parent_sku": { "type": "string" },
           "seq": { "type": "integer", "description": "Source sequence for ordered sources." },
           "status": { "type": "string", "enum": ["active", "draft", "archived"] },
-          "set": { "type": "array", "items": { "$ref": "#/$defs/value" } },
-          "clear": { "type": "array", "items": { "$ref": "#/$defs/value" } },
-          "unset": { "type": "array", "items": { "$ref": "#/$defs/value" } } },
-        "$defs": { "value": { "type": "object", "required": ["attr"], "properties": {
-          "attr": { "type": "string" }, "ctx": { "type": "object", "additionalProperties": { "type": "string" } }, "value": {} } } } }
+          "set": { "$ref": "#/$defs/values" },
+          "clear": { "$ref": "#/$defs/values" },
+          "unset": { "$ref": "#/$defs/values" } },
+        "$defs": {
+          "values": { "anyOf": [{ "type": "array", "items": { "$ref": "#/$defs/value" } }, { "type": "object", "maxProperties": 0 }] },
+          "value": { "type": "object", "required": ["attr"], "properties": {
+          "attr": { "type": "string" }, "ctx": { "anyOf": [{ "type": "object", "additionalProperties": { "type": "string" } }, { "type": "array", "maxItems": 0 }] }, "value": {} } } } }
     output_schema: |
       { "type": "object", "properties": { "product_id": { "type": "string" } } }
+
+  - name: data_error
+    kind: library.lua
+    source: file://data_error.lua
+    imports:
+      sink_types: kickside.pim.sink:types
+
+  - name: pull
+    kind: function.lua
+    meta:
+      comment: Publications feed of one catalog channel - published releases as upserts, withdrawals as deletes.
+    source: file://sources.lua
+    method: pull
+    imports:
+      sink_types: kickside.pim.sink:types
+      catalog_client: kickside.pim:client
+      data_error: kickside.pim.sink:data_error
+      types: kickside.pim:types
+      writable_sink: kickside.data:writable_sink
+  - name: publications
+    kind: contract.binding
+    meta:
+      title: PIM channel publications
+      comment: Released item snapshots of one catalog channel, in publication order; config names the catalog and the channel.
+      group: PIM
+      class: kickside.pim
+      icon: tabler:packages
+    contracts:
+      - contract: kickside.data:pullable
+        methods:
+          pull: kickside.pim.sink:pull
+
+  - name: publications_port
+    kind: registry.entry
+    meta:
+      type: kickside.automation.port
+      title: PIM channel publications
+      icon: tabler:rocket
+      group: PIM
+      class: kickside.pim
+      comment: Released item snapshots of one channel - upserts carry the release snapshot, deletes are withdrawals.
+    binding: kickside.pim.sink:publications
+    config_schema:
+      catalog_id:
+        type: string
+        picker: wc-component-picker
+        class: pim_catalog
+        required: true
+        role: primary
+        title: Catalog
+      channel:
+        type: string
+        required: true
+        title: Channel
+
+
+  - name: pull_products
+    kind: function.lua
+    source: file://sources.lua
+    method: products
+    imports:
+      sink_types: kickside.pim.sink:types
+      catalog_client: kickside.pim:client
+      data_error: kickside.pim.sink:data_error
+      types: kickside.pim:types
+      writable_sink: kickside.data:writable_sink
+
+  - name: products_feed
+    kind: contract.binding
+    meta: { title: PIM products, group: PIM, class: kickside.pim, icon: 'tabler:packages' }
+    contracts:
+      - contract: kickside.data:pullable
+        methods:
+          pull: kickside.pim.sink:pull_products
+
+  - name: products_feed_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM products, group: PIM, class: kickside.pim, icon: 'tabler:packages' }
+    binding: kickside.pim.sink:products_feed
+    config_schema:
+      catalog_id:
+        type: string
+        picker: wc-component-picker
+        class: pim_catalog
+        required: true
+        role: primary
+        title: Catalog
+      families: { type: array, items: { type: string }, title: Families }
+      aspects: { type: array, items: { type: string }, title: Aspects }
+
+  - name: pull_proposals
+    kind: function.lua
+    source: file://sources.lua
+    method: proposals
+    imports:
+      sink_types: kickside.pim.sink:types
+      catalog_client: kickside.pim:client
+      data_error: kickside.pim.sink:data_error
+      types: kickside.pim:types
+      writable_sink: kickside.data:writable_sink
+
+  - name: proposals
+    kind: contract.binding
+    meta: { title: PIM proposals, group: PIM, class: kickside.pim, icon: 'tabler:packages' }
+    contracts:
+      - contract: kickside.data:pullable
+        methods:
+          pull: kickside.pim.sink:pull_proposals
+
+  - name: proposals_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM proposals, group: PIM, class: kickside.pim, icon: 'tabler:packages' }
+    binding: kickside.pim.sink:proposals
+    config_schema:
+      catalog_id:
+        type: string
+        picker: wc-component-picker
+        class: pim_catalog
+        required: true
+        role: primary
+        title: Catalog
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      types: kickside.pim:types

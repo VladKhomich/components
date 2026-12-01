@@ -1,45 +1,56 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Declared seams: attribute types and checks read from their registry entries.
 local test = require("test")
-local seams = require("seams")
+local fixture = require("fixture")
+local contract = require("contract")
+local plugin_shape = require("plugin_shape")
 
 local function define()
     test.describe("seams", function()
-        test.it("reads a declared type", function()
-            local t = assert((seams.load_type("app:probe_text_type")))
-            test.eq(t.type, "kickside.pim.type")
-            test.eq(t.form, "text")
-            test.eq(#(t.indexes :: { string }), 2)
-            test.is_nil(t.target)
-            local ref = assert((seams.load_type("app:probe_term_type")))
+        test.it("lists all built-in types without plugin descriptions", function()
+            local h = fixture.catalog({ bare = true })
+            local options = assert(h.call("schema_options", {}))
+            local count = 0
+            for _, entry in ipairs(options.types) do
+                if entry.id:find("^kickside%.pim%.types:") then count = count + 1 end
+            end
+            test.eq(count, 15)
+        end)
+
+        test.it("reads contributed types and checks from a plugin description", function()
+            local binding = assert(assert(contract.get("kickside.pim:plugin")):open("app:seam_fixture"))
+            local description = assert(plugin_shape.describe("app:seam_fixture", assert(binding:describe({}))))
+            local types_by_id = {}
+            for _, entry in ipairs(description.types) do types_by_id[entry.id] = entry end
+            local text = assert(types_by_id["app:probe_text_type"])
+            test.eq(text.form, "text")
+            test.eq(#assert(text.indexes), 2)
+            test.is_nil(text.target)
+            test.is_nil(text.config_schema)
+            test.is_nil(text.functions)
+            local ref = assert(types_by_id["app:probe_term_type"])
             test.eq(ref.target, "term")
             test.is_nil(ref.indexes)
-        end)
-
-        test.it("reads a type's config schema and functions", function()
-            local t = assert((seams.load_type("app:probe_code_type")))
-            test.eq(assert(t.config_schema).type, "object")
-            test.eq(assert(t.functions).normalize, "app:probe_normalize")
-            test.eq(assert(t.functions).validate, "app:probe_validate")
-            local plain = assert((seams.load_type("app:probe_text_type")))
-            test.is_nil(plain.config_schema)
-            test.is_nil(plain.functions)
-        end)
-
-        test.it("refuses what is not a declared type", function()
-            for _, id in ipairs({ "app:nope", "app:probe_formless_type", "app:probe_check", "app:probe_no_seam",
-                "app:probe_wordy_functions_type", "app:probe_blank_function_type", "app:probe_listed_config_type" }) do
-                local _, err = seams.load_type(id)
-                test.not_nil(err, id)
-                test.eq((err :: error):kind(), errors.INVALID, id)
+            local code = assert(types_by_id["app:probe_code_type"])
+            test.eq(assert(code.config_schema).type, "object")
+            test.eq(code.functions, "app:probe_code_functions")
+            for _, check in ipairs(description.checks) do
+                if check.id == "app:probe_check" then
+                    test.eq(check.revision, 1)
+                    return
+                end
             end
+            error("missing declared check")
         end)
 
-        test.it("knows a declared check", function()
-            for _, id in ipairs({ "app:probe_check", "app:probe_no_seam", "app:probe_text_type", "app:nope" }) do
-                local digest, err = seams.check_digest(id)
-                test.is_nil(err, tostring(err))
-                test.eq(digest ~= nil, id == "app:probe_check", id)
+        test.it("keeps the built-in registry reader scoped to PIM types", function()
+            local h = fixture.catalog({ bare = true })
+            for _, id in ipairs({ "app:probe_text_type", "app:probe_check", "kickside.pim.types:missing" }) do
+                local result, err = h.call("plan_schema", { declaration = { aspects = { { namespace = "test", attributes = {
+                    { code = "value", type = id },
+                } } } } })
+                test.is_nil(result)
+                test.eq(assert(err):details().code,
+                id == "app:probe_text_type" and "plugin_seam_unowned" or "unknown_type", id)
             end
         end)
     end)

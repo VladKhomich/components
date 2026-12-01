@@ -19,7 +19,7 @@ const issue = (code, message, details = {}) => ({ kind: 'INVALID', code, message
 const cursor = overrides => ({ last_seq: 81, parked: false, bootstrapping: false, ...overrides })
 const ready = {
   plugin: manifest, installed: true, active: true, title: 'Supplier compliance',
-  config_schema: configSchema, config: { issuer: 'Northstar' }, requires: [], tools: [],
+  config_schema: configSchema, config: { issuer: 'Northstar' }, requires: [], tools: [], placements: [],
   lifecycle: { state: 'ready' }, projections: {},
 }
 const missingRefs = {
@@ -40,6 +40,21 @@ async function applyConfiguration(page, button) {
 }
 
 const cases = [
+  {
+    name: 'not-admitted', status: 'Not admitted', expand: 'Details', action: 'Review references',
+    state: {
+      installed: false, references: missingRefs,
+      problem: issue('plugin_not_admitted', 'plugin is not admitted'),
+    },
+    async verify({ row, details, requests, button }) {
+      await row.getByRole('alert').getByText('This deployment has not admitted this plugin.', { exact: true }).waitFor()
+      assert.equal(await row.getByRole('button', { name: 'Configure', exact: true }).count(), 0)
+      assert.equal(await row.getByRole('switch').count(), 0)
+      await button(details, 'Technical details').click()
+      await details.getByText('plugin_not_admitted', { exact: true }).waitFor()
+      assert.deepEqual(requests.configure, [])
+    },
+  },
   {
     name: 'failed', status: 'Setup failed', expand: 'Details', action: 'Check status',
     state: { lifecycle: { state: 'failed', error: issue('plugin_interface_version_unsupported', 'The installed package ' + manifest + ' uses interface version 2.') } },
@@ -130,12 +145,12 @@ const cases = [
   },
   {
     name: 'explicit-pause', status: 'Paused', expand: 'Configure', action: 'Resume background update',
-    state: { projections: { [projection]: cursor({ parked: true, status: 'paused', cursor_id: 'paused-cursor' }) } },
+    state: { projections: { [projection]: cursor({ parked: true, status: 'paused' }) } },
     async verify({ row, requests, button }) {
       await row.getByText('This update was paused.', { exact: true }).waitFor()
       await button(row, 'Resume background update').click()
       await pluginStatus(row, 'Enabled').waitFor()
-      assert.deepEqual(requests.resume, [{ cursor_id: 'paused-cursor' }])
+      assert.deepEqual(requests.resume, [{ kind: projection, projection_key: `kickside.pim.plugin:${manifest}`, cursor_key: 'default' }])
       assert.deepEqual(requests.configure, [])
     },
   },
@@ -334,7 +349,7 @@ try {
         const body = route.request().postDataJSON()
         requests.resume.push(body)
         state.plugin = ready
-        return route.fulfill({ json: { success: true, cursor_id: body.cursor_id, status: 'active' } })
+        return route.fulfill({ json: { success: true, cursor_id: 'resumed-cursor', status: 'active' } })
       })
       await page.route(origin + endpoint + '/**', async route => {
         const path = new URL(route.request().url()).pathname.slice(endpoint.length)
@@ -351,7 +366,7 @@ try {
         }
         if (path === '/schema/options') return reply({
           plugins: [state.plugin], scopes: test.name === 'uninstalled' ? [{ id: missingRefs.scopes[0], title: 'Region', access: 'read', filters: {} }] : [],
-          types: [], link_kinds: [],
+          types: [], link_kinds: [], ui_apps: [], packs: [],
         })
         if (path === '/plugins/configure') {
           const body = route.request().postDataJSON()

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf
+entries:
+  - name: definition
+    kind: ns.definition
+    meta: { title: Shelf example }
+
+  - name: dep.pim
+    kind: ns.dependency
+    version: "*"
+    component: kickside/pim
+
+  - name: dep.core
+    kind: ns.dependency
+    version: "*"
+    component: kickside/core
+
+  - name: dep.contract
+    kind: ns.dependency
+    version: "*"
+    component: kickside/contract
+
+  - name: dep.migration
+    kind: ns.dependency
+    version: "*"
+    component: wippy/migration
+
+  - name: target_db
+    kind: ns.requirement
+    meta: { value_kind: db.sql }
+    targets:
+      - { entry: example.shelf.migrations:01_shelf, path: .meta.target_db }
+      - { entry: example.shelf.persist:config, path: .meta.db_id }
+      - { entry: example.shelf.security:storage, path: .policy.resources }
+
+  - name: ui_server
+    kind: ns.requirement
+    meta: { value_kind: http.service }
+    targets:
+      - { entry: example.shelf.view:ui_static, path: .meta.server }

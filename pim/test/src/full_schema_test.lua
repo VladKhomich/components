@@ -735,12 +735,14 @@ local function schema_evolution()
         family.checks = { { check = "app:full_schema_category_check", reads = { "item.category" },
             config = { blocked = "categories:boots" } } }
         schema_apply(h, { families = { family } })
+        steps.checked(h)
         local blocked = assert(get(h, LEAF).readiness)
         test.eq(blocked.web_en[1].code, "blocked_category")
         test.eq(blocked.retail_de[1].code, "blocked_category")
         test.eq(steps.count(h, { family = "model", ready = { set = "web_en", value = true } }), 0)
         outcome(steps.one(h, { term_merge = { vocabulary = "categories", from = "boots", into = "goods" } }), "updated")
         steps.rebuilt(h)
+        steps.checked(h)
         test.eq(#assert(get(h, LEAF).readiness).web_en, 0)
         test.eq(steps.count(h, { family = "model", ready = { set = "web_en", value = true } }), 1)
         outcome(release(h, LEAF, { "web" }), "released")
@@ -874,20 +876,14 @@ local function replay_and_extensions()
             where = { available = { gt = 10 }, location = { eq = "WAREHOUSE" } } } } })
         test.eq(#matched.items, 1)
         test.eq(matched.items[1].sku, LEAF)
-        for _ = 1, 300 do
-            local context = call(h, "plugin_context", { plugin = STATE_PLUGIN })
-            assert(context.lifecycle.state ~= "failed", json.encode(context.lifecycle))
-            if context.lifecycle.state == "ready" then
-                test.eq(context.config.marker, "full schema")
-                local feed = call(h, "plugin_feed", { plugin = STATE_PLUGIN, kind = "app:state_fold" })
-                test.is_nil(feed.gap)
-                test.is_true(feed.done)
-                test.eq(feed.config.marker, "full schema")
-                return
-            end
-            time.sleep("10ms")
-        end
-        error("state plugin did not become ready")
+        fixture.await_plugin_job(h, 3)
+        local context = call(h, "plugin_context", { plugin = STATE_PLUGIN })
+        test.eq(context.lifecycle.state, "ready", json.encode(context.lifecycle))
+        test.eq(context.config.marker, "full schema")
+        local feed = call(h, "plugin_feed", { plugin = STATE_PLUGIN, kind = "app:state_fold" })
+        test.is_nil(feed.gap)
+        test.is_true(feed.done)
+        test.eq(feed.config.marker, "full schema")
     end)
 end
 

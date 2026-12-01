@@ -21,7 +21,7 @@ const button = (w: VueWrapper, text: string) => w.findAll('button').find(b => b.
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(pim.schema).mockResolvedValue(fixture())
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], plugins: [], scopes: [], link_kinds: [] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], plugins: [], scopes: [], checks: [], link_kinds: [], ui_apps: [], packs: [] })
   vi.mocked(pim.planSchema).mockResolvedValue({ generation: 2, class: 'cosmetic', changes: [], refused: [] })
   vi.mocked(pim.applySchema).mockResolvedValue({ generation: 2, class: 'cosmetic' })
 })

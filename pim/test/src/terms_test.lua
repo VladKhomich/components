@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local store = require("store")
 -- Vocabulary terms: codes, labels, hierarchy, retirement and their use by products.
 local test = require("test")
 local fixture = require("fixture")
@@ -22,12 +21,12 @@ local function define()
             local patch = { vocabularies = { { code = "categories", hierarchical = false } } }
             local plan, plan_err = h.call("plan_schema", { declaration = patch })
             local result, err = h.call("apply_schema", { declaration = patch })
-            if result then
-                local terms = assert(h.call("list_terms", { vocabulary = "categories", parent = "footwear" })).terms
-                test.is_nil(result, "flat vocabulary still returns " .. #terms .. " child term(s)")
-            end
-            test.eq((err :: error):kind(), errors.INVALID)
-            test.is_true(plan_err ~= nil or plan.class == "refused")
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INVALID)
+            test.eq(err:details().code, "vocabulary_parent_links_exist")
+            test.is_nil(plan)
+            test.eq(assert(plan_err):kind(), errors.INVALID)
+            test.eq(plan_err:details().code, "vocabulary_parent_links_exist")
             test.eq(assert(h.call("get_schema", {})).as_of, before.as_of)
         end)
 
@@ -207,11 +206,16 @@ local function define()
             } })
             test.is_nil(err)
             test.is_true(out.applied)
-            local db = assert(store.open())
-            local term = assert(store.term(db, h.id, "categories", "batch"))
-            db:release()
-            test.eq(term.labels.en, "Batch")
-            test.eq(term.retired, 1)
+            local terms = assert(h.call("list_terms", { vocabulary = "categories", retired = true })).terms
+            local found
+            for _, term in ipairs(terms) do
+                if term.code == "batch" then
+                    test.is_nil(found, "retired terms are unique by code")
+                    found = term
+                end
+            end
+            test.eq(assert(found).labels.en, "Batch")
+            test.is_true(found.retired)
         end)
         test.it("checks term references as earlier accepted items leave them", function()
             local h = fixture.catalog()

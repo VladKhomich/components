@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+organization: example
+module: shelf
+type: plugin
+description: PIM shelf plugin example.
+license: LicenseRef-KickSide-Community-1.0
+embed: [example.shelf.view:ui_fs]

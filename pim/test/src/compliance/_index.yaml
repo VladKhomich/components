@@ -2,28 +2,24 @@
 version: "1.0"
 namespace: app.compliance
 entries:
-  - name: plugin
+  - name: plugin_manifest
     kind: registry.entry
-    meta:
-      type: kickside.pim.plugin
-      interface_version: 1
-      title: Supplier compliance
-      description: Tracks supplier certificates and makes approved inventory searchable.
-      settings: app.compliance
-      attachment: app.compliance:attachment
-      seams: [app.compliance:certificate, app.compliance:approved, app.compliance:check, compliance.supplier]
-      tools: [app.compliance:approved_items]
-      config_schema:
-        type: object
-        required: [region]
-        additionalProperties: false
-        properties:
-          region: { type: string, minLength: 2 }
-          crash: { type: boolean }
-      schema: { provider: 'app.compliance:schema' }
-      projections:
-        - { kind: app.compliance:events, input: events, worker_ref: 'func://app.compliance:event_worker', revision: 1, events: [kickside.pim.events:product.created, kickside.pim.events:product.changed] }
-        - { kind: app.compliance:replica, input: state, worker_ref: 'func://app.compliance:state_worker', revision: 1 }
+    meta: {type: kickside.pim.plugin, attachment: 'app.compliance:attachment', binding: 'app.compliance:plugin'}
+
+  - name: plugin
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app.compliance:describe
+          validate_config: app.compliance:plugin_ok
+          attached: app.compliance:plugin_ok
+          detached: app.compliance:plugin_ok
+
+  - name: describe
+    kind: function.lua
+    source: file://plugin.lua
+    method: describe
 
   - name: default_region
     kind: registry.entry
@@ -39,7 +35,13 @@ entries:
 
   - name: attachment
     kind: contract.binding
-    meta: { class: [pim_test_compliance], placement: { parents: [root], fixed: true } }
+    meta:
+      class: [pim_test_compliance]
+      thread_class: pim_test_compliance
+      placement: { parents: [root], fixed: true }
+      retention: { event_days: 30 }
+      events:
+        output: [{ type: 'app.compliance:certificate.approved', system_only: true }]
     contracts:
       - contract: kickside.contract:component
         methods: { get_status: 'kickside.core.threads:thread_status' }
@@ -47,25 +49,25 @@ entries:
         context_required: [component_id]
         methods: { delete: 'app.compliance:delete' }
 
-  - name: certificate
-    kind: registry.entry
-    meta:
-      type: kickside.pim.type
-      title: Supplier certificate
-      form: text
-      indexes: [none, key]
-      functions: { normalize: 'app.compliance:normalize', validate: 'app.compliance:validate' }
+  - name: certificate_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app.compliance:normalize, validate: app.compliance:validate }
 
   - name: approved
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      title: Supplier approved
-      table: pim_test_compliance_replica
-      catalog_column: catalog_id
-      product_column: product_id
-      filters:
-        region: { column: region, type: text, ops: [eq, in] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app.compliance:match' }
+
+  - name: match
+    kind: function.lua
+    source: file://scope.lua
+    method: run
+    imports:
+      scope_matches: app:scope_matches
+      types: kickside.pim:types
 
   - name: schema
     kind: contract.binding
@@ -75,44 +77,14 @@ entries:
 
   - name: supplier
     kind: contract.binding
-    meta: { kind: compliance.supplier, title: Supplier }
     contracts:
       - contract: kickside.pim:link_target
         methods: { resolve: 'app.compliance:resolve_supplier', describe: 'app.compliance:describe_supplier' }
-
-  - name: pack
-    kind: registry.entry
-    meta: { type: kickside.pim.pack, title: Supplier compliance }
-    data: { ui_app: 'app.compliance:catalog_ui' }
-
-  - name: catalog_ui
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.app, title: Supplier compliance, icon: "tabler:shield-check", component: pim-test-compliance, packs: ['app.compliance:pack'] }
 
   - name: panel
     kind: registry.entry
     meta: { type: view.component, announced: true, auto_register: true, title: Supplier compliance, tag_name: pim-test-compliance, base_path: pim-test-compliance, entry_point: panel.js }
     props: { type: object, properties: { catalog-id: { type: string } } }
-
-  - name: panel_slot
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.panel, plugin: 'app.compliance:plugin', tag: pim-test-compliance, title: Supplier compliance, target: product, access: read, order: 50 }
-
-  - name: certificate_editor
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.editor, plugin: 'app.compliance:plugin', type_ref: 'app.compliance:certificate', tag: pim-test-compliance-certificate }
-
-  - name: supplier_link
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.link, plugin: 'app.compliance:plugin', kind: compliance.supplier, picker: pim-test-compliance-supplier, detail: pim-test-compliance-supplier }
-
-  - name: region_column
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.column, plugin: 'app.compliance:plugin', tag: pim-test-compliance-region, title: Certificate region, aspects: [compliance], access: read, order: 50 }
-
-  - name: audit_action
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.action, plugin: 'app.compliance:plugin', tag: pim-test-compliance-audit, title: Audit certificates, target: catalog, access: admin, order: 50 }
 
   - name: certificate_component
     kind: registry.entry
@@ -165,20 +137,9 @@ entries:
       actions: [threads.output.publish]
       effect: allow
 
-  - name: catalog_outputs
-    kind: contract.binding
-    meta:
-      title: Supplier approval events
-      class: [pim.catalog]
-      events:
-        output: [{ type: 'app.compliance:certificate.approved', system_only: true }]
-    contracts:
-      - contract: kickside.contract:component
-        methods: { get_status: 'kickside.core.threads:thread_status' }
-
   - name: certificate.approved
     kind: registry.entry
-    meta: { type: kickside.core.threads.event, output_kind: 'app.compliance:catalog_outputs' }
+    meta: { type: kickside.core.threads.event, output_kind: 'app.compliance:attachment' }
     schema:
       type: object
       additionalProperties: false
@@ -191,10 +152,10 @@ entries:
   - name: approval_port
     kind: registry.entry
     meta: { type: kickside.automation.port, title: Certificate approved, icon: 'tabler:shield-check' }
-    binding: kickside.pim.binding:catalog
+    binding: app.compliance:attachment
     event: app.compliance:certificate.approved
     config_schema:
-      thread_id: { type: string, picker: wc-component-picker, class: pim_catalog, required: true, role: primary, title: Catalog }
+      thread_id: { type: string, picker: wc-component-picker, class: pim_test_compliance, required: true, role: primary, title: Supplier compliance }
 
   - name: resolve_schema
     kind: function.lua
@@ -209,8 +170,13 @@ entries:
     source: file://rules.lua
     method: describe
   - name: check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app.compliance:check_run }
+
+  - name: check_run
     kind: function.lua
-    meta: { type: kickside.pim.check }
     source: file://rules.lua
     method: check
     modules: [time, channel]
@@ -246,27 +212,34 @@ entries:
       output_schema: '{"type":"object","properties":{"items":{"type":"array","items":{"type":"object"}}},"required":["items"]}'
       mcp: { required_scopes: [state.read] }
 
-  - name: read_metadata
+  - name: plugin_ok
+    kind: function.lua
+    source: file://plugin.lua
+    method: ok
+
+  - name: pim_attachment_custody
     kind: security.policy
-    groups: [kickside.pim.security:manifest_reader]
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
     policy:
-      resources: [app.compliance:state_worker, app.compliance:event_worker]
+      resources: [app.compliance:plugin_manifest]
       actions: [registry.get]
       effect: allow
 
-  - name: workers
+  - name: pim_plugin
     kind: security.policy
-    groups: [wippy.security:process]
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
     policy:
-      resources: [app.compliance:state_worker, app.compliance:event_worker, app.compliance:delete]
-      actions: [registry.get, funcs.call]
+      resources: [app.compliance:plugin, app.compliance:schema, app.compliance:certificate_functions, app.compliance:check, app.compliance:approved, app.compliance:supplier]
+      actions: [contract.open]
       effect: allow
 
   - name: access
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app.compliance:plugin, app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:certificate, app.compliance:approved, app.compliance:check, app.compliance:normalize, app.compliance:validate, app.compliance:schema, app.compliance:resolve_schema, app.compliance:supplier, app.compliance:resolve_supplier, app.compliance:describe_supplier, app.compliance:catalog_ui, app.compliance:pack, app.compliance:panel, app.compliance:panel_slot, app.compliance:certificate_editor, app.compliance:supplier_link, app.compliance:region_column, app.compliance:audit_action, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
+      resources: [app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:approved, app.compliance:schema, app.compliance:resolve_schema, app.compliance:panel, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
       actions: [registry.get, registry.find, funcs.call, contract.get, contract.open, contract.call]
       effect: allow
 
@@ -274,7 +247,7 @@ entries:
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app.compliance:certificate.approved, app.compliance:catalog_outputs]
+      resources: [app.compliance:certificate.approved]
       actions: [registry.get, registry.find]
       effect: allow
 
@@ -291,10 +264,13 @@ entries:
     source: file://consumer_plugin_test.lua
     method: run
     meta: { type: test, suite: kickside_pim, timeout: 300s }
-    modules: [registry, sql, time, funcs, json, channel, fs]
+    modules: [registry, sql, time, funcs, json, channel, fs, contract, uuid]
     imports:
+      job_wait: app:job_wait
       test: wippy.test:test
+      jobs: kickside.core.jobs:jobs
       fixture: app:fixture
+      steps: app:steps
       agent_cases: app:agent_plugin_cases
-      prune: kickside.core.retention:prune
+      faults: app:thread_faults_lib
       scoped: app:scoped

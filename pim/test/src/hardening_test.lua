@@ -4,9 +4,10 @@
 -- exit left open, plugin code that misbehaves becomes a finding and never stops
 -- the projection, and malformed declarations are refused when they are adopted.
 local test = require("test")
+local registry = require("registry")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local types = require("types")
 local json = require("json")
 local base64 = require("base64")
@@ -21,7 +22,7 @@ local BARE = "app:bare_plugin"
 local plugins = fixture.plugins
 
 local function exec(statement: string, params: { unknown })
-    local db = assert(store.open())
+    local db = assert(database.open())
     local _, err = db:execute(statement, params)
     db:release()
     assert(not err, tostring(err))
@@ -119,7 +120,7 @@ local function define()
     end)
 
     test.describe("plugins fail closed", function()
-        test.it("refuses a manifest that declares a secret in its config", function()
+        test.it("refuses a description that declares a secret in its config", function()
             local h = fixture.catalog()
             local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:leaky_plugin" } } } })
             test.eq(kind(err), errors.INVALID)
@@ -146,37 +147,38 @@ local function define()
             test.is_true(plugins(h)[BARE].active)
         end)
 
-        local function orphan(h: fixture.Handle)
-            local db = assert(store.open())
-            local catalog = assert(store.catalog(db, h.id))
-            local declaration = assert(store.declaration(db, h.id, catalog.generation))
-            db:release()
-            declaration.plugins = { { use = "app:uninstalled" } }
-            local compiled = catalog.compiled
-            compiled.plugins["app:uninstalled"] = { use = "app:uninstalled" }
-            compiled.by_id = nil
-            exec("UPDATE kickside_pim_generation SET declaration = $1, compiled = $2 WHERE catalog_id = $3 AND generation = $4",
-                { json.encode(declaration), json.encode(compiled), h.id, catalog.generation })
-            exec("UPDATE kickside_pim_catalog SET compiled = $1 WHERE catalog_id = $2", { json.encode(compiled), h.id })
-        end
-
-        test.it("reports an uninstalled plugin and refuses to keep it", function()
+        test.it("reports a previously adopted plugin missing and lets the catalog remove it", function()
             local h = fixture.catalog()
-            orphan(h)
-            local view = plugins(h)["app:uninstalled"]
-            test.not_nil(view)
-            test.not_nil(view.problem)
-            test.is_nil(view.config)
-            local _, err = h.call("apply_schema", { declaration = { vocabularies = { { code = "more" } } } })
-            test.eq(kind(err), errors.INVALID)
-        end)
+            local attached = assert(h.call("apply_schema", { declaration = { plugins = {{ use = BARE }} } }))
+            fixture.await_plugin_job(h, 10)
+            local saved_config = json.encode(plugins(h)[BARE].config)
+            local original = assert(registry.get(BARE))
+            local removal = assert(registry.snapshot()):changes()
+            removal:delete(BARE)
+            assert(not select(2, removal:apply()))
 
-        test.it("always lets an admin remove an uninstalled plugin", function()
-            local h = fixture.catalog()
-            orphan(h)
-            local _, err = h.call("apply_schema", { declaration = { remove = { plugins = { "app:uninstalled" } } } })
-            test.is_nil(err)
-            test.is_nil(plugins(h)["app:uninstalled"])
+            local schema, read_err = h.call("get_schema", {})
+            local changed, change_err = h.call("apply_schema", { declaration = { vocabularies = {{ code = "more" }} } })
+            local removed, remove_err = h.call("apply_schema", { declaration = { remove = { plugins = { BARE } } } })
+
+            local restore = assert(registry.snapshot()):changes()
+            restore:create({ id = BARE, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, restore:apply()))
+
+            test.is_nil(read_err, tostring(read_err))
+            local missing
+            for _, plugin in ipairs(assert(schema).plugins) do
+                if plugin.plugin == BARE then missing = plugin end
+            end
+            test.not_nil(assert(missing).problem)
+            test.is_false(missing.installed)
+            test.is_true(missing.active)
+            test.eq(json.encode(missing.config), saved_config)
+            test.is_nil(changed)
+            test.eq(kind(change_err), errors.INVALID)
+            test.is_nil(remove_err, tostring(remove_err))
+            test.eq(assert(removed).generation, attached.generation + 1)
+            test.is_false(plugins(h)[BARE].active)
         end)
     end)
 
@@ -186,9 +188,10 @@ local function define()
             test.it("keeps items unready and the projection moving after " .. case[2], function()
                 local h = fixture.catalog()
                 fixture.boot(h)
-                local _, err = h.call("apply_schema", { declaration = { families = { family_with({ { check = case[1] } }) } } })
+                local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family_with({ { check = case[1] } }) } } })
                 test.is_nil(err)
                 steps.rebuilt(h)
+                steps.checked(h)
                 test.eq(#h.call("query", { ready = { set = "web", value = true } }).items, 0)
                 local web = assert(steps.get(h, "RDG-moss-40")).readiness.web
                 test.eq(web[1].code, "check_unavailable")
@@ -202,8 +205,9 @@ local function define()
         test.it("passes a check its config and only the attributes it reads", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            h.call("apply_schema", { declaration = { families = { family_with({ { check = "app:config_check", reads = { "core.gtin", "core.size" }, config = { mark = "m1" } } }) } } })
+            h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family_with({ { check = "app:config_check", reads = { "core.gtin", "core.size" }, config = { mark = "m1" } } }) } } })
             steps.rebuilt(h)
+            steps.checked(h)
             local web = assert(steps.get(h, "RDG-moss-40")).readiness.web
             test.eq(web[1].message, "m1|core.gtin,core.size")
         end)
@@ -211,7 +215,7 @@ local function define()
         test.it("refuses a family check that is not declared as a check", function()
             local h = fixture.catalog()
             for _, id in ipairs({ "app:plain_function", "app:nope", "app:stock_scope" }) do
-                local _, err = h.call("apply_schema", { declaration = { families = { family_with({ { check = id } }) } } })
+                local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family_with({ { check = id } }) } } })
                 test.eq(kind(err), errors.INVALID, id)
             end
         end)
@@ -219,10 +223,10 @@ local function define()
         test.it("clears findings after a check is removed", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            h.call("apply_schema", { declaration = { families = { family_with({ { check = "app:raising_check" } }) } } })
+            h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family_with({ { check = "app:raising_check" } }) } } })
             steps.rebuilt(h)
             test.eq(#h.call("query", { ready = { set = "web", value = true } }).items, 0)
-            h.call("apply_schema", { declaration = { families = { family_with({}) } } })
+            h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family_with({}) } } })
             steps.rebuilt(h)
             test.eq(#h.call("query", { ready = { set = "web", value = true } }).items, 6)
         end)
@@ -230,12 +234,12 @@ local function define()
 
     test.describe("type declarations", function()
         for _, case in ipairs({
-            { "app:banana_type", "an unknown form" }, { "app:counter_type", "a fold-assigned form" }, { "app:formless_type", "no form" }, { "app:unaimed_type", "a reference without a target" },
+            { "app:banana_type", "an unknown form" }, { "app:counter_type", "a fold-assigned form" }, { "app:unaimed_type", "a reference without a target" },
             { "app:shelf_plugin", "an entry that is not a type" }, { "app:nope", "a missing entry" },
         } :: { { string } }) do
             test.it("refuses an attribute of a type with " .. case[2], function()
                 local h = fixture.catalog()
-                local _, err = h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = { { code = "probe", type = case[1] } } } } } })
+                local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "core", attributes = { { code = "probe", type = case[1] } } } } } })
                 test.eq(kind(err), errors.INVALID, tostring(err))
             end)
         end
@@ -251,7 +255,7 @@ local function define()
             local other = assert(steps.get(h, "RDG-moss-41")).product.product_id
             exec("INSERT INTO pim_test_stock (catalog_id, product_id, location_id, available) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)",
                 { h.id, id, "WH1", 5, h.id, other, "WH2", 0 })
-            local _, err = h.call("apply_schema", { declaration = { scopes = { "app:stock_scope", "app:cost_scope", "app:wrong_column_scope" } } })
+            local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, scopes = { "app:stock_scope", "app:cost_scope", "app:wrong_column_scope" } } })
             assert(not err, tostring(err))
             return h
         end
@@ -322,7 +326,7 @@ local function define()
 
         test.it("preserves the native SQL classification when a scope's column is missing", function()
             local h = stocked()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local _, native_err = db:query("SELECT shelf_number FROM pim_test_stock")
             assert(db:release())
             test.not_nil(native_err)

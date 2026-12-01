@@ -92,8 +92,12 @@ end
 
 function M.approve(input: { catalog_id: string, sku: string }): (unknown, error?)
     local client = catalog()
-    local _, err = client:plugin_context({ catalog_id = input.catalog_id, plugin = PLUGIN })
+    local context, err = client:plugin_context({ catalog_id = input.catalog_id, plugin = PLUGIN })
     if err then return nil, err end
+    if not context.attachment_id or context.lifecycle.state ~= "ready" then
+        return nil, errors.new({ kind = errors.CONFLICT, message = "Supplier compliance attachment is unavailable",
+            details = { code = "compliance_attachment_unavailable" } })
+    end
     local found, gerr = client:get({ catalog_id = input.catalog_id, product = { sku = input.sku } })
     if gerr then return nil, gerr end
     local product = found.product
@@ -103,11 +107,11 @@ function M.approve(input: { catalog_id: string, sku: string }): (unknown, error?
     end
     local threads, terr = assert(contract.get("kickside.core:threads")):with_actor(security.actor()):with_scope(security.scope()):open()
     if terr then return nil, terr end
-    return threads:append_events({ thread_id = input.catalog_id, events = { {
+    return threads:emit({ component_id = context.attachment_id, role = "system",
         type = "app.compliance:certificate.approved",
         body = { product_id = product.product_id, certificate = certificate, version = product.version },
         external = { external_source = PLUGIN, external_id = product.product_id .. ":" .. product.version },
-    } } })
+    })
 end
 
 function M.approved(input: { catalog_id: string, region: string }): (unknown, error?)

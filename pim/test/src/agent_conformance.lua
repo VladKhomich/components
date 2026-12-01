@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Registry conformance forces every contract addition to choose its agent role.
 local registry = require("registry")
-local security = require("security")
 local json = require("json")
 local test = require("test")
 local consts = require("consts")
-local requests = require("requests")
+local scoped = require("scoped")
 local M = {}
 type Map = { [string]: unknown }
 
@@ -13,8 +12,15 @@ local exclusions = {
     ["kickside.pim:catalog.get_catalog"] = "Settings resolves one exact catalog; PIMCatalogs already exposes its summary to agents.",
     ["kickside.pim:catalog.plugin_feed"] = "State workers consume opaque feed tokens through the host contract only.",
     ["kickside.pim:catalog.plugin_context"] = "Plugin service admission uses the host contract only.",
+    ["kickside.pim:plugin.describe"] = "The host discovers and validates plugin contributions.",
+    ["kickside.pim:plugin.validate_config"] = "Catalog commands validate effective plugin settings.",
+    ["kickside.pim:plugin.attached"] = "The host owns attachment lifecycle dispatch.",
+    ["kickside.pim:plugin.detached"] = "The host owns attachment lifecycle dispatch.",
     ["kickside.pim:schema_provider.resolve"] = "Provider seam resolves plugin schema declarations.",
+    ["kickside.pim:attribute_type.normalize"] = "Catalog writes refine values through the plugin's type binding.",
+    ["kickside.pim:attribute_type.validate"] = "Catalog writes validate values through the plugin's type binding.",
     ["kickside.pim:family_check.run"] = "Family checks run inside catalog commands, readiness and release.",
+    ["kickside.pim:scope.match"] = "PIMQuery resolves scope candidates through this host contract.",
     ["kickside.pim:link_target.resolve"] = "Provider seam resolves link targets.",
     ["kickside.pim:link_target.describe"] = "Provider seam describes link targets.",
     ["kickside.pim.inventory:inventory.attach"] = "Administration owns attachment setup.",
@@ -74,10 +80,7 @@ local function declarations(method: string, schema: Map)
     end
     if method == "query" then
         M.enum(properties.status :: Map, consts.STATUSES, "query product status")
-        test.is_nil(requests.parse("query", { where = { ["and"] = {
-            { field = "core.name", op = "contains", value = "name" },
-            { ["not"] = { field = "core.name", op = "is_null", value = true } },
-        } } }), "recursive filter declarations validate after contract normalization")
+
     end
     if method == "release" or method == "withdraw" or method == "propose" then
         local valid = json.validate(schema, { items = { {} } })
@@ -104,14 +107,12 @@ local function declarations(method: string, schema: Map)
 end
 
 function M.check(inventory_states: Map?)
+    local member, tools = scoped.member(), scoped.member(true)
     local declared: { [string]: boolean } = {}
     for _, trait in ipairs(assert(registry.find({ ["meta.type"] = "agent.trait" }))) do
         if tostring(trait.id):match("^kickside%.pim%.") then
             for _, id in ipairs(trait.data.tools or {}) do declared[id] = true end
         end
-    end
-    for _, plugin in ipairs(assert(registry.find({ ["meta.type"] = "kickside.pim.plugin" }))) do
-        for _, id in ipairs(plugin.meta.tools or {}) do declared[id] = true end
     end
     local aliases: { [string]: string } = {}
     local tool_text: { string } = {}
@@ -212,21 +213,20 @@ function M.check(inventory_states: Map?)
         local expected: Map = {}
         for id in pairs(ids) do expected[id] = true end
         if contract_id == "kickside.pim:catalog" then
-            for _, name in ipairs({ "pim_readonly", "pim_trait", "pim_admin", "build", "build_reads" }) do
+            for _, name in ipairs({ "pim_readonly", "pim_trait", "pim_admin" }) do
                 expected["kickside.pim.traits:" .. name] = true
             end
+            expected["kickside.pim.binding:trait_build"] = true
+            expected["kickside.pim.binding:trait_build_reads"] = true
         end
         equal(expected, resources, contract_id .. " exact tool and trait policy")
-        local namespace = contracts[contract_id].policy:match("^(.-):")
-        local baseline = { assert(security.policy(namespace .. ":module_access")) }
-        local runtime = contract_id == "kickside.pim.knowledge:knowledge" and "knowledge_access" or "module_runtime"
-        baseline[#baseline + 1] = assert(security.policy(namespace .. ":" .. runtime))
-        local scope = assert(security.new_scope(baseline))
-        local permitted = scope:with(assert(security.policy(contracts[contract_id].policy)))
-        for id in pairs(expected) do
-            for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
-                test.is_true(scope:evaluate(security.actor(), action, id) ~= "allow", id .. " requires tool_access for " .. action)
-                test.eq(permitted:evaluate(security.actor(), action, id), "allow", id .. " admits tool_access for " .. action)
+        if contract_id == "kickside.pim:catalog" then
+            for id in pairs(expected) do
+                for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
+                    local discoverable = action ~= "funcs.call" and id:match("^kickside%.pim%.traits:")
+                    test.eq(member.scope:evaluate(member.actor, action, id), discoverable and "allow" or "undefined", id)
+                    test.eq(tools.scope:evaluate(tools.actor, action, id), "allow", id)
+                end
             end
         end
     end

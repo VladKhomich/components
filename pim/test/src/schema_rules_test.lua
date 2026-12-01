@@ -53,7 +53,7 @@ local function define()
                     vocabularies = { { code = "zones" } },
                 } } } },
             }
-            local lookups: schema.Lookups = { type_of = type_of, plugin = function() return nil end }
+            local lookups: types.Lookups = { type_of = type_of, plugin = function() return nil end }
             local compiled = assert(schema.compile(nil, decl, lookups))
             test.not_nil(compiled.vocabularies.zones)
             decl.plugins = nil

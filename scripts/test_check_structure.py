@@ -58,16 +58,6 @@ EXPECTED_BAD = {
     ("S16", "src/persist/repo.lua", 3),
 }
 
-EXPECTED_BAD_PLUGIN = {
-    ("S6", "src/_index.yaml", 18),
-    ("S6", "src/_index.yaml", 24),
-}
-
-
-def fixture(name):
-    return os.path.join(FIXTURES, name)
-
-
 EXPECTED_BAD_PLATFORM = {
     ("src/jobs/_index.yaml", 12, "meta.private: true"),
     ("src/jobs/_index.yaml", 13, "private 'persist' namespace"),
@@ -127,6 +117,61 @@ class StructureCheckTest(unittest.TestCase):
             )
         self.assertIn("S3 src/violation.lua:1", result.stdout)
         self.assertNotEqual(result.returncode, 0, result.stdout)
+
+    def test_pim_event_port_allows_only_the_documented_catalog_binding_field(self):
+        repo = Path(HERE).parent
+        with tempfile.TemporaryDirectory(dir=repo, prefix=".pim-port-") as directory:
+            plugin = Path(directory) / "third-plugin"
+            shutil.copytree(repo / "pim/test/plugins/third-plugin", plugin)
+            peers = [repo / "pim"]
+            clean = check_structure.run(plugin, peer_dirs=peers)
+            self.assertEqual([str(f) for f in clean.findings], [])
+
+            events = plugin / "src/events/_index.yaml"
+            source = events.read_text()
+            events.write_text(source.replace("binding: example.third.binding:attachment",
+                                             "binding: kickside.pim.binding:catalog")
+                              .replace("type: kickside.automation.port", "type: other.port"))
+            bad = check_structure.run(plugin, peer_dirs=peers)
+            self.assertEqual([f.rule for f in bad.findings], ["S6"])
+
+            events.write_text(source.replace("binding: example.third.binding:attachment", "binding: kickside.pim.binding:catalog")
+                              .replace("event: example.third.events:sample.recorded", "event: example.third.events:absent"))
+            bad = check_structure.run(plugin, peer_dirs=peers)
+            self.assertEqual([f.rule for f in bad.findings], ["S6"])
+
+    def test_pim_structure_target_enforces_findings(self):
+        repo = Path(HERE).parent
+        with tempfile.TemporaryDirectory(dir=repo, prefix=".pim-structure-") as directory:
+            root = Path(directory)
+            for relative in (
+                "pim/Makefile", "pim/wippy.yaml", "pim/scripts/check-module.mjs",
+                "pim/scripts/module-rules.mjs", "scripts/check_structure.py",
+            ):
+                destination = root / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(repo / relative, destination)
+            for module in ("pim", "pim-admin"):
+                shutil.copytree(repo / module / "src", root / module / "src")
+
+            command = ("make", "-C", str(root / "pim"), "structure")
+            clean = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+            self.assertIn("0 findings", clean.stdout)
+
+            orphan = root / "pim/src/structure_fixture.lua"
+            orphan.write_text("return {}\n", encoding="utf-8")
+            planted = subprocess.run(command, capture_output=True, text=True)
+            output = planted.stdout + planted.stderr
+            self.assertIn("S3 src/structure_fixture.lua:1", output)
+            self.assertNotEqual(planted.returncode, 0, output)
+
+    def test_pim_plugin_adapters_cannot_import_reads(self):
+        m = check_structure.run(fixture("pim"))
+        self.assertEqual(m.level("plugins"), "persist")
+        self.assertEqual([(f.rule, f.file, f.line) for f in m.findings], [
+            ("S2", "src/plugins/_index.yaml", 10),
+        ])
 
     def test_conforming_module_is_clean(self):
         m = check_structure.run(fixture("good"), greenfield=["good"], peer_dirs=[fixture("good-plugin")])

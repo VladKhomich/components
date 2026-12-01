@@ -6,7 +6,6 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -98,20 +97,15 @@ local function define()
         test.it("serves readiness and explain findings from the folded item row", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local db = assert(store.open())
-            local catalog = assert(store.catalog(db, h.id))
-            local column: string? = nil
-            for _, c in ipairs(catalog.compiled.layout.flags) do if c.ctx == "web" then column = c.column end end
-            local id = assert(steps.get(h, "RDG-moss-40")).product.product_id
-            assert(db:execute("UPDATE " .. catalog.item_table .. "_item SET " .. tostring(column) .. " = 0, findings = $1 WHERE product_id = $2",
-                { '{"web":[{"code":"probe","attribute":"core.name"}]}', id }))
-            db:release()
+            test.eq(steps.set(h, "RDG", "marketing.description", "German description", { locale = "de" }).outcome, "updated")
+            test.eq(steps.one(h, { product = { sku = "RDG" }, expect_version = "any",
+                clear = { { attr = "core.name", ctx = { locale = "en" } } } }).outcome, "updated")
             local item = assert(steps.get(h, "RDG-moss-40"))
             local web = (item.readiness :: { [string]: { types.Finding } }).web
-            test.eq(web[1].code, "probe")
+            test.eq(web[1].attribute, "core.name")
             test.eq(#(item.readiness :: { [string]: { types.Finding } }).marketplace_de, 0)
             local explained = h.call("explain", { product = { sku = "RDG-moss-40" }, attr = "core.name", context = { locale = "en" } }) :: types.ExplainResult
-            test.eq(((explained.findings :: { [string]: { types.Finding } }).web)[1].code, "probe")
+            test.eq(((explained.findings :: { [string]: { types.Finding } }).web)[1].attribute, "core.name")
         end)
     end)
 

@@ -2,7 +2,6 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 
 type Map = { [string]: unknown }
 
@@ -50,15 +49,7 @@ local function define()
             local patch = { remove = { vocabularies = { "labels" } } }
             local plan, plan_err = h.call("plan_schema", { declaration = patch })
             local applied, err = h.call("apply_schema", { declaration = patch })
-            if applied then
-                local db = assert(store.open())
-                local term, term_err = store.term(db, h.id, "labels", "blue")
-                assert(db:release())
-                assert(not term_err, tostring(term_err))
-                local links = assert(h.call("list_links", { kind = "term", target = "labels:blue" }))
-                test.is_nil(applied, "generation " .. applied.generation .. " left " .. #links.items
-                    .. " live reference(s) to labels:blue. Term exists " .. tostring(term ~= nil))
-            end
+            test.is_nil(applied)
             test.is_nil(plan)
             test.eq((plan_err :: error):kind(), errors.INVALID)
             test.eq((err :: error):kind(), errors.INVALID)
@@ -123,7 +114,7 @@ local function define()
         test.it("adds a dimension to a populated catalog", function()
             local h = booted()
             local out = assert(apply(h, { dimensions = { { name = "market", members = { "eu", "us" } } } }))
-            test.is_true(out.class == "additive" or out.class == "semantic")
+            test.eq(out.class, "additive")
             steps.rebuilt(h)
             test.eq(generation(h), 2)
             test.eq(steps.get(h, "RDG").product.sku, "RDG")
@@ -169,7 +160,7 @@ local function define()
 
         test.it("drops a vocabulary's terms with the vocabulary", function()
             local h = fixture.catalog()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local before = assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_term WHERE catalog_id = $1 AND vocabulary = $2", { h.id, "materials" }))
             db:release()
             test.is_true(tonumber(before[1].n) :: number > 0)
@@ -178,7 +169,7 @@ local function define()
                 requirements = catalog_fixture.footwear_own({ "core.gtin", "logistics.net_weight" }).requirements } },
                 remove = { attributes = { "core.materials" }, vocabularies = { "materials" } } }))
             test.not_nil(out)
-            db = assert(store.open())
+            db = assert(database.open())
             local after = assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_term WHERE catalog_id = $1 AND vocabulary = $2", { h.id, "materials" }))
             db:release()
             test.eq(tonumber(after[1].n), 0)

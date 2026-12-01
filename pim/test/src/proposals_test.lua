@@ -6,9 +6,9 @@ local test = require("test")
 local steps = require("steps")
 local fixture = require("fixture")
 local json = require("json")
-local store = require("store")
+local database = require("database")
 local types = require("types")
-local requests = require("requests")
+local faults = require("faults")
 local catalog_fixture = require("catalog_fixture")
 
 type Map = { [string]: unknown }
@@ -25,15 +25,12 @@ local function decide(h: fixture.Handle, id: string, decision: string): (types.D
     return out :: types.DecideResult?, err
 end
 
-local function stock_changed(h: fixture.Handle, product_id: string): integer
+local function append_unrelated_product(h: fixture.Handle): integer
     local before = catalog_fixture.catalog(h).applied_seq
-    local event, err = h.call("inventory_stock_changed", { product_id = product_id })
-    assert(event, tostring(err))
-    local settled = assert(h.call("settle", {}))
-    test.eq(settled.last_seq, before + 1)
-    test.eq(settled.last_seq, event.max_seq)
-    test.eq(catalog_fixture.catalog(h).applied_seq, before)
-    return event.max_seq
+    local out = assert(h.call("apply", { items = { { product = { sku = "OTHER" }, create = {} } } }))
+    test.eq(out.seq, before + 1)
+    test.eq(out.as_of, out.seq)
+    return out.seq
 end
 
 local function define()
@@ -46,7 +43,8 @@ local function define()
                 expected_generation = assert(h.call("get_schema", {})).generation,
                 items = { { product = { sku = "RDG" }, expect_version = product.version,
                     set = { { attr = "core.care", value = "Agent edit" } } } } }
-            local out, err = h.call("interrupt_submission", { request = request })
+            faults.arm(h.id, "acknowledgement")
+            local out, err = h.call("propose", request)
             test.is_nil(out)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)
             assert(h.call("settle", {}))
@@ -78,7 +76,8 @@ local function define()
                 { method = "plan_schema", request = { declaration = { plugins = { { use = "app:plugin" } } } , plugin_configs = { ["app:plugin"] = { blob = blob } } } },
             }
             for _, case in ipairs(cases) do
-                local err = requests.parse(case.method, case.request)
+                local h = fixture.catalog({ bare = true })
+                local _, err = h.call(case.method, case.request)
                 test.not_nil(err)
                 if err then
                     test.eq(err:kind(), errors.INVALID)
@@ -115,10 +114,7 @@ local function define()
             local h = fixture.catalog()
             fixture.boot(h)
             local function pending(): unknown
-                local db = assert(store.open())
-                local rows = assert(db:query("SELECT value FROM kickside_component_meta WHERE component_id = $1 AND key = $2", { h.id, "pending_proposal_count" }))
-                db:release()
-                return rows[1] and tonumber(json.decode(tostring(rows[1].value)))
+                return tonumber(assert(h.call("component_meta", {})).pending_proposal_count)
             end
             local proposed = assert(h.call("propose", { items = { { product = { sku = "RDG" }, set = { { attr = "core.care", value = "p" } } } } }))
             test.eq(pending(), 1)
@@ -148,13 +144,12 @@ local function define()
             test.eq(again.status, "accepted")
         end)
 
-        test.it("accepts after an Inventory-only append", function()
+        test.it("accepts a proposal after an unrelated catalog write", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local original = assert(h.call("get", { product = { sku = "RDG" } })) :: types.GetResult
             local proposed = assert(propose(h, { { product = { sku = "RDG" },
                 set = { { attr = "core.care", value = "approved" } } } }))
-            stock_changed(h, original.product.product_id)
+            append_unrelated_product(h)
             local accepted, err = decide(h, proposed.proposal_id, "accept")
             assert(accepted, tostring(err))
             test.eq(accepted.status, "accepted")
@@ -162,11 +157,11 @@ local function define()
             test.eq(after.values["core.care"].value, "approved")
         end)
 
-        test.it("commits and replays a keyed edit after an Inventory-only append", function()
+        test.it("commits and replays a keyed edit after an unrelated catalog write", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local before = assert(h.call("get", { product = { sku = "RDG" } })) :: types.GetResult
-            local thread_seq = stock_changed(h, before.product.product_id)
+            local thread_seq = append_unrelated_product(h)
 
             local request = { idempotency = { namespace = "test", key = "after-stock" },
                 items = { { product = { sku = "RDG" }, expect_version = before.product.version,
@@ -179,11 +174,11 @@ local function define()
             test.is_true(replayed.replayed)
         end)
 
-        test.it("records and replays a keyed no-op after an Inventory-only append", function()
+        test.it("records and replays a keyed no-op after an unrelated catalog write", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local before = assert(h.call("get", { product = { sku = "RDG" } })) :: types.GetResult
-            local thread_seq = stock_changed(h, before.product.product_id)
+            local thread_seq = append_unrelated_product(h)
             local request = { idempotency = { namespace = "test", key = "after-stock-noop" },
                 items = { { product = { sku = "RDG" }, expect_version = before.product.version } } }
             local out, err = h.call("apply", request)
@@ -443,11 +438,13 @@ local function define()
                 local prior_version = version(h, "RDG")
                 local prior = (assert(h.call("list_proposals", {})) :: types.ProposalsResult).proposals[1]
 
-                local out, err = h.call("decide_with_source_revocation", {
-                    request = { proposal_id = p.proposal_id, decision = "accept" },
-                    declaration = { sources = { { id = "erp", writes = { "core", "logistics" }, principals = { "another-reviewer" } } } },
-                    timing = scenario.timing,
-                })
+                local declaration = { sources = { { id = "erp", writes = { "core", "logistics" }, principals = { "another-reviewer" } } } }
+                if scenario.timing == "during conflict review" then
+                    assert(h.call("apply_schema", { declaration = declaration }))
+                else
+                    faults.arm(h.id, scenario.timing == "before append" and "revoke_on_append" or "revoke_before_read", declaration)
+                end
+                local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
                 test.is_nil(out)
                 test.eq(assert(err):details().code, "schema_generation_conflict")
                 test.eq(version(h, "RDG"), prior_version)
@@ -491,8 +488,8 @@ local function define()
             local p = assert(propose(h, { { product = { sku = "RDG" },
                 set = { { attr = "core.care", value = "Interrupted" } } } }))
             local before = version(h, "RDG")
-            local out, err = h.call("interrupt_decision", { phase = "append",
-                request = { proposal_id = p.proposal_id, decision = "accept" } })
+            faults.arm(h.id, "append")
+            local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
             test.is_nil(out)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)
             test.eq(version(h, "RDG"), before)
@@ -508,8 +505,8 @@ local function define()
             local p = assert(propose(h, { { product = { sku = "RDG" },
                 set = { { attr = "core.care", value = "Committed" } } } }))
             local before = version(h, "RDG")
-            local out, err = h.call("interrupt_decision", { phase = "projection",
-                request = { proposal_id = p.proposal_id, decision = "accept" } })
+            faults.arm(h.id, "acknowledgement")
+            local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
             test.is_nil(out)
             test.eq(assert(err):kind(), errors.UNAVAILABLE, tostring(err))
             local accepted = assert(decide(h, p.proposal_id, "accept"))

@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf.binding
+entries:
+  - name: plugin_manifest
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, attachment: 'example.shelf.binding:attachment', binding: 'example.shelf.binding:plugin' }
+
+  - name: plugin
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: example.shelf.binding:describe
+          validate_config: example.shelf.binding:validate_config
+          attached: example.shelf.binding:attached
+          detached: example.shelf.binding:detached
+
+  - name: attachment
+    kind: contract.binding
+    meta: { class: [example_shelf], placement: { parents: [root], fixed: true } }
+    contracts:
+      - contract: kickside.contract:component
+        methods: { get_status: 'kickside.core.threads:thread_status' }
+      - contract: kickside.contract:deletable
+        context_required: [component_id]
+        methods: { delete: 'example.shelf.binding:delete' }
+
+  - name: bin_type
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: 'example.shelf.domain:normalize', validate: 'example.shelf.domain:validate' }
+
+  - name: bin_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: 'example.shelf.domain:check' }
+
+  - name: stocked
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'example.shelf.binding:match' }
+
+  - name: location
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:link_target
+        methods: { resolve: 'example.shelf.binding:resolve_location', describe: 'example.shelf.binding:describe_location' }
+
+  - name: describe
+    kind: function.lua
+    source: file://plugin.lua
+    method: describe
+
+  - name: validate_config
+    kind: function.lua
+    source: file://plugin.lua
+    method: validate_config
+
+  - name: attached
+    kind: function.lua
+    source: file://lifecycle.lua
+    method: attached
+    modules: [ctx]
+    imports: { store: 'example.shelf.persist:store' }
+    security:
+      policies: [example.shelf.security:storage, example.shelf.security:storage_config]
+
+  - name: detached
+    kind: function.lua
+    source: file://lifecycle.lua
+    method: detached
+    modules: [ctx]
+    imports: { store: 'example.shelf.persist:store' }
+    security:
+      policies: [example.shelf.security:storage, example.shelf.security:storage_config]
+
+  - name: delete
+    kind: function.lua
+    source: file://lifecycle.lua
+    method: delete
+    modules: [ctx]
+    imports: { store: 'example.shelf.persist:store' }
+    security:
+      policies: [example.shelf.security:storage, example.shelf.security:storage_config]
+
+  - name: match
+    kind: function.lua
+    source: file://scope.lua
+    method: match
+    imports: { store: 'example.shelf.persist:store', types: 'kickside.pim:types' }
+    security:
+      policies: [example.shelf.security:storage, example.shelf.security:storage_config]
+
+  - name: resolve_location
+    kind: function.lua
+    source: file://location.lua
+    method: resolve
+
+  - name: describe_location
+    kind: function.lua
+    source: file://location.lua
+    method: describe
+
+  - name: stock_worker
+    kind: function.lua
+    meta: { type: projection.worker }
+    source: file://stock.lua
+    method: run
+    imports: { client: 'kickside.pim:client', store: 'example.shelf.persist:store' }
+    security:
+      policies: [example.shelf.security:storage, example.shelf.security:storage_config]

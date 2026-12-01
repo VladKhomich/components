@@ -7,7 +7,7 @@ local http_client = require("http_client")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local access_cases = require("access_cases")
-local store = require("store")
+local database = require("database")
 local steps = require("steps")
 local types = require("types")
 
@@ -182,13 +182,14 @@ local function define()
             test.eq(admin.invoke(h.id, "apply_schema", { declaration = {}, expected_generation = 9999 }).status, 409)
         end)
 
-        test.it("answers 400 when an adopted scope's table is missing", function()
+        test.it("answers 503 when an adopted scope reports an unavailable replica", function()
             local h = catalog()
             local admin = scoped.member()
             grant(h, admin, ADMIN)
-            data(admin.invoke(h.id, "apply_schema", { declaration = { scopes = { "app:ghost_scope" } } }), "adopt")
+            data(admin.invoke(h.id, "apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, scopes = { "app:ghost_scope" } } }), "adopt")
             local reply = admin.http("POST", path(h, "query"), { scopes = { { id = "app:ghost_scope", where = { available = { gt = 0 } } } } })
-            test.eq(reply.status, 400, json.encode(reply.body))
+            test.eq(reply.status, 503, json.encode(reply.body))
+            test.eq((reply.body.details :: Map).code, "scope_data_unavailable")
         end)
 
         test.it("hides every catalog from a caller without access alike", function()
@@ -210,10 +211,25 @@ local function define()
     test.describe("discovery", function()
         test.it("shows PIM's declarations to members and hides them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
-            for _, id in ipairs({ "kickside.pim.binding:catalog", "kickside.pim.types:text", "kickside.pim.ports:product_created", "kickside.pim:catalog" }) do
+            for _, id in ipairs({ "kickside.pim.binding:catalog_service", "kickside.pim.events:product_created_port", "kickside.pim:catalog" }) do
                 test.eq(member.scope:evaluate(member.actor, "registry.get", id), "allow", id)
                 test.is_false(outsider.scope:evaluate(outsider.actor, "registry.get", id) == "allow", id)
             end
+        end)
+
+        test.it("lists private built-in type declarations through catalog schema options", function()
+            local member = scoped.member()
+            local h = scoped.catalog(member, true)
+            local text = "kickside.pim.types:text"
+            test.is_false(member.scope:evaluate(member.actor, "registry.get", text) == "allow")
+            local options = assert(h.call("schema_options", {})) :: types.SchemaOptions
+            for _, entry in ipairs(options.types) do
+                if entry.id == text then
+                    test.eq(entry.form, "text")
+                    return
+                end
+            end
+            error("the catalog did not list its built-in text type")
         end)
     end)
 
@@ -224,6 +240,8 @@ local function define()
             grant(h, outsider, ADMIN)
             test.eq(outsider.http("GET", "", nil).status, 403)
             test.eq(outsider.http("POST", "", { idempotency_key = "x", title = "x" }).status, 403)
+            test.eq(outsider.http("GET", "/" .. h.id .. "/summary").status, 403)
+            test.eq(outsider.http("POST", "/" .. h.id .. "/plugins/configure", { plugin = "app:shelf_plugin" }).status, 403)
             for _, method in ipairs(access_cases.methods()) do
                 test.eq(outsider.invoke(h.id, method, access_cases.REQUESTS[method]).status, 403, method)
             end
@@ -270,36 +288,24 @@ local function define()
             test.eq(#assert(h.call("query", { where = { field = "core.care", op = "eq", value = "Member rebuild value" } })).items, 6)
         end)
 
-        test.it("run the retention owner on its own authority", function()
+        test.it("keeps newly trashed products outside the purge window", function()
             local h = select(1, owned())
             local id = assert(steps.get(h, "RDG-moss-40")).product.product_id
             test.is_true(steps.one(h, { product = { id = id }, expect_version = "any", delete = true }).trashed)
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { "2000-01-01T00:00:00Z", h.id, id }))
-            db:release()
-            local out, err = fixture.retain()
-            test.is_nil(err, tostring(err))
-            test.is_true((out :: Map).success == true, tostring(out.error))
             settle(h)
-            local read = assert(store.open())
-            local product = assert(store.product(read, h.id, id))
+            local read = assert(database.open())
+            local product = assert(database.product(read, h.id, id))
             read:release()
-            test.eq(product.state, "purged")
-            local events = fixture.events(h)
-            local found = false
-            for _, event in ipairs(events) do
-                if event.type == "kickside.pim.events:product.purged" and event.body.product_id == id then
-                    test.eq(event.body.actor, "system:kickside.pim.retention")
-                    found = true
-                end
+            test.eq(product.state, "trashed")
+            for _, event in ipairs(fixture.events(h)) do
+                test.is_false(event.type == "kickside.pim.events:product.purged")
             end
-            test.is_true(found)
         end)
 
         local function with_check(check: string): Map
             local family = json.decode(json.encode(fixture.DECLARATION.families[1])) :: Map
             family.checks = { { check = check, reads = { "logistics.net_weight" }, config = { max = 0.741 } } }
-            return { declaration = { families = { family } } }
+            return { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family } } }
         end
 
         test.it("run a plugin check under the owner's identity", function()
@@ -307,31 +313,33 @@ local function define()
             local _, err = h.call("apply_schema", with_check("app:weight_check"))
             test.is_nil(err, tostring(err))
             steps.rebuilt(h)
+            steps.checked(h)
             test.eq(#((assert(h.call("query", { ready = { set = "web", value = true } })) :: Map).items :: { Map }), 4)
             local view = assert(h.call("get", { product = { sku = "RDG-moss-42" } })) :: Map
             test.eq((view.readiness :: Map).web[1].code, "too_heavy")
         end)
 
-        test.it("run a rebuild's plugin checks under the owner's identity", function()
+        test.it("run deferred plugin checks under the owner's identity", function()
             local h, owner = owned()
             local _, err = h.call("apply_schema", with_check("app:actor_check"))
             test.is_nil(err, tostring(err))
             steps.rebuilt(h)
+            steps.checked(h)
             local view = assert(h.call("get", { product = { sku = "RDG-moss-42" } })) :: Map
             test.eq((view.readiness :: Map).web[1].code, owner.id)
         end)
 
-        test.it("refuses a check whose module grants its users nothing", function()
+        test.it("refuses a raw check function as a family check binding", function()
             local h = select(1, owned())
-            local _, err = h.call("apply_schema", with_check("app:raising_check"))
+            local _, err = h.call("apply_schema", with_check("app:raising_check_run"))
             test.not_nil(err)
         end)
 
         test.it("serve an adopted scope to a member and a reader", function()
             local h, owner = owned()
-            local _, aerr = h.call("apply_schema", { declaration = { scopes = { "app:stock_scope" } } })
+            local _, aerr = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, scopes = { "app:stock_scope" } } })
             test.is_nil(aerr, tostring(aerr))
-            local db = assert(store.open())
+            local db = assert(database.open())
             local _, cerr = db:execute([[CREATE TABLE IF NOT EXISTS pim_test_stock (catalog_id TEXT NOT NULL, product_id TEXT NOT NULL, location_id TEXT NOT NULL,
                 available INTEGER NOT NULL)]], {})
             db:release()

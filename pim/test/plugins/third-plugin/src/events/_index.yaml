@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.events
+entries:
+  - name: sample.recorded
+    kind: registry.entry
+    meta: { type: kickside.core.threads.event, output_kind: 'example.third.binding:attachment' }
+    schema:
+      type: object
+      required: [product_id]
+      additionalProperties: false
+      properties:
+        product_id: { type: string }
+
+  - name: sample_recorded_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: Inspection sample recorded, icon: 'tabler:clipboard-check' }
+    binding: example.third.binding:attachment
+    event: example.third.events:sample.recorded
+    config_schema:
+      thread_id: { type: string, picker: wc-component-picker, class: example_inspection, required: true, role: primary, title: Inspection }

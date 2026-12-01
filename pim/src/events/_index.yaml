@@ -18,7 +18,7 @@ entries:
         class: { type: string }
         changes: { type: array, items: { type: object } }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [generation, declaration, compiled, class]
 
@@ -30,6 +30,32 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: &check_stamp
+          type: object
+          additionalProperties: false
+          required: [generation, findings]
+          properties:
+            generation: { type: integer, minimum: 1 }
+            findings: &check_findings
+              anyOf:
+                - type: object
+                  additionalProperties:
+                    type: array
+                    items:
+                      type: object
+                      anyOf: [{ required: [code] }, { required: [message] }]
+                      properties:
+                        code: { type: string }
+                        message: { type: string }
+                        attribute: { type: string }
+                        context: { type: string }
+                        check: { type: string }
+                        holder: { type: string }
+                        product_id: { type: string }
+                        set: { type: string }
+                        channel: { type: string }
+                        version: { type: integer }
+                - { type: array, maxItems: 0 }
         sku: { type: string }
         family: { type: string }
         parent_id: { type: string }
@@ -46,7 +72,7 @@ entries:
         approval_item_id: { type: string }
         actor: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, sku, family, level, is_item, generation, patch]
 
@@ -58,6 +84,7 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: *check_stamp
         generation: *patch_generation
         patch: { type: array, items: { type: object, required: [a, c], properties: { a: { type: integer }, c: { type: string }, v: { description: Canonical value written. }, before: { description: Canonical value replaced. }, clear: { type: boolean }, unset: { type: boolean }, s: { type: string } } } }
         status: { type: string }
@@ -70,7 +97,7 @@ entries:
         approval_item_id: { type: string }
         actor: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, generation, patch]
 
@@ -82,6 +109,7 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: *check_stamp
         parent_id: { type: string }
         axis_key: { type: string }
         source: { type: string }
@@ -91,9 +119,22 @@ entries:
         approval_item_id: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, parent_id, axis_key]
+
+  - name: product.checked
+    kind: registry.entry
+    meta: { type: kickside.core.threads.event, internal: true, comment: "Interactive findings for one product version and schema generation." }
+    schema:
+      type: object
+      additionalProperties: false
+      required: [product_id, version, generation, findings]
+      properties:
+        product_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        generation: { type: integer, minimum: 1 }
+        findings: *check_findings
 
   - name: product.deleted
     kind: registry.entry
@@ -110,7 +151,7 @@ entries:
         approval_item_id: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id]
 
@@ -122,6 +163,7 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: *check_stamp
         axis_key: { type: string }
         source: { type: string }
         source_seq: { type: integer }
@@ -130,7 +172,7 @@ entries:
         approval_item_id: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id]
 
@@ -166,7 +208,7 @@ entries:
       properties:
         product_id: { type: string }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
       required: [product_id]
 
   - name: term.changed
@@ -184,7 +226,7 @@ entries:
         merge: { type: object, description: Deferred merge intent persisted with the term and its job. }
         merged_into: { type: string, description: The term every value referencing this retired term is re-pointed at. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [vocabulary, code, labels, retired]
 
@@ -203,7 +245,7 @@ entries:
         hash: { type: string }
         channels: { type: array, items: { type: string } }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt for an idempotent release. }
       required: [product_id, release_id, version, generation, snapshot, hash, channels]
 
@@ -217,7 +259,7 @@ entries:
         product_id: { type: string }
         channels: { type: array, items: { type: string } }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, channels]
 
@@ -262,6 +304,133 @@ entries:
       required: [plugin]
       properties:
         plugin: { type: string }
+        checks: { type: boolean }
+        checks_only: { type: boolean }
+        check_revisions: { type: object, additionalProperties: { type: integer, minimum: 1 } }
         actor: { type: string }
         at: { type: string }
         receipt: { type: object }
+
+  # BEGIN generated proposal events
+  - name: proposal.submitted
+    kind: registry.entry
+    meta: { type: kickside.core.threads.event, comment: "A proposal is submitted for review." }
+    schema: {"type":"object","additionalProperties":false,"required":["proposal_id","generation","base","items","actor","at"],"properties":{"proposal_id":{"type":"string"},"actor":{"type":"string","description":"Actor who issued the command."},"at":{"type":"string","description":"Command time in RFC3339 UTC."},"generation":{"type":"integer","minimum":1,"description":"Schema generation that validated the proposal."},"base":{"type":"object","additionalProperties":{"type":"integer"},"description":"Product versions by product id."},"items":{"type":"array","items":{"type":"object","properties":{"product":{"type":"object","required":["id"],"additionalProperties":false,"properties":{"id":{"type":"string","description":"Product id captured at submission."}}},"set":{"type":"array","items":{"type":"object","properties":{"attr":{"description":"Attribute code declared by PIMSchemaGet, such as core.name."},"ctx":{"description":"Dimension-to-member map from PIMSchemaGet for every dimension in the attribute scope; omit only for attributes without dimensions."},"value":{"description":"Value in the declared attribute type from PIMSchemaGet; set requires a value, while clear and unset ignore it."},"source":{"type":"string","description":"Source metadata used only by catalog import; omit because public commands ignore this per-value field."}},"additionalProperties":false},"description":"Values to write as {attr, ctx, value}; omit to leave values unchanged."},"clear":{"type":"array","items":{"type":"object","properties":{"attr":{"description":"Attribute code declared by PIMSchemaGet, such as core.name."},"ctx":{"description":"Dimension-to-member map from PIMSchemaGet for every dimension in the attribute scope; omit only for attributes without dimensions."},"value":{"description":"Ignored for clear and unset; omit because these operations use only attr and ctx."},"source":{"type":"string","description":"Source metadata used only by catalog import; omit because public commands ignore this per-value field."}},"additionalProperties":false},"description":"Attribute coordinates to block inherited values explicitly; omit to leave values unchanged."},"unset":{"type":"array","items":{"type":"object","properties":{"attr":{"description":"Attribute code declared by PIMSchemaGet, such as core.name."},"ctx":{"description":"Dimension-to-member map from PIMSchemaGet for every dimension in the attribute scope; omit only for attributes without dimensions."},"value":{"description":"Ignored for clear and unset; omit because these operations use only attr and ctx."},"source":{"type":"string","description":"Source metadata used only by catalog import; omit because public commands ignore this per-value field."}},"additionalProperties":false},"description":"Attribute coordinates whose local override is removed so inheritance resumes; omit to leave values unchanged."},"status":{"description":"Accepted values: active, draft, archived. Omit on creation for active or on edits to retain the current status; invalid values produce an item outcome."}},"additionalProperties":false,"required":["product"]},"minItems":1,"description":"Value or status edits stored with the captured product ids.","maxItems":500},"source":{"type":"string","description":"Source id declared by PIMSchemaGet; omit for a caller-authored change."},"origin":{"type":"object","required":["type","id"],"additionalProperties":false,"description":"Producer type and id recorded as command provenance; omit when no producer is reported.","properties":{"type":{"type":"string","description":"Caller-reported producer category; use a consistent category for the originating capability."},"id":{"type":"string","description":"Caller-reported producer identifier within the origin type."}}},"provenance":{"type":"object","description":"Caller-reported evidence, confidence or model details stored beside the origin; omit when unavailable."},"receipt":{"type":"object","additionalProperties":false,"required":["marker","request_hash","result","event_count","noop"],"properties":{"marker":{"type":"string"},"request_hash":{"type":"string"},"result":{"type":"object","required":["proposal_id","status"],"properties":{"proposal_id":{"type":"string","description":"Stored proposal id to pass to PIMDecide."},"status":{"type":"string","description":"Status when the proposal was submitted. PIMProposals returns the current status.","enum":["pending"]}}},"event_count":{"type":"integer","const":1},"noop":{"type":"boolean","const":false}}}}}
+  - name: proposal.decided
+    kind: registry.entry
+    meta: { type: kickside.core.threads.event, comment: "A proposal decision is recorded." }
+    schema: {"type":"object","additionalProperties":false,"required":["proposal_id","decision","status","actor","at"],"properties":{"proposal_id":{"type":"string"},"actor":{"type":"string","description":"Actor who issued the command."},"at":{"type":"string","description":"Command time in RFC3339 UTC."},"decision":{"type":"string","enum":["accept","reject"],"description":"Accept to apply the proposal at its captured versions, or reject to close it without applying."},"status":{"type":"string","enum":["accepted","conflict","failed","rejected"]},"result":{"type":"object","required":["outcomes","applied"],"properties":{"outcomes":{"type":"array","items":{"type":"object","required":["outcome"],"properties":{"index":{"type":"integer"},"outcome":{"type":"string","enum":["created","updated","unchanged","conflict","invalid","forbidden"],"description":"Per-item result in request order."},"product_id":{"type":"string"},"sku":{"type":"string"},"version":{"type":"integer"},"term":{"type":"string"},"findings":{"type":"array","items":{"type":"object","properties":{"attribute":{"type":"string"},"holder":{"type":"string"},"product_id":{"type":"string"},"set":{"type":"string"},"check":{"type":"string"},"context":{"type":"string"},"channel":{"type":"string"},"version":{"type":"integer"},"code":{"type":"string","description":"Machine-readable finding code when the validator supplies one."},"message":{"type":"string","description":"Human-readable explanation of the finding."}},"anyOf":[{"required":["code"]},{"required":["message"]}]}},"rewritten":{"type":"integer"},"deferred":{"type":"integer"},"trashed":{"type":"boolean"},"restored":{"type":"boolean"}}},"description":"Per-item outcomes, identifiers, versions and refusal findings in request order."},"applied":{"type":"boolean","description":"Atomic mode commits only when all items succeed; independent mode reports true even when every item is refused."},"seq":{"type":"integer","description":"Sequence at which this command completes."},"as_of":{"type":"integer","description":"Applied catalog sequence represented by this answer."},"replayed":{"type":"boolean","description":"Whether this result reuses a previously completed command."}}}}}
+  # END
+
+  # Event source ports: one per catalog event; the config picks the catalog thread.
+  - name: schema_applied_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM schema applied, icon: "tabler:schema" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:schema.applied
+    config_schema: &pim_catalog
+      thread_id:
+        type: string
+        picker: wc-component-picker
+        class: pim_catalog
+        required: true
+        role: primary
+        title: Catalog
+
+  - name: product_created_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product created, icon: "tabler:package-import" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.created
+    config_schema: *pim_catalog
+
+  - name: product_changed_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product changed, icon: "tabler:package" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.changed
+    config_schema: *pim_catalog
+
+  - name: product_moved_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM variant moved, icon: "tabler:arrows-move" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.moved
+    config_schema: *pim_catalog
+
+  - name: product_deleted_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product trashed, icon: "tabler:package-off" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.deleted
+    config_schema: *pim_catalog
+
+  - name: product_restored_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product restored, icon: "tabler:restore" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.restored
+    config_schema: *pim_catalog
+
+  - name: product_purged_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product purged, icon: "tabler:trash-x" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.purged
+    config_schema: *pim_catalog
+
+  - name: term_changed_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM term changed, icon: "tabler:tags" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:term.changed
+    config_schema: *pim_catalog
+
+  - name: product_released_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product released, icon: "tabler:rocket" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.released
+    config_schema: *pim_catalog
+
+  - name: product_withdrawn_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM product withdrawn, icon: "tabler:rocket-off" }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:product.withdrawn
+    config_schema: *pim_catalog
+
+  - name: model_release_requested_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM model release requested, icon: 'tabler:rocket' }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:model.release_requested
+    config_schema: *pim_catalog
+
+  - name: plugin_configured_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM plugin configured, icon: 'tabler:settings' }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:plugin.configured
+    config_schema: *pim_catalog
+
+  - name: plugin_rebuild_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM plugin rebuild, icon: 'tabler:refresh' }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:plugin.rebuild
+    config_schema: *pim_catalog
+
+  - name: proposal_submitted_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM proposal submitted, icon: 'tabler:clipboard-plus' }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:proposal.submitted
+    config_schema: *pim_catalog
+
+  - name: proposal_decided_port
+    kind: registry.entry
+    meta: { type: kickside.automation.port, title: PIM proposal decided, icon: 'tabler:clipboard-check' }
+    binding: kickside.pim.binding:catalog
+    event: kickside.pim.events:proposal.decided
+    config_schema: *pim_catalog

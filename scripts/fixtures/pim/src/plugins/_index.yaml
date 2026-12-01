@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: kickside.pim.plugins
+
+entries:
+  - name: catalog
+    kind: library.lua
+    source: file://catalog.lua
+    imports:
+      products: kickside.pim.read:products

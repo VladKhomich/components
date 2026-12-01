@@ -4,6 +4,7 @@
 -- per attribute per command as the caller, and a function that fails makes
 -- the command unavailable.
 local test = require("test")
+local faults = require("faults")
 local fixture = require("fixture")
 local steps = require("steps")
 local types = require("types")
@@ -34,7 +35,7 @@ local function coded(length: integer?): fixture.Handle
     local h = fixture.catalog()
     local attr: Map = { code = "code", type = CODE, index = "key" }
     if length then attr.config = { length = length } end
-    local _, err = h.call("apply_schema", { declaration = { aspects = { { namespace = "ids", attributes = { attr } } } } })
+    local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "ids", attributes = { attr } } } } })
     assert(not err, tostring(err))
     return h
 end
@@ -45,9 +46,13 @@ local function define()
             test.it(changed and "prepares again against the winning schema after a generation conflict" or "keeps preparation after a head conflict in the same generation", function()
                 local h = coded(4)
                 reset_calls()
-                local out, err = h.call("apply_conflicted", { changed_generation = changed, request = { items = {
+                local declaration = changed and { aspects = { { namespace = "ids", attributes = {
+                    { code = "code", type = CODE, index = "key", config = { length = 3 } },
+                } } } } or nil
+                faults.arm(h.id, "conflict", declaration)
+                local out, err = h.call("apply", { items = {
                     { product = { sku = "CONFLICTED" }, create = {}, set = { { attr = "ids.code", value = "abcd" } } },
-                } } })
+                } })
                 test.is_nil(err, tostring(err))
                 test.eq(#calls("normalize"), changed and 2 or 1)
                 test.eq(#calls("validate"), changed and 2 or 1)
@@ -99,7 +104,7 @@ local function define()
         test.it("checks attribute config against the type's config schema at compile", function()
             local h = fixture.catalog()
             for _, bad in ipairs({ { length = "6" }, { length = 0 }, { size = 6 } } :: { Map }) do
-                local _, err = h.call("plan_schema", { declaration = { aspects = { { namespace = "ids", attributes = { { code = "code", type = CODE, config = bad } } } } } })
+                local _, err = h.call("plan_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "ids", attributes = { { code = "code", type = CODE, config = bad } } } } } })
                 test.not_nil(err, json.encode(bad))
                 test.eq((err :: error):kind(), errors.INVALID)
             end
@@ -146,7 +151,7 @@ local function define()
 
         test.it("answers unavailable and applies nothing when a type function answers out of shape", function()
             local h = fixture.catalog()
-            test.is_nil((select(2, h.call("apply_schema", { declaration = { aspects = { { namespace = "ids", attributes = { { code = "bad", type = "app:broken_type" } } } } } }))))
+            test.is_nil((select(2, h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "ids", attributes = { { code = "bad", type = "app:broken_type" } } } } } }))))
             local _, err = h.call("apply", { items = { { product = { sku = "B-1" }, create = {}, set = { { attr = "ids.bad", value = "x" } } } } })
             test.not_nil(err)
             test.eq((err :: error):kind(), errors.UNAVAILABLE)

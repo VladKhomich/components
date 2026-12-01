@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Both plugin harnesses exercise the same activation and compiler contract.
 local test = require("test")
+local contract = require("contract")
 local registry = require("registry")
 local funcs = require("funcs")
 type Map = { [string]: unknown }
@@ -12,14 +13,15 @@ local function contains(tools: { Map }, id: string): boolean
     return false
 end
 function M.check(h: Handle, inactive: Handle, plugin_id: string, read_ids: { string }, write_ids: { string })
-    local declaration = assert(registry.get(plugin_id))
-    test.eq(#declaration.meta.tools, #read_ids + #write_ids)
+    local plugin = assert(assert(contract.get("kickside.pim:plugin")):open(plugin_id))
+    local declaration = assert(plugin:describe({}))
+    test.eq(#declaration.tools, #read_ids + #write_ids)
     local schema = assert(h.call("get_schema", {}))
-    for _, plugin in ipairs(schema.plugins) do if plugin.plugin == plugin_id then test.eq(#plugin.tools, #declaration.meta.tools) end end
+    for _, plugin in ipairs(schema.plugins) do if plugin.plugin == plugin_id then test.eq(#plugin.tools, #declaration.tools) end end
     local options = assert(h.call("schema_options", {}))
     local found = false
     for _, plugin in ipairs(options.plugins) do
-        if plugin.plugin == plugin_id then test.eq(#plugin.tools, #declaration.meta.tools); found = true end
+        if plugin.plugin == plugin_id then test.eq(#plugin.tools, #declaration.tools); found = true end
     end
     test.is_true(found)
     for _, name in ipairs({ "pim_readonly", "pim_trait" }) do
@@ -58,7 +60,7 @@ function M.check(h: Handle, inactive: Handle, plugin_id: string, read_ids: { str
         test.is_nil(ids[tool.registry_id], tool.registry_id)
         ids[tool.registry_id] = true
     end
-    for _, id in ipairs(declaration.meta.tools) do test.is_true(ids[id] == true, id) end
+    for _, tool in ipairs(declaration.tools) do test.is_true(ids[tool.id] == true, tool.id) end
     test.eq(compiled.tools[assert(registry.get(read_ids[1])).meta.llm_alias].context.catalog_id, h.id)
     return compiled
 end

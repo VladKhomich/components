@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: kickside.pim.plugins
+
+entries:
+  - name: descriptions
+    kind: store.memory
+    meta: { private: true }
+    max_size: 1024
+    lifecycle: { auto_start: true }
+
+  - name: catalog
+    kind: library.lua
+    source: file://catalog.lua
+    modules: [contract, registry, store, json, logger]
+    imports:
+      plugins_types: kickside.pim.plugins:types
+      handles: kickside.pim.plugins:handles
+      plugin_schema: kickside.contract:plugin_schema
+      plugin_shape: kickside.pim.domain:plugin_shape
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: schemas
+    kind: library.lua
+    source: file://schemas.lua
+    imports:
+      plugin_schema: kickside.contract:plugin_schema
+      values: kickside.pim.domain:values
+      types: kickside.pim:types
+
+  - name: lifecycle_calls
+    kind: library.lua
+    source: file://lifecycle_calls.lua
+    imports:
+      catalog: kickside.pim.plugins:catalog
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: checks
+    kind: library.lua
+    meta:
+      comment: Runs admitted family check bindings.
+    source: file://checks.lua
+    modules: [time, channel]
+    imports:
+      plugins_types: kickside.pim.plugins:types
+      handles: kickside.pim.plugins:handles
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
+
+  - name: attribute_types
+    kind: library.lua
+    meta:
+      comment: Runs a type's normalize and validate functions, batched per attribute, and checks their answers.
+    source: file://attribute_types.lua
+    modules: [registry]
+    imports:
+      handles: kickside.pim.plugins:handles
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
+
+  - name: scopes
+    kind: library.lua
+    meta:
+      comment: Collect bounded match pages from a plugin scope binding.
+    source: file://scopes.lua
+    imports:
+      handles: kickside.pim.plugins:handles
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
+
+  - name: links
+    kind: library.lua
+    meta:
+      comment: Link targets - bound link kinds, which ids exist for the caller, and their labels for release snapshots.
+    source: file://links.lua
+    imports:
+      plugins_types: kickside.pim.plugins:types
+      handles: kickside.pim.plugins:handles
+      failure: kickside.pim.domain:failure
+      plugins: kickside.pim.plugins:catalog
+      types: kickside.pim:types
+
+  - name: handles
+    kind: library.lua
+    source: file://handles.lua
+    modules: [contract]
+    imports: { failure: kickside.pim.domain:failure }
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    modules: [funcs]
+    imports:
+      types: kickside.pim:types
