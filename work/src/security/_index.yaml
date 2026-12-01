@@ -339,7 +339,6 @@ entries:
     service_only: true
     producers:
     - kickside.work.read:resolve_principal
-    - kickside.work.read:resolve_memberships
     comment: Checks declared holder group identities inside the principal resolver.
   policy:
     resources: '*'
@@ -985,7 +984,7 @@ entries:
   meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
   policy:
     resources: '*'
-    actions: [security.actor.create, security.policy.get, security.scope.get, security.policy_group.get]
+    actions: [security.actor.create, security.policy.get, security.policy_group.get]
     effect: allow
 - name: stage_binding_frame
   kind: security.policy

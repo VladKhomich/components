@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: acme.identity.security
+
+entries:
+  - name: run_as_actor
+    kind: security.policy
+    meta: { private: true, service_only: true, producers: [acme.identity.command:launch] }
+    groups: []
+    policy:
+      resources: '*'
+      actions: [security.actor.create, security.policy.get, security.policy_group.get]
+      effect: allow
+
+  - name: not_service_only
+    kind: security.policy
+    meta: { private: true, producers: [acme.identity.command:launch] }
+    groups: []
+    policy:
+      resources: '*'
+      actions: [security.actor.create]
+      effect: allow
+
+  - name: no_producers
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    groups: []
+    policy:
+      resources: '*'
+      actions: [security.actor.create]
+      effect: allow
+
+  - name: foreign_producer
+    kind: security.policy
+    meta: { private: true, service_only: true, producers: [other.module.command:launch] }
+    groups: []
+    policy:
+      resources: '*'
+      actions: [security.actor.create]
+      effect: allow
+
+  - name: extra_action
+    kind: security.policy
+    meta: { private: true, service_only: true, producers: [acme.identity.command:launch] }
+    groups: []
+    policy:
+      resources: '*'
+      actions: [security.actor.create, funcs.call]
+      effect: allow
+
+  - name: scope_create
+    kind: security.policy
+    meta: { private: true, service_only: true, producers: [acme.identity.command:launch] }
+    groups: []
+    policy:
+      resources: '*'
+      actions: [security.scope.create]
+      effect: allow
+
+  - name: grouped
+    kind: security.policy
+    meta: { private: true, service_only: true, producers: [acme.identity.command:launch] }
+    groups: [acme.identity.security:members]
+    policy:
+      resources: '*'
+      actions: [security.policy_group.get]
+      effect: allow
+

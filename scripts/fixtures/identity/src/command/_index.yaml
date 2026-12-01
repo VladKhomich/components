@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: acme.identity.command
+
+entries:
+  - name: launch
+    kind: function.lua
+    source: file://launch.lua
+    method: run
+    security:
+      policies:
+        - acme.identity.security:run_as_actor

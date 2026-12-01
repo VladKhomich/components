@@ -263,6 +263,16 @@ class StructureCheckTest(unittest.TestCase):
         got = [(f.file, f.line) for f in m.findings if f.rule == "S14"]
         self.assertEqual(got, [("src/security/_index.yaml", line) for line in (26, 26, 32, 39, 51)])
 
+    def test_identity_wildcards_need_a_private_service_policy_with_own_producers(self):
+        m = check_structure.Module(fixture("identity"))
+        check_structure.check_s14(m)
+        got = sorted(f.message.split()[1] for f in m.findings if f.rule == "S14")
+        self.assertEqual(got, [
+            "acme.identity.security:extra_action", "acme.identity.security:foreign_producer",
+            "acme.identity.security:grouped", "acme.identity.security:no_producers",
+            "acme.identity.security:not_service_only", "acme.identity.security:scope_create",
+        ])
+
     def test_mail_owns_its_overlay_namespaces_without_index_files(self):
         m = check_structure.run(fixture("mail"), peer_dirs=[fixture("good")])
         got = [f.message.split()[1].removesuffix(":") for f in m.findings if f.rule == "S6"]
