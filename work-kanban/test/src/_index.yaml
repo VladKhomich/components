@@ -43,6 +43,14 @@ entries:
     actions:
     - funcs.call
     effect: allow
+- name: job_wait
+  kind: library.lua
+  meta:
+    comment: Waits on a component's work through the public Jobs status.
+  source: file://job_wait.lua
+  modules: [json, time, channel]
+  imports:
+    jobs: kickside.core.jobs:jobs
 - name: actors
   kind: library.lua
   source: file://actors.lua
@@ -302,10 +310,11 @@ entries:
   meta: {type: test, suite: kickside_work_kanban, timeout: 120s}
   source: file://kanban_test.lua
   method: run
-  modules: [funcs, security, uuid, json, http_client, time, channel, process, contract]
+  modules: [funcs, security, uuid, json, http_client, time, contract]
   imports:
     test: wippy.test:test
     actors: app:actors
+    job_wait: app:job_wait
     gateway: app:gateway_url
 - name: dep.views
   kind: ns.dependency

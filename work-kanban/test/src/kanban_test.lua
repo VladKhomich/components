@@ -9,8 +9,7 @@ local uuid = require("uuid")
 local json = require("json")
 local http_client = require("http_client")
 local time = require("time")
-local process = require("process")
-local channel = require("channel")
+local job_wait = require("job_wait")
 
 type Map = { [string]: unknown }
 local PACK = "kickside.work.kanban:pack"
@@ -68,23 +67,13 @@ local function create_item(owner, board: string, issue_type: string, values: Map
     return reply.item :: string
 end
 
-local function await_attachment(owner, board: string, plugin: string, deadline): Map
-    local listener = "kickside.core.jobs:lease_release_listener"
-    local inbox = assert(process.listen("kickside.jobs.lease_released"))
-    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
-    local timer = time.after(deadline:sub(time.now()))
+local function await_attachment(owner, board: string, plugin: string, budget: string): Map
     local request = { plugin = plugin }
-    local context = checked(owner.call("plugin_context", request, board))
-    while context.lifecycle.state ~= "ready" do
-        local selected = channel.select({ inbox:case_receive(), timer:case_receive() })
-        if selected.channel == timer then break end
-        local locator = selected.value.owner_locator
-        if locator and locator.kind == "component" and locator.id == board then
-            context = checked(owner.call("plugin_context", request, board))
-        end
-    end
-    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
-    process.unlisten(inbox)
+    local context: Map = {}
+    job_wait.until_ready(board, budget, function(): boolean
+        context = checked(owner.call("plugin_context", request, board))
+        return context.lifecycle.state == "ready"
+    end)
     test.eq(context.lifecycle.state, "ready", plugin .. " attachment readiness")
     return context
 end
@@ -236,8 +225,7 @@ local function define()
             local root = create_item(owner, board, "epic", { title = "Time tracker" })
             local logged = create_item(owner, board, "task", { title = "Logged time" }, root)
             create_item(owner, board, "task", { title = "Without time" }, root)
-            local deadline = time.now():utc():add(30 * time.SECOND)
-            await_attachment(owner, board, plugin, deadline)
+            await_attachment(owner, board, plugin, "30s")
             ok(owner.http("POST", path .. "/time/worklogs", {
                 item = logged, key = (uuid.v4()), minutes = 15, work_date = time.now():utc():format("2006-01-02"),
             }))

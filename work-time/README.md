@@ -54,3 +54,7 @@ aggregates, so cleanup can drop empty aggregate buckets.
 projection on boards with board-wide item visibility, so a crossing that
 reverts between observations may emit no event and automations can query the
 over-estimate filter for the current state.
+
+## Limits
+
+The cross-plugin provider policies (`sprint_reference_providers`, `estimate_fields_providers`) stay declared when the other plugin is not installed, because the runtime rejects a missing provider group before the caller can handle its absence.

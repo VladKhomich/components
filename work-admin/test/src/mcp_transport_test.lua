@@ -5,29 +5,14 @@ local fixture = require("fixture")
 local json = require("json")
 local uuid = require("uuid")
 local registry = require("registry")
-local time = require("time")
-local process = require("process")
-local channel = require("channel")
 local mcp_migration_fault = require("mcp_migration_fault")
+local job_wait = require("job_wait")
 local http_client = require("http_client")
 local gateway = require("gateway")
 local NS = "kickside.work.traits:"
 
 local function wait_for_job(board_id: string, budget: string, check: () -> boolean)
-    local listener = "kickside.core.jobs:lease_release_listener"
-    local inbox = assert(process.listen("kickside.jobs.lease_released"))
-    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
-    local deadline = time.after(budget)
-    local ready = check()
-    while not ready do
-        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
-        if selected.channel == deadline then break end
-        local owner = selected.value.owner_locator
-        if owner and owner.kind == "component" and owner.id == board_id then ready = check() end
-    end
-    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
-    process.unlisten(inbox)
-    assert(ready, "timed out waiting for the Work job on " .. board_id)
+    assert(job_wait.until_ready(board_id, budget, check), "timed out waiting for the Work job on " .. board_id)
 end
 
 local function create(owner: session.Session, declaration: unknown?): string
