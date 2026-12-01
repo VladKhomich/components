@@ -3,6 +3,7 @@ local delivery_wait = require("delivery_wait")
 local test = require("test")
 local security = require("security")
 local contract = require("contract")
+local client = require("client")
 local funcs = require("funcs")
 local blocks = require("blocks")
 local compiler = require("compiler")
@@ -86,10 +87,11 @@ local function probe(input)
     if input.operation == "driver_validation" then
         return funcs.call("kickside.mail.settings:validate_driver", {value = "app.mail_harness:admitted"})
     end
-    local mailer, err = open("kickside.mail:mailer")
-    if err then return nil, err end
+    local mailer, err = client.mailer()
+    if not mailer then return nil, err end
     if input.operation == "list_templates" then return mailer:list_templates() end
-    return mailer[input.operation](mailer, input.message)
+    local method = assert(mailer[input.operation], "Unknown Mailer operation " .. input.operation)
+    return method(mailer, input.message)
 end
 
 local GROUP_BY_POLICY = {
@@ -251,16 +253,21 @@ return {
                 end
             end)
             test.after_each(function()
+                if state.stop_retention then
+                    state.stop_retention()
+                    state.stop_retention = nil
+                end
                 if state.custom_ceiling then set_ceiling("3s") end
-                if #state.settlement_rows == 0 then return end
-                assert(database.with_tx(function(tx)
-                    for _, row in ipairs(state.settlement_rows) do
-                        local _, mail_err = tx:execute("DELETE FROM mail_message WHERE id=$1", {row.id})
-                        if mail_err then return nil, mail_err end
-                    end
-                    return true, nil
-                end))
-                state.settlement_rows = {}
+                if #state.settlement_rows > 0 then
+                    assert(database.with_tx(function(tx)
+                        for _, row in ipairs(state.settlement_rows) do
+                            local _, mail_err = tx:execute("DELETE FROM mail_message WHERE id=$1", {row.id})
+                            if mail_err then return nil, mail_err end
+                        end
+                        return true, nil
+                    end))
+                    state.settlement_rows = {}
+                end
             end)
 
             local cases = {

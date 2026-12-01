@@ -72,9 +72,9 @@ function M.apply_schema(tx: sql.Transaction, dialect: string, board: types.Board
     if needs_reindex or #(pending or {}) > 0 then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = item_repo.count(tx, board_id)
+        local has_items, cerr = item_repo.has_items(tx, board_id)
         if cerr then return nil, cerr end
-        if count and count > 0 then
+        if has_items then
             local fields = tables.unbuilt(previous, compiled)
             if compiled.visibility then fields[#fields + 1] = compiled.visibility.field end
             local seen: { [string]: boolean } = {}
@@ -109,9 +109,9 @@ function M.apply_schema(tx: sql.Transaction, dialect: string, board: types.Board
     if needs_recompute or #(recompute or {}) > 0 then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = item_repo.count(tx, board_id)
+        local has_items, cerr = item_repo.has_items(tx, board_id)
         if cerr then return nil, cerr end
-        if count and count > 0 then
+        if has_items then
             err = fold_rollup.demand(tx, dialect, board, result, batch.trace_context)
             if err then return nil, err end
         end

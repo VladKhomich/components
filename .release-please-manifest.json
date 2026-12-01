@@ -4,13 +4,15 @@
   "agent-onboarding": "0.1.15",
   "sso": "0.1.46",
   "storage-s3": "0.2.4",
-  "docscout": "0.1.19",
-  "work": "0.1.52",
-  "pim": "0.1.25",
+  "docscout": "0.1.20",
+  "work": "0.1.55",
+  "pim": "0.1.26",
   "pim-admin": "0.1.26",
   "work-admin": "0.1.29",
-  "work-search": "0.1.6",
-  "work-planning": "0.1.11",
-  "work-kanban": "0.1.5",
-  "work-time": "0.1.1"
+  "work-search": "0.1.7",
+  "work-planning": "0.1.12",
+  "work-kanban": "0.1.6",
+  "work-time": "0.1.1",
+  "mail": "0.1.0",
+  "mail-admin": "0.1.0"
 }

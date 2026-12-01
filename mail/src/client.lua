@@ -18,6 +18,10 @@ function M.capabilities(): types.Capabilities
     }
 end
 
+function M.invalid_request(message: string): error
+    return errors.new({kind = errors.INVALID, message = message, retryable = false, details = {code = "invalid_request"}})
+end
+
 function M.require_send(): error?
     if not security.can("access", MAILER) then
         return errors.new({kind = errors.PERMISSION_DENIED, message = "Mail send access is required",
@@ -69,60 +73,6 @@ function M.library(): (types.Library?, error?)
     if err then return nil, err end
     local library, open_err = definition:open()
     return library :: types.Library?, open_err
-end
-
-function M.send(request: types.SendRequest): (types.SendResult?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):send(request)
-end
-
-function M.resend(message_id: string): (types.SendResult?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):resend(message_id)
-end
-
-function M.get_message(message_id: string): (types.LogMessage?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):get_message(message_id)
-end
-
-function M.list_messages(request: types.ListRequest): (types.ListResult?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):list_messages(request)
-end
-
-function M.list_templates(): (types.TemplateList?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):list_templates()
-end
-
-function M.get_template(input: types.TemplateRequest): (types.Template?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):get_template(input)
-end
-
-function M.preview(input: types.PreviewRequest): (types.PreviewResult?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):preview(input)
-end
-
-function M.delivery_status(): (types.DeliveryStatus?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):delivery_status()
-end
-
-function M.send_delivery_test(input: types.DeliveryTestRequest): (types.SendResult?, error?)
-    local mailer, err = M.mailer()
-    if err then return nil, err end
-    return (mailer :: types.Mailer):send_delivery_test(input)
 end
 
 return M

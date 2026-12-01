@@ -6,6 +6,7 @@ local component_envelope = require("component_envelope")
 local component_types = require("component_types")
 local contract = require("contract")
 local domain = require("domain")
+local values = require("values")
 local M = {}
 
 local function association(board_id: string, row: domain.PluginAttachment): (component_types.ComponentRow?, error?)
@@ -73,8 +74,9 @@ function M.ensure(board_id: string, row: domain.PluginAttachment, manifest: stri
         local claimed, conflict = association(board_id, row)
         if conflict then return conflict end
         if not claimed then return refused end
-        return nil
+        existing = claimed
     end
+    if existing.private_context and values.equal(existing.private_context.config, row.config) then return nil end
     local _, uerr = component.update(row.attachment_id, { { type = "PATCH_CONTEXT", payload = { patch = { config = row.config } } } })
     return uerr :: error?
 end

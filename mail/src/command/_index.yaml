@@ -2,19 +2,13 @@
 version: "1.0"
 namespace: kickside.mail.command
 entries:
-  - name: clock
-    kind: library.lua
-    meta: {private: true}
-    source: file://clock.lua
-    modules: [time]
   - name: library
     kind: library.lua
     meta: {private: true}
     source: file://library.lua
-    modules: [security, logger, uuid]
+    modules: [logger, uuid, time]
     imports:
       usage: kickside.mail.read:usage
-      time: kickside.mail.command:clock
       types: kickside.mail:types
       resource: kickside.mail.domain:resource
       edit: kickside.mail.domain:edit
@@ -31,10 +25,6 @@ entries:
       threads: kickside.mail.command:threads
       canonical_json: kickside.contract:canonical_json
       live_repo: kickside.mail.persist:live_repo
-      upload_ref_repo: kickside.mail.persist:upload_ref_repo
-      history_repo: kickside.mail.persist:history_repo
-      reference_repo: kickside.mail.persist:reference_repo
-      preview_repo: kickside.mail.persist:preview_repo
       live: kickside.mail.render:live
   - name: threads
     kind: library.lua
@@ -76,9 +66,10 @@ entries:
     kind: library.lua
     meta: {private: true}
     source: file://library_edits.lua
+    modules: [time]
     imports:
+      policy: kickside.mail.domain:policy
       usage: kickside.mail.read:usage
-      time: kickside.mail.command:clock
       database: kickside.mail.persist:db
       types: kickside.mail:types
       resource: kickside.mail.domain:resource
@@ -90,32 +81,25 @@ entries:
       scratch: kickside.mail.render:scratch
       globals: kickside.mail.render:globals
       settings: kickside.mail.read:settings
-      digest: kickside.mail.domain:digest
       preview_repo: kickside.mail.persist:preview_repo
       live_repo: kickside.mail.persist:live_repo
   - name: assets
     kind: library.lua
     meta: {private: true}
     source: file://assets.lua
-    modules: [time, uuid]
+    modules: [time, uuid, funcs]
     imports:
       types: kickside.mail:types
       resource: kickside.mail.domain:resource
       edit: kickside.mail.domain:edit
       asset_refs: kickside.mail.domain:assets
       writer: kickside.mail.command:library
-      uploads: kickside.mail.command:uploads
       notify: kickside.mail.command:notify
       library: kickside.mail.read:library
       content: kickside.mail.read:content
       canonical_json: kickside.contract:canonical_json
       database: kickside.mail.persist:db
       asset_file_repo: kickside.mail.persist:asset_file_repo
-  - name: uploads
-    kind: library.lua
-    meta: {private: true}
-    source: file://uploads.lua
-    modules: [funcs]
   - name: reap_asset
     kind: function.lua
     meta: {private: true, comment: Reap one claimed version from the Mail library.}
@@ -134,14 +118,13 @@ entries:
     kind: library.lua
     meta: {private: true}
     source: file://preview.lua
-    modules: [security, uuid]
+    modules: [uuid, time]
     imports:
-      time: kickside.mail.command:clock
+      policy: kickside.mail.domain:policy
       types: kickside.mail:types
       client: kickside.mail:client
       resource: kickside.mail.domain:resource
       edit: kickside.mail.domain:edit
-      digest: kickside.mail.domain:digest
       message: kickside.mail.domain:message
       vars: kickside.mail.domain:vars
       library_edits: kickside.mail.command:library_edits
@@ -170,7 +153,7 @@ entries:
     kind: library.lua
     meta: { private: true }
     source: file://retention.lua
-    modules: [json]
+    modules: [json, funcs]
     imports:
       types: kickside.mail:types
       asset_file_repo: kickside.mail.persist:asset_file_repo
@@ -189,7 +172,6 @@ entries:
       jobs: kickside.core.jobs:jobs
       policy: kickside.mail.domain:policy
       outbox: kickside.mail.command:outbox
-      uploads: kickside.mail.command:uploads
   - name: outbox
     kind: library.lua
     meta: { private: true }
@@ -217,7 +199,7 @@ entries:
       transports: kickside.mail.read:transports
       message: kickside.mail.domain:message
       live_preview: kickside.mail.read:preview
-      attachments: kickside.mail.command:attachments
+      content: kickside.mail.read:content
       recipients: kickside.mail.command:recipients
       canonical_json: kickside.contract:canonical_json
       identity: kickside.execution:execution_identity
@@ -230,14 +212,6 @@ entries:
       resource: kickside.mail.domain:resource
       library: kickside.mail.read:library
       notify: kickside.mail.command:notify
-  - name: attachments
-    kind: library.lua
-    meta: {private: true}
-    source: file://attachments.lua
-    imports:
-      client: kickside.mail:client
-      types: kickside.mail:types
-      content: kickside.mail.read:content
   - name: recipients
     kind: library.lua
     meta: {private: true}

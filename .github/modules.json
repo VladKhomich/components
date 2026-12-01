@@ -8,7 +8,9 @@
       "module": "mail",
       "type": "plugin",
       "visibility": "public",
-      "embed": [],
+      "embed": [
+        "kickside.mail.views:asset_files"
+      ],
       "targets": [
         "lockrefresh",
         "lint",

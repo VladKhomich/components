@@ -25,7 +25,6 @@ type DeliveryMessage = Addresses & {
 type TransportRequest = DeliveryMessage & {attachments: {Attachment}?, idempotency_key: string?, deadline: string}
 type TransportResult = {provider_message_id: string?}
 type SendResult = {message_id: string, status: string, content_changed: boolean?}
-type MessageRef = {message_id: string}
 type PrincipalLabel = {kind: string, id: string, label: string}
 type PrincipalRef = {type: string, id: string}
 type DirectoryPrincipal = PrincipalRef & {label: string}
@@ -102,7 +101,6 @@ type Resource = {
 }
 type ResourceFilter = {kind: string?, state: string?, base: string?, q: string?, names: {string}?}
 type RecentSender = {sender: string, origin: Origin?, count: integer}
-type SenderPage = {items: {RecentSender}, next_cursor: string?}
 type UsedBy = {messages: {string}?, recent_senders: {RecentSender}?}
 type Original = {resource: Resource, entries: {[string]: string}}
 type ResourceMap = {[string]: Resource}
@@ -295,11 +293,11 @@ end
 return {
     origin_text = origin_text,
     TransportResult = TransportResult, DeliveryTestRequest = DeliveryTestRequest,
-    MessageRef = MessageRef, ListRequest = ListRequest, ListQuery = ListQuery, ListResult = ListResult, LogMessage = LogMessage,
+    ListRequest = ListRequest, ListQuery = ListQuery, ListResult = ListResult, LogMessage = LogMessage,
     MessageError = MessageError, MessageRow = MessageRow, ResendSource = ResendSource, Admission = Admission, AdmissionResult = AdmissionResult,
     MessageInsert = MessageInsert, KeyRow = KeyRow, DeliveryReceipt = DeliveryReceipt, InsertOutcome = InsertOutcome, Outcome = Outcome,
     DueRow = DueRow, Deadlines = Deadlines, MessageContent = MessageContent, DeliveryContent = DeliveryContent,
-    MessagePage = MessagePage, SenderPage = SenderPage,
+    MessagePage = MessagePage,
     Job = Job, JobInput = JobInput, Lease = Lease, ActorRow = ActorRow, OwnerInput = OwnerInput, JobCompletion = JobCompletion,
     OwnerResult = OwnerResult, BlockedAsset = BlockedAsset, ComponentAccessContract = ComponentAccessContract,
     ResourceKey = ResourceKey, ResourceReferences = ResourceReferences, PreviewRow = PreviewRow,

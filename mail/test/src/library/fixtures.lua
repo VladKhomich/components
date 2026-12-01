@@ -11,6 +11,7 @@ local json = require("json")
 local api_fixtures = require("api_fixtures")
 local autoinit = require("autoinit")
 local jet = require("jet")
+local retention_fixture = require("retention_fixture")
 
 local function library_component_id()
     return autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "kickside.mail.library")
@@ -134,8 +135,9 @@ end
 
 local function invoke(input)
     local library, err = client.library()
-    if err then return nil, err end
-    return library[input.method](library, input.args)
+    if not library then return nil, err end
+    local method = assert(library[input.method], "Unknown Mail Library method " .. input.method)
+    return method(library, input.args)
 end
 
 local function call(executor, method, args)
@@ -148,8 +150,9 @@ end
 
 local function invoke_mailer(input)
     local mailer, err = client.mailer()
-    if err then return nil, err end
-    return mailer[input.method](mailer, input.args)
+    if not mailer then return nil, err end
+    local method = assert(mailer[input.method], "Unknown Mailer method " .. input.method)
+    return method(mailer, input.args)
 end
 
 local function mailer(executor, method, args)
@@ -170,6 +173,7 @@ local function foreign_list(input)
     return library:list(input)
 end
 
-return {sync_job = sync_job, await_current_live = await_current_live, await_sync_idle = await_sync_idle, await_live = await_live, await_sync_failure = await_sync_failure, await = await, remove = remove, invoke = invoke, call = call, async = async, editor = editor, foreign_list = foreign_list,
+return {sync_jobs = sync_jobs, sync_job = sync_job, await_current_live = await_current_live, await_sync_idle = await_sync_idle, await_live = await_live, await_sync_failure = await_sync_failure, await = await, remove = remove, invoke = invoke, call = call, async = async, editor = editor, foreign_list = foreign_list,
     render = render, mailer = mailer, invoke_mailer = invoke_mailer,
-    library_component_id = library_component_id, retention_id = retention_id, boot = boot}
+    library_component_id = library_component_id, retention_id = retention_id, boot = boot,
+    start_retention = retention_fixture.start}

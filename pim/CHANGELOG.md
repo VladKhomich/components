@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.26](https://github.com/kicksideai/components/compare/pim-v0.1.25...pim-v0.1.26) (2026-11-28)
+
+
+### Bug Fixes
+
+* **pim:** fold asset ledger into initial catalog migration ([#455](https://github.com/kicksideai/components/issues/455)) ([cce4104](https://github.com/kicksideai/components/commit/cce4104dc188e2e00a716465920859e32c8cce29))
+
 ## [0.1.25](https://github.com/kicksideai/components/compare/pim-v0.1.24...pim-v0.1.25) (2026-11-25)
 
 

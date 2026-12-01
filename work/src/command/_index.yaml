@@ -755,6 +755,7 @@ entries:
   modules: [contract]
   imports:
     child_registration: kickside.component.binding:child_registration
+    values: kickside.work.domain:values
     domain: kickside.work:types
     component: kickside.component:component
     component_envelope: kickside.component:envelope

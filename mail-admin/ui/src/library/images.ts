@@ -1,19 +1,31 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { api } from '@wippy-fe/proxy'
 
-// Image bytes come from Mail's editor-only route. Each image keeps one object URL, for its newest revision; asking for
-// a newer revision releases the older URL.
-const urls = new Map<string, { revision: number; url: Promise<string | undefined> }>()
+type Preview = { readers: number; url: Promise<string | undefined> }
+const previews = new Map<string, Preview>()
 
-export function imageUrl(name: string, revision: number): Promise<string | undefined> {
-  const held = urls.get(name)
-  if (held && held.revision >= revision) return held.url
-  const url = Promise.resolve(api.get(`/api/v1/mail/library/asset/${encodeURIComponent(name)}/content`, { responseType: 'blob' }))
-    .then(response => response.data instanceof Blob ? URL.createObjectURL(response.data) : undefined, () => {
-      if (urls.get(name)?.url === url) urls.delete(name)
-      return undefined
+// The list and drawer may display the same revision. Keep the URL until its last tile leaves.
+export function acquireImage(name: string, revision: number) {
+  const key = JSON.stringify([name, revision])
+  let preview = previews.get(key)
+  if (!preview) {
+    const url = Promise.resolve(api.get(`/api/v1/mail/library/asset/${encodeURIComponent(name)}/content`, { responseType: 'blob' }))
+      .then(response => response.data instanceof Blob ? URL.createObjectURL(response.data) : undefined, () => undefined)
+    preview = { readers: 0, url }
+    previews.set(key, preview)
+    const entry = preview
+    void url.then(value => {
+      if (!value && previews.get(key) === entry) previews.delete(key)
     })
-  urls.set(name, { revision, url })
-  if (held) void held.url.then(old => { if (old) URL.revokeObjectURL(old) })
-  return url
+  }
+  const entry = preview
+  entry.readers++
+  return {
+    url: entry.url,
+    release() {
+      if (--entry.readers > 0) return
+      if (previews.get(key) === entry) previews.delete(key)
+      void entry.url.then(url => { if (url) URL.revokeObjectURL(url) })
+    },
+  }
 }

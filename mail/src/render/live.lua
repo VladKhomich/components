@@ -39,8 +39,13 @@ function M.clear(): (boolean?, error?)
     return true, nil
 end
 
-function M.marker(): (integer?, error?)
-    local marker, err = registry.get(MARKER)
+function M.marker(overlay: registry.Snapshot?): (integer?, error?)
+    local marker, err
+    if overlay then
+        marker, err = overlay:get(MARKER)
+    else
+        marker, err = registry.get(MARKER)
+    end
     if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
     return marker and marker.data.seq :: integer?, nil
 end

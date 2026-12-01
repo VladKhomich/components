@@ -3,6 +3,8 @@ local types = require("types")
 local resources = require("resource")
 local events = require("events")
 local uuid = require("uuid")
+local canonical_json = require("canonical_json")
+local error_envelope = require("error_envelope")
 
 local M = {}
 
@@ -13,6 +15,11 @@ end
 function M.conflict(key: types.ResourceKey, revision: integer): error
     return errors.new({kind = errors.CONFLICT, retryable = false, message = "Mail library resource has changed",
         details = {code = "mail_revision_conflict", resource = {kind = key.kind, name = key.name}, revision = revision}})
+end
+
+function M.catching_up(head: integer?, projected: integer?): error
+    return errors.new({kind = errors.CONFLICT, retryable = true, message = "Mail library is catching up",
+        details = {code = "mail_library_catching_up", head = head, projected_seq = projected}})
 end
 
 function M.base_exists(items: types.ResourceMap, resource: types.ResourceContent): error?
@@ -39,13 +46,16 @@ function M.validate(edits: {types.LibraryEdit}, operation: string): error?
     local changed: {[string]: boolean} = {}
     for _, edit in ipairs(edits) do
         local key = edit.key
-        local bad_key = resources.check_key(key)
+        local asset_create = operation == "create" and type(key) == "table" and key.kind == "asset"
+        local bad_key = (asset_create and resources.check_input_key or resources.check_key)(key)
         if bad_key then return bad_key end
         local note_err = resources.check_note(edit.note)
         if note_err then return note_err end
         if operation == "create" then
-            local name_err = resources.check_input_key(key)
-            if name_err then return name_err end
+            if not asset_create then
+                local name_err = resources.check_input_key(key)
+                if name_err then return name_err end
+            end
             if edit.from ~= nil then
                 local from_err = resources.check_key(edit.from)
                 if from_err then return from_err end
@@ -95,9 +105,9 @@ function M.event_type(operation: string, key: types.ResourceKey): string
     return event_types[operation] :: string
 end
 
-function M.plan(operation: string, edits: {types.LibraryEdit}, revisions: {integer}, previous: types.ResourceMap,
-    candidates: {types.ResourceContent}, originals: types.OriginalMap, restored: {[integer]: integer},
-    restore_seq: integer?, author: string, receipt: string?, signature: string): ({types.LibraryEvent}?, error?)
+function M.plan(operation: string, edits: {types.LibraryEdit}, revisions: {[string]: integer}, previous: types.ResourceMap,
+    candidates: {types.ResourceContent}, originals: types.OriginalMap, source: types.Resource?,
+    author: string, receipt: string?, signature: string): ({types.LibraryEvent}?, error?)
     local batch: {types.LibraryEvent} = {}
     for i, edit in ipairs(edits) do
         local key = {kind = edit.key.kind, name = edit.key.name}
@@ -105,7 +115,7 @@ function M.plan(operation: string, edits: {types.LibraryEdit}, revisions: {integ
         local original, current = originals[id], previous[id]
         local item = candidates[i]
         local event_type = M.event_type(operation, key)
-        local body: types.LibraryEventBody = {key = key, revision = revisions[i] + 1, author = author,
+        local body: types.LibraryEventBody = {key = key, revision = (revisions[id] :: integer) + 1, author = author,
             note = edit.note, command_hash = signature, change = "edited"}
         if operation == "delete" then
             body.change = key.kind == "message" and "archived" or "deleted"
@@ -123,7 +133,7 @@ function M.plan(operation: string, edits: {types.LibraryEdit}, revisions: {integ
             elseif operation == "set_base" then
                 body.change, body.previous_base = "base_changed", current.base
             elseif operation == "restore" then
-                body.change, body.from_seq, body.from_version = "restored", restore_seq, restored[i]
+                body.change, body.from_seq, body.from_version = "restored", source and source.seq, source and source.revision
             end
         end
         local event, err = events.build(event_type, body)
@@ -131,6 +141,16 @@ function M.plan(operation: string, edits: {types.LibraryEdit}, revisions: {integ
         batch[i] = event :: types.LibraryEvent
     end
     return batch, nil
+end
+
+function M.preview_digest(operation: string, candidates: {types.ResourceContent}, expected: {[string]: integer},
+    restore_seq: integer?): (string?, error?)
+    local digest, err = canonical_json.hash({operation = operation, resources = candidates,
+        expected = canonical_json.object(expected), restore_seq = restore_seq})
+    if err then
+        return nil, error_envelope.wrap(err, "Cannot digest the Mail preview", {code = "mail_preview_digest_failed"})
+    end
+    return digest, nil
 end
 
 return M

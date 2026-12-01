@@ -1,9 +1,9 @@
-import { u as Fe, a as fl, b as bl, P as yl } from "./wc-runtime-UUwuoPn6.js";
-import { defineComponent as ie, useId as ve, openBlock as l, createElementBlock as i, unref as a, normalizeClass as re, createElementVNode as t, createTextVNode as G, toDisplayString as b, createCommentVNode as S, renderSlot as De, computed as B, createBlock as D, resolveDynamicComponent as pl, normalizeProps as hl, guardReactiveProps as gl, createSlots as ya, withCtx as I, Fragment as K, renderList as me, inject as kl, reactive as Pa, ref as y, createVNode as s, watch as Q, nextTick as Be, onBeforeUnmount as ta, shallowRef as he, withModifiers as Te, useModel as Da, mergeModels as ua, defineAsyncComponent as da, withDirectives as $l, vShow as wl, provide as _l } from "vue";
-import { host as qe, api as xl, on as Cl } from "@wippy-fe/proxy";
+import { u as Je, a as fl, b as bl, P as yl } from "./wc-runtime-UUwuoPn6.js";
+import { defineComponent as ie, useId as ve, openBlock as l, createElementBlock as i, unref as a, normalizeClass as re, createElementVNode as t, createTextVNode as G, toDisplayString as b, createCommentVNode as T, renderSlot as qe, computed as B, createBlock as D, resolveDynamicComponent as pl, normalizeProps as hl, guardReactiveProps as gl, createSlots as ya, withCtx as j, Fragment as K, renderList as me, inject as kl, reactive as Pa, ref as y, createVNode as s, watch as Q, nextTick as He, onBeforeUnmount as ta, shallowRef as he, withModifiers as Te, useModel as Da, mergeModels as ua, defineAsyncComponent as da, withDirectives as $l, vShow as wl, provide as _l } from "vue";
+import { host as Be, api as xl, on as Cl } from "@wippy-fe/proxy";
 import { Icon as O } from "@iconify/vue";
-import { u as Le, l as le, d as se, k as pe, b as sa, A as Vl, e as ke, p as ye, w as qa, a as Ve, _ as Je, c as pa, f as fe, s as Ba, i as We, g as we, h as Ha, j as ha, m as Ke, n as Fa, o as ia, q as Sl, r as na, t as ca, v as Ja, x as Wa, y as Ka, z as Tl, B as Ya, C as Ga, D as la, E as Rl, F as Ul, G as Al, H as Ll } from "./navigation-DC1TuBvs.js";
-import Me from "primevue/skeleton";
+import { u as Le, l as le, d as se, k as pe, b as sa, A as Vl, e as ke, p as ye, w as qa, a as Ve, _ as We, c as pa, f as fe, s as Ba, i as Ke, g as we, h as Ha, j as ha, m as Ye, n as Fa, o as ia, q as Sl, r as na, t as ca, v as Ja, x as Wa, y as Ka, z as Tl, B as Ya, C as Ga, D as la, E as Rl, F as Ul, G as Al, H as Ll } from "./navigation-DC1TuBvs.js";
+import ze from "primevue/skeleton";
 import q from "primevue/button";
 import ce from "primevue/column";
 import ga from "primevue/datatable";
@@ -12,10 +12,10 @@ import $a from "primevue/inputicon";
 import ue from "primevue/inputtext";
 import Ce from "primevue/selectbutton";
 import Se from "primevue/dialog";
-import jl from "primevue/progressbar";
+import Il from "primevue/progressbar";
 import Ae from "primevue/tag";
 import wa from "primevue/select";
-import Il from "primevue/menu";
+import jl from "primevue/menu";
 import El from "primevue/checkbox";
 import Nl from "primevue/inputnumber";
 import va from "primevue/textarea";
@@ -40,15 +40,15 @@ const zl = ["aria-labelledby"], Ol = { class: "kx-railhead" }, Pl = ["id"], Dl =
           class: "kx-railhead-title"
         }, [
           G(b(e.title), 1),
-          e.count !== void 0 ? (l(), i("b", Dl, b(e.count), 1)) : S("", !0)
+          e.count !== void 0 ? (l(), i("b", Dl, b(e.count), 1)) : T("", !0)
         ], 8, Pl),
         t("div", ql, [
-          De(n.$slots, "actions")
+          qe(n.$slots, "actions")
         ])
       ]),
-      De(n.$slots, "toolbar"),
+      qe(n.$slots, "toolbar"),
       t("div", Bl, [
-        De(n.$slots, "default")
+        qe(n.$slots, "default")
       ])
     ], 10, zl));
   }
@@ -71,53 +71,53 @@ const zl = ["aria-labelledby"], Ol = { class: "kx-railhead" }, Pl = ["id"], Dl =
     function d(f) {
       const r = [...f.currentTarget.querySelectorAll(".kx-settings-rail-item")], x = r.indexOf(f.target);
       if (x < 0) return;
-      let v;
+      let c;
       switch (f.key) {
         case "ArrowDown":
         case "ArrowRight":
-          v = (x + 1) % r.length;
+          c = (x + 1) % r.length;
           break;
         case "ArrowUp":
         case "ArrowLeft":
-          v = (x + r.length - 1) % r.length;
+          c = (x + r.length - 1) % r.length;
           break;
         case "Home":
-          v = 0;
+          c = 0;
           break;
         case "End":
-          v = r.length - 1;
+          c = r.length - 1;
           break;
         default:
           return;
       }
-      f.preventDefault(), r[v]?.focus();
+      f.preventDefault(), r[c]?.focus();
     }
     return (f, r) => (l(), D(pl(e.title ? Hl : "div"), hl(gl(e.title ? { title: e.title, count: e.count, settings: !0 } : { class: "kx-settings-rail-standalone" })), ya({
-      default: I(() => [
+      default: j(() => [
         t("nav", {
           class: re(["kx-settings-rail", { "kx-settings-rail-framed": e.title }]),
           "aria-label": e.label,
           onKeydown: d
         }, [
-          (l(!0), i(K, null, me(n.value, (x, v) => (l(), i("div", {
-            key: x.items[0]?.value ?? v,
-            class: re(["kx-settings-rail-section", { "kx-settings-rail-leading": e.leadingItem && v === 0 }])
+          (l(!0), i(K, null, me(n.value, (x, c) => (l(), i("div", {
+            key: x.items[0]?.value ?? c,
+            class: re(["kx-settings-rail-section", { "kx-settings-rail-leading": e.leadingItem && c === 0 }])
           }, [
-            x.heading ? (l(), i("div", Jl, b(x.heading), 1)) : S("", !0),
-            (l(!0), i(K, null, me(x.items, (_) => (l(), i("button", {
-              key: _.value,
+            x.heading ? (l(), i("div", Jl, b(x.heading), 1)) : T("", !0),
+            (l(!0), i(K, null, me(x.items, ($) => (l(), i("button", {
+              key: $.value,
               type: "button",
               class: "kx-settings-rail-item",
-              "aria-current": _.value === e.value ? "true" : void 0,
-              onClick: (T) => f.$emit("update:value", _.value)
+              "aria-current": $.value === e.value ? "true" : void 0,
+              onClick: (C) => f.$emit("update:value", $.value)
             }, [
-              _.icon ? (l(), D(a(O), {
+              $.icon ? (l(), D(a(O), {
                 key: 0,
                 class: "kx-settings-rail-icon",
-                icon: _.icon,
+                icon: $.icon,
                 "aria-hidden": "true"
-              }, null, 8, ["icon"])) : S("", !0),
-              t("span", Kl, b(_.label), 1)
+              }, null, 8, ["icon"])) : T("", !0),
+              t("span", Kl, b($.label), 1)
             ], 8, Wl))), 128))
           ], 2))), 128))
         ], 42, Fl)
@@ -126,8 +126,8 @@ const zl = ["aria-labelledby"], Ol = { class: "kx-railhead" }, Pl = ["id"], Dl =
     }, [
       e.title && f.$slots.actions ? {
         name: "actions",
-        fn: I(() => [
-          De(f.$slots, "actions")
+        fn: j(() => [
+          qe(f.$slots, "actions")
         ]),
         key: "0"
       } : void 0
@@ -140,85 +140,85 @@ function be() {
   return e;
 }
 function Xa(e) {
-  const { kind: u, name: n, title: d, description: f, state: r, revision: x, origin: v, origin_label: _, base: T, author: o, author_label: h, updated_at: C, used_by: g } = e, V = g && {
+  const { kind: u, name: n, title: d, description: f, state: r, revision: x, origin: c, origin_label: $, base: C, author: o, author_label: h, updated_at: V, used_by: g } = e, S = g && {
     messages: g.messages?.length,
     recent_sources: g.recent_senders?.length
   };
-  return { kind: u, name: n, title: d, description: f, state: r, revision: x, origin: v, origin_label: _, base: T, author: o, author_label: h, updated_at: C, used_by: V };
+  return { kind: u, name: n, title: d, description: f, state: r, revision: x, origin: c, origin_label: $, base: C, author: o, author_label: h, updated_at: V, used_by: S };
 }
-const Ne = 100, ma = 50;
+const Me = 100, ma = 50;
 function Gl() {
   const e = Pa(/* @__PURE__ */ new Map()), u = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Set(), d = /* @__PURE__ */ new Map(), f = y(""), r = y(0);
   let x = !1;
-  const v = (c, A) => `${c}/${A}`;
-  function _(c) {
-    for (const A of c) e.set(v(A.kind, A.name), A);
+  const c = (v, A) => `${v}/${A}`;
+  function $(v) {
+    for (const A of v) e.set(c(A.kind, A.name), A);
   }
-  async function T(c, A) {
+  async function C(v, A) {
     const z = r.value;
-    for (let Z = 0; Z < A.length; Z += Ne) {
-      const X = A.slice(Z, Z + Ne);
+    for (let Z = 0; Z < A.length; Z += Me) {
+      const X = A.slice(Z, Z + Me);
       try {
-        const ee = await le.page({ kind: c, names: X, limit: Ne });
+        const ee = await le.page({ kind: v, names: X, limit: Me });
         if (z !== r.value) return;
-        const H = new Map(ee.items.map((j) => [j.name, j]));
-        for (const j of X) {
-          const $ = v(c, j);
-          e.has($) || e.set($, H.get(j) ?? null);
+        const H = new Map(ee.items.map((I) => [I.name, I]));
+        for (const I of X) {
+          const w = c(v, I);
+          e.has(w) || e.set(w, H.get(I) ?? null);
         }
       } catch (ee) {
         if (z !== r.value) return;
-        for (const H of X) d.set(v(c, H), z);
+        for (const H of X) d.set(c(v, H), z);
         f.value = se(ee, "Library references could not be loaded.");
       } finally {
-        if (z === r.value) for (const ee of X) n.delete(v(c, ee));
+        if (z === r.value) for (const ee of X) n.delete(c(v, ee));
       }
     }
   }
   function o() {
     x = !1;
-    const c = [...u.entries()];
+    const v = [...u.entries()];
     u.clear();
-    for (const [A, z] of c) T(A, [...z]);
+    for (const [A, z] of v) C(A, [...z]);
   }
-  function h(c, A) {
-    const z = v(c, A);
+  function h(v, A) {
+    const z = c(v, A);
     if (d.get(z) === r.value || e.has(z) || n.has(z)) return;
     n.add(z);
-    const Z = u.get(c) ?? /* @__PURE__ */ new Set();
-    Z.add(A), u.set(c, Z), x || (x = !0, queueMicrotask(o));
+    const Z = u.get(v) ?? /* @__PURE__ */ new Set();
+    Z.add(A), u.set(v, Z), x || (x = !0, queueMicrotask(o));
   }
-  function C(c, A) {
-    const z = e.get(v(c, A));
-    return z === void 0 && h(c, A), z ?? void 0;
+  function V(v, A) {
+    const z = e.get(c(v, A));
+    return z === void 0 && h(v, A), z ?? void 0;
   }
-  function g(c, A) {
-    const z = e.get(v(c, A));
+  function g(v, A) {
+    const z = e.get(c(v, A));
     if (z === void 0) {
-      h(c, A);
+      h(v, A);
       return;
     }
     return z !== null;
   }
-  function V(c, A) {
-    const z = e.get(v(c, A));
+  function S(v, A) {
+    const z = e.get(c(v, A));
     if (z === void 0) {
-      h(c, A);
+      h(v, A);
       return;
     }
     return z?.title ?? A;
   }
-  async function U(c, A, z) {
-    const Z = r.value, X = await le.page({ kind: c, q: A || void 0, names: z, limit: ma });
-    return Z === r.value && _(X.items), X;
+  async function U(v, A, z) {
+    const Z = r.value, X = await le.page({ kind: v, q: A || void 0, names: z, limit: ma });
+    return Z === r.value && $(X.items), X;
   }
-  function k(c, A, z) {
-    e.set(v(c, A), z ?? null);
+  function k(v, A, z) {
+    e.set(c(v, A), z ?? null);
   }
   function p() {
     r.value++, u.clear(), n.clear(), d.clear(), e.clear(), f.value = "";
   }
-  return Le("mail.library", p), { find: C, exists: g, title: V, search: U, remember: _, patch: k, refresh: p, lookupError: f };
+  return Le("mail.library", p), { find: V, exists: g, title: S, search: U, remember: $, patch: k, refresh: p, lookupError: f };
 }
 const Zl = { class: "kx-empty" }, Ql = { class: "kx-empty-ico" }, Xl = { class: "kx-empty-title" }, et = {
   key: 0,
@@ -243,10 +243,10 @@ const Zl = { class: "kx-empty" }, Ql = { class: "kx-empty-ico" }, Xl = { class: 
       ]),
       t("div", Xl, b(e.title), 1),
       e.hint || u.$slots.hint ? (l(), i("p", et, [
-        De(u.$slots, "hint", {}, () => [
+        qe(u.$slots, "hint", {}, () => [
           G(b(e.hint), 1)
         ])
-      ])) : S("", !0),
+      ])) : T("", !0),
       e.cta ? (l(), D(a(q), {
         key: 1,
         label: e.cta,
@@ -254,7 +254,7 @@ const Zl = { class: "kx-empty" }, Ql = { class: "kx-empty-ico" }, Xl = { class: 
       }, ya({ _: 2 }, [
         e.ctaIcon ? {
           name: "icon",
-          fn: I(({ class: d }) => [
+          fn: j(({ class: d }) => [
             s(a(O), {
               icon: e.ctaIcon,
               class: re(d),
@@ -263,7 +263,7 @@ const Zl = { class: "kx-empty" }, Ql = { class: "kx-empty-ico" }, Xl = { class: 
           ]),
           key: "0"
         } : void 0
-      ]), 1032, ["label"])) : S("", !0)
+      ]), 1032, ["label"])) : T("", !0)
     ]));
   }
 }), xa = {
@@ -280,7 +280,7 @@ function lt(e) {
 function al(e) {
   return e === "base" ? ["content", "used-by", "history"] : e === "part" ? ["content", "variables", "history"] : at;
 }
-function Ie(e) {
+function je(e) {
   return e.name === "activity" ? e.message ? `activity/${encodeURIComponent(e.message)}` : e.template ? `activity/template/${encodeURIComponent(e.template)}` : "activity" : e.name === "library" ? e.section === "assets" && e.asset ? `assets/${encodeURIComponent(e.asset)}` : e.section === "all" ? "" : e.section : `${xa[e.kind]}/${encodeURIComponent(e.resource)}/${e.section}`;
 }
 function Ma(e) {
@@ -293,8 +293,8 @@ function Ma(e) {
     const r = el[n];
     if (!r) return { name: "library", section: "all" };
     if (!d) return { name: "library", section: n };
-    const v = al(r).find((_) => _ === f) ?? "content";
-    return { name: "resource", kind: r, resource: decodeURIComponent(d), section: v };
+    const c = al(r).find(($) => $ === f) ?? "content";
+    return { name: "resource", kind: r, resource: decodeURIComponent(d), section: c };
   } catch {
     return { name: "library", section: "all" };
   }
@@ -319,7 +319,7 @@ function $e(e) {
       return;
     }
     const d = u;
-    u = null, Be(() => {
+    u = null, He(() => {
       d?.isConnected && d.focus();
     });
   });
@@ -343,21 +343,21 @@ const nt = {
     draft: {}
   },
   setup(e) {
-    const u = e, { library: n, go: d } = be(), f = { html: "HTML", text: "plain text", subject: "subject", variables: "variables", samples: "sample values" }, r = (o) => n.title(o.kind, o.name), x = (o) => !!o && !!u.draft && o.kind === u.draft.kind && o.name === u.draft.name, v = B(() => {
-      const { resource: o, face: h, previewOf: C } = u.problem, g = h ? f[h] : "";
-      if (o && u.draft && u.draft.kind !== "message" && o.kind === "message" && o.name === C)
+    const u = e, { library: n, go: d } = be(), f = { html: "HTML", text: "plain text", subject: "subject", variables: "variables", samples: "sample values" }, r = (o) => n.title(o.kind, o.name), x = (o) => !!o && !!u.draft && o.kind === u.draft.kind && o.name === u.draft.name, c = B(() => {
+      const { resource: o, face: h, previewOf: V } = u.problem, g = h ? f[h] : "";
+      if (o && u.draft && u.draft.kind !== "message" && o.kind === "message" && o.name === V)
         return `${r(o) ?? "The message"} does not render with your changes.`;
       if (u.problem.tooLarge) {
-        const V = !o || x(o) ? u.draft ? `this ${pe[u.draft.kind].toLowerCase()}` : "it" : r(o) ?? "a resource it uses";
-        return `The ${g || "content"} of ${V} is larger than Mail can send. Keep each rendered face under ${sa(u.problem.tooLarge)}.`;
+        const S = !o || x(o) ? u.draft ? `this ${pe[u.draft.kind].toLowerCase()}` : "it" : r(o) ?? "a resource it uses";
+        return `The ${g || "content"} of ${S} is larger than Mail can send. Keep each rendered face under ${sa(u.problem.tooLarge)}.`;
       }
       if (!o || x(o)) {
-        const V = u.draft ? `this ${pe[u.draft.kind].toLowerCase()}` : "it";
-        return g ? `The ${g} of ${V} does not render.` : `${V[0].toUpperCase()}${V.slice(1)} does not render.`;
+        const S = u.draft ? `this ${pe[u.draft.kind].toLowerCase()}` : "it";
+        return g ? `The ${g} of ${S} does not render.` : `${S[0].toUpperCase()}${S.slice(1)} does not render.`;
       }
       return `${r(o) ?? "A resource it uses"} does not render${g ? ` (${g})` : ""}.`;
-    }), _ = B(() => u.problem.candidates ?? []);
-    function T(o) {
+    }), $ = B(() => u.problem.candidates ?? []);
+    function C(o) {
       o.kind === "asset" ? d({ name: "library", section: "assets", asset: o.name }) : d({ name: "resource", kind: o.kind, resource: o.name, section: "content" });
     }
     return (o, h) => (l(), i("div", nt, [
@@ -366,15 +366,15 @@ const nt = {
           icon: "tabler:alert-triangle",
           "aria-hidden": "true"
         }),
-        t("span", null, b(v.value), 1)
+        t("span", null, b(c.value), 1)
       ]),
-      e.problem.tooLarge ? S("", !0) : (l(), i("code", rt, b(e.problem.engine ?? e.problem.message), 1)),
-      _.value.length ? (l(), i("p", ut, [
+      e.problem.tooLarge ? T("", !0) : (l(), i("code", rt, b(e.problem.engine ?? e.problem.message), 1)),
+      $.value.length ? (l(), i("p", ut, [
         h[0] || (h[0] = t("span", { class: "mail-muted" }, "The render used these; one of them holds the problem:", -1)),
-        (l(!0), i(K, null, me(_.value, (C) => (l(), i(K, {
-          key: C.kind + C.name
+        (l(!0), i(K, null, me($.value, (V) => (l(), i(K, {
+          key: V.kind + V.name
         }, [
-          x(C) ? (l(), i("span", dt, "This " + b(a(pe)[C.kind].toLowerCase()), 1)) : r(C) === void 0 ? (l(), D(a(Me), {
+          x(V) ? (l(), i("span", dt, "This " + b(a(pe)[V.kind].toLowerCase()), 1)) : r(V) === void 0 ? (l(), D(a(ze), {
             key: 1,
             width: "6rem",
             height: "1rem"
@@ -382,43 +382,43 @@ const nt = {
             key: 2,
             link: "",
             size: "small",
-            label: r(C),
+            label: r(V),
             class: "mail-inline-link",
-            onClick: (g) => T(C)
+            onClick: (g) => C(V)
           }, null, 8, ["label", "onClick"]))
         ], 64))), 128))
-      ])) : S("", !0)
+      ])) : T("", !0)
     ]));
   }
 }), za = ["html", "text", "subject", "variables", "samples"];
-function Oe(e) {
+function Pe(e) {
   return !!e && typeof e == "object" && typeof e.kind == "string" && typeof e.name == "string";
 }
-function He(e) {
+function Fe(e) {
   if (!(e instanceof Vl)) return;
   const u = e.details ?? {}, n = ke(e);
   if (n === "mail_resource_in_use") {
-    const T = Array.isArray(u.messages) ? u.messages.filter((h) => typeof h == "string") : [], o = u.dependent;
+    const C = Array.isArray(u.messages) ? u.messages.filter((h) => typeof h == "string") : [], o = u.dependent;
     return {
       message: e.message,
-      dependents: T,
-      references: Array.isArray(u.resources) ? u.resources.filter(Oe) : void 0,
+      dependents: C,
+      references: Array.isArray(u.resources) ? u.resources.filter(Pe) : void 0,
       face: za.find((h) => h === o?.face),
-      resource: Oe(o?.resource) ? o.resource : void 0
+      resource: Pe(o?.resource) ? o.resource : void 0
     };
   }
-  const d = za.find((T) => T === u.face) ?? (n === "invalid_template_vars" ? "samples" : void 0);
+  const d = za.find((C) => C === u.face) ?? (n === "invalid_template_vars" ? "samples" : void 0);
   if (!d) return;
-  const f = Array.isArray(u.dependent_messages) ? u.dependent_messages.filter((T) => typeof T == "string") : [], r = Array.isArray(u.errors) ? u.errors.flatMap((T) => {
-    const o = T;
-    return Oe(o.resource) && typeof o.message == "string" ? [{ name: o.resource.name, message: o.message }] : [];
-  }) : [], x = Array.isArray(u.candidate_resources) ? u.candidate_resources.filter(Oe) : [], v = typeof u.engine_message == "string" ? u.engine_message : void 0, _ = (n === "html_too_large" || n === "text_too_large") && typeof u.maximum == "number" ? u.maximum : void 0;
+  const f = Array.isArray(u.dependent_messages) ? u.dependent_messages.filter((C) => typeof C == "string") : [], r = Array.isArray(u.errors) ? u.errors.flatMap((C) => {
+    const o = C;
+    return Pe(o.resource) && typeof o.message == "string" ? [{ name: o.resource.name, message: o.message }] : [];
+  }) : [], x = Array.isArray(u.candidate_resources) ? u.candidate_resources.filter(Pe) : [], c = typeof u.engine_message == "string" ? u.engine_message : void 0, $ = (n === "html_too_large" || n === "text_too_large") && typeof u.maximum == "number" ? u.maximum : void 0;
   return {
     message: e.message,
-    engine: v,
-    tooLarge: _,
+    engine: c,
+    tooLarge: $,
     face: d,
-    resource: Oe(u.resource) ? u.resource : void 0,
+    resource: Pe(u.resource) ? u.resource : void 0,
     dependents: f.length ? f : void 0,
     reasons: r.length ? r : void 0,
     candidates: x.length ? x : void 0
@@ -474,84 +474,84 @@ const ct = {
   setup(e, { emit: u }) {
     const n = e, d = u, { go: f } = be();
     $e(() => n.visible);
-    const r = y([]), x = y(), v = y(), _ = y(!1), T = y("");
-    let o = 0, h = [], C = 0, g;
-    async function V(w, m) {
-      w.state = "loading";
+    const r = y([]), x = y(), c = y(), $ = y(!1), C = y("");
+    let o = 0, h = [], V = 0, g;
+    async function S(_, m) {
+      _.state = "loading";
       try {
-        const L = await le.preview(w.name, []);
+        const L = await le.preview(_.name, []);
         if (m !== o) return;
-        w.subject = L.subject, w.warning = L.warnings?.length ? L.warnings.map(qa).join(" ") : void 0, w.document = L.html ? Ca(L.html, L.inline_assets) : "", w.state = "ready";
+        _.subject = L.subject, _.warning = L.warnings?.length ? L.warnings.map(qa).join(" ") : void 0, _.document = L.html ? Ca(L.html, L.inline_assets) : "", _.state = "ready";
       } catch (L) {
         if (m !== o) return;
-        w.problem = He(L), w.failure = w.problem ? "" : se(L, "This message could not be rendered."), w.state = "failed";
+        _.problem = Fe(L), _.failure = _.problem ? "" : se(L, "This message could not be rendered."), _.state = "failed";
       }
     }
-    function U(w) {
-      for (; w === o && C < Tt && h.length; ) {
+    function U(_) {
+      for (; _ === o && V < Tt && h.length; ) {
         const m = h.shift();
-        m.state === "waiting" && (C++, V(m, w).finally(() => {
-          C--, U(w);
+        m.state === "waiting" && (V++, S(m, _).finally(() => {
+          V--, U(_);
         }));
       }
     }
-    function k(w) {
-      w.state !== "waiting" || h.includes(w) || (h.push(w), U(o));
+    function k(_) {
+      _.state !== "waiting" || h.includes(_) || (h.push(_), U(o));
     }
     const p = y();
-    function c() {
+    function v() {
       if (g?.disconnect(), typeof IntersectionObserver > "u" || !p.value) {
-        for (const w of r.value) k(w);
+        for (const _ of r.value) k(_);
         return;
       }
-      g = new IntersectionObserver((w) => {
-        for (const m of w) {
+      g = new IntersectionObserver((_) => {
+        for (const m of _) {
           if (!m.isIntersecting) continue;
           const L = r.value.find((ae) => ae.name === m.target.dataset.name);
           L && k(L);
         }
       }, { root: p.value.closest(".p-dialog-content"), rootMargin: "200px" });
-      for (const w of p.value.querySelectorAll("[data-name]")) g.observe(w);
+      for (const _ of p.value.querySelectorAll("[data-name]")) g.observe(_);
     }
-    async function A(w) {
-      _.value = !0, T.value = "";
+    async function A(_) {
+      $.value = !0, C.value = "";
       try {
         const m = await le.page({ kind: "message", cursor: x.value });
-        if (w !== o) return;
-        r.value = [...r.value, ...m.items.map((L) => Pa({ name: L.name, title: L.title, state: "waiting" }))], x.value = m.next_cursor, v.value = m.total, await Be(), c();
+        if (_ !== o) return;
+        r.value = [...r.value, ...m.items.map((L) => Pa({ name: L.name, title: L.title, state: "waiting" }))], x.value = m.next_cursor, c.value = m.total, await He(), v();
       } catch (m) {
-        w === o && (T.value = se(m, "The messages could not be listed."));
+        _ === o && (C.value = se(m, "The messages could not be listed."));
       } finally {
-        w === o && (_.value = !1);
+        _ === o && ($.value = !1);
       }
     }
     function z() {
       o++, h = [], g?.disconnect(), g = void 0;
     }
     function Z() {
-      z(), r.value = [], x.value = v.value = void 0, A(o);
+      z(), r.value = [], x.value = c.value = void 0, A(o);
     }
     function X() {
-      const w = ++o;
+      const _ = ++o;
       h = [];
       for (const m of r.value) Object.assign(m, { state: "waiting", subject: void 0, document: void 0, warning: void 0, problem: void 0, failure: void 0 });
-      Be(() => {
-        w === o && c();
+      He(() => {
+        _ === o && v();
       });
     }
-    Q(() => n.visible, (w) => {
-      w ? Z() : z();
+    Q(() => n.visible, (_) => {
+      _ ? Z() : z();
     }), ta(z);
-    const ee = B(() => r.value.filter((w) => w.state === "ready" || w.state === "failed").length), H = B(() => r.value.filter((w) => w.state === "failed").length), j = B(() => {
+    const ee = B(() => r.value.filter((_) => _.state === "ready" || _.state === "failed").length), H = B(() => r.value.filter((_) => _.state === "failed").length), I = B(() => {
       if (!r.value.length) return "";
-      const w = `${ee.value} of ${ye(v.value ?? r.value.length, "message")} rendered`;
-      return H.value ? `${w}, ${H.value} with a problem.` : w + ".";
+      const _ = `${ee.value} of ${ye(c.value ?? r.value.length, "message")} rendered`;
+      return H.value ? `${_}, ${H.value} with a problem.` : _ + ".";
     });
-    function $(w) {
-      d("close"), f({ name: "resource", kind: "message", resource: w, section: "content" });
+    function w(_) {
+      d("close"), f({ name: "resource", kind: "message", resource: _, section: "content" });
     }
     const P = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
-    return (w, m) => (l(), D(a(Se), {
+    return (_, m) => (l(), D(a(Se), {
       visible: e.visible,
       modal: "",
       draggable: !1,
@@ -562,7 +562,7 @@ const ct = {
         L || d("close");
       })
     }, {
-      header: I(() => [
+      header: j(() => [
         t("span", vt, [
           s(a(O), {
             icon: "tabler:layout-grid",
@@ -574,7 +574,7 @@ const ct = {
           t("span", { class: "kx-modal-head-sub" }, "Each message with its sample values, through the current library.")
         ], -1))
       ]),
-      footer: I(() => [
+      footer: j(() => [
         s(a(q), {
           label: "Render again",
           severity: "secondary",
@@ -582,7 +582,7 @@ const ct = {
           disabled: !r.value.length,
           onClick: X
         }, {
-          icon: I(() => [
+          icon: j(() => [
             s(a(O), {
               icon: "tabler:refresh",
               "aria-hidden": "true"
@@ -591,23 +591,24 @@ const ct = {
           _: 1
         }, 8, ["disabled"])
       ]),
-      default: I(() => [
+      default: j(() => [
         r.value.length ? (l(), i("div", mt, [
-          t("span", null, b(j.value), 1),
-          s(a(jl), {
-            value: Math.round(ee.value / (v.value ?? r.value.length) * 100),
+          t("span", null, b(I.value), 1),
+          s(a(Il), {
+            class: "mail-gallery-bar",
+            value: Math.round(ee.value / (c.value ?? r.value.length) * 100),
             "show-value": !1,
             "aria-hidden": "true"
           }, null, 8, ["value"])
-        ])) : S("", !0),
-        _.value && !r.value.length ? (l(), i("p", ft, [
+        ])) : T("", !0),
+        $.value && !r.value.length ? (l(), i("p", ft, [
           s(a(O), {
             icon: "tabler:loader-2",
             class: "spin",
             "aria-hidden": "true"
           }),
           m[3] || (m[3] = G("Listing messages…", -1))
-        ])) : !_.value && !T.value && !r.value.length ? (l(), i("p", bt, "There are no messages yet.")) : S("", !0),
+        ])) : !$.value && !C.value && !r.value.length ? (l(), i("p", bt, "There are no messages yet.")) : T("", !0),
         t("ul", {
           ref_key: "list",
           ref: p,
@@ -623,9 +624,9 @@ const ct = {
               severity: "secondary",
               class: "mail-gallery-open",
               "aria-label": "Open " + L.title,
-              onClick: (ae) => $(L.name)
+              onClick: (ae) => w(L.name)
             }, {
-              default: I(() => [
+              default: j(() => [
                 t("span", pt, b(L.title), 1),
                 t("span", ht, b(L.subject ?? ""), 1)
               ]),
@@ -637,7 +638,7 @@ const ct = {
                 "aria-hidden": "true"
               }),
               G(b(L.warning), 1)
-            ])) : S("", !0),
+            ])) : T("", !0),
             t("div", kt, [
               L.state === "waiting" ? (l(), i("p", $t, "Renders when shown.")) : L.state === "loading" ? (l(), i("p", wt, [
                 s(a(O), {
@@ -662,16 +663,16 @@ const ct = {
             ])
           ], 10, yt))), 128))
         ], 512),
-        x.value || T.value ? (l(), i("div", Vt, [
-          T.value ? (l(), i("span", St, b(T.value), 1)) : S("", !0),
+        x.value || C.value ? (l(), i("div", Vt, [
+          C.value ? (l(), i("span", St, b(C.value), 1)) : T("", !0),
           s(a(q), {
-            label: T.value ? "Retry" : "Show more messages",
+            label: C.value ? "Retry" : "Show more messages",
             severity: "secondary",
             outlined: "",
-            loading: _.value,
+            loading: $.value,
             onClick: m[0] || (m[0] = (L) => A(a(o)))
           }, null, 8, ["label", "loading"])
-        ])) : S("", !0)
+        ])) : T("", !0)
       ]),
       _: 1
     }, 8, ["visible"]));
@@ -689,14 +690,14 @@ const ct = {
         severity: "info",
         value: e.resource.kind === "asset" ? "Replaced" : "Customized",
         class: "kx-tag-sm"
-      }, null, 8, ["value"])) : S("", !0)
+      }, null, 8, ["value"])) : T("", !0)
     ]));
   }
-}), jt = {
+}), It = {
   key: 0,
   class: "kx-notice warn mail-block",
   role: "alert"
-}, It = {
+}, jt = {
   key: 1,
   class: "kx-err mail-error",
   role: "alert"
@@ -731,28 +732,28 @@ const ct = {
     section: {}
   },
   setup(e) {
-    const u = e, { library: n, go: d, create: f } = be(), r = B(() => lt(u.section)), x = y("all"), v = y(""), _ = y("");
-    let T;
-    Q(v, (N) => {
-      clearTimeout(T), T = setTimeout(() => {
-        _.value = N.trim();
+    const u = e, { library: n, go: d, create: f } = be(), r = B(() => lt(u.section)), x = y("all"), c = y(""), $ = y("");
+    let C;
+    Q(c, (N) => {
+      clearTimeout(C), C = setTimeout(() => {
+        $.value = N.trim();
       }, 250);
     }), Q(() => u.section, () => {
-      v.value = _.value = "", x.value = "all";
+      c.value = $.value = "", x.value = "all";
     });
-    const o = he([]), h = y(), C = y(), g = y(!0), V = y(!1), U = y(!1), k = y(!1), p = y(""), c = y(""), A = y(""), z = we(), Z = () => ({ kind: r.value, state: x.value === "all" ? void 0 : x.value, q: _.value || void 0 });
+    const o = he([]), h = y(), V = y(), g = y(!0), S = y(!1), U = y(!1), k = y(!1), p = y(""), v = y(""), A = y(""), z = we(), Z = () => ({ kind: r.value, state: x.value === "all" ? void 0 : x.value, q: $.value || void 0 });
     async function X(N = !1) {
       const E = z();
       g.value = !0;
       try {
         const R = await le.page(Z());
         if (!E()) return;
-        o.value = R.items, h.value = R.next_cursor, C.value = R.total, p.value = c.value = A.value = "", k.value = !1, V.value = !0;
+        o.value = R.items, h.value = R.next_cursor, V.value = R.total, p.value = v.value = A.value = "", k.value = !1, S.value = !0;
       } catch (R) {
         if (!E()) return;
-        k.value = We(R);
+        k.value = Ke(R);
         const M = k.value ? "" : se(R, "The mail library could not be loaded.");
-        N && V.value && !k.value ? A.value = M : p.value = M;
+        N && S.value && !k.value ? A.value = M : p.value = M;
       } finally {
         E() && (g.value = !1);
       }
@@ -760,21 +761,21 @@ const ct = {
     async function ee() {
       if (g.value || !h.value || U.value) return;
       const N = z();
-      U.value = !0, c.value = "";
+      U.value = !0, v.value = "";
       try {
         const E = await le.page({ ...Z(), cursor: h.value });
         if (!N()) return;
-        o.value = [...o.value, ...E.items], h.value = E.next_cursor, C.value = E.total;
+        o.value = [...o.value, ...E.items], h.value = E.next_cursor, V.value = E.total;
       } catch (E) {
-        N() && (c.value = se(E, "More resources could not be loaded."));
+        N() && (v.value = se(E, "More resources could not be loaded."));
       } finally {
         U.value = !1;
       }
     }
-    Q([r, x, _], () => {
+    Q([r, x, $], () => {
       X();
-    }), Fe(() => X(V.value)), Le("mail.library", () => {
-      X(V.value);
+    }), Je(() => X(S.value)), Le("mail.library", () => {
+      X(S.value);
     });
     const H = B(() => {
       switch (r.value) {
@@ -787,32 +788,32 @@ const ct = {
         default:
           return { title: "All resources", description: "Everything your email is made of. Messages follow the base templates and parts they use." };
       }
-    }), j = [
+    }), I = [
       { label: "All", value: "all" },
       { label: "Customized", value: "customized" },
       { label: "Created here", value: "created" },
       { label: "Original", value: "original" }
-    ], $ = B(() => {
-      const N = r.value ? pe[r.value].toLowerCase() : "resource", E = C.value ?? o.value.length;
+    ], w = B(() => {
+      const N = r.value ? pe[r.value].toLowerCase() : "resource", E = V.value ?? o.value.length;
       return o.value.length < E ? `${o.value.length} of ${ye(E, N)}` : ye(E, N);
     });
     function P(N) {
       const E = N.used_by;
       return N.kind === "base" || N.kind === "asset" ? E?.messages ? ye(E.messages, "message") : "—" : N.kind === "message" ? E?.recent_sources ? ye(E.recent_sources, "recent sender") : "—" : "";
     }
-    function w(N) {
+    function _(N) {
       return N.base ? n.title("base", N.base) : "";
     }
     function m(N) {
       N.kind === "asset" ? d({ name: "library", section: "assets", asset: N.name }) : d({ name: "resource", kind: N.kind, resource: N.name, section: "content" });
     }
-    const L = B(() => V.value && !p.value && r.value && !o.value.length && x.value === "all" && !_.value), ae = y(!1);
+    const L = B(() => S.value && !p.value && r.value && !o.value.length && x.value === "all" && !$.value), ae = y(!1);
     return (N, E) => (l(), i(K, null, [
-      s(Je, {
+      s(We, {
         title: H.value.title,
         description: H.value.description
       }, {
-        actions: I(() => [
+        actions: j(() => [
           !r.value || r.value === "message" ? (l(), D(a(q), {
             key: 0,
             label: "Preview all messages",
@@ -820,19 +821,19 @@ const ct = {
             outlined: "",
             onClick: E[0] || (E[0] = (R) => ae.value = !0)
           }, {
-            icon: I(() => [
+            icon: j(() => [
               s(a(O), {
                 icon: "tabler:eye",
                 "aria-hidden": "true"
               })
             ]),
             _: 1
-          })) : S("", !0),
+          })) : T("", !0),
           s(a(q), {
             label: r.value ? "New " + a(pe)[r.value].toLowerCase() : "New",
             onClick: E[1] || (E[1] = (R) => a(f)({ kind: r.value }))
           }, {
-            icon: I(() => [
+            icon: j(() => [
               s(a(O), {
                 icon: "tabler:plus",
                 "aria-hidden": "true"
@@ -843,13 +844,13 @@ const ct = {
         ]),
         _: 1
       }, 8, ["title", "description"]),
-      k.value ? (l(), i("p", jt, [
+      k.value ? (l(), i("p", It, [
         s(a(O), {
           icon: "tabler:lock",
           "aria-hidden": "true"
         }),
         E[9] || (E[9] = G("Ask an administrator to grant you access to the mail library. ", -1))
-      ])) : p.value ? (l(), i("div", It, [
+      ])) : p.value ? (l(), i("div", jt, [
         t("span", null, b(p.value), 1),
         s(a(q), {
           label: "Retry",
@@ -858,7 +859,7 @@ const ct = {
           size: "small",
           onClick: E[2] || (E[2] = (R) => X())
         })
-      ])) : S("", !0),
+      ])) : T("", !0),
       A.value ? (l(), i("div", Et, [
         t("span", null, b(A.value) + " The list shows what was loaded before.", 1),
         s(a(q), {
@@ -868,7 +869,7 @@ const ct = {
           size: "small",
           onClick: E[3] || (E[3] = (R) => X(!0))
         })
-      ])) : g.value && !V.value ? (l(), i("p", Nt, [
+      ])) : g.value && !S.value ? (l(), i("p", Nt, [
         s(a(O), {
           icon: "tabler:loader-2",
           class: "spin",
@@ -883,21 +884,21 @@ const ct = {
         cta: "New " + a(pe)[r.value].toLowerCase(),
         "cta-icon": "tabler:plus",
         onCta: E[4] || (E[4] = (R) => a(f)({ kind: r.value }))
-      }, null, 8, ["icon", "title", "hint", "cta"])) : V.value ? (l(), i(K, { key: 5 }, [
+      }, null, 8, ["icon", "title", "hint", "cta"])) : S.value ? (l(), i(K, { key: 5 }, [
         t("div", Mt, [
           s(a(Ce), {
             modelValue: x.value,
             "onUpdate:modelValue": E[5] || (E[5] = (R) => x.value = R),
-            options: j,
+            options: I,
             "option-label": "label",
             "option-value": "value",
             "allow-empty": !1,
             "aria-label": "Show resources"
           }, null, 8, ["modelValue"]),
           s(a(ka), { class: "mail-search" }, {
-            default: I(() => [
+            default: j(() => [
               s(a($a), null, {
-                default: I(() => [
+                default: j(() => [
                   s(a(O), {
                     icon: g.value ? "tabler:loader-2" : "tabler:search",
                     class: re({ spin: g.value }),
@@ -907,8 +908,9 @@ const ct = {
                 _: 1
               }),
               s(a(ue), {
-                modelValue: v.value,
-                "onUpdate:modelValue": E[6] || (E[6] = (R) => v.value = R),
+                modelValue: c.value,
+                "onUpdate:modelValue": E[6] || (E[6] = (R) => c.value = R),
+                fluid: "",
                 type: "search",
                 maxlength: "1024",
                 "aria-label": "Search " + H.value.title.toLowerCase(),
@@ -917,7 +919,7 @@ const ct = {
             ]),
             _: 1
           }),
-          t("span", zt, b($.value), 1)
+          t("span", zt, b(w.value), 1)
         ]),
         o.value.length ? (l(), D(a(ga), {
           key: 1,
@@ -928,30 +930,30 @@ const ct = {
           pt: { table: { "aria-label": H.value.title } },
           onRowClick: E[7] || (E[7] = (R) => m(R.data))
         }, {
-          default: I(() => [
+          default: j(() => [
             s(a(ce), {
               header: "Name",
               "header-class": "mail-col-name",
               "body-class": "mail-col-name"
             }, {
-              body: I(({ data: R }) => [
+              body: j(({ data: R }) => [
                 s(a(q), {
                   link: "",
                   class: "mail-name",
                   label: R.title,
                   onClick: Te((M) => m(R), ["stop"])
                 }, null, 8, ["label", "onClick"]),
-                R.description ? (l(), i("span", Pt, b(R.description), 1)) : S("", !0)
+                R.description ? (l(), i("span", Pt, b(R.description), 1)) : T("", !0)
               ]),
               _: 1
             }),
-            r.value ? S("", !0) : (l(), D(a(ce), {
+            r.value ? T("", !0) : (l(), D(a(ce), {
               key: 0,
               header: "Kind",
               "header-class": "mail-col-kind",
               "body-class": "mail-col-kind"
             }, {
-              body: I(({ data: R }) => [
+              body: j(({ data: R }) => [
                 t("span", Dt, [
                   s(a(O), {
                     icon: a(fe)[R.kind],
@@ -966,23 +968,23 @@ const ct = {
               key: 1,
               header: "Base template"
             }, {
-              body: I(({ data: R }) => [
-                w(R) === void 0 ? (l(), D(a(Me), {
+              body: j(({ data: R }) => [
+                _(R) === void 0 ? (l(), D(a(ze), {
                   key: 0,
                   width: "8rem",
                   height: "1rem"
                 })) : (l(), i(K, { key: 1 }, [
-                  G(b(w(R)), 1)
+                  G(b(_(R)), 1)
                 ], 64))
               ]),
               _: 1
-            })) : S("", !0),
+            })) : T("", !0),
             s(a(ce), {
               header: "Source",
               "header-class": "mail-col-source",
               "body-class": "mail-col-source"
             }, {
-              body: I(({ data: R }) => [
+              body: j(({ data: R }) => [
                 s(Va, { resource: R }, null, 8, ["resource"])
               ]),
               _: 1
@@ -993,17 +995,17 @@ const ct = {
               "header-class": "mail-col-used",
               "body-class": "mail-col-used"
             }, {
-              body: I(({ data: R }) => [
+              body: j(({ data: R }) => [
                 G(b(P(R)), 1)
               ]),
               _: 1
-            })) : S("", !0),
+            })) : T("", !0),
             s(a(ce), {
               header: "Updated",
               "header-class": "mail-col-updated",
               "body-class": "mail-col-updated"
             }, {
-              body: I(({ data: R }) => [
+              body: j(({ data: R }) => [
                 t("span", qt, b(R.state === "original" ? "—" : a(Ba)(R.updated_at)), 1)
               ]),
               _: 1
@@ -1012,17 +1014,17 @@ const ct = {
           _: 1
         }, 8, ["value", "data-key", "pt"])) : (l(), i("p", Ot, "Nothing matches. Try another name or a word from the template.")),
         h.value ? (l(), i("div", Bt, [
-          c.value ? (l(), i("span", Ht, b(c.value), 1)) : S("", !0),
+          v.value ? (l(), i("span", Ht, b(v.value), 1)) : T("", !0),
           s(a(q), {
-            label: c.value ? "Retry" : "Show more",
+            label: v.value ? "Retry" : "Show more",
             severity: "secondary",
             outlined: "",
             loading: U.value,
             disabled: g.value,
             onClick: ee
           }, null, 8, ["label", "loading", "disabled"])
-        ])) : S("", !0)
-      ], 64)) : S("", !0),
+        ])) : T("", !0)
+      ], 64)) : T("", !0),
       s(Rt, {
         visible: ae.value,
         onClose: E[8] || (E[8] = (R) => ae.value = !1)
@@ -1051,7 +1053,7 @@ const ct = {
         disabled: e.busy || e.discardDisabled,
         onClick: n[0] || (n[0] = (d) => u.$emit("discard"))
       }, {
-        icon: I(() => [
+        icon: j(() => [
           s(a(O), {
             icon: "tabler:restore",
             "aria-hidden": "true"
@@ -1161,7 +1163,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
 }, is = { key: 1 }, ns = {
   key: 0,
   class: "mail-picker-more"
-}, Ye = /* @__PURE__ */ ie({
+}, Ge = /* @__PURE__ */ ie({
   __name: "ResourcePicker",
   props: /* @__PURE__ */ ua({
     kind: {},
@@ -1180,42 +1182,42 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   }),
   emits: ["update:modelValue"],
   setup(e) {
-    const u = e, n = Da(e, "modelValue"), { library: d } = be(), f = y(""), r = he([]), x = y(!1), v = y(!1), _ = y(""), T = ve(), o = we();
+    const u = e, n = Da(e, "modelValue"), { library: d } = be(), f = y(""), r = he([]), x = y(!1), c = y(!1), $ = y(""), C = ve(), o = we();
     async function h() {
       const k = o();
-      v.value = !0;
+      c.value = !0;
       try {
-        const p = u.names?.slice(0, Ne), c = p && !p.length ? { items: [] } : await d.search(u.kind, f.value || void 0, p);
+        const p = u.names?.slice(0, Me), v = p && !p.length ? { items: [] } : await d.search(u.kind, f.value || void 0, p);
         if (!k()) return;
-        r.value = c.items, x.value = !!c.next_cursor || (u.names?.length ?? 0) > Ne, _.value = "";
+        r.value = v.items, x.value = !!v.next_cursor || (u.names?.length ?? 0) > Me, $.value = "";
       } catch (p) {
-        k() && (_.value = se(p, "The choices could not be loaded."));
+        k() && ($.value = se(p, "The choices could not be loaded."));
       } finally {
-        k() && (v.value = !1);
+        k() && (c.value = !1);
       }
     }
-    let C;
+    let V;
     Q(f, () => {
-      clearTimeout(C), C = setTimeout(() => {
+      clearTimeout(V), V = setTimeout(() => {
         h();
       }, 250);
     }), Q(() => [u.kind, u.names?.join(",")], () => {
       h();
-    }), ta(() => clearTimeout(C));
+    }), ta(() => clearTimeout(V));
     function g() {
-      !r.value.length && !v.value && h();
+      !r.value.length && !c.value && h();
     }
-    const V = B(() => {
-      const k = r.value.filter((c) => c.name !== u.exclude).map((c) => ({ value: c.name, label: c.title })), p = n.value;
-      return p && !k.some((c) => c.value === p) && !u.extra?.some((c) => c.value === p) && k.unshift({ value: p, label: d.title(u.kind, p) ?? p }), [...u.extra ?? [], ...k];
+    const S = B(() => {
+      const k = r.value.filter((v) => v.name !== u.exclude).map((v) => ({ value: v.name, label: v.title })), p = n.value;
+      return p && !k.some((v) => v.value === p) && !u.extra?.some((v) => v.value === p) && k.unshift({ value: p, label: d.title(u.kind, p) ?? p }), [...u.extra ?? [], ...k];
     }), U = B(() => {
       const k = n.value;
       return k ? u.extra?.find((p) => p.value === k)?.label ?? d.title(u.kind, k) : "";
     });
     return (k, p) => (l(), D(a(wa), {
       modelValue: n.value,
-      "onUpdate:modelValue": p[2] || (p[2] = (c) => n.value = c),
-      options: V.value,
+      "onUpdate:modelValue": p[2] || (p[2] = (v) => n.value = v),
+      options: S.value,
       "option-label": "label",
       "option-value": "value",
       "append-to": "self",
@@ -1225,20 +1227,20 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
       disabled: e.disabled,
       "show-clear": e.showClear,
       fluid: e.fluid,
-      loading: v.value,
-      "empty-message": _.value || (f.value ? "Nothing matches." : "Nothing to choose yet."),
+      loading: c.value,
+      "empty-message": $.value || (f.value ? "Nothing matches." : "Nothing to choose yet."),
       onShow: g
     }, {
-      header: I(() => [
+      header: j(() => [
         t("div", ls, [
           t("label", {
             class: "mail-sr-only",
-            for: a(T)
+            for: a(C)
           }, "Search " + b(e.label.toLowerCase()), 9, ts),
           s(a(ue), {
-            id: a(T),
+            id: a(C),
             modelValue: f.value,
-            "onUpdate:modelValue": p[0] || (p[0] = (c) => f.value = c),
+            "onUpdate:modelValue": p[0] || (p[0] = (v) => f.value = v),
             type: "search",
             size: "small",
             fluid: "",
@@ -1248,8 +1250,8 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           }, null, 8, ["id", "modelValue"])
         ])
       ]),
-      value: I(({ value: c, placeholder: A }) => [
-        c ? (l(), i("span", ss, [
+      value: j(({ value: v, placeholder: A }) => [
+        v ? (l(), i("span", ss, [
           s(a(O), {
             icon: a(fe)[e.kind],
             "aria-hidden": "true"
@@ -1257,8 +1259,8 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           G(b(U.value ?? ""), 1)
         ])) : (l(), i("span", is, b(A), 1))
       ]),
-      footer: I(() => [
-        x.value ? (l(), i("p", ns, "Showing the first matches. Search to find others.")) : S("", !0)
+      footer: j(() => [
+        x.value ? (l(), i("p", ns, "Showing the first matches. Search to find others.")) : T("", !0)
       ]),
       _: 1
     }, 8, ["modelValue", "options", "input-id", "placeholder", "aria-label", "disabled", "show-clear", "fluid", "loading", "empty-message"]));
@@ -1312,23 +1314,23 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   },
   emits: ["problem"],
   setup(e, { emit: u }) {
-    const n = e, d = u, { library: f, delivery: r } = be(), x = { message: ve() }, v = y("email"), _ = y("desktop"), T = [{ label: "Email", value: "email" }, { label: "Plain text", value: "text" }], o = [{ label: "Desktop", value: "desktop", icon: "tabler:device-desktop" }, { label: "Phone", value: "phone", icon: "tabler:device-mobile" }], h = y(""), C = y(""), g = y("");
-    async function V() {
+    const n = e, d = u, { library: f, delivery: r } = be(), x = { message: ve() }, c = y("email"), $ = y("desktop"), C = [{ label: "Email", value: "email" }, { label: "Plain text", value: "text" }], o = [{ label: "Desktop", value: "desktop", icon: "tabler:device-desktop" }, { label: "Phone", value: "phone", icon: "tabler:device-mobile" }], h = y(""), V = y(""), g = y("");
+    async function S() {
       if (n.draft.kind === "message") return;
-      const m = n.messages?.slice(0, Ne);
+      const m = n.messages?.slice(0, Me);
       try {
         const L = m && !m.length ? void 0 : await f.search("message", void 0, m);
-        C.value = L?.items[0]?.name ?? "", (!h.value || n.messages && !n.messages.includes(h.value)) && (h.value = C.value), g.value = "";
+        V.value = L?.items[0]?.name ?? "", (!h.value || n.messages && !n.messages.includes(h.value)) && (h.value = V.value), g.value = "";
       } catch (L) {
         g.value = se(L, "The messages could not be loaded.");
       }
     }
     Q(() => n.messages?.join(","), () => {
-      V();
+      S();
     }, { immediate: !0 });
-    const U = B(() => n.draft.kind !== "message" && h.value && h.value === C.value ? "The first message in the library. Choose another to see it around different content." : ""), k = B(() => n.draft.kind === "message" ? n.draft.name : h.value), p = he(), c = y(!1), A = y(), z = y(""), Z = we();
+    const U = B(() => n.draft.kind !== "message" && h.value && h.value === V.value ? "The first message in the library. Choose another to see it around different content." : ""), k = B(() => n.draft.kind === "message" ? n.draft.name : h.value), p = he(), v = y(!1), A = y(), z = y(""), Z = we();
     let X, ee = !1, H = !1;
-    async function j() {
+    async function I() {
       const m = k.value;
       if (!m) return;
       if (ee) {
@@ -1337,67 +1339,69 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
       }
       ee = !0;
       const L = Z();
-      c.value = !0;
+      v.value = !0;
       try {
         const ae = await le.preview(m, [n.draft]);
         if (!L()) return;
         p.value = ae, A.value = void 0, z.value = "";
       } catch (ae) {
         if (!L()) return;
-        const N = He(ae);
+        const N = Fe(ae);
         A.value = N ? { ...N, previewOf: m } : void 0, z.value = A.value ? "" : se(ae, "The preview could not be rendered.");
       } finally {
-        ee = !1, L() && (c.value = !1), H && (H = !1, j());
+        ee = !1, L() && (v.value = !1), H && (H = !1, I());
       }
     }
-    function $() {
+    function w() {
       clearTimeout(X), X = setTimeout(() => {
-        j();
+        I();
       }, 450);
     }
-    Q(() => JSON.stringify(n.draft), $), Q(k, () => {
-      p.value = void 0, j();
+    Q(() => JSON.stringify(n.draft), w), Q(k, () => {
+      p.value = void 0, I();
     }, { immediate: !0 }), Q(A, (m) => d("problem", m)), ta(() => clearTimeout(X));
-    const P = B(() => p.value?.html ? Ca(p.value.html, p.value.inline_assets) : ""), w = B(() => {
+    const P = B(() => p.value?.html ? Ca(p.value.html, p.value.inline_assets) : ""), _ = B(() => {
       const m = r.value?.from;
       return m ? m.name ? `${m.name} <${m.address}>` : m.address : "";
     });
     return (m, L) => (l(), i("section", os, [
       t("div", rs, [
         s(a(Ce), {
-          modelValue: v.value,
-          "onUpdate:modelValue": L[0] || (L[0] = (ae) => v.value = ae),
-          options: T,
+          modelValue: c.value,
+          "onUpdate:modelValue": L[0] || (L[0] = (ae) => c.value = ae),
+          options: C,
           "option-label": "label",
           "option-value": "value",
           "allow-empty": !1,
           "aria-label": "Preview format"
         }, null, 8, ["modelValue"]),
-        v.value === "email" ? (l(), D(a(Ce), {
+        c.value === "email" ? (l(), D(a(Ce), {
           key: 0,
-          modelValue: _.value,
-          "onUpdate:modelValue": L[1] || (L[1] = (ae) => _.value = ae),
+          modelValue: $.value,
+          "onUpdate:modelValue": L[1] || (L[1] = (ae) => $.value = ae),
           options: o,
           "option-label": "label",
           "option-value": "value",
           "allow-empty": !1,
           "aria-label": "Preview width"
         }, {
-          option: I(({ option: ae }) => [
+          option: j(({ option: ae }) => [
             s(a(O), {
+              class: "mail-preview-format-icon",
               icon: ae.icon,
               "aria-hidden": "true"
             }, null, 8, ["icon"]),
             G(b(ae.label), 1)
           ]),
           _: 1
-        }, 8, ["modelValue"])) : S("", !0)
+        }, 8, ["modelValue"])) : T("", !0)
       ]),
       e.draft.kind !== "message" ? (l(), i("div", us, [
         t("label", {
           for: x.message
         }, "Preview with", 8, ds),
-        s(Ye, {
+        s(Ge, {
+          class: "mail-preview-picker",
           modelValue: h.value,
           "onUpdate:modelValue": L[2] || (L[2] = (ae) => h.value = ae),
           kind: "message",
@@ -1406,29 +1410,29 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           names: e.messages,
           placeholder: "Choose a message…"
         }, null, 8, ["modelValue", "input-id", "names"]),
-        g.value ? (l(), i("small", cs, b(g.value), 1)) : U.value ? (l(), i("small", vs, b(U.value), 1)) : S("", !0)
-      ])) : S("", !0),
-      c.value && p.value ? (l(), i("p", ms, [
+        g.value ? (l(), i("small", cs, b(g.value), 1)) : U.value ? (l(), i("small", vs, b(U.value), 1)) : T("", !0)
+      ])) : T("", !0),
+      v.value && p.value ? (l(), i("p", ms, [
         s(a(O), {
           icon: "tabler:loader-2",
           class: "spin",
           "aria-hidden": "true"
         }),
         L[3] || (L[3] = G("Updating the preview…", -1))
-      ])) : S("", !0),
+      ])) : T("", !0),
       p.value ? (l(), i("dl", fs, [
-        w.value ? (l(), i(K, { key: 0 }, [
+        _.value ? (l(), i(K, { key: 0 }, [
           L[4] || (L[4] = t("dt", null, "From", -1)),
-          t("dd", null, b(w.value), 1)
-        ], 64)) : S("", !0),
+          t("dd", null, b(_.value), 1)
+        ], 64)) : T("", !0),
         L[5] || (L[5] = t("dt", null, "Subject", -1)),
         t("dd", null, b(p.value.subject), 1)
-      ])) : S("", !0),
+      ])) : T("", !0),
       t("div", {
-        class: re(["mail-preview-body", ["mail-preview-" + _.value, { "mail-preview-stale": A.value || z.value }]]),
-        "aria-busy": c.value
+        class: re(["mail-preview-body", ["mail-preview-" + $.value, { "mail-preview-stale": A.value || z.value }]]),
+        "aria-busy": v.value
       }, [
-        !p.value && c.value ? (l(), i("p", ys, [
+        !p.value && v.value ? (l(), i("p", ys, [
           s(a(O), {
             icon: "tabler:loader-2",
             class: "spin",
@@ -1436,14 +1440,14 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           }),
           L[6] || (L[6] = G("Rendering preview…", -1))
         ])) : k.value ? p.value ? (l(), i(K, { key: 2 }, [
-          v.value === "email" ? (l(), i("iframe", {
+          c.value === "email" ? (l(), i("iframe", {
             key: 0,
             class: "mail-preview-frame",
             sandbox: "",
             srcdoc: P.value,
             title: "Email preview: " + (p.value.subject ?? "")
           }, null, 8, hs)) : (l(), i("pre", gs, b(p.value.text), 1))
-        ], 64)) : S("", !0) : (l(), i("p", ps, "Choose a message to see this " + b(e.draft.kind === "base" ? "base template" : "part") + " around real content.", 1))
+        ], 64)) : T("", !0) : (l(), i("p", ps, "Choose a message to see this " + b(e.draft.kind === "base" ? "base template" : "part") + " around real content.", 1))
       ], 10, bs),
       (l(!0), i(K, null, me(p.value?.warnings ?? [], (ae) => (l(), i("p", {
         key: ae.code,
@@ -1481,7 +1485,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   key: 0,
   class: "kx-notice error mail-block",
   role: "alert"
-}, Ls = { class: "mail-failure-body" }, js = { class: "mail-dependents" }, Is = {
+}, Ls = { class: "mail-failure-body" }, Is = { class: "mail-dependents" }, js = {
   key: 1,
   class: "kx-err inline",
   role: "alert"
@@ -1498,15 +1502,15 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   },
   emits: ["close", "save"],
   setup(e, { emit: u }) {
-    const n = e, d = u, { library: f, go: r } = be(), x = y(""), v = ve();
+    const n = e, d = u, { library: f, go: r } = be(), x = y(""), c = ve();
     Q(() => n.visible, (h) => {
       h && (x.value = n.suggestedNote ?? "");
     }), $e(() => n.visible);
-    const _ = B(() => {
-      const h = n.saved, C = n.draft, g = [];
-      return (h.title !== C.title || h.description !== C.description) && g.push("Name and description"), h.base !== C.base && g.push(`Base template: ${f.title("base", C.base ?? "") ?? C.base}`), h.subject !== C.subject && g.push("Subject"), h.html !== C.html && g.push("HTML"), h.text !== C.text && g.push("Plain text"), (JSON.stringify(h.schema.properties) !== JSON.stringify(C.schema.properties) || JSON.stringify(h.schema.required ?? []) !== JSON.stringify(C.schema.required ?? [])) && g.push(C.kind === "message" ? "Variables" : "Inputs"), JSON.stringify(h.samples) !== JSON.stringify(C.samples) && g.push("Sample values"), g;
-    }), T = B(() => n.draft.kind === "message" ? "Email sent after you save uses this version." : `Every message that uses this ${pe[n.draft.kind].toLowerCase()} changes when you save.`), o = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
-    return (h, C) => (l(), D(a(Se), {
+    const $ = B(() => {
+      const h = n.saved, V = n.draft, g = [];
+      return (h.title !== V.title || h.description !== V.description) && g.push("Name and description"), h.base !== V.base && g.push(`Base template: ${f.title("base", V.base ?? "") ?? V.base}`), h.subject !== V.subject && g.push("Subject"), h.html !== V.html && g.push("HTML"), h.text !== V.text && g.push("Plain text"), (JSON.stringify(h.schema.properties) !== JSON.stringify(V.schema.properties) || JSON.stringify(h.schema.required ?? []) !== JSON.stringify(V.schema.required ?? [])) && g.push(V.kind === "message" ? "Variables" : "Inputs"), JSON.stringify(h.samples) !== JSON.stringify(V.samples) && g.push("Sample values"), g;
+    }), C = B(() => n.draft.kind === "message" ? "Email sent after you save uses this version." : `Every message that uses this ${pe[n.draft.kind].toLowerCase()} changes when you save.`), o = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
+    return (h, V) => (l(), D(a(Se), {
       visible: e.visible,
       modal: "",
       draggable: !1,
@@ -1515,11 +1519,11 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
       class: "mail-dialog",
       pt: o,
       "aria-label": "Review changes",
-      "onUpdate:visible": C[3] || (C[3] = (g) => {
+      "onUpdate:visible": V[3] || (V[3] = (g) => {
         g || d("close");
       })
     }, {
-      header: I(() => [
+      header: j(() => [
         t("span", xs, [
           s(a(O), {
             icon: "tabler:checklist",
@@ -1527,17 +1531,17 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           })
         ]),
         t("span", Cs, [
-          C[4] || (C[4] = t("span", { class: "kx-modal-head-title" }, "Review changes", -1)),
+          V[4] || (V[4] = t("span", { class: "kx-modal-head-title" }, "Review changes", -1)),
           t("span", Vs, b(e.draft.title), 1)
         ])
       ]),
-      footer: I(() => [
+      footer: j(() => [
         s(a(q), {
           label: "Keep editing",
           severity: "secondary",
           outlined: "",
           disabled: e.busy,
-          onClick: C[2] || (C[2] = (g) => d("close"))
+          onClick: V[2] || (V[2] = (g) => d("close"))
         }, null, 8, ["disabled"]),
         s(a(q), {
           label: "Save",
@@ -1547,28 +1551,28 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           disabled: !!e.dependents
         }, null, 8, ["loading", "disabled"])
       ]),
-      default: I(() => [
+      default: j(() => [
         t("form", {
           id: "mail-review",
           class: "mail-form",
-          onSubmit: C[1] || (C[1] = Te((g) => d("save", x.value.trim()), ["prevent"]))
+          onSubmit: V[1] || (V[1] = Te((g) => d("save", x.value.trim()), ["prevent"]))
         }, [
           t("div", null, [
-            C[5] || (C[5] = t("p", { class: "mail-field-label" }, "Changed", -1)),
+            V[5] || (V[5] = t("p", { class: "mail-field-label" }, "Changed", -1)),
             t("ul", Ss, [
-              (l(!0), i(K, null, me(_.value, (g) => (l(), i("li", { key: g }, b(g), 1))), 128))
+              (l(!0), i(K, null, me($.value, (g) => (l(), i("li", { key: g }, b(g), 1))), 128))
             ])
           ]),
-          t("p", Ts, b(T.value) + " The previous version stays in History.", 1),
+          t("p", Ts, b(C.value) + " The previous version stays in History.", 1),
           t("div", Rs, [
             t("label", {
               class: "mail-field-label",
-              for: a(v)
+              for: a(c)
             }, "Note for History", 8, Us),
             s(a(ue), {
-              id: a(v),
+              id: a(c),
               modelValue: x.value,
-              "onUpdate:modelValue": C[0] || (C[0] = (g) => x.value = g),
+              "onUpdate:modelValue": V[0] || (V[0] = (g) => x.value = g),
               placeholder: "What changed and why…",
               disabled: e.busy
             }, null, 8, ["id", "modelValue", "disabled"])
@@ -1581,20 +1585,20 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             t("div", Ls, [
               t("strong", null, b(e.dependents.names.length === 1 ? "1 message would break" : e.dependents.names.length + " messages would break") + ".", 1),
               t("span", null, b(e.dependents.reason), 1),
-              t("span", js, [
+              t("span", Is, [
                 (l(!0), i(K, null, me(e.dependents.names, (g) => (l(), D(a(q), {
                   key: g,
                   link: "",
                   size: "small",
                   class: "mail-inline-link",
                   label: a(f).title("message", g) ?? g,
-                  onClick: (V) => {
+                  onClick: (S) => {
                     d("close"), a(r)({ name: "resource", kind: "message", resource: g, section: "content" });
                   }
                 }, null, 8, ["label", "onClick"]))), 128))
               ])
             ])
-          ])) : e.error ? (l(), i("p", Is, b(e.error), 1)) : S("", !0)
+          ])) : e.error ? (l(), i("p", js, b(e.error), 1)) : T("", !0)
         ], 32)
       ]),
       _: 1
@@ -1612,26 +1616,26 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   },
   emits: ["insert"],
   setup(e, { expose: u, emit: n }) {
-    const d = e, f = n, { library: r } = be(), x = y(), v = y(""), _ = y({});
-    async function T(j) {
+    const d = e, f = n, { library: r } = be(), x = y(), c = y(""), $ = y({});
+    async function C(I) {
       try {
-        const $ = await r.search(j);
-        _.value = { ..._.value, [j]: $ };
-      } catch ($) {
-        v.value = se($, j === "part" ? "The parts could not be loaded." : "The images could not be loaded.");
+        const w = await r.search(I);
+        $.value = { ...$.value, [I]: w };
+      } catch (w) {
+        c.value = se(w, I === "part" ? "The parts could not be loaded." : "The images could not be loaded.");
       }
     }
-    function o(j) {
-      v.value = "", _.value = {}, T("part"), d.face === "html" && T("asset"), x.value?.toggle(j);
+    function o(I) {
+      c.value = "", $.value = {}, C("part"), d.face === "html" && C("asset"), x.value?.toggle(I);
     }
-    const h = y(), C = y();
+    const h = y(), V = y();
     $e(() => !!h.value);
-    function g(j) {
-      C.value = void 0, h.value = j;
+    function g(I) {
+      V.value = void 0, h.value = I;
     }
-    function V() {
-      const j = h.value, $ = C.value;
-      h.value = void 0, !(!j || !$) && (j === "part" ? p($) : Z($, r.title("asset", $) ?? $));
+    function S() {
+      const I = h.value, w = V.value;
+      h.value = void 0, !(!I || !w) && (I === "part" ? p(w) : Z(w, r.title("asset", w) ?? w));
     }
     u({ toggle: o });
     const U = [
@@ -1639,63 +1643,63 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
       { name: "site.url", label: "Workspace address" },
       { name: "sender.name", label: "Sender’s name" },
       { name: "message.subject", label: "Subject" }
-    ], k = (j) => ({ label: j, disabled: !0, icon: "tabler:loader-2" });
-    async function p(j) {
-      v.value = "";
+    ], k = (I) => ({ label: I, disabled: !0, icon: "tabler:loader-2" });
+    async function p(I) {
+      c.value = "";
       try {
-        f("insert", Zt(await le.get({ kind: "part", name: j })));
-      } catch ($) {
-        v.value = se($, "The part could not be read.");
+        f("insert", Zt(await le.get({ kind: "part", name: I })));
+      } catch (w) {
+        c.value = se(w, "The part could not be read.");
       }
     }
-    const c = y(), A = y(""), z = ve();
-    $e(() => !!c.value);
-    async function Z(j, $) {
-      v.value = "";
+    const v = y(), A = y(""), z = ve();
+    $e(() => !!v.value);
+    async function Z(I, w) {
+      c.value = "";
       try {
-        await le.get({ kind: "asset", name: j }), c.value = { name: j, title: $ }, A.value = $;
+        await le.get({ kind: "asset", name: I }), v.value = { name: I, title: w }, A.value = w;
       } catch (P) {
-        v.value = se(P, "The image could not be read.");
+        c.value = se(P, "The image could not be read.");
       }
     }
     function X() {
-      c.value && (f("insert", Qt(c.value.name, A.value)), c.value = void 0);
+      v.value && (f("insert", Qt(v.value.name, A.value)), v.value = void 0);
     }
     const ee = B(() => {
-      const j = Object.entries(d.draft.schema.properties).map(([m]) => ({
+      const I = Object.entries(d.draft.schema.properties).map(([m]) => ({
         label: m,
         icon: "tabler:variable",
         command: () => f("insert", d.draft.kind === "part" ? `{{ .${m} }}` : es(m))
-      })), $ = [{
+      })), w = [{
         label: d.draft.kind === "part" ? "Inputs and values" : "Variables and values",
-        items: [...j, ...U.map((m) => ({
+        items: [...I, ...U.map((m) => ({
           label: m.label,
           icon: "tabler:world",
           command: () => f("insert", `{{ ${m.name} }}`)
         }))]
-      }], P = _.value.part, w = (P?.items ?? []).filter((m) => !(d.draft.kind === "part" && m.name === d.draft.name));
-      if ($.push({ label: "Parts", items: P ? w.length ? [
-        ...w.map((m) => ({ label: m.title, icon: fe.part, command: () => {
+      }], P = $.value.part, _ = (P?.items ?? []).filter((m) => !(d.draft.kind === "part" && m.name === d.draft.name));
+      if (w.push({ label: "Parts", items: P ? _.length ? [
+        ..._.map((m) => ({ label: m.title, icon: fe.part, command: () => {
           p(m.name);
         } })),
         ...P.next_cursor ? [{ label: "Find another part…", icon: "tabler:search", command: () => g("part") }] : []
       ] : [{ label: "There are no parts to include yet.", disabled: !0 }] : [k("Loading parts…")] }), d.face === "html") {
-        const m = _.value.asset, L = m?.items ?? [];
-        $.push({ label: "Images", items: m ? L.length ? [
+        const m = $.value.asset, L = m?.items ?? [];
+        w.push({ label: "Images", items: m ? L.length ? [
           ...L.map((ae) => ({ label: ae.title, icon: fe.asset, command: () => {
             Z(ae.name, ae.title);
           } })),
           ...m.next_cursor ? [{ label: "Find another image…", icon: "tabler:search", command: () => g("asset") }] : []
         ] : [{ label: "There are no images yet. Upload one in Images.", disabled: !0 }] : [k("Loading images…")] });
       }
-      return d.draft.kind === "base" && $.push({ label: "Layout", items: [{
+      return d.draft.kind === "base" && w.push({ label: "Layout", items: [{
         label: "Message body",
         icon: "tabler:layout-rows",
         command: () => f("insert", as)
-      }] }), $;
+      }] }), w;
     }), H = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
-    return (j, $) => (l(), i(K, null, [
-      s(a(Il), {
+    return (I, w) => (l(), i(K, null, [
+      s(a(jl), {
         ref_key: "menu",
         ref: x,
         model: ee.value,
@@ -1703,29 +1707,29 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         "aria-label": "Insert into " + (e.face === "html" ? "HTML" : "plain text"),
         pt: { root: { style: "max-height: min(420px, 70vh); overflow-y: auto; min-width: 260px" } }
       }, {
-        itemicon: I(({ item: P, class: w }) => [
+        itemicon: j(({ item: P, class: _ }) => [
           P.icon ? (l(), D(a(O), {
             key: 0,
             icon: P.icon,
-            class: re(w),
+            class: re(_),
             "aria-hidden": "true"
-          }, null, 8, ["icon", "class"])) : S("", !0)
+          }, null, 8, ["icon", "class"])) : T("", !0)
         ]),
         _: 1
       }, 8, ["model", "aria-label"]),
-      v.value ? (l(), i("p", Ns, b(v.value), 1)) : S("", !0),
+      c.value ? (l(), i("p", Ns, b(c.value), 1)) : T("", !0),
       s(a(Se), {
-        visible: !!c.value,
+        visible: !!v.value,
         modal: "",
         draggable: !1,
         class: "mail-dialog",
         pt: H,
         "aria-label": "Insert image",
-        "onUpdate:visible": $[2] || ($[2] = (P) => {
-          P || (c.value = void 0);
+        "onUpdate:visible": w[2] || (w[2] = (P) => {
+          P || (v.value = void 0);
         })
       }, {
-        header: I(() => [
+        header: j(() => [
           t("span", Ms, [
             s(a(O), {
               icon: "tabler:photo-plus",
@@ -1733,16 +1737,16 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             })
           ]),
           t("span", zs, [
-            t("span", Os, "Insert " + b(c.value?.title), 1),
-            $[6] || ($[6] = t("span", { class: "kx-modal-head-sub" }, "Added at the cursor in HTML.", -1))
+            t("span", Os, "Insert " + b(v.value?.title), 1),
+            w[6] || (w[6] = t("span", { class: "kx-modal-head-sub" }, "Added at the cursor in HTML.", -1))
           ])
         ]),
-        footer: I(() => [
+        footer: j(() => [
           s(a(q), {
             label: "Cancel",
             severity: "secondary",
             outlined: "",
-            onClick: $[1] || ($[1] = (P) => c.value = void 0)
+            onClick: w[1] || (w[1] = (P) => v.value = void 0)
           }),
           s(a(q), {
             label: "Insert image",
@@ -1750,7 +1754,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             form: "mail-insert-image"
           })
         ]),
-        default: I(() => [
+        default: j(() => [
           t("form", {
             id: "mail-insert-image",
             class: "mail-form",
@@ -1764,10 +1768,10 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               s(a(ue), {
                 id: a(z),
                 modelValue: A.value,
-                "onUpdate:modelValue": $[0] || ($[0] = (P) => A.value = P),
+                "onUpdate:modelValue": w[0] || (w[0] = (P) => A.value = P),
                 autofocus: ""
               }, null, 8, ["id", "modelValue"]),
-              $[7] || ($[7] = t("small", { class: "mail-field-hint" }, "Shown when the image does not load, and read aloud by screen readers.", -1))
+              w[7] || (w[7] = t("small", { class: "mail-field-hint" }, "Shown when the image does not load, and read aloud by screen readers.", -1))
             ])
           ], 32)
         ]),
@@ -1780,11 +1784,11 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         class: "mail-dialog",
         pt: H,
         "aria-label": h.value === "part" ? "Find a part" : "Find an image",
-        "onUpdate:visible": $[5] || ($[5] = (P) => {
+        "onUpdate:visible": w[5] || (w[5] = (P) => {
           P || (h.value = void 0);
         })
       }, {
-        header: I(() => [
+        header: j(() => [
           t("span", qs, [
             s(a(O), {
               icon: h.value === "part" ? a(fe).part : a(fe).asset,
@@ -1793,33 +1797,33 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           ]),
           t("span", Bs, [
             t("span", Hs, b(h.value === "part" ? "Insert a part" : "Insert an image"), 1),
-            $[8] || ($[8] = t("span", { class: "kx-modal-head-sub" }, "Search the library, then insert at the cursor.", -1))
+            w[8] || (w[8] = t("span", { class: "kx-modal-head-sub" }, "Search the library, then insert at the cursor.", -1))
           ])
         ]),
-        footer: I(() => [
+        footer: j(() => [
           s(a(q), {
             label: "Cancel",
             severity: "secondary",
             outlined: "",
-            onClick: $[4] || ($[4] = (P) => h.value = void 0)
+            onClick: w[4] || (w[4] = (P) => h.value = void 0)
           }),
           s(a(q), {
             label: "Insert",
-            disabled: !C.value,
-            onClick: V
+            disabled: !V.value,
+            onClick: S
           }, null, 8, ["disabled"])
         ]),
-        default: I(() => [
-          h.value ? (l(), D(Ye, {
+        default: j(() => [
+          h.value ? (l(), D(Ge, {
             key: 0,
-            modelValue: C.value,
-            "onUpdate:modelValue": $[3] || ($[3] = (P) => C.value = P),
+            modelValue: V.value,
+            "onUpdate:modelValue": w[3] || (w[3] = (P) => V.value = P),
             kind: h.value,
             label: h.value === "part" ? "Part" : "Image",
             fluid: "",
             exclude: h.value === "part" && e.draft.kind === "part" ? e.draft.name : void 0,
             placeholder: "Choose…"
-          }, null, 8, ["modelValue", "kind", "label", "exclude"])) : S("", !0)
+          }, null, 8, ["modelValue", "kind", "label", "exclude"])) : T("", !0)
         ]),
         _: 1
       }, 8, ["visible", "aria-label"])
@@ -1833,22 +1837,22 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
     disabled: { type: Boolean }
   },
   setup(e) {
-    const u = da(() => import("./CodeEditor-CCN_mhSU.js")), n = e, { go: d } = be(), f = { base: ve(), title: ve(), description: ve(), face: ve() }, r = y("html"), x = [{ label: "HTML", value: "html" }, { label: "Plain text", value: "text" }], v = y(), _ = y();
-    function T(C) {
-      v.value?.insert(C);
+    const u = da(() => import("./CodeEditor-CCN_mhSU.js")), n = e, { go: d } = be(), f = { base: ve(), title: ve(), description: ve(), face: ve() }, r = y("html"), x = [{ label: "HTML", value: "html" }, { label: "Plain text", value: "text" }], c = y(), $ = y();
+    function C(V) {
+      c.value?.insert(V);
     }
     const o = B(() => {
-      const C = n.problem;
-      if (C)
-        return C.face === "html" || C.face === "text" || C.face === "subject" ? C.face : r.value;
+      const V = n.problem;
+      if (V)
+        return V.face === "html" || V.face === "text" || V.face === "subject" ? V.face : r.value;
     }), h = B(() => (n.draft.kind === "message" ? "Body" : "Source") + (r.value === "html" ? ", HTML" : ", plain text"));
-    return (C, g) => (l(), i("fieldset", {
+    return (V, g) => (l(), i("fieldset", {
       class: "mail-source-column",
       disabled: e.disabled,
       inert: e.disabled || void 0
     }, [
       s(Ha, { label: "Name and description" }, {
-        default: I(() => [
+        default: j(() => [
           t("div", Ws, [
             t("div", Ks, [
               t("label", {
@@ -1858,7 +1862,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               s(a(ue), {
                 id: f.title,
                 modelValue: e.draft.title,
-                "onUpdate:modelValue": g[0] || (g[0] = (V) => e.draft.title = V)
+                "onUpdate:modelValue": g[0] || (g[0] = (S) => e.draft.title = S)
               }, null, 8, ["id", "modelValue"])
             ]),
             t("div", Gs, [
@@ -1869,7 +1873,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               s(a(ue), {
                 id: f.description,
                 modelValue: e.draft.description,
-                "onUpdate:modelValue": g[1] || (g[1] = (V) => e.draft.description = V)
+                "onUpdate:modelValue": g[1] || (g[1] = (S) => e.draft.description = S)
               }, null, 8, ["id", "modelValue"])
             ]),
             t("p", Qs, [
@@ -1888,9 +1892,9 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             for: f.base
           }, "Base template", 8, ai),
           t("div", li, [
-            s(Ye, {
+            s(Ge, {
               modelValue: e.draft.base,
-              "onUpdate:modelValue": g[2] || (g[2] = (V) => e.draft.base = V),
+              "onUpdate:modelValue": g[2] || (g[2] = (S) => e.draft.base = S),
               kind: "base",
               label: "Base template",
               "input-id": f.base,
@@ -1901,8 +1905,8 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               text: "",
               label: "Open",
               severity: "secondary",
-              onClick: g[3] || (g[3] = (V) => a(d)({ name: "resource", kind: "base", resource: e.draft.base, section: "content" }))
-            })) : S("", !0)
+              onClick: g[3] || (g[3] = (S) => a(d)({ name: "resource", kind: "base", resource: e.draft.base, section: "content" }))
+            })) : T("", !0)
           ])
         ]),
         t("div", {
@@ -1915,7 +1919,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           t("div", si, [
             s(a(u), {
               modelValue: e.draft.subject,
-              "onUpdate:modelValue": g[4] || (g[4] = (V) => e.draft.subject = V),
+              "onUpdate:modelValue": g[4] || (g[4] = (S) => e.draft.subject = S),
               label: "Subject"
             }, null, 8, ["modelValue"])
           ]),
@@ -1923,16 +1927,16 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             key: 0,
             problem: e.problem,
             draft: e.draft
-          }, null, 8, ["problem", "draft"])) : S("", !0)
+          }, null, 8, ["problem", "draft"])) : T("", !0)
         ], 2)
-      ], 64)) : S("", !0),
+      ], 64)) : T("", !0),
       t("div", {
         class: re(["mail-field", { "mail-field-invalid": e.problem && o.value !== "subject" }])
       }, [
         t("div", ii, [
           s(a(Ce), {
             modelValue: r.value,
-            "onUpdate:modelValue": g[5] || (g[5] = (V) => r.value = V),
+            "onUpdate:modelValue": g[5] || (g[5] = (S) => r.value = S),
             options: x,
             "option-label": "label",
             "option-value": "value",
@@ -1945,9 +1949,9 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             outlined: "",
             size: "small",
             "aria-haspopup": "true",
-            onClick: g[6] || (g[6] = (V) => _.value?.toggle(V))
+            onClick: g[6] || (g[6] = (S) => $.value?.toggle(S))
           }, {
-            icon: I(() => [
+            icon: j(() => [
               s(a(O), {
                 icon: "tabler:plus",
                 "aria-hidden": "true"
@@ -1959,17 +1963,17 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         t("div", ni, [
           r.value === "html" ? (l(), D(a(u), {
             ref_key: "editor",
-            ref: v,
+            ref: c,
             key: "html",
             modelValue: e.draft.html,
-            "onUpdate:modelValue": g[7] || (g[7] = (V) => e.draft.html = V),
+            "onUpdate:modelValue": g[7] || (g[7] = (S) => e.draft.html = S),
             label: h.value
           }, null, 8, ["modelValue", "label"])) : (l(), D(a(u), {
             ref_key: "editor",
-            ref: v,
+            ref: c,
             key: "text",
             modelValue: e.draft.text,
-            "onUpdate:modelValue": g[8] || (g[8] = (V) => e.draft.text = V),
+            "onUpdate:modelValue": g[8] || (g[8] = (S) => e.draft.text = S),
             label: h.value
           }, null, 8, ["modelValue", "label"]))
         ]),
@@ -1977,14 +1981,14 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           key: 0,
           problem: e.problem,
           draft: e.draft
-        }, null, 8, ["problem", "draft"])) : S("", !0)
+        }, null, 8, ["problem", "draft"])) : T("", !0)
       ], 2),
       s(Fs, {
         ref_key: "inserter",
-        ref: _,
+        ref: $,
         draft: e.draft,
         face: r.value,
-        onInsert: T
+        onInsert: C
       }, null, 8, ["draft", "face"])
     ], 8, Js));
   }
@@ -2005,64 +2009,64 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   }),
   emits: /* @__PURE__ */ ua(["invalid"], ["update:modelValue"]),
   setup(e, { emit: u }) {
-    const n = e, d = Da(e, "modelValue"), f = u, r = (p) => p === null || ["string", "number", "boolean"].includes(typeof p), x = (p) => p === void 0 || Array.isArray(p) && p.every(r), v = (p) => p === void 0 || !!p && typeof p == "object" && !Array.isArray(p) && Object.values(p).every((c) => typeof c == "string"), _ = y(!1);
+    const n = e, d = Da(e, "modelValue"), f = u, r = (p) => p === null || ["string", "number", "boolean"].includes(typeof p), x = (p) => p === void 0 || Array.isArray(p) && p.every(r), c = (p) => p === void 0 || !!p && typeof p == "object" && !Array.isArray(p) && Object.values(p).every((v) => typeof v == "string"), $ = y(!1);
     Q(() => n.type, () => {
-      _.value = !1;
+      $.value = !1;
     });
-    const T = B(() => _.value ? "written" : n.type === "array" ? x(d.value) ? "list" : "written" : n.type === "object" ? v(d.value) ? "record" : "written" : n.type), o = B({
+    const C = B(() => $.value ? "written" : n.type === "array" ? x(d.value) ? "list" : "written" : n.type === "object" ? c(d.value) ? "record" : "written" : n.type), o = B({
       get: () => Array.isArray(d.value) ? d.value.map((p) => p === null ? "" : String(p)).join(`
 `) : "",
       set: (p) => {
-        const c = p.split(`
+        const v = p.split(`
 `).map((z) => z.trim()).filter(Boolean), A = n.itemType === "number" || n.itemType === "integer";
-        d.value = c.length ? c.map((z) => A && z !== "" && !Number.isNaN(Number(z)) ? Number(z) : z) : void 0;
+        d.value = v.length ? v.map((z) => A && z !== "" && !Number.isNaN(Number(z)) ? Number(z) : z) : void 0;
       }
     }), h = y([]);
     Q(d, (p) => {
-      if (T.value !== "record") return;
-      const c = p ?? {};
-      JSON.stringify(Object.fromEntries(h.value.filter((A) => A.key).map((A) => [A.key, A.value]))) !== JSON.stringify(c) && (h.value = Object.entries(c).map(([A, z]) => ({ key: A, value: z })));
+      if (C.value !== "record") return;
+      const v = p ?? {};
+      JSON.stringify(Object.fromEntries(h.value.filter((A) => A.key).map((A) => [A.key, A.value]))) !== JSON.stringify(v) && (h.value = Object.entries(v).map(([A, z]) => ({ key: A, value: z })));
     }, { immediate: !0 });
-    function C() {
-      const p = h.value.filter((c) => c.key.trim());
-      d.value = p.length ? Object.fromEntries(p.map((c) => [c.key.trim(), c.value])) : void 0;
+    function V() {
+      const p = h.value.filter((v) => v.key.trim());
+      d.value = p.length ? Object.fromEntries(p.map((v) => [v.key.trim(), v.value])) : void 0;
     }
-    const g = y(""), V = y("");
-    Q([d, T], () => {
-      T.value === "written" && !V.value && (g.value = d.value === void 0 ? "" : JSON.stringify(d.value, null, 2));
+    const g = y(""), S = y("");
+    Q([d, C], () => {
+      C.value === "written" && !S.value && (g.value = d.value === void 0 ? "" : JSON.stringify(d.value, null, 2));
     }, { immediate: !0 });
     function U(p) {
       if (g.value = p, !p.trim()) {
-        V.value = "", d.value = void 0;
+        S.value = "", d.value = void 0;
         return;
       }
       try {
-        const c = JSON.parse(p), A = n.type === "array" ? Array.isArray(c) : !!c && typeof c == "object" && !Array.isArray(c);
-        V.value = A ? "" : n.type === "array" ? 'Write a list, for example ["a", "b"].' : 'Write a record, for example {"key": "value"}.', A && (d.value = c);
+        const v = JSON.parse(p), A = n.type === "array" ? Array.isArray(v) : !!v && typeof v == "object" && !Array.isArray(v);
+        S.value = A ? "" : n.type === "array" ? 'Write a list, for example ["a", "b"].' : 'Write a record, for example {"key": "value"}.', A && (d.value = v);
       } catch {
-        V.value = n.type === "array" ? 'Write a list, for example ["a", "b"].' : 'Write a record, for example {"key": "value"}.';
+        S.value = n.type === "array" ? 'Write a list, for example ["a", "b"].' : 'Write a record, for example {"key": "value"}.';
       }
     }
-    Q(V, (p) => f("invalid", p), { immediate: !0 });
+    Q(S, (p) => f("invalid", p), { immediate: !0 });
     const k = [{ label: "Yes", value: !0 }, { label: "No", value: !1 }];
-    return (p, c) => (l(), i("div", ri, [
-      T.value === "string" ? (l(), D(a(ue), {
+    return (p, v) => (l(), i("div", ri, [
+      C.value === "string" ? (l(), D(a(ue), {
         key: 0,
         "model-value": typeof d.value == "string" ? d.value : "",
         "aria-label": e.label,
         disabled: e.disabled,
         fluid: "",
-        "onUpdate:modelValue": c[0] || (c[0] = (A) => d.value = A || void 0)
-      }, null, 8, ["model-value", "aria-label", "disabled"])) : T.value === "number" || T.value === "integer" ? (l(), D(a(Nl), {
+        "onUpdate:modelValue": v[0] || (v[0] = (A) => d.value = A || void 0)
+      }, null, 8, ["model-value", "aria-label", "disabled"])) : C.value === "number" || C.value === "integer" ? (l(), D(a(Nl), {
         key: 1,
         "model-value": typeof d.value == "number" ? d.value : null,
         "aria-label": e.label,
-        "max-fraction-digits": T.value === "integer" ? 0 : 6,
+        "max-fraction-digits": C.value === "integer" ? 0 : 6,
         "use-grouping": !1,
         disabled: e.disabled,
         fluid: "",
-        "onUpdate:modelValue": c[1] || (c[1] = (A) => d.value = A ?? void 0)
-      }, null, 8, ["model-value", "aria-label", "max-fraction-digits", "disabled"])) : T.value === "boolean" ? (l(), D(a(Ce), {
+        "onUpdate:modelValue": v[1] || (v[1] = (A) => d.value = A ?? void 0)
+      }, null, 8, ["model-value", "aria-label", "max-fraction-digits", "disabled"])) : C.value === "boolean" ? (l(), D(a(Ce), {
         key: 2,
         "model-value": typeof d.value == "boolean" ? d.value : null,
         options: k,
@@ -2070,32 +2074,32 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         "option-value": "value",
         "aria-label": e.label,
         disabled: e.disabled,
-        "onUpdate:modelValue": c[2] || (c[2] = (A) => d.value = typeof A == "boolean" ? A : void 0)
-      }, null, 8, ["model-value", "aria-label", "disabled"])) : T.value === "list" ? (l(), D(a(va), {
+        "onUpdate:modelValue": v[2] || (v[2] = (A) => d.value = typeof A == "boolean" ? A : void 0)
+      }, null, 8, ["model-value", "aria-label", "disabled"])) : C.value === "list" ? (l(), D(a(va), {
         key: 3,
         modelValue: o.value,
-        "onUpdate:modelValue": c[3] || (c[3] = (A) => o.value = A),
+        "onUpdate:modelValue": v[3] || (v[3] = (A) => o.value = A),
         "aria-label": e.label,
         rows: "3",
         "auto-resize": "",
         disabled: e.disabled,
         fluid: "",
         placeholder: "One item per line"
-      }, null, 8, ["modelValue", "aria-label", "disabled"])) : T.value === "record" ? (l(), i(K, { key: 4 }, [
+      }, null, 8, ["modelValue", "aria-label", "disabled"])) : C.value === "record" ? (l(), i(K, { key: 4 }, [
         (l(!0), i(K, null, me(h.value, (A, z) => (l(), i("div", {
           key: z,
           class: "mail-value-entry"
         }, [
           s(a(ue), {
             modelValue: A.key,
-            "onUpdate:modelValue": [(Z) => A.key = Z, C],
+            "onUpdate:modelValue": [(Z) => A.key = Z, V],
             "aria-label": e.label + ", name " + (z + 1),
             placeholder: "Name",
             disabled: e.disabled
           }, null, 8, ["modelValue", "onUpdate:modelValue", "aria-label", "disabled"]),
           s(a(ue), {
             modelValue: A.value,
-            "onUpdate:modelValue": [(Z) => A.value = Z, C],
+            "onUpdate:modelValue": [(Z) => A.value = Z, V],
             "aria-label": e.label + ", value " + (z + 1),
             placeholder: "Value",
             disabled: e.disabled
@@ -2107,10 +2111,10 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             "aria-label": "Remove " + (A.key || "entry"),
             disabled: e.disabled,
             onClick: (Z) => {
-              h.value.splice(z, 1), C();
+              h.value.splice(z, 1), V();
             }
           }, {
-            icon: I(() => [
+            icon: j(() => [
               s(a(O), {
                 icon: "tabler:x",
                 "aria-hidden": "true"
@@ -2125,9 +2129,9 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           text: "",
           size: "small",
           disabled: e.disabled,
-          onClick: c[4] || (c[4] = (A) => h.value.push({ key: "", value: "" }))
+          onClick: v[4] || (v[4] = (A) => h.value.push({ key: "", value: "" }))
         }, {
-          icon: I(() => [
+          icon: j(() => [
             s(a(O), {
               icon: "tabler:plus",
               "aria-hidden": "true"
@@ -2142,22 +2146,22 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           rows: "3",
           "auto-resize": "",
           class: "mail-mono-input",
-          invalid: !!V.value,
+          invalid: !!S.value,
           disabled: e.disabled,
           fluid: "",
           "onUpdate:modelValue": U
         }, null, 8, ["model-value", "aria-label", "invalid", "disabled"]),
-        V.value ? (l(), i("small", ui, b(V.value), 1)) : S("", !0)
+        S.value ? (l(), i("small", ui, b(S.value), 1)) : T("", !0)
       ], 64)),
-      (e.type === "array" || e.type === "object") && T.value !== "written" ? (l(), D(a(q), {
+      (e.type === "array" || e.type === "object") && C.value !== "written" ? (l(), D(a(q), {
         key: 6,
         link: "",
         size: "small",
         class: "mail-inline-link",
         label: "Write it as data",
         disabled: e.disabled,
-        onClick: c[5] || (c[5] = (A) => _.value = !0)
-      }, null, 8, ["disabled"])) : S("", !0)
+        onClick: v[5] || (v[5] = (A) => $.value = !0)
+      }, null, 8, ["disabled"])) : T("", !0)
     ]));
   }
 }), di = ["disabled", "inert"], ci = { class: "mail-sr-only" }, vi = {
@@ -2193,32 +2197,32 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
       { value: "object", label: "Record" }
     ];
     let r = 0;
-    function x(V) {
-      const U = new Set(V.schema.required ?? []);
-      return Object.entries(V.schema.properties).map(([k, p]) => {
-        const c = p.items;
+    function x(S) {
+      const U = new Set(S.schema.required ?? []);
+      return Object.entries(S.schema.properties).map(([k, p]) => {
+        const v = p.items;
         return {
           id: r++,
           name: k,
           schema: p,
           title: typeof p.title == "string" ? p.title : "",
           type: f.some((A) => A.value === p.type) ? p.type : "string",
-          itemType: typeof c?.type == "string" ? c.type : void 0,
+          itemType: typeof v?.type == "string" ? v.type : void 0,
           required: U.has(k),
           description: typeof p.description == "string" ? p.description : "",
-          sample: V.samples[k],
+          sample: S.samples[k],
           fallback: p.default,
           valueErrors: { sample: "", fallback: "" }
         };
       });
     }
-    const v = y([]);
-    v.value = x(n.draft), Q(() => n.draft, (V) => {
-      v.value = x(V);
+    const c = y([]);
+    c.value = x(n.draft), Q(() => n.draft, (S) => {
+      c.value = x(S);
     });
-    function _(V, U) {
+    function $(S, U) {
       if (U === void 0) return !0;
-      switch (V.type) {
+      switch (S.type) {
         case "string":
           return typeof U == "string";
         case "number":
@@ -2233,28 +2237,28 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           return !!U && typeof U == "object" && !Array.isArray(U);
       }
     }
-    function T(V, U) {
-      V.type = U, _(V, V.sample) || (V.sample = void 0), _(V, V.fallback) || (V.fallback = void 0);
+    function C(S, U) {
+      S.type = U, $(S, S.sample) || (S.sample = void 0), $(S, S.fallback) || (S.fallback = void 0);
     }
-    const o = B(() => v.value.map((V) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(V.name) ? v.value.some((U) => U !== V && U.name === V.name) ? "Another one has this name." : V.valueErrors.sample || V.valueErrors.fallback || "" : "Use letters, digits and underscores, starting with a letter."));
-    Q(o, (V) => d("invalid", V.some(Boolean)), { immediate: !0 }), Q(v, (V) => {
+    const o = B(() => c.value.map((S) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(S.name) ? c.value.some((U) => U !== S && U.name === S.name) ? "Another one has this name." : S.valueErrors.sample || S.valueErrors.fallback || "" : "Use letters, digits and underscores, starting with a letter."));
+    Q(o, (S) => d("invalid", S.some(Boolean)), { immediate: !0 }), Q(c, (S) => {
       if (o.value.some(Boolean)) return;
       const U = {}, k = {};
-      for (const c of V) {
-        const A = { ...c.schema, type: c.type };
-        for (const [z, Z] of [["title", c.title], ["description", c.description]])
+      for (const v of S) {
+        const A = { ...v.schema, type: v.type };
+        for (const [z, Z] of [["title", v.title], ["description", v.description]])
           Z ? A[z] = Z : delete A[z];
-        c.fallback !== void 0 ? A.default = c.fallback : delete A.default, U[c.name] = A, c.sample !== void 0 && (k[c.name] = c.sample);
+        v.fallback !== void 0 ? A.default = v.fallback : delete A.default, U[v.name] = A, v.sample !== void 0 && (k[v.name] = v.sample);
       }
-      const p = V.filter((c) => c.required).map((c) => c.name);
+      const p = S.filter((v) => v.required).map((v) => v.name);
       n.draft.schema = { ...n.draft.schema, properties: U, required: p.length ? p : void 0 }, n.draft.samples = k;
     }, { deep: !0 });
     function h() {
-      let V = v.value.length + 1;
-      for (; v.value.some((U) => U.name === `value_${V}`); ) V++;
-      v.value.push({
+      let S = c.value.length + 1;
+      for (; c.value.some((U) => U.name === `value_${S}`); ) S++;
+      c.value.push({
         id: r++,
-        name: `value_${V}`,
+        name: `value_${S}`,
         title: "",
         type: "string",
         required: !1,
@@ -2265,20 +2269,20 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         valueErrors: { sample: "", fallback: "" }
       });
     }
-    const C = B(() => n.draft.kind === "part"), g = B(() => n.problem && (n.problem.face === "variables" || n.problem.face === "samples") ? `${ct[n.problem.face]}: ${n.problem.engine ?? n.problem.message}` : "");
-    return (V, U) => (l(), i("fieldset", {
+    const V = B(() => n.draft.kind === "part"), g = B(() => n.problem && (n.problem.face === "variables" || n.problem.face === "samples") ? `${ct[n.problem.face]}: ${n.problem.engine ?? n.problem.message}` : "");
+    return (S, U) => (l(), i("fieldset", {
       class: "mail-variables",
       disabled: e.disabled,
       inert: e.disabled || void 0
     }, [
       t("legend", ci, b(e.label), 1),
-      g.value ? (l(), i("p", vi, b(g.value), 1)) : S("", !0),
-      v.value.length ? (l(), i("ul", {
+      g.value ? (l(), i("p", vi, b(g.value), 1)) : T("", !0),
+      c.value.length ? (l(), i("ul", {
         key: 2,
         class: "mail-variable-list",
         "aria-label": e.label
       }, [
-        (l(!0), i(K, null, me(v.value, (k, p) => (l(), i("li", {
+        (l(!0), i(K, null, me(c.value, (k, p) => (l(), i("li", {
           key: k.id,
           class: re(["mail-variable-card", { "mail-variable-invalid": o.value[p] }])
         }, [
@@ -2287,7 +2291,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               U[0] || (U[0] = t("span", { class: "mail-field-label" }, "Name in templates", -1)),
               s(a(ue), {
                 modelValue: k.name,
-                "onUpdate:modelValue": (c) => k.name = c,
+                "onUpdate:modelValue": (v) => k.name = v,
                 class: "mail-mono-input",
                 invalid: !!o.value[p] && !k.valueErrors.sample && !k.valueErrors.fallback
               }, null, 8, ["modelValue", "onUpdate:modelValue", "invalid"])
@@ -2296,7 +2300,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               U[1] || (U[1] = t("span", { class: "mail-field-label" }, "Label", -1)),
               s(a(ue), {
                 modelValue: k.title,
-                "onUpdate:modelValue": (c) => k.title = c,
+                "onUpdate:modelValue": (v) => k.title = v,
                 placeholder: k.name
               }, null, 8, ["modelValue", "onUpdate:modelValue", "placeholder"])
             ]),
@@ -2312,13 +2316,13 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
                 "option-value": "value",
                 "append-to": "self",
                 "aria-labelledby": "type-" + k.id,
-                "onUpdate:modelValue": (c) => T(k, c)
+                "onUpdate:modelValue": (v) => C(k, v)
               }, null, 8, ["model-value", "aria-labelledby", "onUpdate:modelValue"])
             ]),
             t("label", ki, [
               s(a(El), {
                 modelValue: k.required,
-                "onUpdate:modelValue": (c) => k.required = c,
+                "onUpdate:modelValue": (v) => k.required = v,
                 binary: ""
               }, null, 8, ["modelValue", "onUpdate:modelValue"]),
               U[2] || (U[2] = t("span", null, "Required", -1))
@@ -2329,9 +2333,9 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
               class: "mail-variable-remove",
               "aria-label": "Remove " + k.name,
               title: "Remove " + k.name,
-              onClick: (c) => v.value.splice(p, 1)
+              onClick: (v) => c.value.splice(p, 1)
             }, {
-              icon: I(() => [
+              icon: j(() => [
                 s(a(O), {
                   icon: "tabler:trash",
                   "aria-hidden": "true"
@@ -2344,46 +2348,46 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
             U[3] || (U[3] = t("span", { class: "mail-field-label" }, "Description", -1)),
             s(a(ue), {
               modelValue: k.description,
-              "onUpdate:modelValue": (c) => k.description = c,
+              "onUpdate:modelValue": (v) => k.description = v,
               placeholder: "What senders put here"
             }, null, 8, ["modelValue", "onUpdate:modelValue"])
           ]),
           t("div", wi, [
-            C.value ? (l(), i("div", _i, [
+            V.value ? (l(), i("div", _i, [
               U[4] || (U[4] = t("span", { class: "mail-field-label" }, "Default", -1)),
               s(Oa, {
                 modelValue: k.fallback,
-                "onUpdate:modelValue": (c) => k.fallback = c,
+                "onUpdate:modelValue": (v) => k.fallback = v,
                 type: k.type,
                 "item-type": k.itemType,
                 label: "Default of " + k.name,
-                onInvalid: (c) => k.valueErrors.fallback = c
+                onInvalid: (v) => k.valueErrors.fallback = v
               }, null, 8, ["modelValue", "onUpdate:modelValue", "type", "item-type", "label", "onInvalid"])
-            ])) : S("", !0),
+            ])) : T("", !0),
             t("div", xi, [
               U[5] || (U[5] = t("span", { class: "mail-field-label" }, "Sample value", -1)),
               s(Oa, {
                 modelValue: k.sample,
-                "onUpdate:modelValue": (c) => k.sample = c,
+                "onUpdate:modelValue": (v) => k.sample = v,
                 type: k.type,
                 "item-type": k.itemType,
                 label: "Sample value of " + k.name,
-                onInvalid: (c) => k.valueErrors.sample = c
+                onInvalid: (v) => k.valueErrors.sample = v
               }, null, 8, ["modelValue", "onUpdate:modelValue", "type", "item-type", "label", "onInvalid"])
             ])
           ]),
-          o.value[p] ? (l(), i("small", Ci, b(k.name) + ": " + b(o.value[p]), 1)) : S("", !0)
+          o.value[p] ? (l(), i("small", Ci, b(k.name) + ": " + b(o.value[p]), 1)) : T("", !0)
         ], 2))), 128))
       ], 8, fi)) : (l(), i("p", mi, b(e.draft.title) + " takes no " + b(e.label.toLowerCase()) + " yet.", 1)),
       t("div", null, [
         s(a(q), {
-          label: C.value ? "Add input" : "Add variable",
+          label: V.value ? "Add input" : "Add variable",
           severity: "secondary",
           outlined: "",
           size: "small",
           onClick: h
         }, {
-          icon: I(() => [
+          icon: j(() => [
             s(a(O), {
               icon: "tabler:plus",
               "aria-hidden": "true"
@@ -2406,7 +2410,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
 }, Li = {
   key: 0,
   class: "mail-form"
-}, ji = { class: "mail-face-bar" }, Ii = {
+}, Ii = { class: "mail-face-bar" }, ji = {
   key: 0,
   class: "mail-version-subject"
 }, Ei = { class: "mail-mono-block" }, Ni = {
@@ -2425,20 +2429,20 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
   setup(e, { emit: u }) {
     const n = da(() => import("./CodeEditor-CCN_mhSU.js")), d = da(() => import("./DiffView-CWHbdsJf.js")), f = e, r = u;
     $e(() => !!f.revision);
-    const x = y("version"), v = y("html");
+    const x = y("version"), c = y("html");
     Q(() => f.revision, (U) => {
-      U && (x.value = f.compare ? "compare" : "version", v.value = "html");
+      U && (x.value = f.compare ? "compare" : "version", c.value = "html");
     });
-    const _ = [{ label: "This version", value: "version" }, { label: "Compare with current", value: "compare" }], T = [{ label: "HTML", value: "html" }, { label: "Plain text", value: "text" }], o = B(() => !f.included && f.revision?.version === f.current.revision), h = B(() => {
+    const $ = [{ label: "This version", value: "version" }, { label: "Compare with current", value: "compare" }], C = [{ label: "HTML", value: "html" }, { label: "Plain text", value: "text" }], o = B(() => !f.included && f.revision?.version === f.current.revision), h = B(() => {
       const U = f.revision;
       return U ? f.included || U.state === "original" && U.action === "reset" ? `${f.current.title}: the version included with ${f.current.origin_label}` : `${f.current.title}, version ${U.version}` : "";
-    }), C = B(() => f.revision ? v.value === "html" ? f.revision.content.html : f.revision.content.text : ""), g = B(() => v.value === "html" ? f.current.html : f.current.text), V = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
+    }), V = B(() => f.revision ? c.value === "html" ? f.revision.content.html : f.revision.content.text : ""), g = B(() => c.value === "html" ? f.current.html : f.current.text), S = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
     return (U, k) => (l(), D(a(Se), {
       visible: !!e.revision,
       modal: "",
       draggable: !1,
       class: "mail-dialog mail-dialog-wide",
-      pt: V,
+      pt: S,
       "aria-label": h.value,
       closable: !1,
       "close-on-escape": !e.busy,
@@ -2446,7 +2450,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         p || r("close");
       })
     }, {
-      header: I(() => [
+      header: j(() => [
         t("span", Si, [
           s(a(O), {
             icon: "tabler:history",
@@ -2455,10 +2459,10 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
         ]),
         e.revision ? (l(), i("span", Ti, [
           t("span", Ri, b(h.value), 1),
-          e.included ? (l(), i("span", Ui, "Compare it with your customized version, or reset to it.")) : (l(), i("span", Ai, b(a(ha)[e.revision.action]) + " by " + b(a(Ve)(e.revision.author_label, e.revision.author)) + " · " + b(a(Ke)(e.revision.created_at)), 1))
-        ])) : S("", !0)
+          e.included ? (l(), i("span", Ui, "Compare it with your customized version, or reset to it.")) : (l(), i("span", Ai, b(a(ha)[e.revision.action]) + " by " + b(a(Ve)(e.revision.author_label, e.revision.author)) + " · " + b(a(Ye)(e.revision.created_at)), 1))
+        ])) : T("", !0)
       ]),
-      footer: I(() => [
+      footer: j(() => [
         s(a(q), {
           label: "Close",
           severity: "secondary",
@@ -2472,7 +2476,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           loading: e.busy,
           onClick: k[3] || (k[3] = (p) => r("reset"))
         }, {
-          icon: I(() => [
+          icon: j(() => [
             s(a(O), {
               icon: "tabler:arrow-back-up",
               "aria-hidden": "true"
@@ -2485,58 +2489,58 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           loading: e.busy,
           onClick: k[4] || (k[4] = (p) => r("restore", e.revision))
         }, {
-          icon: I(() => [
+          icon: j(() => [
             s(a(O), {
               icon: "tabler:restore",
               "aria-hidden": "true"
             })
           ]),
           _: 1
-        }, 8, ["loading"])) : S("", !0)
+        }, 8, ["loading"])) : T("", !0)
       ]),
-      default: I(() => [
+      default: j(() => [
         e.revision ? (l(), i("div", Li, [
-          t("div", ji, [
-            o.value ? S("", !0) : (l(), D(a(Ce), {
+          t("div", Ii, [
+            o.value ? T("", !0) : (l(), D(a(Ce), {
               key: 0,
               modelValue: x.value,
               "onUpdate:modelValue": k[0] || (k[0] = (p) => x.value = p),
-              options: _,
+              options: $,
               "option-label": "label",
               "option-value": "value",
               "allow-empty": !1,
               "aria-label": "Show"
             }, null, 8, ["modelValue"])),
             s(a(Ce), {
-              modelValue: v.value,
-              "onUpdate:modelValue": k[1] || (k[1] = (p) => v.value = p),
-              options: T,
+              modelValue: c.value,
+              "onUpdate:modelValue": k[1] || (k[1] = (p) => c.value = p),
+              options: C,
               "option-label": "label",
               "option-value": "value",
               "allow-empty": !1,
               "aria-label": "Format"
             }, null, 8, ["modelValue"])
           ]),
-          e.revision.content.subject !== void 0 && x.value === "version" ? (l(), i("p", Ii, [
+          e.revision.content.subject !== void 0 && x.value === "version" ? (l(), i("p", ji, [
             k[6] || (k[6] = t("span", { class: "mail-muted" }, "Subject", -1)),
             k[7] || (k[7] = G()),
             t("span", Ei, b(e.revision.content.subject), 1)
-          ])) : S("", !0),
+          ])) : T("", !0),
           x.value === "version" ? (l(), i("div", Ni, [
             (l(), D(a(n), {
-              key: v.value,
-              "model-value": C.value,
-              label: h.value + (v.value === "html" ? ", HTML" : ", plain text"),
+              key: c.value,
+              "model-value": V.value,
+              label: h.value + (c.value === "html" ? ", HTML" : ", plain text"),
               "read-only": ""
             }, null, 8, ["model-value", "label"]))
           ])) : (l(), D(a(d), {
-            key: "diff-" + v.value,
-            before: C.value,
+            key: "diff-" + c.value,
+            before: V.value,
             after: g.value,
             "before-label": e.included || e.revision.state === "original" && e.revision.action === "reset" ? "Included version" : "Version " + e.revision.version,
             "after-label": "Current version"
           }, null, 8, ["before", "after", "before-label"]))
-        ])) : S("", !0)
+        ])) : T("", !0)
       ]),
       _: 1
     }, 8, ["visible", "aria-label", "close-on-escape"]));
@@ -2613,10 +2617,10 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
                   severity: "success",
                   value: "Current",
                   class: "kx-tag-sm"
-                })) : S("", !0)
+                })) : T("", !0)
               ]),
-              t("span", Fi, b(a(Ve)(d.author_label, d.author)) + " · " + b(a(Ke)(d.created_at)), 1),
-              d.note ? (l(), i("span", Ji, b(d.note), 1)) : S("", !0)
+              t("span", Fi, b(a(Ve)(d.author_label, d.author)) + " · " + b(a(Ye)(d.created_at)), 1),
+              d.note ? (l(), i("span", Ji, b(d.note), 1)) : T("", !0)
             ]),
             a(Fa)(d) ? (l(), i("div", Wi, [
               s(a(q), {
@@ -2627,7 +2631,7 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
                 size: "small",
                 onClick: (f) => u.$emit("show", d)
               }, {
-                icon: I(() => [
+                icon: j(() => [
                   s(a(O), {
                     icon: "tabler:eye",
                     "aria-hidden": "true"
@@ -2645,20 +2649,20 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
                 disabled: e.busy !== void 0,
                 onClick: (f) => u.$emit("restore", d)
               }, {
-                icon: I(() => [
+                icon: j(() => [
                   s(a(O), {
                     icon: "tabler:restore",
                     "aria-hidden": "true"
                   })
                 ]),
                 _: 1
-              }, 8, ["loading", "disabled", "onClick"])) : S("", !0)
-            ])) : S("", !0)
+              }, 8, ["loading", "disabled", "onClick"])) : T("", !0)
+            ])) : T("", !0)
           ])
         ]))), 128))
       ])) : (l(), i("p", Pi, b(e.resource.title) + " has not been changed yet. Each saved change is kept here, newest first. ", 1)),
       e.more && e.revisions.length ? (l(), i("div", Ki, [
-        e.moreError ? (l(), i("span", Yi, b(e.moreError), 1)) : S("", !0),
+        e.moreError ? (l(), i("span", Yi, b(e.moreError), 1)) : T("", !0),
         s(a(q), {
           label: e.moreError ? "Retry" : "Show older versions",
           severity: "secondary",
@@ -2666,12 +2670,12 @@ const as = "{{ block body() }}{{ end }}", ls = { class: "mail-picker-search" }, 
           loading: e.loading,
           onClick: n[1] || (n[1] = (d) => u.$emit("more"))
         }, null, 8, ["label", "loading"])
-      ])) : S("", !0)
+      ])) : T("", !0)
     ], 64));
   }
 });
 function Zi(e, u, n, d) {
-  const f = d?.used_by?.messages?.length ?? 0, r = d?.used_by?.recent_senders?.find((_) => _.origin);
+  const f = d?.used_by?.messages?.length ?? 0, r = d?.used_by?.recent_senders?.find(($) => $.origin);
   return {
     content: {
       message: { title: "Message", description: "What recipients read." + (r?.origin ? ` Sent recently by “${ia(r.origin)}”.` : "") },
@@ -2706,37 +2710,37 @@ function Xi(e) {
 }
 function en(e) {
   const u = he([]), n = y(!1), d = y(""), f = y(""), r = y(), x = we();
-  async function v() {
-    const T = x();
+  async function c() {
+    const C = x();
     n.value = !0;
     try {
       const o = await le.history(e.value);
-      if (!T()) return;
+      if (!C()) return;
       u.value = o.items, r.value = o.next_cursor, d.value = f.value = "";
     } catch (o) {
-      if (!T()) return;
+      if (!C()) return;
       d.value = na(o) ? "" : se(o, "History could not be loaded.");
     } finally {
-      T() && (n.value = !1);
+      C() && (n.value = !1);
     }
   }
-  async function _() {
-    const T = r.value;
-    if (!T || n.value) return;
+  async function $() {
+    const C = r.value;
+    if (!C || n.value) return;
     const o = x();
     n.value = !0;
     try {
-      const h = await le.history(e.value, T);
+      const h = await le.history(e.value, C);
       if (!o()) return;
-      const C = new Set(u.value.map((g) => g.seq));
-      u.value = [...u.value, ...h.items.filter((g) => !C.has(g.seq))], r.value = h.next_cursor, f.value = "";
+      const V = new Set(u.value.map((g) => g.seq));
+      u.value = [...u.value, ...h.items.filter((g) => !V.has(g.seq))], r.value = h.next_cursor, f.value = "";
     } catch (h) {
       o() && (f.value = se(h, "Older versions could not be loaded."));
     } finally {
       o() && (n.value = !1);
     }
   }
-  return { revisions: u, historyLoading: n, historyError: d, historyMoreError: f, historyCursor: r, loadHistory: v, loadOlderHistory: _ };
+  return { revisions: u, historyLoading: n, historyError: d, historyMoreError: f, historyCursor: r, loadHistory: c, loadOlderHistory: $ };
 }
 const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-modal-head-text" }, tn = { class: "kx-modal-head-title" }, sn = { class: "mail-dialog-text" }, nn = {
   key: 0,
@@ -2754,7 +2758,7 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
     function r(x) {
       d("close"), x();
     }
-    return (x, v) => (l(), D(a(Se), {
+    return (x, c) => (l(), D(a(Se), {
       visible: !!e.refusal,
       modal: "",
       draggable: !1,
@@ -2764,11 +2768,11 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
       pt: f,
       role: "alertdialog",
       "aria-label": e.refusal?.header,
-      "onUpdate:visible": v[1] || (v[1] = (_) => {
-        _ || d("close");
+      "onUpdate:visible": c[1] || (c[1] = ($) => {
+        $ || d("close");
       })
     }, {
-      header: I(() => [
+      header: j(() => [
         t("span", an, [
           s(a(O), {
             icon: "tabler:alert-triangle",
@@ -2779,36 +2783,36 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
           t("span", tn, b(e.refusal?.header), 1)
         ])
       ]),
-      footer: I(() => [
+      footer: j(() => [
         s(a(q), {
           label: "Close",
           autofocus: "",
-          onClick: v[0] || (v[0] = (_) => d("close"))
+          onClick: c[0] || (c[0] = ($) => d("close"))
         })
       ]),
-      default: I(() => [
+      default: j(() => [
         t("p", sn, b(e.refusal?.message), 1),
         e.refusal?.links.length ? (l(), i("ul", nn, [
-          (l(!0), i(K, null, me(e.refusal.links, (_) => (l(), i("li", {
-            key: _.label
+          (l(!0), i(K, null, me(e.refusal.links, ($) => (l(), i("li", {
+            key: $.label
           }, [
             s(a(q), {
               text: "",
               severity: "secondary",
               class: "mail-row-link",
-              onClick: (T) => r(_.open)
+              onClick: (C) => r($.open)
             }, {
-              default: I(() => [
+              default: j(() => [
                 s(a(O), {
-                  icon: _.icon ?? "tabler:mail",
+                  icon: $.icon ?? "tabler:mail",
                   "aria-hidden": "true"
                 }, null, 8, ["icon"]),
-                t("span", null, b(_.label), 1)
+                t("span", null, b($.label), 1)
               ]),
               _: 2
             }, 1032, ["onClick"])
           ]))), 128))
-        ])) : S("", !0)
+        ])) : T("", !0)
       ]),
       _: 1
     }, 8, ["visible", "aria-label"]));
@@ -2842,36 +2846,36 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
     resource: {}
   },
   setup(e) {
-    const u = e, { library: n, go: d, capabilities: f } = be(), r = B(() => (u.resource.used_by?.messages ?? []).map((v) => ({
-      name: v,
-      title: n.title("message", v)
+    const u = e, { library: n, go: d, capabilities: f } = be(), r = B(() => (u.resource.used_by?.messages ?? []).map((c) => ({
+      name: c,
+      title: n.title("message", c)
     }))), x = B(() => u.resource.used_by?.recent_senders ?? []);
-    return (v, _) => (l(), i("div", on, [
+    return (c, $) => (l(), i("div", on, [
       e.resource.kind === "base" || e.resource.kind === "asset" ? (l(), i("section", rn, [
-        _[1] || (_[1] = t("h2", {
+        $[1] || ($[1] = t("h2", {
           id: "used-by-messages",
           class: "mail-label"
         }, "Messages", -1)),
         r.value.length ? (l(), i("ul", dn, [
-          (l(!0), i(K, null, me(r.value, (T) => (l(), i("li", {
-            key: T.name
+          (l(!0), i(K, null, me(r.value, (C) => (l(), i("li", {
+            key: C.name
           }, [
             s(a(q), {
               text: "",
               severity: "secondary",
               class: "mail-row-link",
-              onClick: (o) => a(d)({ name: "resource", kind: "message", resource: T.name, section: "content" })
+              onClick: (o) => a(d)({ name: "resource", kind: "message", resource: C.name, section: "content" })
             }, {
-              default: I(() => [
+              default: j(() => [
                 s(a(O), {
                   icon: a(fe).message,
                   "aria-hidden": "true"
                 }, null, 8, ["icon"]),
-                T.title === void 0 ? (l(), D(a(Me), {
+                C.title === void 0 ? (l(), D(a(ze), {
                   key: 0,
                   width: "8rem",
                   height: "1rem"
-                })) : (l(), i("span", cn, b(T.title), 1))
+                })) : (l(), i("span", cn, b(C.title), 1))
               ]),
               _: 2
             }, 1032, ["onClick"])
@@ -2879,7 +2883,7 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
         ])) : (l(), i("p", un, "No messages " + b(e.resource.kind === "asset" ? "show" : "use") + " " + b(e.resource.title) + ".", 1))
       ])) : e.resource.kind === "message" ? (l(), i("section", vn, [
         t("div", mn, [
-          _[2] || (_[2] = t("h2", {
+          $[2] || ($[2] = t("h2", {
             id: "used-by-recent",
             class: "mail-label"
           }, "Sent in the last 30 days", -1)),
@@ -2889,26 +2893,26 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
             size: "small",
             class: "mail-inline-link",
             label: "Open in Activity",
-            onClick: _[0] || (_[0] = (T) => a(d)({ name: "activity", template: e.resource.name }))
-          })) : S("", !0)
+            onClick: $[0] || ($[0] = (C) => a(d)({ name: "activity", template: e.resource.name }))
+          })) : T("", !0)
         ]),
         x.value.length ? (l(), i("ul", bn, [
-          (l(!0), i(K, null, me(x.value, (T) => (l(), i("li", {
-            key: T.sender + (T.origin?.id ?? ""),
+          (l(!0), i(K, null, me(x.value, (C) => (l(), i("li", {
+            key: C.sender + (C.origin?.id ?? ""),
             class: "mail-list-row"
           }, [
             s(a(O), {
-              icon: T.origin ? "tabler:bolt" : "tabler:user",
+              icon: C.origin ? "tabler:bolt" : "tabler:user",
               "aria-hidden": "true"
             }, null, 8, ["icon"]),
             t("span", yn, [
-              t("span", null, b(a(Ve)(T.sender_label, T.sender)), 1),
-              T.origin ? (l(), i("span", pn, b(a(ia)(T.origin)), 1)) : S("", !0)
+              t("span", null, b(a(Ve)(C.sender_label, C.sender)), 1),
+              C.origin ? (l(), i("span", pn, b(a(ia)(C.origin)), 1)) : T("", !0)
             ]),
-            t("span", hn, b(a(ye)(T.count, "message")), 1)
+            t("span", hn, b(a(ye)(C.count, "message")), 1)
           ]))), 128))
         ])) : (l(), i("p", fn, "Nobody has sent " + b(e.resource.title) + " recently.", 1))
-      ])) : S("", !0)
+      ])) : T("", !0)
     ]));
   }
 }), kn = {
@@ -2958,32 +2962,32 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
     section: {}
   },
   setup(e) {
-    const u = e, { library: n, capabilities: d, delivery: f, go: r, create: x, setDirty: v, setTitle: _ } = be(), T = B(() => ({ kind: u.kind, name: u.name })), o = he(), h = y(), C = y(!0), g = y(!1), V = y(!1), U = y(""), k = y(), p = we(), c = B(() => !!h.value && !!o.value && !Kt(h.value, o.value));
-    Q(c, (J) => v(J), { immediate: !0 }), ta(() => v(!1));
+    const u = e, { library: n, capabilities: d, delivery: f, go: r, create: x, setDirty: c, setTitle: $ } = be(), C = B(() => ({ kind: u.kind, name: u.name })), o = he(), h = y(), V = y(!0), g = y(!1), S = y(!1), U = y(""), k = y(), p = we(), v = B(() => !!h.value && !!o.value && !Kt(h.value, o.value));
+    Q(v, (J) => c(J), { immediate: !0 }), ta(() => c(!1));
     async function A(J = {}) {
       const F = p();
       try {
-        const Y = await le.get(T.value);
+        const Y = await le.get(C.value);
         if (!F()) return;
-        const ne = J.keepDraft && c.value;
+        const ne = J.keepDraft && v.value;
         if (ne && o.value && Y.revision !== o.value.revision) {
           k.value = { revision: Y.revision, by: Ve(Y.author_label, Y.author) || "Someone" };
           return;
         }
-        o.value = Y, ne || (h.value = xe(Y), z.value = void 0), _(Y.title), k.value = void 0, g.value = V.value = !1, U.value = "";
+        o.value = Y, ne || (h.value = xe(Y), z.value = void 0), $(Y.title), k.value = void 0, g.value = S.value = !1, U.value = "";
       } catch (Y) {
         if (!F()) return;
-        g.value = na(Y), V.value = We(Y), U.value = g.value || V.value ? "" : se(Y, "This resource could not be loaded."), g.value && (o.value = void 0, h.value = void 0);
+        g.value = na(Y), S.value = Ke(Y), U.value = g.value || S.value ? "" : se(Y, "This resource could not be loaded."), g.value && (o.value = void 0, h.value = void 0);
       } finally {
-        F() && (C.value = !1);
+        F() && (V.value = !1);
       }
     }
-    const z = y(), { revisions: Z, historyLoading: X, historyError: ee, historyMoreError: H, historyCursor: j, loadHistory: $, loadOlderHistory: P } = en(T);
-    async function w() {
-      await Promise.all([A({ keepDraft: !0 }), $()]);
+    const z = y(), { revisions: Z, historyLoading: X, historyError: ee, historyMoreError: H, historyCursor: I, loadHistory: w, loadOlderHistory: P } = en(C);
+    async function _() {
+      await Promise.all([A({ keepDraft: !0 }), w()]);
     }
-    Fe(w), Le("mail.library", () => {
-      w();
+    Je(_), Le("mail.library", () => {
+      _();
     });
     const m = y(), L = y(""), ae = y(!1), N = y(""), E = y(), R = B(() => o.value?.title ?? u.name), M = B(() => Zi(u.kind, u.section, R.value, o.value)), W = B(() => Qi(o.value)), te = B(() => Xi(o.value)), _e = y(), ge = y(), de = y(!1), Re = B(() => ge.value ?? _e.value);
     Q(() => JSON.stringify(h.value), () => {
@@ -2991,27 +2995,27 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
     });
     const nl = B(() => !!Re.value || de.value || !!k.value), Sa = B(() => k.value ? "Discard your changes to load the newer version first." : de.value ? "Fix the variables first." : Re.value ? "Fix the error first." : ""), Ta = y(!1);
     function oa(J, F) {
-      Ta.value = ["invalid_config", "from_name_invalid"].includes(ke(J) ?? ""), ae.value = ["mail_revision_conflict", "mail_preview_stale"].includes(ke(J) ?? ""), ae.value && w(), L.value = se(J, F);
+      Ta.value = ["invalid_config", "from_name_invalid"].includes(ke(J) ?? ""), ae.value = ["mail_revision_conflict", "mail_preview_stale"].includes(ke(J) ?? ""), ae.value && _(), L.value = se(J, F);
     }
     function Ra() {
       if (!o.value) return;
       const J = !!k.value;
       h.value = xe(o.value), k.value = void 0, ge.value = void 0, z.value = void 0, J && A();
     }
-    const je = y(!1), Ge = y(""), Ze = y();
+    const Ie = y(!1), Ze = y(""), Qe = y();
     function ol() {
-      Ge.value = "", Ze.value = void 0, je.value = !0;
+      Ze.value = "", Qe.value = void 0, Ie.value = !0;
     }
     async function rl(J) {
       const F = o.value, Y = h.value;
       if (!(!F || !Y || m.value !== void 0)) {
-        m.value = "save", Ge.value = L.value = N.value = "", Ze.value = void 0;
+        m.value = "save", Ze.value = L.value = N.value = "", Qe.value = void 0;
         try {
-          const ne = z.value, oe = ne && JSON.stringify(Y) === JSON.stringify({ ...xe(ne.content), kind: F.kind, name: F.name }), Ue = oe ? await le.restore(T.value, ne.seq, F.revision, J || void 0) : await le.update(Y, F.revision, J || void 0);
-          o.value = { ...F, ...Ue }, h.value = xe(o.value), je.value = !1, N.value = oe ? `Version ${ne.version} from ${Ke(ne.created_at)} is now in effect.` : `Saved ${Ue.title}.${u.kind === "message" ? "" : " Every message that uses it has the change."}`, z.value = void 0, await w();
+          const ne = z.value, oe = ne && JSON.stringify(Y) === JSON.stringify({ ...xe(ne.content), kind: F.kind, name: F.name }), Ue = oe ? await le.restore(C.value, ne.seq, F.revision, J || void 0) : await le.update(Y, F.revision, J || void 0);
+          o.value = { ...F, ...Ue }, h.value = xe(o.value), Ie.value = !1, N.value = oe ? `Version ${ne.version} from ${Ye(ne.created_at)} is now in effect.` : `Saved ${Ue.title}.${u.kind === "message" ? "" : " Every message that uses it has the change."}`, z.value = void 0, await _();
         } catch (ne) {
-          const oe = He(ne), Ue = oe?.resource?.kind === Y.kind && oe.resource.name === Y.name;
-          oe?.dependents?.length && !Ue ? Ze.value = { names: oe.dependents, reason: oe.reasons?.[0]?.message ?? oe.message } : oe ? (ge.value = oe, je.value = !1) : ["mail_revision_conflict", "mail_preview_stale"].includes(ke(ne) ?? "") ? (je.value = !1, await A({ keepDraft: !0 })) : Ge.value = se(ne, `${Y.title} could not be saved.`);
+          const oe = Fe(ne), Ue = oe?.resource?.kind === Y.kind && oe.resource.name === Y.name;
+          oe?.dependents?.length && !Ue ? Qe.value = { names: oe.dependents, reason: oe.reasons?.[0]?.message ?? oe.message } : oe ? (ge.value = oe, Ie.value = !1) : ["mail_revision_conflict", "mail_preview_stale"].includes(ke(ne) ?? "") ? (Ie.value = !1, await A({ keepDraft: !0 })) : Ze.value = se(ne, `${Y.title} could not be saved.`);
         } finally {
           m.value = void 0;
         }
@@ -3030,10 +3034,10 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
         }
       }
     }
-    const Qe = B(() => c.value ? "Save your changes to send a test." : d.value?.send ? f.value && !f.value.configured ? "Mail delivery is not set up yet, so a test cannot be sent." : "" : "Ask an administrator for permission to send mail.");
+    const Xe = B(() => v.value ? "Save your changes to send a test." : d.value?.send ? f.value && !f.value.configured ? "Mail delivery is not set up yet, so a test cannot be sent." : "" : "Ask an administrator for permission to send mail.");
     async function Ua() {
       const J = o.value;
-      if (!(!J || m.value !== void 0 || !await qe.confirm({
+      if (!(!J || m.value !== void 0 || !await Be.confirm({
         header: `Reset ${J.title} to the original?`,
         message: `Your changes are replaced by the version included with ${J.origin_label}. They stay in History, so you can restore them.`,
         acceptLabel: "Reset to original",
@@ -3041,7 +3045,7 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
       }))) {
         m.value = "reset", L.value = N.value = "", ae.value = !1;
         try {
-          o.value = await le.reset(T.value, J.revision), h.value = xe(o.value), N.value = `${J.title} is back to the original. Your changes are in History.`, await w();
+          o.value = await le.reset(C.value, J.revision), h.value = xe(o.value), N.value = `${J.title} is back to the original. Your changes are in History.`, await _();
         } catch (Y) {
           oa(Y, `${J.title} could not be reset.`);
         } finally {
@@ -3049,37 +3053,37 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
         }
       }
     }
-    const ze = y(), Aa = y(!1), La = y(!1);
-    function ja(J, F = !1, Y = !1) {
-      Aa.value = F, La.value = Y, ze.value = J;
+    const Oe = y(), Aa = y(!1), La = y(!1);
+    function Ia(J, F = !1, Y = !1) {
+      Aa.value = F, La.value = Y, Oe.value = J;
     }
-    async function Ia(J) {
-      const F = T.value;
+    async function ja(J) {
+      const F = C.value;
       m.value = J.seq, L.value = "";
       try {
         const Y = await le.revision(F, J.seq);
-        if (T.value.kind === F.kind && T.value.name === F.name) return Y;
+        if (C.value.kind === F.kind && C.value.name === F.name) return Y;
       } catch (Y) {
-        T.value.kind === F.kind && T.value.name === F.name && (L.value = se(Y, "This version could not be loaded."));
+        C.value.kind === F.kind && C.value.name === F.name && (L.value = se(Y, "This version could not be loaded."));
       } finally {
         m.value === J.seq && (m.value = void 0);
       }
     }
     async function dl(J) {
-      const F = await Ia(J);
-      F && ja(F);
+      const F = await ja(J);
+      F && Ia(F);
     }
     async function Ea(J) {
       const F = o.value;
-      if (!F || m.value !== void 0 || c.value && !await qe.confirm({
+      if (!F || m.value !== void 0 || v.value && !await Be.confirm({
         header: `Replace your unsaved changes with version ${J.version}?`,
         message: "Your unsaved changes to this resource are discarded. The saved version stays as it is until you save.",
         acceptLabel: "Load this version",
         rejectLabel: "Keep my changes"
       })) return;
-      const Y = "content" in J ? J : await Ia(J);
+      const Y = "content" in J ? J : await ja(J);
       if (!Y) return;
-      h.value = { ...xe(Y.content), kind: F.kind, name: F.name }, z.value = Y, ze.value = void 0, L.value = "";
+      h.value = { ...xe(Y.content), kind: F.kind, name: F.name }, z.value = Y, Oe.value = void 0, L.value = "";
       const ne = `Version ${Y.version} is loaded as your draft. Review and save to restore it.`;
       u.section === "content" ? N.value = ne : (ra = ne, r({ name: "resource", kind: u.kind, resource: u.name, section: "content" }));
     }
@@ -3104,7 +3108,7 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
         Na(J, F);
         return;
       }
-      if (await qe.confirm({
+      if (await Be.confirm({
         header: `Delete ${J.title}?`,
         message: J.kind === "base" ? "It is not used anywhere. You can't undo this." : "You can't undo this.",
         acceptLabel: `Delete ${pe[J.kind].toLowerCase()}`,
@@ -3113,9 +3117,9 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
       })) {
         m.value = "delete", L.value = N.value = "";
         try {
-          await le.remove(T.value, J.revision), v(!1), r({ name: "library", section: fa(u.kind) });
+          await le.remove(C.value, J.revision), c(!1), r({ name: "library", section: fa(u.kind) });
         } catch (ne) {
-          const oe = He(ne);
+          const oe = Fe(ne);
           oe?.dependents?.length ? Na(J, oe.dependents) : oa(ne, `${J.title} could not be deleted.`);
         } finally {
           m.value = void 0;
@@ -3126,9 +3130,9 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
       const J = o.value;
       J && x({ kind: u.kind, from: { kind: J.kind, name: J.name } });
     }
-    const ml = B(() => u.kind === "base" ? o.value?.used_by?.messages : void 0), Xe = B(() => m.value === "save");
+    const ml = B(() => u.kind === "base" ? o.value?.used_by?.messages : void 0), ea = B(() => m.value === "save");
     A(), Q(() => u.section, (J) => {
-      J === "history" && !Z.value.length && $();
+      J === "history" && !Z.value.length && w();
     }, { immediate: !0 });
     let ra = "";
     return Q(() => u.section, () => {
@@ -3142,23 +3146,23 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
         cta: "All " + a(pa)[e.kind].toLowerCase(),
         "cta-icon": "tabler:table",
         onCta: F[0] || (F[0] = (Y) => a(r)({ name: "library", section: a(fa)(e.kind) }))
-      }, null, 8, ["cta"])) : V.value ? (l(), i("p", kn, [
+      }, null, 8, ["cta"])) : S.value ? (l(), i("p", kn, [
         s(a(O), {
           icon: "tabler:lock",
           "aria-hidden": "true"
         }),
         F[11] || (F[11] = G("Ask an administrator to grant you access to the mail library. ", -1))
       ])) : (l(), i(K, { key: 2 }, [
-        s(Je, {
+        s(We, {
           title: M.value.title,
           description: M.value.description
         }, ya({ _: 2 }, [
           o.value ? {
             name: "actions",
-            fn: I(() => [
-              c.value ? (l(), D(Jt, {
+            fn: j(() => [
+              v.value ? (l(), D(Jt, {
                 key: 0,
-                busy: Xe.value,
+                busy: ea.value,
                 "review-disabled": nl.value,
                 onDiscard: Ra,
                 onReview: ol
@@ -3169,18 +3173,18 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
                   severity: "secondary",
                   outlined: "",
                   loading: m.value === "test",
-                  disabled: !!Qe.value || m.value !== void 0,
-                  title: Qe.value || void 0,
+                  disabled: !!Xe.value || m.value !== void 0,
+                  title: Xe.value || void 0,
                   onClick: ul
                 }, {
-                  icon: I(() => [
+                  icon: j(() => [
                     s(a(O), {
                       icon: "tabler:send",
                       "aria-hidden": "true"
                     })
                   ]),
                   _: 1
-                }, 8, ["loading", "disabled", "title"])) : S("", !0),
+                }, 8, ["loading", "disabled", "title"])) : T("", !0),
                 s(a(q), {
                   label: "Duplicate",
                   severity: "secondary",
@@ -3188,7 +3192,7 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
                   disabled: m.value !== void 0,
                   onClick: vl
                 }, {
-                  icon: I(() => [
+                  icon: j(() => [
                     s(a(O), {
                       icon: "tabler:copy",
                       "aria-hidden": "true"
@@ -3205,14 +3209,14 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
                   disabled: m.value !== void 0,
                   onClick: cl
                 }, {
-                  icon: I(() => [
+                  icon: j(() => [
                     s(a(O), {
                       icon: "tabler:trash",
                       "aria-hidden": "true"
                     })
                   ]),
                   _: 1
-                }, 8, ["loading", "disabled"])) : S("", !0)
+                }, 8, ["loading", "disabled"])) : T("", !0)
               ], 64))
             ]),
             key: "0"
@@ -3225,16 +3229,16 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
             severity: "secondary",
             outlined: "",
             size: "small",
-            onClick: F[1] || (F[1] = (Y) => w())
+            onClick: F[1] || (F[1] = (Y) => _())
           })
-        ])) : C.value ? (l(), i("p", wn, [
+        ])) : V.value ? (l(), i("p", wn, [
           s(a(O), {
             icon: "tabler:loader-2",
             class: "spin",
             "aria-hidden": "true"
           }),
           G("Loading " + b(R.value) + "…", 1)
-        ])) : S("", !0),
+        ])) : T("", !0),
         o.value && h.value ? (l(), i(K, { key: 2 }, [
           k.value ? (l(), i("p", _n, [
             s(a(O), {
@@ -3251,9 +3255,9 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
                 onClick: Ra
               })
             ])
-          ])) : S("", !0),
-          c.value && Sa.value && !k.value ? (l(), i("p", xn, b(Sa.value), 1)) : e.kind === "message" && !c.value && Qe.value ? (l(), i("p", Cn, [
-            G(b(Qe.value) + " ", 1),
+          ])) : T("", !0),
+          v.value && Sa.value && !k.value ? (l(), i("p", xn, b(Sa.value), 1)) : e.kind === "message" && !v.value && Xe.value ? (l(), i("p", Cn, [
+            G(b(Xe.value) + " ", 1),
             a(d)?.administer_delivery && a(f) && !a(f).configured ? (l(), D(a(q), {
               key: 0,
               link: "",
@@ -3261,8 +3265,8 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
               class: "mail-inline-link",
               label: "Open delivery settings",
               onClick: F[2] || (F[2] = (Y) => a(ca)(Y.currentTarget, "/system/settings/mail"))
-            })) : S("", !0)
-          ])) : S("", !0),
+            })) : T("", !0)
+          ])) : T("", !0),
           L.value && ae.value ? (l(), i("p", Vn, [
             s(a(O), {
               icon: "tabler:alert-triangle",
@@ -3278,15 +3282,15 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
               outlined: "",
               size: "small",
               onClick: F[3] || (F[3] = (Y) => a(ca)(Y.currentTarget, "/system/settings/mail"))
-            })) : S("", !0)
-          ])) : S("", !0),
+            })) : T("", !0)
+          ])) : T("", !0),
           N.value ? (l(), i("p", Tn, [
             s(a(O), {
               icon: "tabler:circle-check",
               "aria-hidden": "true"
             }),
             G(b(N.value), 1)
-          ])) : S("", !0),
+          ])) : T("", !0),
           W.value && e.section === "content" ? (l(), i("div", Rn, [
             s(a(O), {
               icon: "tabler:pencil",
@@ -3294,9 +3298,9 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
             }),
             t("span", Un, [
               G(b(W.value), 1),
-              c.value ? (l(), i(K, { key: 0 }, [
+              v.value ? (l(), i(K, { key: 0 }, [
                 G(" Save or discard your changes to reset it.")
-              ], 64)) : S("", !0)
+              ], 64)) : T("", !0)
             ]),
             te.value ? (l(), D(a(q), {
               key: 0,
@@ -3304,26 +3308,26 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
               severity: "secondary",
               outlined: "",
               size: "small",
-              onClick: F[4] || (F[4] = (Y) => ja(te.value, !0, !0))
+              onClick: F[4] || (F[4] = (Y) => Ia(te.value, !0, !0))
             }, {
-              icon: I(() => [
+              icon: j(() => [
                 s(a(O), {
                   icon: "tabler:arrows-diff",
                   "aria-hidden": "true"
                 })
               ]),
               _: 1
-            })) : S("", !0),
+            })) : T("", !0),
             s(a(q), {
               label: "Reset to original",
               severity: "secondary",
               outlined: "",
               size: "small",
               loading: m.value === "reset",
-              disabled: m.value !== void 0 || c.value,
+              disabled: m.value !== void 0 || v.value,
               onClick: Ua
             }, {
-              icon: I(() => [
+              icon: j(() => [
                 s(a(O), {
                   icon: "tabler:arrow-back-up",
                   "aria-hidden": "true"
@@ -3331,12 +3335,12 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
               ]),
               _: 1
             }, 8, ["loading", "disabled"])
-          ])) : S("", !0),
+          ])) : T("", !0),
           $l(t("div", An, [
             s(oi, {
               draft: h.value,
               problem: Re.value,
-              disabled: Xe.value
+              disabled: ea.value
             }, null, 8, ["draft", "problem", "disabled"]),
             s(_s, {
               draft: h.value,
@@ -3351,7 +3355,7 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
             draft: h.value,
             label: M.value.title,
             problem: Re.value,
-            disabled: Xe.value,
+            disabled: ea.value,
             onInvalid: F[6] || (F[6] = (Y) => de.value = Y)
           }, null, 8, ["draft", "label", "problem", "disabled"])) : e.section === "used-by" ? (l(), D(gn, {
             key: 8,
@@ -3363,58 +3367,70 @@ const an = { class: "kx-modal-head-icon mail-head-warn" }, ln = { class: "kx-mod
             loading: a(X),
             error: a(ee),
             busy: typeof m.value == "number" ? m.value : m.value ? -1 : void 0,
-            more: !!a(j),
+            more: !!a(I),
             "more-error": a(H),
             onShow: dl,
             onRestore: Ea,
-            onRetry: a($),
+            onRetry: a(w),
             onMore: a(P)
-          }, null, 8, ["resource", "revisions", "loading", "error", "busy", "more", "more-error", "onRetry", "onMore"])) : S("", !0)
-        ], 64)) : S("", !0)
+          }, null, 8, ["resource", "revisions", "loading", "error", "busy", "more", "more-error", "onRetry", "onMore"])) : T("", !0)
+        ], 64)) : T("", !0)
       ], 64)),
       o.value && h.value ? (l(), D(Es, {
         key: 3,
-        visible: je.value,
+        visible: Ie.value,
         saved: a(xe)(o.value),
         draft: h.value,
-        busy: Xe.value,
-        error: Ge.value,
-        dependents: Ze.value,
+        busy: ea.value,
+        error: Ze.value,
+        dependents: Qe.value,
         "suggested-note": z.value ? `Restore version ${z.value.version}` : void 0,
-        onClose: F[7] || (F[7] = (Y) => je.value = !1),
+        onClose: F[7] || (F[7] = (Y) => Ie.value = !1),
         onSave: rl
-      }, null, 8, ["visible", "saved", "draft", "busy", "error", "dependents", "suggested-note"])) : S("", !0),
+      }, null, 8, ["visible", "saved", "draft", "busy", "error", "dependents", "suggested-note"])) : T("", !0),
       o.value ? (l(), D(Mi, {
         key: 4,
-        revision: ze.value,
+        revision: Oe.value,
         current: o.value,
         compare: Aa.value,
         included: La.value,
         busy: typeof m.value == "number" || m.value === "reset",
-        onClose: F[8] || (F[8] = (Y) => ze.value = void 0),
+        onClose: F[8] || (F[8] = (Y) => Oe.value = void 0),
         onRestore: Ea,
         onReset: F[9] || (F[9] = (Y) => {
-          ze.value = void 0, Ua();
+          Oe.value = void 0, Ua();
         })
-      }, null, 8, ["revision", "current", "compare", "included", "busy"])) : S("", !0),
+      }, null, 8, ["revision", "current", "compare", "included", "busy"])) : T("", !0),
       s(tl, {
         refusal: E.value,
         onClose: F[10] || (F[10] = (Y) => E.value = void 0)
       }, null, 8, ["refusal"])
     ], 64));
   }
-}), ea = /* @__PURE__ */ new Map();
-function jn(e, u) {
-  const n = ea.get(e);
-  if (n && n.revision >= u) return n.url;
-  const d = Promise.resolve(xl.get(`/api/v1/mail/library/asset/${encodeURIComponent(e)}/content`, { responseType: "blob" })).then((f) => f.data instanceof Blob ? URL.createObjectURL(f.data) : void 0, () => {
-    ea.get(e)?.url === d && ea.delete(e);
-  });
-  return ea.set(e, { revision: u, url: d }), n && n.url.then((f) => {
-    f && URL.revokeObjectURL(f);
-  }), d;
+}), Ee = /* @__PURE__ */ new Map();
+function In(e, u) {
+  const n = JSON.stringify([e, u]);
+  let d = Ee.get(n);
+  if (!d) {
+    const r = Promise.resolve(xl.get(`/api/v1/mail/library/asset/${encodeURIComponent(e)}/content`, { responseType: "blob" })).then((c) => c.data instanceof Blob ? URL.createObjectURL(c.data) : void 0, () => {
+    });
+    d = { readers: 0, url: r }, Ee.set(n, d);
+    const x = d;
+    r.then((c) => {
+      !c && Ee.get(n) === x && Ee.delete(n);
+    });
+  }
+  const f = d;
+  return f.readers++, {
+    url: f.url,
+    release() {
+      --f.readers > 0 || (Ee.get(n) === f && Ee.delete(n), f.url.then((r) => {
+        r && URL.revokeObjectURL(r);
+      }));
+    }
+  };
 }
-const In = ["src", "alt"], En = {
+const jn = ["src", "alt"], En = {
   key: 0,
   "aria-hidden": "true"
 }, sl = /* @__PURE__ */ ie({
@@ -3428,8 +3444,15 @@ const In = ["src", "alt"], En = {
   },
   setup(e) {
     const u = e, n = y();
-    Q(() => [u.name, u.revision], async ([f, r]) => {
-      n.value = void 0, n.value = await jn(f, r);
+    Q(() => [u.name, u.revision], async ([f, r], x, c) => {
+      n.value = void 0;
+      const $ = In(f, r);
+      let C = !0;
+      c(() => {
+        C = !1, $.release();
+      });
+      const o = await $.url;
+      C && (n.value = o);
     }, { immediate: !0 });
     const d = B(() => u.asset?.content_type?.replace(/^image\//, "").replace("jpeg", "jpg").toUpperCase() ?? "");
     return (f, r) => (l(), i("span", {
@@ -3439,17 +3462,17 @@ const In = ["src", "alt"], En = {
         key: 0,
         src: n.value,
         alt: e.alt ?? ""
-      }, null, 8, In)) : (l(), i(K, { key: 1 }, [
+      }, null, 8, jn)) : (l(), i(K, { key: 1 }, [
         s(a(O), {
           icon: "tabler:photo",
           "aria-hidden": "true"
         }),
-        d.value ? (l(), i("span", En, b(d.value), 1)) : S("", !0)
+        d.value ? (l(), i("span", En, b(d.value), 1)) : T("", !0)
       ], 64))
     ], 2));
   }
 });
-function Pe(e) {
+function De(e) {
   return !!e && typeof e == "object" && !Array.isArray(e);
 }
 function Nn(e, u) {
@@ -3457,23 +3480,23 @@ function Nn(e, u) {
 }
 function Mn(e, u, n) {
   if (u !== void 0 && !u) return null;
-  const d = Pe(e) ? e : {}, f = [
+  const d = De(e) ? e : {}, f = [
     d,
-    Pe(d.data) ? d.data : null,
-    Pe(d.payload) ? d.payload : null,
-    Pe(d.detail) ? d.detail : null
+    De(d.data) ? d.data : null,
+    De(d.payload) ? d.payload : null,
+    De(d.detail) ? d.detail : null
   ].filter(Boolean);
   for (const r of f) {
     if (r.event !== "component.meta.changed" && r.event !== "component.deleting" && r.event !== "component.deleted") continue;
-    const x = String(r.component_id || ""), v = String(d.topic || r.topic || "");
+    const x = String(r.component_id || ""), c = String(d.topic || r.topic || "");
     if (u === void 0) {
-      if (!x && (!v.startsWith("component.") || v === "component.")) continue;
-    } else if (x && x !== u || !x && v !== `component.${u}`) continue;
-    const _ = x || u || v.slice(10);
-    return r.event === "component.deleting" && typeof r.deletion_job_id == "string" && r.deletion_job_id ? { event: r.event, component_id: _, deletion_job_id: r.deletion_job_id } : r.event !== "component.meta.changed" ? { event: r.event, component_id: _ } : {
+      if (!x && (!c.startsWith("component.") || c === "component.")) continue;
+    } else if (x && x !== u || !x && c !== `component.${u}`) continue;
+    const $ = x || u || c.slice(10);
+    return r.event === "component.deleting" && typeof r.deletion_job_id == "string" && r.deletion_job_id ? { event: r.event, component_id: $, deletion_job_id: r.deletion_job_id } : r.event !== "component.meta.changed" ? { event: r.event, component_id: $ } : {
       event: "component.meta.changed",
-      component_id: _,
-      meta: Nn(Pe(r.meta) ? r.meta : {}),
+      component_id: $,
+      meta: Nn(De(r.meta) ? r.meta : {}),
       deleted: Array.isArray(r.deleted) ? r.deleted.map(String) : []
     };
   }
@@ -3495,17 +3518,17 @@ class aa extends Error {
 }
 function Pn(e, u) {
   return new Promise((n, d) => {
-    let f = null, r = !1, x = !1, v = !1;
-    const _ = (h) => {
-      v || (v = !0, f?.(), u.removeEventListener("abort", T), h ? d(h) : n());
-    }, T = () => _(new aa("cancelled"));
+    let f = null, r = !1, x = !1, c = !1;
+    const $ = (h) => {
+      c || (c = !0, f?.(), u.removeEventListener("abort", C), h ? d(h) : n());
+    }, C = () => $(new aa("cancelled"));
     if (u.aborted) {
-      T();
+      C();
       return;
     }
-    u.addEventListener("abort", T);
+    u.addEventListener("abort", C);
     async function o() {
-      if (!v) {
+      if (!c) {
         if (r) {
           x = !0;
           return;
@@ -3513,13 +3536,13 @@ function Pn(e, u) {
         r = !0;
         try {
           const h = await Ja.state(e);
-          h.status === "completed" ? _() : h.status === "error" ? _(new aa(h.error ?? "")) : f || (f = On(h.component_id, () => {
+          h.status === "completed" ? $() : h.status === "error" ? $(new aa(h.error ?? "")) : f || (f = On(h.component_id, () => {
             o();
-          }), f ? x = !0 : _(new aa("")));
+          }), f ? x = !0 : $(new aa("")));
         } catch (h) {
-          _(h);
+          $(h);
         } finally {
-          r = !1, x && !v && (x = !1, o());
+          r = !1, x && !c && (x = !1, o());
         }
       }
     }
@@ -3551,73 +3574,73 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   setup(e, { emit: u }) {
     const n = e, d = u, { library: f, go: r } = be(), x = { file: ve(), title: ve(), name: ve() };
     $e(() => n.visible);
-    const v = ["image/png", "image/jpeg", "image/gif"], _ = y(), T = y(""), o = y(""), h = y(!1), C = y(!1), g = y();
-    let V = new AbortController();
+    const c = ["image/png", "image/jpeg", "image/gif"], $ = y(), C = y(""), o = y(""), h = y(!1), V = y(!1), g = y();
+    let S = new AbortController();
     const U = y(""), k = y(""), p = y("");
     Q(() => n.visible, (H) => {
       if (!H) {
-        V.abort();
+        S.abort();
         return;
       }
-      V = new AbortController(), _.value = void 0, T.value = n.replace?.title ?? "", o.value = n.replace?.name ?? "", h.value = !1, U.value = k.value = p.value = "";
-    }), Q(T, (H) => {
+      S = new AbortController(), $.value = void 0, C.value = n.replace?.title ?? "", o.value = n.replace?.name ?? "", h.value = !1, U.value = k.value = p.value = "";
+    }), Q(C, (H) => {
       !n.replace && !h.value && (o.value = Wa(H));
     });
-    function c(H) {
-      const j = Array.isArray(H.files) ? H.files[0] : H.files;
-      if (k.value = "", _.value = void 0, !!j) {
-        if (!v.includes(j.type)) {
+    function v(H) {
+      const I = Array.isArray(H.files) ? H.files[0] : H.files;
+      if (k.value = "", $.value = void 0, !!I) {
+        if (!c.includes(I.type)) {
           k.value = "Use a PNG, JPEG or GIF image.";
           return;
         }
-        if (j.size > ao) {
+        if (I.size > ao) {
           k.value = "Images must be 1 MB or smaller.";
           return;
         }
-        _.value = j, !n.replace && !T.value && (T.value = j.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
+        $.value = I, !n.replace && !C.value && (C.value = I.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
       }
     }
     function A() {
       return p.value = "", n.replace ? !0 : (o.value || (p.value = "Enter a reference."), !p.value);
     }
     async function z() {
-      if (C.value || !_.value || !T.value.trim() || !A()) return;
-      C.value = !0, U.value = "";
-      const H = V;
+      if (V.value || !$.value || !C.value.trim() || !A()) return;
+      V.value = !0, U.value = "";
+      const H = S;
       try {
         g.value = "upload";
-        const j = await Ja.add(_.value), $ = { name: o.value, upload_id: j, title: T.value.trim() }, P = () => n.replace ? le.replaceAsset($, n.replace.revision) : le.addAsset($);
+        const I = await Ja.add($.value), w = { name: o.value, upload_id: I, title: C.value.trim() }, P = () => n.replace ? le.replaceAsset(w, n.replace.revision) : le.addAsset(w);
         g.value = "save";
-        let w;
+        let _;
         try {
-          w = await P();
+          _ = await P();
         } catch (m) {
           if (ke(m) !== "upload_still_processing") throw m;
-          g.value = "process", await Pn(j, H.signal), g.value = "save", w = await P();
+          g.value = "process", await Pn(I, H.signal), g.value = "save", _ = await P();
         }
-        f.patch("asset", w.name, Xa(w)), d("done", w), d("close"), n.replace || r({ name: "library", section: "assets", asset: w.name });
-      } catch (j) {
+        f.patch("asset", _.name, Xa(_)), d("done", _), d("close"), n.replace || r({ name: "library", section: "assets", asset: _.name });
+      } catch (I) {
         if (H.signal.aborted) return;
-        j instanceof aa ? U.value = "The image could not be processed. Try another file, or upload it again." : ke(j) === "mail_revision_conflict" && !n.replace ? p.value = `An image named ${o.value} already exists. Choose another name or replace ${o.value}.` : ke(j) === "invalid_mail_resource" && !n.replace ? p.value = Ka : U.value = se(j, "The image could not be uploaded.");
+        I instanceof aa ? U.value = "The image could not be processed. Try another file, or upload it again." : ke(I) === "mail_revision_conflict" && !n.replace ? p.value = `An image named ${o.value} already exists. Choose another name or replace ${o.value}.` : ke(I) === "invalid_mail_resource" && !n.replace ? p.value = Ka : U.value = se(I, "The image could not be uploaded.");
       } finally {
-        C.value = !1, g.value = void 0;
+        V.value = !1, g.value = void 0;
       }
     }
     const Z = B(() => g.value === "upload" ? "Uploading the image…" : g.value === "process" ? "Processing the image…" : g.value === "save" ? "Adding it to the library…" : ""), X = B(() => n.replace ? `Replace ${n.replace.title}` : "Upload image"), ee = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } };
-    return (H, j) => (l(), D(a(Se), {
+    return (H, I) => (l(), D(a(Se), {
       visible: e.visible,
       modal: "",
       draggable: !1,
-      closable: !C.value || g.value === "process",
-      "close-on-escape": !C.value || g.value === "process",
+      closable: !V.value || g.value === "process",
+      "close-on-escape": !V.value || g.value === "process",
       class: "mail-dialog",
       pt: ee,
       "aria-label": X.value,
-      "onUpdate:visible": j[4] || (j[4] = ($) => {
-        $ || d("close");
+      "onUpdate:visible": I[4] || (I[4] = (w) => {
+        w || d("close");
       })
     }, {
-      header: I(() => [
+      header: j(() => [
         t("span", Dn, [
           s(a(O), {
             icon: "tabler:photo-up",
@@ -3629,23 +3652,23 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           t("span", Hn, b(e.replace ? "Every template that shows it changes at once." : "PNG, JPEG or GIF, up to 1 MB."), 1)
         ])
       ]),
-      footer: I(() => [
+      footer: j(() => [
         s(a(q), {
           label: "Cancel",
           severity: "secondary",
           outlined: "",
-          disabled: C.value && g.value !== "process",
-          onClick: j[3] || (j[3] = ($) => d("close"))
+          disabled: V.value && g.value !== "process",
+          onClick: I[3] || (I[3] = (w) => d("close"))
         }, null, 8, ["disabled"]),
         s(a(q), {
           label: e.replace ? "Replace image" : "Upload image",
           type: "submit",
           form: "mail-upload",
-          loading: C.value,
-          disabled: !_.value || !e.replace && !T.value.trim()
+          loading: V.value,
+          disabled: !$.value || !e.replace && !C.value.trim()
         }, null, 8, ["label", "loading", "disabled"])
       ]),
-      default: I(() => [
+      default: j(() => [
         t("form", {
           id: "mail-upload",
           class: "mail-form",
@@ -3653,8 +3676,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         }, [
           t("fieldset", {
             class: "mail-fieldset",
-            disabled: C.value,
-            inert: C.value || void 0
+            disabled: V.value,
+            inert: V.value || void 0
           }, [
             t("div", {
               class: re(["mail-field", { "mail-field-invalid": k.value }])
@@ -3668,36 +3691,36 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 auto: !1,
                 "custom-upload": "",
                 accept: "image/png,image/jpeg,image/gif",
-                "choose-label": _.value ? "Choose another file" : "Choose file",
+                "choose-label": $.value ? "Choose another file" : "Choose file",
                 class: "mail-file-row",
                 pt: { input: { id: x.file, "aria-label": "Image file" } },
-                onSelect: c
+                onSelect: v
               }, {
-                chooseicon: I(() => [
+                chooseicon: j(() => [
                   s(a(O), {
                     icon: "tabler:file-upload",
                     "aria-hidden": "true"
                   })
                 ]),
-                filelabel: I(() => [
-                  t("span", Wn, b(_.value ? `${_.value.name} · ${a(sa)(_.value.size)}` : "No file chosen"), 1)
+                filelabel: j(() => [
+                  t("span", Wn, b($.value ? `${$.value.name} · ${a(sa)($.value.size)}` : "No file chosen"), 1)
                 ]),
                 _: 1
               }, 8, ["choose-label", "pt"]),
-              k.value ? (l(), i("small", Kn, b(k.value), 1)) : S("", !0)
+              k.value ? (l(), i("small", Kn, b(k.value), 1)) : T("", !0)
             ], 2),
-            e.replace ? S("", !0) : (l(), i("div", Yn, [
+            e.replace ? T("", !0) : (l(), i("div", Yn, [
               t("label", {
                 class: "mail-field-label",
                 for: x.title
               }, "Name", 8, Gn),
               s(a(ue), {
                 id: x.title,
-                modelValue: T.value,
-                "onUpdate:modelValue": j[0] || (j[0] = ($) => T.value = $)
+                modelValue: C.value,
+                "onUpdate:modelValue": I[0] || (I[0] = (w) => C.value = w)
               }, null, 8, ["id", "modelValue"])
             ])),
-            e.replace ? S("", !0) : (l(), i("div", {
+            e.replace ? T("", !0) : (l(), i("div", {
               key: 1,
               class: re(["mail-field", { "mail-field-invalid": p.value }])
             }, [
@@ -3708,11 +3731,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               s(a(ue), {
                 id: x.name,
                 modelValue: o.value,
-                "onUpdate:modelValue": j[1] || (j[1] = ($) => o.value = $),
+                "onUpdate:modelValue": I[1] || (I[1] = (w) => o.value = w),
                 class: "mail-mono-input",
                 invalid: !!p.value,
                 "aria-describedby": x.name + "-hint",
-                onInput: j[2] || (j[2] = ($) => h.value = !0)
+                onInput: I[2] || (I[2] = (w) => h.value = !0)
               }, null, 8, ["id", "modelValue", "invalid", "aria-describedby"]),
               t("small", {
                 id: x.name + "-hint",
@@ -3727,8 +3750,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "aria-hidden": "true"
             }),
             G(b(Z.value), 1)
-          ])) : S("", !0),
-          U.value ? (l(), i("p", eo, b(U.value), 1)) : S("", !0)
+          ])) : T("", !0),
+          U.value ? (l(), i("p", eo, b(U.value), 1)) : T("", !0)
         ], 32)
       ]),
       _: 1
@@ -3790,18 +3813,18 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
     $e(() => !!n.name);
     const x = y();
     Q(() => !!n.name, (E) => {
-      E && Be(() => x.value?.focus());
+      E && He(() => x.value?.focus());
     }, { immediate: !0 });
-    const v = he(), _ = he([]), T = he(), o = y(""), h = y(!1), C = y(!1), g = y(""), V = y(""), U = y(""), k = y(), p = y(!1), c = y(!1), A = y(!1), z = y(), Z = we(), X = y(), ee = y(!1), H = y("");
-    async function j() {
+    const c = he(), $ = he([]), C = he(), o = y(""), h = y(!1), V = y(!1), g = y(""), S = y(""), U = y(""), k = y(), p = y(!1), v = y(!1), A = y(!1), z = y(), Z = we(), X = y(), ee = y(!1), H = y("");
+    async function I() {
       const E = n.name, R = X.value;
       if (!(!E || !R || ee.value)) {
         ee.value = !0;
         try {
           const M = await le.history({ kind: "asset", name: E }, R);
           if (n.name !== E) return;
-          const W = new Set(_.value.map((te) => te.seq));
-          _.value = [..._.value, ...M.items.filter((te) => !W.has(te.seq))], X.value = M.next_cursor, H.value = "";
+          const W = new Set($.value.map((te) => te.seq));
+          $.value = [...$.value, ...M.items.filter((te) => !W.has(te.seq))], X.value = M.next_cursor, H.value = "";
         } catch (M) {
           H.value = se(M, "Older versions could not be loaded.");
         } finally {
@@ -3809,43 +3832,43 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         }
       }
     }
-    async function $() {
+    async function w() {
       const E = n.name, R = Z();
       if (!E) {
-        v.value = void 0;
+        c.value = void 0;
         return;
       }
       h.value = !0;
       try {
         const [M, W] = await Promise.all([le.get({ kind: "asset", name: E }), le.history({ kind: "asset", name: E })]);
         if (!R()) return;
-        v.value = M, _.value = W.items, X.value = W.next_cursor, C.value = !1, g.value = "";
+        c.value = M, $.value = W.items, X.value = W.next_cursor, V.value = !1, g.value = "";
         const te = M.used_by?.messages?.[0];
         o.value = te ?? "";
         const _e = te ? await le.preview(te, []) : void 0;
-        R() && (T.value = _e);
+        R() && (C.value = _e);
       } catch (M) {
         if (!R()) return;
-        C.value = na(M), g.value = C.value ? "" : se(M, "This image could not be loaded.");
+        V.value = na(M), g.value = V.value ? "" : se(M, "This image could not be loaded.");
       } finally {
         R() && (h.value = !1);
       }
     }
     Q(() => n.name, () => {
-      p.value = c.value = !1, U.value = V.value = "", $();
+      p.value = v.value = !1, U.value = S.value = "", w();
     }, { immediate: !0 }), Le("mail.library", () => {
-      n.name && $();
+      n.name && w();
     });
-    const P = B(() => (v.value?.used_by?.messages ?? []).map((E) => ({ name: E, title: f.title("message", E) })));
-    async function w() {
-      if (v.value)
+    const P = B(() => (c.value?.used_by?.messages ?? []).map((E) => ({ name: E, title: f.title("message", E) })));
+    async function _() {
+      if (c.value)
         try {
-          await navigator.clipboard.writeText(window.location.href), c.value = !0;
+          await navigator.clipboard.writeText(window.location.href), v.value = !0;
         } catch {
-          c.value = !1;
+          v.value = !1;
         }
     }
-    const m = B(() => v.value ? ll(v.value.name) : "");
+    const m = B(() => c.value ? ll(c.value.name) : "");
     async function L() {
       try {
         await navigator.clipboard.writeText(m.value), p.value = !0;
@@ -3854,7 +3877,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
       }
     }
     async function ae(E, R) {
-      const M = v.value;
+      const M = c.value;
       if (!M || k.value !== void 0) return;
       if (E === "delete" && P.value.length) {
         z.value = {
@@ -3869,16 +3892,16 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         delete: { header: `Delete ${M.title}?`, message: "No message shows it. You can't undo this.", accept: "Delete image" },
         restore: { header: `Restore version ${R?.version} of ${M.title}?`, message: "Every template that shows it changes at once. The current image stays in History.", accept: "Restore this version" }
       }[E];
-      if (await qe.confirm({ header: W.header, message: W.message, acceptLabel: W.accept, rejectLabel: "Cancel", ...E === "delete" ? { acceptClass: "p-button-danger" } : {} })) {
-        k.value = R ? R.seq : E, V.value = U.value = "";
+      if (await Be.confirm({ header: W.header, message: W.message, acceptLabel: W.accept, rejectLabel: "Cancel", ...E === "delete" ? { acceptClass: "p-button-danger" } : {} })) {
+        k.value = R ? R.seq : E, S.value = U.value = "";
         try {
           if (E === "delete") {
             await le.remove({ kind: "asset", name: M.name }, M.revision), d("close");
             return;
           }
-          v.value = E === "reset" ? await le.reset({ kind: "asset", name: M.name }, M.revision) : await le.restore({ kind: "asset", name: M.name }, R.seq, M.revision), U.value = E === "reset" ? `${M.title} is back to the original.` : `Version ${R.version} is shown again everywhere.`, await $();
+          c.value = E === "reset" ? await le.reset({ kind: "asset", name: M.name }, M.revision) : await le.restore({ kind: "asset", name: M.name }, R.seq, M.revision), U.value = E === "reset" ? `${M.title} is back to the original.` : `Version ${R.version} is shown again everywhere.`, await w();
         } catch (te) {
-          const _e = He(te);
+          const _e = Fe(te);
           if (_e?.dependents?.length || _e?.references?.length) {
             const ge = [...(_e.references ?? []).filter((de) => de.kind !== "asset")];
             for (const de of _e.dependents ?? []) ge.some((Re) => Re.kind === "message" && Re.name === de) || ge.push({ kind: "message", name: de });
@@ -3894,13 +3917,13 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               }))
             };
           } else
-            V.value = ke(te) === "mail_revision_conflict" ? "Someone changed this image while you were looking at it. The latest version is shown now; try again." : se(te, "The image could not be changed."), ke(te) === "mail_revision_conflict" && $();
+            S.value = ke(te) === "mail_revision_conflict" ? "Someone changed this image while you were looking at it. The latest version is shown now; try again." : se(te, "The image could not be changed."), ke(te) === "mail_revision_conflict" && w();
         } finally {
           k.value = void 0;
         }
       }
     }
-    const N = B(() => T.value?.html ? Ca(T.value.html, T.value.inline_assets) : "");
+    const N = B(() => C.value?.html ? Ca(C.value.html, C.value.inline_assets) : "");
     return (E, R) => (l(), i(K, null, [
       s(a(Za), {
         visible: !!e.name,
@@ -3915,7 +3938,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           M || d("close");
         })
       }, {
-        default: I(() => [
+        default: j(() => [
           t("div", {
             ref_key: "drawer",
             ref: x,
@@ -3924,25 +3947,25 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           }, [
             t("header", lo, [
               t("div", to, [
-                v.value?.state === "customized" ? (l(), D(a(Ae), {
+                c.value?.state === "customized" ? (l(), D(a(Ae), {
                   key: 0,
                   severity: "info",
                   value: "Replaced",
                   class: "kx-tag-sm"
-                })) : S("", !0),
-                t("h2", null, b(v.value?.title ?? "Image"), 1)
+                })) : T("", !0),
+                t("h2", null, b(c.value?.title ?? "Image"), 1)
               ]),
               s(a(q), {
                 text: "",
                 severity: "secondary",
-                disabled: !v.value,
-                "aria-label": c.value ? "Link copied" : "Copy link",
-                title: c.value ? "Link copied" : "Copy link",
-                onClick: w
+                disabled: !c.value,
+                "aria-label": v.value ? "Link copied" : "Copy link",
+                title: v.value ? "Link copied" : "Copy link",
+                onClick: _
               }, {
-                icon: I(() => [
+                icon: j(() => [
                   s(a(O), {
-                    icon: c.value ? "tabler:check" : "tabler:link",
+                    icon: v.value ? "tabler:check" : "tabler:link",
                     "aria-hidden": "true"
                   }, null, 8, ["icon"])
                 ]),
@@ -3956,7 +3979,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 disabled: k.value !== void 0,
                 onClick: R[0] || (R[0] = (M) => d("close"))
               }, {
-                icon: I(() => [
+                icon: j(() => [
                   s(a(O), {
                     icon: "tabler:x",
                     "aria-hidden": "true"
@@ -3965,14 +3988,14 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 _: 1
               }, 8, ["disabled"])
             ]),
-            h.value && !v.value ? (l(), i("p", so, [
+            h.value && !c.value ? (l(), i("p", so, [
               s(a(O), {
                 icon: "tabler:loader-2",
                 class: "spin",
                 "aria-hidden": "true"
               }),
               R[9] || (R[9] = G("Loading image…", -1))
-            ])) : C.value ? (l(), i("p", io, [
+            ])) : V.value ? (l(), i("p", io, [
               s(a(O), {
                 icon: "tabler:photo-off",
                 "aria-hidden": "true"
@@ -3985,31 +4008,31 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 severity: "secondary",
                 outlined: "",
                 size: "small",
-                onClick: R[1] || (R[1] = (M) => $())
+                onClick: R[1] || (R[1] = (M) => w())
               })
-            ])) : S("", !0),
-            v.value ? (l(), i(K, { key: 3 }, [
-              V.value ? (l(), i("p", oo, [
+            ])) : T("", !0),
+            c.value ? (l(), i(K, { key: 3 }, [
+              S.value ? (l(), i("p", oo, [
                 s(a(O), {
                   icon: "tabler:alert-triangle",
                   "aria-hidden": "true"
                 }),
-                G(b(V.value), 1)
-              ])) : S("", !0),
+                G(b(S.value), 1)
+              ])) : T("", !0),
               U.value ? (l(), i("p", ro, [
                 s(a(O), {
                   icon: "tabler:circle-check",
                   "aria-hidden": "true"
                 }),
                 G(b(U.value), 1)
-              ])) : S("", !0),
+              ])) : T("", !0),
               t("div", uo, [
                 s(a(q), {
                   label: "Replace",
                   disabled: k.value !== void 0,
                   onClick: R[2] || (R[2] = (M) => A.value = !0)
                 }, {
-                  icon: I(() => [
+                  icon: j(() => [
                     s(a(O), {
                       icon: "tabler:replace",
                       "aria-hidden": "true"
@@ -4017,7 +4040,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                   ]),
                   _: 1
                 }, 8, ["disabled"]),
-                v.value.state === "customized" ? (l(), D(a(q), {
+                c.value.state === "customized" ? (l(), D(a(q), {
                   key: 0,
                   label: "Reset to original",
                   severity: "secondary",
@@ -4026,15 +4049,15 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                   disabled: k.value !== void 0,
                   onClick: R[3] || (R[3] = (M) => ae("reset"))
                 }, {
-                  icon: I(() => [
+                  icon: j(() => [
                     s(a(O), {
                       icon: "tabler:arrow-back-up",
                       "aria-hidden": "true"
                     })
                   ]),
                   _: 1
-                }, 8, ["loading", "disabled"])) : S("", !0),
-                v.value.state === "created" ? (l(), D(a(q), {
+                }, 8, ["loading", "disabled"])) : T("", !0),
+                c.value.state === "created" ? (l(), D(a(q), {
                   key: 1,
                   label: "Delete",
                   severity: "danger",
@@ -4043,22 +4066,22 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                   disabled: k.value !== void 0,
                   onClick: R[4] || (R[4] = (M) => ae("delete"))
                 }, {
-                  icon: I(() => [
+                  icon: j(() => [
                     s(a(O), {
                       icon: "tabler:trash",
                       "aria-hidden": "true"
                     })
                   ]),
                   _: 1
-                }, 8, ["loading", "disabled"])) : S("", !0)
+                }, 8, ["loading", "disabled"])) : T("", !0)
               ]),
               t("div", co, [
                 s(sl, {
-                  name: v.value.name,
-                  revision: v.value.revision,
-                  asset: v.value.asset,
+                  name: c.value.name,
+                  revision: c.value.revision,
+                  asset: c.value.asset,
                   large: "",
-                  alt: v.value.title
+                  alt: c.value.title
                 }, null, 8, ["name", "revision", "asset", "alt"])
               ]),
               t("dl", vo, [
@@ -4073,7 +4096,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                     title: p.value ? "Reference copied" : "Copy reference",
                     onClick: L
                   }, {
-                    icon: I(() => [
+                    icon: j(() => [
                       s(a(O), {
                         icon: p.value ? "tabler:check" : "tabler:copy",
                         "aria-hidden": "true"
@@ -4083,10 +4106,10 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                   }, 8, ["aria-label", "title"])
                 ]),
                 R[12] || (R[12] = t("dt", null, "File", -1)),
-                t("dd", null, b(v.value.asset?.filename) + " · " + b(a(sa)(v.value.asset?.size)), 1),
+                t("dd", null, b(c.value.asset?.filename) + " · " + b(a(sa)(c.value.asset?.size)), 1),
                 R[13] || (R[13] = t("dt", null, "Source", -1)),
                 t("dd", null, [
-                  s(Va, { resource: v.value }, null, 8, ["resource"])
+                  s(Va, { resource: c.value }, null, 8, ["resource"])
                 ])
               ]),
               t("section", bo, [
@@ -4105,12 +4128,12 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                         class: "mail-row-link",
                         onClick: (W) => a(r)({ name: "resource", kind: "message", resource: M.name, section: "content" })
                       }, {
-                        default: I(() => [
+                        default: j(() => [
                           s(a(O), {
                             icon: a(fe).message,
                             "aria-hidden": "true"
                           }, null, 8, ["icon"]),
-                          M.title === void 0 ? (l(), D(a(Me), {
+                          M.title === void 0 ? (l(), D(a(ze), {
                             key: 0,
                             width: "8rem",
                             height: "1rem"
@@ -4124,18 +4147,18 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                     t("iframe", {
                       sandbox: "",
                       srcdoc: N.value,
-                      title: "How " + v.value.title + " looks in " + (a(f).title("message", o.value) ?? "")
+                      title: "How " + c.value.title + " looks in " + (a(f).title("message", o.value) ?? "")
                     }, null, 8, ko)
-                  ])) : S("", !0)
-                ], 64)) : (l(), i("p", yo, "No message shows " + b(v.value.title) + " with its sample values.", 1))
+                  ])) : T("", !0)
+                ], 64)) : (l(), i("p", yo, "No message shows " + b(c.value.title) + " with its sample values.", 1))
               ]),
               t("section", $o, [
                 R[15] || (R[15] = t("h3", {
                   id: "asset-history",
                   class: "mail-label"
                 }, "History", -1)),
-                _.value.length ? (l(), i("ol", _o, [
-                  (l(!0), i(K, null, me(_.value, (M) => (l(), i("li", {
+                $.value.length ? (l(), i("ol", _o, [
+                  (l(!0), i(K, null, me($.value, (M) => (l(), i("li", {
                     key: M.seq,
                     class: "mail-history-row"
                   }, [
@@ -4143,16 +4166,16 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                       t("div", Co, [
                         t("span", Vo, [
                           G("Version " + b(M.version) + " · " + b(a(ha)[M.action]) + " ", 1),
-                          M.version === v.value.revision ? (l(), D(a(Ae), {
+                          M.version === c.value.revision ? (l(), D(a(Ae), {
                             key: 0,
                             severity: "success",
                             value: "Current",
                             class: "kx-tag-sm"
-                          })) : S("", !0)
+                          })) : T("", !0)
                         ]),
-                        t("span", So, b(a(Ve)(M.author_label, M.author)) + " · " + b(a(Ke)(M.created_at)), 1)
+                        t("span", So, b(a(Ve)(M.author_label, M.author)) + " · " + b(a(Ye)(M.created_at)), 1)
                       ]),
-                      a(Fa)(M) && M.version !== v.value.revision ? (l(), D(a(q), {
+                      a(Fa)(M) && M.version !== c.value.revision ? (l(), D(a(q), {
                         key: 0,
                         label: "Restore",
                         severity: "secondary",
@@ -4162,41 +4185,41 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                         disabled: k.value !== void 0,
                         onClick: (W) => ae("restore", M)
                       }, {
-                        icon: I(() => [
+                        icon: j(() => [
                           s(a(O), {
                             icon: "tabler:restore",
                             "aria-hidden": "true"
                           })
                         ]),
                         _: 1
-                      }, 8, ["loading", "disabled", "onClick"])) : S("", !0)
+                      }, 8, ["loading", "disabled", "onClick"])) : T("", !0)
                     ])
                   ]))), 128))
-                ])) : (l(), i("p", wo, b(v.value.title) + " has not been replaced.", 1)),
+                ])) : (l(), i("p", wo, b(c.value.title) + " has not been replaced.", 1)),
                 X.value ? (l(), i("div", To, [
-                  H.value ? (l(), i("span", Ro, b(H.value), 1)) : S("", !0),
+                  H.value ? (l(), i("span", Ro, b(H.value), 1)) : T("", !0),
                   s(a(q), {
                     label: H.value ? "Retry" : "Show older versions",
                     severity: "secondary",
                     outlined: "",
                     size: "small",
                     loading: ee.value,
-                    onClick: j
+                    onClick: I
                   }, null, 8, ["label", "loading"])
-                ])) : S("", !0)
+                ])) : T("", !0)
               ])
-            ], 64)) : S("", !0)
+            ], 64)) : T("", !0)
           ], 512)
         ]),
         _: 1
       }, 8, ["visible", "dismissable"]),
-      v.value ? (l(), D(il, {
+      c.value ? (l(), D(il, {
         key: 0,
         visible: A.value,
-        replace: v.value,
+        replace: c.value,
         onClose: R[6] || (R[6] = (M) => A.value = !1),
-        onDone: R[7] || (R[7] = (M) => $())
-      }, null, 8, ["visible", "replace"])) : S("", !0),
+        onDone: R[7] || (R[7] = (M) => w())
+      }, null, 8, ["visible", "replace"])) : T("", !0),
       s(tl, {
         refusal: z.value,
         onClose: R[8] || (R[8] = (M) => z.value = void 0)
@@ -4211,11 +4234,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   key: 1,
   class: "kx-err mail-error",
   role: "alert"
-}, jo = {
+}, Io = {
   key: 2,
   class: "kx-err mail-error",
   role: "alert"
-}, Io = {
+}, jo = {
   key: 3,
   class: "kx-loading",
   role: "status"
@@ -4246,69 +4269,69 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         r.value = H.trim();
       }, 250);
     });
-    const v = he([]), _ = y(), T = y(), o = y(!0), h = y(!1), C = y(!1), g = y(!1), V = y(""), U = y(""), k = y(""), p = we();
-    async function c(H = !1) {
-      const j = p();
+    const c = he([]), $ = y(), C = y(), o = y(!0), h = y(!1), V = y(!1), g = y(!1), S = y(""), U = y(""), k = y(""), p = we();
+    async function v(H = !1) {
+      const I = p();
       o.value = !0;
       try {
-        const $ = await le.page({ kind: "asset", q: r.value || void 0, limit: ma });
-        if (!j()) return;
-        v.value = $.items, _.value = $.next_cursor, T.value = $.total, V.value = U.value = k.value = "", C.value = !1, h.value = !0;
-      } catch ($) {
-        if (!j()) return;
-        C.value = We($);
-        const P = C.value ? "" : se($, "Images could not be loaded.");
-        H && h.value && !C.value ? U.value = P : V.value = P;
+        const w = await le.page({ kind: "asset", q: r.value || void 0, limit: ma });
+        if (!I()) return;
+        c.value = w.items, $.value = w.next_cursor, C.value = w.total, S.value = U.value = k.value = "", V.value = !1, h.value = !0;
+      } catch (w) {
+        if (!I()) return;
+        V.value = Ke(w);
+        const P = V.value ? "" : se(w, "Images could not be loaded.");
+        H && h.value && !V.value ? U.value = P : S.value = P;
       } finally {
-        j() && (o.value = !1);
+        I() && (o.value = !1);
       }
     }
     async function A() {
-      if (o.value || !_.value || g.value) return;
+      if (o.value || !$.value || g.value) return;
       const H = p();
       g.value = !0;
       try {
-        const j = await le.page({ kind: "asset", q: r.value || void 0, limit: ma, cursor: _.value });
+        const I = await le.page({ kind: "asset", q: r.value || void 0, limit: ma, cursor: $.value });
         if (!H()) return;
-        const $ = new Set(v.value.map((P) => P.name));
-        v.value = [...v.value, ...j.items.filter((P) => !$.has(P.name))], _.value = j.next_cursor, k.value = "";
-      } catch (j) {
-        H() && (k.value = se(j, "More images could not be loaded."));
+        const w = new Set(c.value.map((P) => P.name));
+        c.value = [...c.value, ...I.items.filter((P) => !w.has(P.name))], $.value = I.next_cursor, k.value = "";
+      } catch (I) {
+        H() && (k.value = se(I, "More images could not be loaded."));
       } finally {
         g.value = !1;
       }
     }
     Q(r, () => {
-      c();
-    }), Fe(() => c(h.value)), Le("mail.library", () => {
-      c(h.value);
+      v();
+    }), Je(() => v(h.value)), Le("mail.library", () => {
+      v(h.value);
     });
     function z(H) {
-      const j = H.used_by?.messages;
-      return j ? ye(j, "message") : "—";
+      const I = H.used_by?.messages;
+      return I ? ye(I, "message") : "—";
     }
     const Z = B(() => {
-      const H = T.value ?? v.value.length;
-      return v.value.length < H ? `${v.value.length} of ${ye(H, "image")}` : ye(H, "image");
+      const H = C.value ?? c.value.length;
+      return c.value.length < H ? `${c.value.length} of ${ye(H, "image")}` : ye(H, "image");
     });
     function X(H) {
-      const j = H.asset;
-      return j ? sa(j.size) : "";
+      const I = H.asset;
+      return I ? sa(I.size) : "";
     }
     function ee(H) {
       n({ name: "library", section: "assets", asset: H.name });
     }
-    return (H, j) => (l(), i(K, null, [
-      s(Je, {
+    return (H, I) => (l(), i(K, null, [
+      s(We, {
         title: "Images",
         description: "Images that templates show inline. Replace one and every template that uses it changes."
       }, {
-        actions: I(() => [
+        actions: j(() => [
           s(a(q), {
             label: "Upload image",
-            onClick: j[0] || (j[0] = ($) => a(d)())
+            onClick: I[0] || (I[0] = (w) => a(d)())
           }, {
-            icon: I(() => [
+            icon: j(() => [
               s(a(O), {
                 icon: "tabler:upload",
                 "aria-hidden": "true"
@@ -4319,52 +4342,52 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         ]),
         _: 1
       }),
-      C.value ? (l(), i("p", Ao, [
+      V.value ? (l(), i("p", Ao, [
         s(a(O), {
           icon: "tabler:lock",
           "aria-hidden": "true"
         }),
-        j[7] || (j[7] = G("Ask an administrator to grant you access to the mail library. ", -1))
-      ])) : V.value ? (l(), i("div", Lo, [
-        t("span", null, b(V.value), 1),
+        I[7] || (I[7] = G("Ask an administrator to grant you access to the mail library. ", -1))
+      ])) : S.value ? (l(), i("div", Lo, [
+        t("span", null, b(S.value), 1),
         s(a(q), {
           label: "Retry",
           severity: "secondary",
           outlined: "",
           size: "small",
-          onClick: j[1] || (j[1] = ($) => c())
+          onClick: I[1] || (I[1] = (w) => v())
         })
-      ])) : S("", !0),
-      U.value ? (l(), i("div", jo, [
+      ])) : T("", !0),
+      U.value ? (l(), i("div", Io, [
         t("span", null, b(U.value) + " The list shows what was loaded before.", 1),
         s(a(q), {
           label: "Retry",
           severity: "secondary",
           outlined: "",
           size: "small",
-          onClick: j[2] || (j[2] = ($) => c(!0))
+          onClick: I[2] || (I[2] = (w) => v(!0))
         })
-      ])) : o.value && !h.value ? (l(), i("p", Io, [
+      ])) : o.value && !h.value ? (l(), i("p", jo, [
         s(a(O), {
           icon: "tabler:loader-2",
           class: "spin",
           "aria-hidden": "true"
         }),
-        j[8] || (j[8] = G("Loading images…", -1))
-      ])) : h.value && !v.value.length && !r.value ? (l(), D(_a, {
+        I[8] || (I[8] = G("Loading images…", -1))
+      ])) : h.value && !c.value.length && !r.value ? (l(), D(_a, {
         key: 4,
         icon: "tabler:photo",
         title: "No images yet",
         hint: "Upload a logo or picture to show it in email. Replace it later and every template changes.",
         cta: "Upload image",
         "cta-icon": "tabler:upload",
-        onCta: j[3] || (j[3] = ($) => a(d)())
+        onCta: I[3] || (I[3] = (w) => a(d)())
       })) : h.value ? (l(), i(K, { key: 5 }, [
         t("div", Eo, [
           s(a(ka), { class: "mail-search" }, {
-            default: I(() => [
+            default: j(() => [
               s(a($a), null, {
-                default: I(() => [
+                default: j(() => [
                   s(a(O), {
                     icon: "tabler:search",
                     "aria-hidden": "true"
@@ -4374,7 +4397,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               }),
               s(a(ue), {
                 modelValue: f.value,
-                "onUpdate:modelValue": j[4] || (j[4] = ($) => f.value = $),
+                "onUpdate:modelValue": I[4] || (I[4] = (w) => f.value = w),
+                fluid: "",
                 type: "search",
                 "aria-label": "Search images",
                 placeholder: "Search images…"
@@ -4384,26 +4408,26 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           }),
           t("span", No, b(Z.value), 1)
         ]),
-        v.value.length ? (l(), D(a(ga), {
+        c.value.length ? (l(), D(a(ga), {
           key: 1,
-          value: v.value,
+          value: c.value,
           "data-key": "name",
           class: "mail-table",
           "row-hover": "",
           pt: { table: { "aria-label": "Images" } },
-          onRowClick: j[5] || (j[5] = ($) => ee($.data))
+          onRowClick: I[5] || (I[5] = (w) => ee(w.data))
         }, {
-          default: I(() => [
+          default: j(() => [
             s(a(ce), {
               header: "Image",
               "header-class": "mail-col-thumb",
               "body-class": "mail-col-thumb"
             }, {
-              body: I(({ data: $ }) => [
+              body: j(({ data: w }) => [
                 s(sl, {
-                  name: $.name,
-                  revision: $.revision,
-                  asset: $.asset
+                  name: w.name,
+                  revision: w.revision,
+                  asset: w.asset
                 }, null, 8, ["name", "revision", "asset"])
               ]),
               _: 1
@@ -4413,18 +4437,18 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "header-class": "mail-col-name",
               "body-class": "mail-col-name"
             }, {
-              body: I(({ data: $ }) => [
+              body: j(({ data: w }) => [
                 s(a(q), {
                   link: "",
                   class: "mail-name",
-                  label: $.title,
-                  onClick: Te((P) => ee($), ["stop"])
+                  label: w.title,
+                  onClick: Te((P) => ee(w), ["stop"])
                 }, null, 8, ["label", "onClick"]),
                 t("span", zo, [
-                  t("span", Oo, b($.name), 1),
-                  $.asset?.filename ? (l(), i(K, { key: 0 }, [
-                    G(" · " + b($.asset.filename), 1)
-                  ], 64)) : S("", !0)
+                  t("span", Oo, b(w.name), 1),
+                  w.asset?.filename ? (l(), i(K, { key: 0 }, [
+                    G(" · " + b(w.asset.filename), 1)
+                  ], 64)) : T("", !0)
                 ])
               ]),
               _: 1
@@ -4434,8 +4458,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "header-class": "mail-col-updated",
               "body-class": "mail-col-updated"
             }, {
-              body: I(({ data: $ }) => [
-                t("span", Po, b(X($)), 1)
+              body: j(({ data: w }) => [
+                t("span", Po, b(X(w)), 1)
               ]),
               _: 1
             }),
@@ -4444,8 +4468,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "header-class": "mail-col-used",
               "body-class": "mail-col-used"
             }, {
-              body: I(({ data: $ }) => [
-                t("span", null, b(z($)), 1)
+              body: j(({ data: w }) => [
+                t("span", null, b(z(w)), 1)
               ]),
               _: 1
             }),
@@ -4454,8 +4478,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "header-class": "mail-col-source",
               "body-class": "mail-col-source"
             }, {
-              body: I(({ data: $ }) => [
-                s(Va, { resource: $ }, null, 8, ["resource"])
+              body: j(({ data: w }) => [
+                s(Va, { resource: w }, null, 8, ["resource"])
               ]),
               _: 1
             }),
@@ -4464,16 +4488,16 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "header-class": "mail-col-updated",
               "body-class": "mail-col-updated"
             }, {
-              body: I(({ data: $ }) => [
-                t("span", Do, b($.state === "original" ? "—" : a(Ba)($.updated_at)), 1)
+              body: j(({ data: w }) => [
+                t("span", Do, b(w.state === "original" ? "—" : a(Ba)(w.updated_at)), 1)
               ]),
               _: 1
             })
           ]),
           _: 1
         }, 8, ["value"])) : (l(), i("p", Mo, "Nothing matches. Try another name.")),
-        _.value ? (l(), i("div", qo, [
-          k.value ? (l(), i("span", Bo, b(k.value), 1)) : S("", !0),
+        $.value ? (l(), i("div", qo, [
+          k.value ? (l(), i("span", Bo, b(k.value), 1)) : T("", !0),
           s(a(q), {
             label: k.value ? "Retry" : "Show more",
             severity: "secondary",
@@ -4482,11 +4506,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             disabled: o.value,
             onClick: A
           }, null, 8, ["label", "loading", "disabled"])
-        ])) : S("", !0)
-      ], 64)) : S("", !0),
+        ])) : T("", !0)
+      ], 64)) : T("", !0),
       s(Uo, {
         name: u.asset,
-        onClose: j[6] || (j[6] = ($) => a(n)({ name: "library", section: "assets" }))
+        onClose: I[6] || (I[6] = (w) => a(n)({ name: "library", section: "assets" }))
       }, null, 8, ["name"])
     ], 64));
   }
@@ -4500,7 +4524,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   key: 0,
   class: "kx-err inline",
   role: "alert"
-}, Ee = "\0blank", or = /* @__PURE__ */ ie({
+}, Ne = "\0blank", or = /* @__PURE__ */ ie({
   __name: "CreateResource",
   props: {
     visible: { type: Boolean },
@@ -4508,68 +4532,68 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   },
   emits: ["close"],
   setup(e, { emit: u }) {
-    const n = e, d = u, { library: f, go: r } = be(), x = y("message"), v = y(""), _ = y(""), T = y(""), o = y(""), h = y(!1), C = y(!1), g = y(""), V = y(""), U = { title: ve(), reference: ve(), description: ve(), source: ve(), hint: ve() }, k = ["message", "base", "part"].map(($) => ({ value: $, label: pe[$] })), p = B(() => !!n.intent.from), c = [{ value: Ee, label: "Blank" }], A = B(() => !!v.value);
-    function z($) {
-      if (v.value = $ ?? "", !$ || $ === Ee) return;
-      const P = f.find(x.value, $);
-      P && (o.value = P.description, n.intent.from && (_.value = `${P.title} copy`, h.value = !1));
+    const n = e, d = u, { library: f, go: r } = be(), x = y("message"), c = y(""), $ = y(""), C = y(""), o = y(""), h = y(!1), V = y(!1), g = y(""), S = y(""), U = { title: ve(), reference: ve(), description: ve(), source: ve(), hint: ve() }, k = ["message", "base", "part"].map((w) => ({ value: w, label: pe[w] })), p = B(() => !!n.intent.from), v = [{ value: Ne, label: "Blank" }], A = B(() => !!c.value);
+    function z(w) {
+      if (c.value = w ?? "", !w || w === Ne) return;
+      const P = f.find(x.value, w);
+      P && (o.value = P.description, n.intent.from && ($.value = `${P.title} copy`, h.value = !1));
     }
-    Q(() => n.visible, async ($) => {
-      if ($)
-        if (x.value = n.intent.from?.kind ?? n.intent.kind ?? "message", _.value = T.value = o.value = v.value = "", g.value = V.value = "", h.value = !1, n.intent.from) {
+    Q(() => n.visible, async (w) => {
+      if (w)
+        if (x.value = n.intent.from?.kind ?? n.intent.kind ?? "message", $.value = C.value = o.value = c.value = "", g.value = S.value = "", h.value = !1, n.intent.from) {
           const P = n.intent.from;
-          v.value = P.name;
+          c.value = P.name;
           try {
             await f.search(P.kind, void 0, [P.name]);
-          } catch (w) {
-            g.value = se(w, "The resource to copy could not be read.");
+          } catch (_) {
+            g.value = se(_, "The resource to copy could not be read.");
           }
           n.visible && z(P.name);
         } else
-          v.value = Ee;
+          c.value = Ne;
     }, { immediate: !0 }), Q(x, () => {
-      n.intent.from || (v.value = Ee, o.value = "");
-    }), $e(() => n.visible), Q(_, ($) => {
-      h.value || (T.value = Wa($));
+      n.intent.from || (c.value = Ne, o.value = "");
+    }), $e(() => n.visible), Q($, (w) => {
+      h.value || (C.value = Wa(w));
     });
     const Z = B(() => x.value === "message" ? "Workflows, automations and agents use this to send the message. It cannot change later." : "Templates use this to include it. It cannot change later.");
     function X() {
-      return V.value = "", T.value || (V.value = "Enter a reference."), !V.value;
+      return S.value = "", C.value || (S.value = "Enter a reference."), !S.value;
     }
     async function ee() {
-      if (!(C.value || !_.value.trim() || !A.value || !X())) {
-        C.value = !0, g.value = "";
+      if (!(V.value || !$.value.trim() || !A.value || !X())) {
+        V.value = !0, g.value = "";
         try {
-          const $ = v.value === Ee ? await le.create(Yt(x.value, T.value, _.value.trim(), o.value.trim())) : await le.copy({
+          const w = c.value === Ne ? await le.create(Yt(x.value, C.value, $.value.trim(), o.value.trim())) : await le.copy({
             kind: x.value,
-            name: T.value,
-            title: _.value.trim(),
+            name: C.value,
+            title: $.value.trim(),
             description: o.value.trim(),
-            from: { kind: x.value, name: v.value }
+            from: { kind: x.value, name: c.value }
           });
-          f.patch($.kind, $.name, Xa($)), d("close"), r({ name: "resource", kind: $.kind, resource: $.name, section: "content" });
-        } catch ($) {
-          ke($) === "mail_revision_conflict" ? V.value = `A ${pe[x.value].toLowerCase()} with this reference already exists. Choose another.` : ke($) === "invalid_mail_resource" ? V.value = Ka : g.value = se($, "The resource could not be created.");
+          f.patch(w.kind, w.name, Xa(w)), d("close"), r({ name: "resource", kind: w.kind, resource: w.name, section: "content" });
+        } catch (w) {
+          ke(w) === "mail_revision_conflict" ? S.value = `A ${pe[x.value].toLowerCase()} with this reference already exists. Choose another.` : ke(w) === "invalid_mail_resource" ? S.value = Ka : g.value = se(w, "The resource could not be created.");
         } finally {
-          C.value = !1;
+          V.value = !1;
         }
       }
     }
-    const H = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } }, j = B(() => n.intent.from ? `Duplicate ${f.title(n.intent.from.kind, n.intent.from.name) ?? ""}`.trim() : `New ${pe[x.value].toLowerCase()}`);
-    return ($, P) => (l(), D(a(Se), {
+    const H = { header: { class: "mail-dialog-header" }, content: { class: "mail-dialog-content" }, footer: { class: "mail-dialog-footer" } }, I = B(() => n.intent.from ? `Duplicate ${f.title(n.intent.from.kind, n.intent.from.name) ?? ""}`.trim() : `New ${pe[x.value].toLowerCase()}`);
+    return (w, P) => (l(), D(a(Se), {
       visible: e.visible,
       modal: "",
       draggable: !1,
-      closable: !C.value,
-      "close-on-escape": !C.value,
+      closable: !V.value,
+      "close-on-escape": !V.value,
       class: "mail-dialog",
       pt: H,
-      "aria-label": j.value,
-      "onUpdate:visible": P[6] || (P[6] = (w) => {
-        w || d("close");
+      "aria-label": I.value,
+      "onUpdate:visible": P[6] || (P[6] = (_) => {
+        _ || d("close");
       })
     }, {
-      header: I(() => [
+      header: j(() => [
         t("span", Fo, [
           s(a(O), {
             icon: a(fe)[x.value],
@@ -4577,27 +4601,27 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           }, null, 8, ["icon"])
         ]),
         t("span", Jo, [
-          t("span", Wo, b(j.value), 1),
-          t("span", Ko, b(v.value === Ee ? "It starts empty and opens in the editor." : "It starts as a copy and is yours to change."), 1)
+          t("span", Wo, b(I.value), 1),
+          t("span", Ko, b(c.value === Ne ? "It starts empty and opens in the editor." : "It starts as a copy and is yours to change."), 1)
         ])
       ]),
-      footer: I(() => [
+      footer: j(() => [
         s(a(q), {
           label: "Cancel",
           severity: "secondary",
           outlined: "",
-          disabled: C.value,
-          onClick: P[5] || (P[5] = (w) => d("close"))
+          disabled: V.value,
+          onClick: P[5] || (P[5] = (_) => d("close"))
         }, null, 8, ["disabled"]),
         s(a(q), {
           label: "Create " + a(pe)[x.value].toLowerCase(),
           type: "submit",
           form: U.hint,
-          loading: C.value,
-          disabled: !_.value.trim() || !A.value
+          loading: V.value,
+          disabled: !$.value.trim() || !A.value
         }, null, 8, ["label", "form", "loading", "disabled"])
       ]),
-      default: I(() => [
+      default: j(() => [
         t("form", {
           id: U.hint,
           class: "mail-form",
@@ -4605,14 +4629,14 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         }, [
           t("fieldset", {
             class: "mail-fieldset",
-            disabled: C.value,
-            inert: C.value || void 0
+            disabled: V.value,
+            inert: V.value || void 0
           }, [
-            p.value ? S("", !0) : (l(), i("div", Zo, [
+            p.value ? T("", !0) : (l(), i("div", Zo, [
               P[7] || (P[7] = t("span", { class: "mail-field-label" }, "Kind", -1)),
               s(a(Ce), {
                 modelValue: x.value,
-                "onUpdate:modelValue": P[0] || (P[0] = (w) => x.value = w),
+                "onUpdate:modelValue": P[0] || (P[0] = (_) => x.value = _),
                 options: a(k),
                 "option-label": "label",
                 "option-value": "value",
@@ -4620,17 +4644,17 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 "aria-label": "Kind"
               }, null, 8, ["modelValue", "options"])
             ])),
-            p.value ? S("", !0) : (l(), i("div", Qo, [
+            p.value ? T("", !0) : (l(), i("div", Qo, [
               t("label", {
                 class: "mail-field-label",
                 for: U.source
               }, "Start from", 8, Xo),
-              s(Ye, {
-                "model-value": v.value,
+              s(Ge, {
+                "model-value": c.value,
                 kind: x.value,
                 label: "Start from",
                 "input-id": U.source,
-                extra: c,
+                extra: v,
                 placeholder: "Choose a resource…",
                 "onUpdate:modelValue": z
               }, null, 8, ["model-value", "kind", "input-id"])
@@ -4642,14 +4666,14 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               }, "Name", 8, ar),
               s(a(ue), {
                 id: U.title,
-                modelValue: _.value,
-                "onUpdate:modelValue": P[1] || (P[1] = (w) => _.value = w),
+                modelValue: $.value,
+                "onUpdate:modelValue": P[1] || (P[1] = (_) => $.value = _),
                 autofocus: "",
                 required: ""
               }, null, 8, ["id", "modelValue"])
             ]),
             t("div", {
-              class: re(["mail-field", { "mail-field-invalid": V.value }])
+              class: re(["mail-field", { "mail-field-invalid": S.value }])
             }, [
               t("label", {
                 class: "mail-field-label",
@@ -4657,17 +4681,17 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               }, "Reference", 8, lr),
               s(a(ue), {
                 id: U.reference,
-                modelValue: T.value,
-                "onUpdate:modelValue": P[2] || (P[2] = (w) => T.value = w),
+                modelValue: C.value,
+                "onUpdate:modelValue": P[2] || (P[2] = (_) => C.value = _),
                 class: "mail-mono-input",
-                invalid: !!V.value,
+                invalid: !!S.value,
                 "aria-describedby": U.reference + "-hint",
-                onInput: P[3] || (P[3] = (w) => h.value = !0)
+                onInput: P[3] || (P[3] = (_) => h.value = !0)
               }, null, 8, ["id", "modelValue", "invalid", "aria-describedby"]),
               t("small", {
                 id: U.reference + "-hint",
-                class: re(V.value ? "mail-field-error" : "mail-field-hint")
-              }, b(V.value || Z.value), 11, tr)
+                class: re(S.value ? "mail-field-error" : "mail-field-hint")
+              }, b(S.value || Z.value), 11, tr)
             ], 2),
             t("div", sr, [
               t("label", {
@@ -4677,13 +4701,13 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               s(a(va), {
                 id: U.description,
                 modelValue: o.value,
-                "onUpdate:modelValue": P[4] || (P[4] = (w) => o.value = w),
+                "onUpdate:modelValue": P[4] || (P[4] = (_) => o.value = _),
                 rows: "2",
                 "auto-resize": ""
               }, null, 8, ["id", "modelValue"])
             ])
           ], 8, Go),
-          g.value ? (l(), i("p", nr, b(g.value), 1)) : S("", !0)
+          g.value ? (l(), i("p", nr, b(g.value), 1)) : T("", !0)
         ], 40, Yo)
       ]),
       _: 1
@@ -4739,47 +4763,47 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   },
   emits: ["close"],
   setup(e, { emit: u }) {
-    const n = e, d = u, { library: f, go: r, capabilities: x, delivery: v } = be();
+    const n = e, d = u, { library: f, go: r, capabilities: x, delivery: c } = be();
     $e(() => !!n.messageId);
-    const _ = y();
-    Q(() => !!n.messageId, (w) => {
-      w && Be(() => _.value?.focus());
+    const $ = y();
+    Q(() => !!n.messageId, (_) => {
+      _ && He(() => $.value?.focus());
     }, { immediate: !0 });
-    const T = B(() => {
-      const w = o.value?.last_error;
-      if (!w) return;
-      const m = v.value?.driver && v.value.driver.id === o.value?.driver_id ? v.value.driver.label : "The delivery service";
-      return (x.value?.administer_delivery ? Tl(w.code, m) : void 0) ?? { lead: "", next: w.message };
-    }), o = he(), h = y(!1), C = y(!1), g = y(!1), V = y(""), U = y(""), k = y(!1), p = y(), c = y(!1), A = we();
+    const C = B(() => {
+      const _ = o.value?.last_error;
+      if (!_) return;
+      const m = c.value?.driver && c.value.driver.id === o.value?.driver_id ? c.value.driver.label : "The delivery service";
+      return (x.value?.administer_delivery ? Tl(_.code, m) : void 0) ?? { lead: "", next: _.message };
+    }), o = he(), h = y(!1), V = y(!1), g = y(!1), S = y(""), U = y(""), k = y(!1), p = y(), v = y(!1), A = we();
     async function z() {
-      const w = n.messageId, m = A();
-      if (!w) {
+      const _ = n.messageId, m = A();
+      if (!_) {
         o.value = void 0;
         return;
       }
       h.value = !0;
       try {
-        const L = await la.get(w);
+        const L = await la.get(_);
         if (!m()) return;
-        o.value = L, V.value = "", C.value = g.value = !1;
+        o.value = L, S.value = "", V.value = g.value = !1;
       } catch (L) {
         if (!m()) return;
-        o.value = void 0, C.value = na(L), g.value = We(L), V.value = C.value || g.value ? "" : se(L, "This message could not be loaded.");
+        o.value = void 0, V.value = na(L), g.value = Ke(L), S.value = V.value || g.value ? "" : se(L, "This message could not be loaded.");
       } finally {
         m() && (h.value = !1);
       }
     }
-    Q(() => n.messageId, (w) => {
-      p.value = void 0, U.value = "", c.value = !1, w !== o.value?.message_id && (o.value = void 0), z();
+    Q(() => n.messageId, (_) => {
+      p.value = void 0, U.value = "", v.value = !1, _ !== o.value?.message_id && (o.value = void 0), z();
     }, { immediate: !0 }), Le("mail.activity", () => {
       n.messageId && z();
     });
     async function Z() {
-      const w = o.value;
-      if (!(!w || k.value)) {
+      const _ = o.value;
+      if (!(!_ || k.value)) {
         k.value = !0, U.value = "";
         try {
-          p.value = await la.resend(w.message_id);
+          p.value = await la.resend(_.message_id);
         } catch (m) {
           U.value = se(m, "The message could not be sent again.");
         } finally {
@@ -4790,30 +4814,30 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
     async function X() {
       if (o.value)
         try {
-          await navigator.clipboard.writeText(window.location.href), c.value = !0;
+          await navigator.clipboard.writeText(window.location.href), v.value = !0;
         } catch {
-          c.value = !1;
+          v.value = !1;
         }
     }
     const ee = B(() => {
-      const w = o.value?.template;
-      return w ? f.title("message", w) : "";
-    }), H = B(() => !!o.value?.template && f.exists("message", o.value.template) === !0), j = B(() => {
-      const w = o.value;
-      if (!w) return [];
-      const m = [{ label: "Accepted for delivery", at: w.created_at }];
-      return w.status === "queued" && w.next_attempt_at && m.push({ label: w.attempts ? `Attempt ${w.attempts} did not go through; trying again` : "Next delivery attempt", at: w.next_attempt_at }), w.sent_at ? m.push({ label: w.attempts > 1 ? `Sent after ${w.attempts} attempts` : "Sent", at: w.sent_at }) : w.status === "failed" && w.finished_at && m.push({ label: w.attempts > 1 ? `Failed after ${w.attempts} attempts` : "Failed", at: w.finished_at }), m;
-    }), $ = B(() => (o.value?.attachments ?? []).map((w) => w.filename || "Attachment")), P = B(() => {
-      const w = o.value;
-      return w ? [
-        { label: "Message ID", value: w.message_id },
-        { label: "Delivery service", value: x.value?.administer_delivery ? w.driver_id : void 0 },
-        { label: "Service message ID", value: w.provider_message_id },
-        { label: "Error code", value: w.last_error?.code },
-        { label: "Service response", value: w.last_error?.provider_detail }
+      const _ = o.value?.template;
+      return _ ? f.title("message", _) : "";
+    }), H = B(() => !!o.value?.template && f.exists("message", o.value.template) === !0), I = B(() => {
+      const _ = o.value;
+      if (!_) return [];
+      const m = [{ label: "Accepted for delivery", at: _.created_at }];
+      return _.status === "queued" && _.next_attempt_at && m.push({ label: _.attempts ? `Attempt ${_.attempts} did not go through; trying again` : "Next delivery attempt", at: _.next_attempt_at }), _.sent_at ? m.push({ label: _.attempts > 1 ? `Sent after ${_.attempts} attempts` : "Sent", at: _.sent_at }) : _.status === "failed" && _.finished_at && m.push({ label: _.attempts > 1 ? `Failed after ${_.attempts} attempts` : "Failed", at: _.finished_at }), m;
+    }), w = B(() => (o.value?.attachments ?? []).map((_) => _.filename || "Attachment")), P = B(() => {
+      const _ = o.value;
+      return _ ? [
+        { label: "Message ID", value: _.message_id },
+        { label: "Delivery service", value: x.value?.administer_delivery ? _.driver_id : void 0 },
+        { label: "Service message ID", value: _.provider_message_id },
+        { label: "Error code", value: _.last_error?.code },
+        { label: "Service response", value: _.last_error?.provider_detail }
       ].filter((m) => !!m.value) : [];
     });
-    return (w, m) => (l(), D(a(Za), {
+    return (_, m) => (l(), D(a(Za), {
       visible: !!e.messageId,
       position: "right",
       modal: !0,
@@ -4827,10 +4851,10 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         L || d("close");
       })
     }, {
-      default: I(() => [
+      default: j(() => [
         t("div", {
           ref_key: "drawer",
-          ref: _,
+          ref: $,
           class: "mail-drawer-body",
           tabindex: "-1"
         }, [
@@ -4841,20 +4865,20 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 severity: a(Ga)[o.value.status],
                 value: a(Ya)[o.value.status],
                 class: "kx-tag-sm"
-              }, null, 8, ["severity", "value"])) : S("", !0),
+              }, null, 8, ["severity", "value"])) : T("", !0),
               t("h2", null, b(o.value?.subject ?? "Message"), 1)
             ]),
             s(a(q), {
               text: "",
               severity: "secondary",
               disabled: !o.value,
-              "aria-label": c.value ? "Link copied" : "Copy link",
-              title: c.value ? "Link copied" : "Copy link",
+              "aria-label": v.value ? "Link copied" : "Copy link",
+              title: v.value ? "Link copied" : "Copy link",
               onClick: X
             }, {
-              icon: I(() => [
+              icon: j(() => [
                 s(a(O), {
-                  icon: c.value ? "tabler:check" : "tabler:link",
+                  icon: v.value ? "tabler:check" : "tabler:link",
                   "aria-hidden": "true"
                 }, null, 8, ["icon"])
               ]),
@@ -4868,7 +4892,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               disabled: k.value,
               onClick: m[0] || (m[0] = (L) => d("close"))
             }, {
-              icon: I(() => [
+              icon: j(() => [
                 s(a(O), {
                   icon: "tabler:x",
                   "aria-hidden": "true"
@@ -4884,7 +4908,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "aria-hidden": "true"
             }),
             m[7] || (m[7] = G("Loading message…", -1))
-          ])) : C.value ? (l(), i("p", cr, [
+          ])) : V.value ? (l(), i("p", cr, [
             s(a(O), {
               icon: "tabler:mail-off",
               "aria-hidden": "true"
@@ -4896,8 +4920,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               "aria-hidden": "true"
             }),
             m[9] || (m[9] = G("Ask an administrator to grant you access to mail delivery.", -1))
-          ])) : V.value ? (l(), i("div", mr, [
-            t("span", null, b(V.value), 1),
+          ])) : S.value ? (l(), i("div", mr, [
+            t("span", null, b(S.value), 1),
             s(a(q), {
               label: "Retry",
               severity: "secondary",
@@ -4905,7 +4929,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               size: "small",
               onClick: m[1] || (m[1] = (L) => z())
             })
-          ])) : S("", !0),
+          ])) : T("", !0),
           o.value ? (l(), i(K, { key: 4 }, [
             o.value.status === "failed" ? (l(), i("div", fr, [
               s(a(O), {
@@ -4914,8 +4938,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               }),
               t("div", br, [
                 m[11] || (m[11] = t("strong", null, "This message was not delivered.", -1)),
-                T.value?.lead ? (l(), i("span", yr, b(T.value.lead), 1)) : S("", !0),
-                T.value ? (l(), i("span", pr, b(T.value.next), 1)) : S("", !0),
+                C.value?.lead ? (l(), i("span", yr, b(C.value.lead), 1)) : T("", !0),
+                C.value ? (l(), i("span", pr, b(C.value.next), 1)) : T("", !0),
                 p.value ? (l(), i("p", hr, [
                   m[10] || (m[10] = G(" Sent again as a new message. ", -1)),
                   s(a(q), {
@@ -4925,30 +4949,30 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                     label: "Open the new message",
                     onClick: m[2] || (m[2] = (L) => a(r)({ name: "activity", message: p.value.message_id }))
                   })
-                ])) : o.value.can_resend ? S("", !0) : (l(), i("p", gr, "It cannot be sent again because its content was not kept.")),
-                U.value ? (l(), i("p", kr, b(U.value), 1)) : S("", !0),
-                p.value ? S("", !0) : (l(), i("div", $r, [
+                ])) : o.value.can_resend ? T("", !0) : (l(), i("p", gr, "It cannot be sent again because its content was not kept.")),
+                U.value ? (l(), i("p", kr, b(U.value), 1)) : T("", !0),
+                p.value ? T("", !0) : (l(), i("div", $r, [
                   a(x)?.send && o.value.can_resend ? (l(), D(a(q), {
                     key: 0,
                     label: "Send again",
                     loading: k.value,
                     onClick: Z
                   }, {
-                    icon: I(() => [
+                    icon: j(() => [
                       s(a(O), {
                         icon: "tabler:send",
                         "aria-hidden": "true"
                       })
                     ]),
                     _: 1
-                  }, 8, ["loading"])) : S("", !0),
+                  }, 8, ["loading"])) : T("", !0),
                   a(x)?.administer_delivery ? (l(), D(a(q), {
                     key: 1,
                     label: "Open delivery settings",
                     severity: "secondary",
                     outlined: "",
                     onClick: m[3] || (m[3] = (L) => a(ca)(L.currentTarget, "/system/settings/mail"))
-                  })) : S("", !0)
+                  })) : T("", !0)
                 ]))
               ])
             ])) : o.value.status === "queued" ? (l(), i("p", wr, [
@@ -4957,25 +4981,25 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 "aria-hidden": "true"
               }),
               m[12] || (m[12] = G("Waiting to be delivered. ", -1))
-            ])) : S("", !0),
+            ])) : T("", !0),
             t("dl", _r, [
               m[18] || (m[18] = t("dt", null, "To", -1)),
               t("dd", null, b(o.value.to.join(", ")), 1),
               o.value.cc?.length ? (l(), i(K, { key: 0 }, [
                 m[13] || (m[13] = t("dt", null, "Cc", -1)),
                 t("dd", null, b(o.value.cc.join(", ")), 1)
-              ], 64)) : S("", !0),
+              ], 64)) : T("", !0),
               o.value.bcc?.length ? (l(), i(K, { key: 1 }, [
                 m[14] || (m[14] = t("dt", null, "Bcc", -1)),
                 t("dd", null, b(o.value.bcc.join(", ")), 1)
-              ], 64)) : S("", !0),
+              ], 64)) : T("", !0),
               o.value.reply_to ? (l(), i(K, { key: 2 }, [
                 m[15] || (m[15] = t("dt", null, "Reply-to", -1)),
                 t("dd", null, b(o.value.reply_to), 1)
-              ], 64)) : S("", !0),
+              ], 64)) : T("", !0),
               m[19] || (m[19] = t("dt", null, "Template", -1)),
               t("dd", null, [
-                ee.value === void 0 ? (l(), D(a(Me), {
+                ee.value === void 0 ? (l(), D(a(ze), {
                   key: 0,
                   width: "8rem",
                   height: "1rem"
@@ -4991,12 +5015,12 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               m[20] || (m[20] = t("dt", null, "Sent by", -1)),
               t("dd", null, [
                 G(b(a(Ve)(o.value.sender_label, o.value.sender)), 1),
-                o.value.origin ? (l(), i("span", Cr, b(a(ia)(o.value.origin)), 1)) : S("", !0)
+                o.value.origin ? (l(), i("span", Cr, b(a(ia)(o.value.origin)), 1)) : T("", !0)
               ]),
-              $.value.length ? (l(), i(K, { key: 3 }, [
+              w.value.length ? (l(), i(K, { key: 3 }, [
                 m[16] || (m[16] = t("dt", null, "Attachments", -1)),
-                t("dd", null, b($.value.join(", ")), 1)
-              ], 64)) : S("", !0),
+                t("dd", null, b(w.value.join(", ")), 1)
+              ], 64)) : T("", !0),
               o.value.resend_of ? (l(), i(K, { key: 4 }, [
                 m[17] || (m[17] = t("dt", null, "Sent again from", -1)),
                 t("dd", null, [
@@ -5008,7 +5032,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                     onClick: m[5] || (m[5] = (L) => a(r)({ name: "activity", message: o.value.resend_of }))
                   })
                 ])
-              ], 64)) : S("", !0)
+              ], 64)) : T("", !0)
             ]),
             t("section", Vr, [
               m[21] || (m[21] = t("h3", {
@@ -5016,11 +5040,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 class: "mail-label"
               }, "History", -1)),
               t("ol", Sr, [
-                (l(!0), i(K, null, me(j.value, (L) => (l(), i("li", {
+                (l(!0), i(K, null, me(I.value, (L) => (l(), i("li", {
                   key: L.label
                 }, [
                   t("span", null, b(L.label), 1),
-                  t("span", Tr, b(a(Ke)(L.at)), 1)
+                  t("span", Tr, b(a(Ye)(L.at)), 1)
                 ]))), 128))
               ])
             ]),
@@ -5028,7 +5052,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               key: 2,
               label: "Technical details"
             }, {
-              default: I(() => [
+              default: j(() => [
                 t("dl", Rr, [
                   (l(!0), i(K, null, me(P.value, (L) => (l(), i(K, {
                     key: L.label
@@ -5039,8 +5063,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 ])
               ]),
               _: 1
-            })) : S("", !0)
-          ], 64)) : S("", !0)
+            })) : T("", !0)
+          ], 64)) : T("", !0)
         ], 512)
       ]),
       _: 1
@@ -5050,11 +5074,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   key: 0,
   class: "kx-notice warn mail-block",
   role: "alert"
-}, jr = {
+}, Ir = {
   key: 0,
   class: "kx-notice error mail-block",
   role: "status"
-}, Ir = { class: "mail-health-text" }, Er = { class: "mail-toolbar" }, Nr = {
+}, jr = { class: "mail-health-text" }, Er = { class: "mail-toolbar" }, Nr = {
   key: 0,
   class: "mail-count",
   role: "status"
@@ -5095,11 +5119,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
     template: {}
   },
   setup(e) {
-    const u = e, { library: n, go: d } = be(), f = y("all"), r = y(u.template ?? null), x = y(30), v = y(""), _ = y("");
-    let T;
-    Q(v, (R) => {
-      clearTimeout(T), T = setTimeout(() => {
-        _.value = R.trim();
+    const u = e, { library: n, go: d } = be(), f = y("all"), r = y(u.template ?? null), x = y(30), c = y(""), $ = y("");
+    let C;
+    Q(c, (R) => {
+      clearTimeout(C), C = setTimeout(() => {
+        $.value = R.trim();
       }, 250);
     }), Q(() => u.template, (R) => {
       R !== void 0 && (r.value = R);
@@ -5109,57 +5133,57 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
       { label: "Pending", value: "queued" },
       { label: "Sent", value: "sent" },
       { label: "Failed", value: "failed" }
-    ], h = [{ label: "Last 24 hours", value: 1 }, { label: "Last 7 days", value: 7 }, { label: "Last 30 days", value: 30 }], C = he([]), g = y(), V = y(!0), U = y(!1), k = y(!1), p = y(!1), c = y(""), A = y(""), z = y(""), Z = we();
+    ], h = [{ label: "Last 24 hours", value: 1 }, { label: "Last 7 days", value: 7 }, { label: "Last 30 days", value: 30 }], V = he([]), g = y(), S = y(!0), U = y(!1), k = y(!1), p = y(!1), v = y(""), A = y(""), z = y(""), Z = we();
     function X(R) {
       return {
         status: f.value === "all" ? void 0 : f.value,
         message: r.value || void 0,
         since: Date.now() - x.value * 24 * 60 * 60 * 1e3,
-        q: _.value || void 0,
+        q: $.value || void 0,
         cursor: R
       };
     }
     async function ee(R = !1) {
       const M = Z();
-      V.value = !0;
+      S.value = !0;
       try {
         const W = await la.list(X());
         if (!M()) return;
-        C.value = W.items, g.value = W.next_cursor, j.value = W.total, $.value = !!W.total_is_lower_bound, P.value = W.failed_today ?? 0, c.value = A.value = z.value = "", p.value = !1, U.value = !0;
+        V.value = W.items, g.value = W.next_cursor, I.value = W.total, w.value = !!W.total_is_lower_bound, P.value = W.failed_today ?? 0, v.value = A.value = z.value = "", p.value = !1, U.value = !0;
       } catch (W) {
         if (!M()) return;
-        p.value = We(W);
+        p.value = Ke(W);
         const te = p.value ? "" : se(W, "Activity could not be loaded.");
-        R && U.value && !p.value ? z.value = te : c.value = te;
+        R && U.value && !p.value ? z.value = te : v.value = te;
       } finally {
-        M() && (V.value = !1);
+        M() && (S.value = !1);
       }
     }
     async function H() {
-      if (V.value || !g.value || k.value) return;
+      if (S.value || !g.value || k.value) return;
       const R = Z();
       k.value = !0, A.value = "";
       try {
         const M = await la.list(X(g.value));
         if (!R()) return;
-        const W = new Set(C.value.map((te) => te.message_id));
-        C.value = [...C.value, ...M.items.filter((te) => !W.has(te.message_id))], g.value = M.next_cursor;
+        const W = new Set(V.value.map((te) => te.message_id));
+        V.value = [...V.value, ...M.items.filter((te) => !W.has(te.message_id))], g.value = M.next_cursor;
       } catch (M) {
         R() && (A.value = se(M, "More activity could not be loaded."));
       } finally {
         k.value = !1;
       }
     }
-    const j = y(), $ = y(!1), P = y(0);
-    Q([f, r, x, _], () => {
+    const I = y(), w = y(!1), P = y(0);
+    Q([f, r, x, $], () => {
       ee();
-    }), Fe(() => ee(U.value)), Le("mail.activity", () => {
+    }), Je(() => ee(U.value)), Le("mail.activity", () => {
       ee(U.value);
     });
-    const w = B(() => {
-      const R = j.value ?? C.value.length;
-      return $.value ? `${R.toLocaleString()}+ messages` : ye(R, "message");
-    }), m = B(() => $.value && !!_.value), L = B(() => P.value ? `${ye(P.value, "message")} failed today.` : "");
+    const _ = B(() => {
+      const R = I.value ?? V.value.length;
+      return w.value ? `${R.toLocaleString()}+ messages` : ye(R, "message");
+    }), m = B(() => w.value && !!$.value), L = B(() => P.value ? `${ye(P.value, "message")} failed today.` : "");
     function ae(R) {
       return R ? n.title("message", R) : "—";
     }
@@ -5170,7 +5194,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
       d({ name: "activity", template: r.value || void 0 });
     }
     return (R, M) => (l(), i(K, null, [
-      s(Je, {
+      s(We, {
         title: "Activity",
         description: "Every email sent from this workspace in the last 30 days."
       }),
@@ -5181,12 +5205,12 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         }),
         M[8] || (M[8] = G("Ask an administrator to grant you access to mail delivery. ", -1))
       ])) : (l(), i(K, { key: 1 }, [
-        L.value ? (l(), i("p", jr, [
+        L.value ? (l(), i("p", Ir, [
           s(a(O), {
             icon: "tabler:alert-triangle",
             "aria-hidden": "true"
           }),
-          t("span", Ir, [
+          t("span", jr, [
             t("strong", null, b(L.value), 1),
             G(" " + b(f.value === "failed" ? "" : "Open one to see why, then send it again."), 1)
           ]),
@@ -5197,8 +5221,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             outlined: "",
             size: "small",
             onClick: M[0] || (M[0] = (W) => f.value = "failed")
-          })) : S("", !0)
-        ])) : S("", !0),
+          })) : T("", !0)
+        ])) : T("", !0),
         t("div", Er, [
           s(a(Ce), {
             modelValue: f.value,
@@ -5209,7 +5233,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             "allow-empty": !1,
             "aria-label": "Status"
           }, null, 8, ["modelValue"]),
-          s(Ye, {
+          s(Ge, {
             modelValue: r.value,
             "onUpdate:modelValue": M[2] || (M[2] = (W) => r.value = W),
             kind: "message",
@@ -5229,9 +5253,9 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             class: "mail-filter"
           }, null, 8, ["modelValue"]),
           s(a(ka), { class: "mail-search" }, {
-            default: I(() => [
+            default: j(() => [
               s(a($a), null, {
-                default: I(() => [
+                default: j(() => [
                   s(a(O), {
                     icon: "tabler:search",
                     "aria-hidden": "true"
@@ -5240,8 +5264,9 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 _: 1
               }),
               s(a(ue), {
-                modelValue: v.value,
-                "onUpdate:modelValue": M[4] || (M[4] = (W) => v.value = W),
+                modelValue: c.value,
+                "onUpdate:modelValue": M[4] || (M[4] = (W) => c.value = W),
+                fluid: "",
                 type: "search",
                 maxlength: "256",
                 "aria-label": "Search subject or recipient",
@@ -5250,11 +5275,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             ]),
             _: 1
           }),
-          U.value ? (l(), i("span", Nr, b(w.value), 1)) : S("", !0)
+          U.value ? (l(), i("span", Nr, b(_.value), 1)) : T("", !0)
         ]),
-        m.value ? (l(), i("p", Mr, " Search looks through the newest 10,000 messages that match the other filters. Narrow the period or the message to search further back. ")) : S("", !0),
-        c.value ? (l(), i("div", zr, [
-          t("span", null, b(c.value), 1),
+        m.value ? (l(), i("p", Mr, " Search looks through the newest 10,000 messages that match the other filters. Narrow the period or the message to search further back. ")) : T("", !0),
+        v.value ? (l(), i("div", zr, [
+          t("span", null, b(v.value), 1),
           s(a(q), {
             label: "Retry",
             severity: "secondary",
@@ -5262,7 +5287,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             size: "small",
             onClick: M[5] || (M[5] = (W) => ee())
           })
-        ])) : S("", !0),
+        ])) : T("", !0),
         z.value ? (l(), i("div", Or, [
           t("span", null, b(z.value) + " The list shows what was loaded before.", 1),
           s(a(q), {
@@ -5272,7 +5297,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
             size: "small",
             onClick: M[6] || (M[6] = (W) => ee(!0))
           })
-        ])) : V.value && !U.value ? (l(), i("p", Pr, [
+        ])) : S.value && !U.value ? (l(), i("p", Pr, [
           s(a(O), {
             icon: "tabler:loader-2",
             class: "spin",
@@ -5280,22 +5305,22 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           }),
           M[9] || (M[9] = G("Loading activity…", -1))
         ])) : U.value ? (l(), i(K, { key: 5 }, [
-          C.value.length ? (l(), D(a(ga), {
+          V.value.length ? (l(), D(a(ga), {
             key: 1,
-            value: C.value,
+            value: V.value,
             "data-key": "message_id",
             class: "mail-table",
             "row-hover": "",
             pt: { table: { "aria-label": "Sent messages" } },
             onRowClick: M[7] || (M[7] = (W) => N(W.data))
           }, {
-            default: I(() => [
+            default: j(() => [
               s(a(ce), {
                 header: "Status",
                 "header-class": "mail-col-status",
                 "body-class": "mail-col-status"
               }, {
-                body: I(({ data: W }) => [
+                body: j(({ data: W }) => [
                   s(a(Ae), {
                     severity: a(Ga)[W.status],
                     value: a(Ya)[W.status],
@@ -5305,7 +5330,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 _: 1
               }),
               s(a(ce), { header: "Message" }, {
-                body: I(({ data: W }) => [
+                body: j(({ data: W }) => [
                   s(a(q), {
                     link: "",
                     class: "mail-name",
@@ -5317,8 +5342,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 _: 1
               }),
               s(a(ce), { header: "Template" }, {
-                body: I(({ data: W }) => [
-                  ae(W.template) === void 0 ? (l(), D(a(Me), {
+                body: j(({ data: W }) => [
+                  ae(W.template) === void 0 ? (l(), D(a(ze), {
                     key: 0,
                     width: "8rem",
                     height: "1rem"
@@ -5329,9 +5354,9 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 _: 1
               }),
               s(a(ce), { header: "Sent by" }, {
-                body: I(({ data: W }) => [
+                body: j(({ data: W }) => [
                   t("span", null, b(a(Ve)(W.sender_label, W.sender)), 1),
-                  W.origin ? (l(), i("span", Br, b(a(ia)(W.origin)), 1)) : S("", !0)
+                  W.origin ? (l(), i("span", Br, b(a(ia)(W.origin)), 1)) : T("", !0)
                 ]),
                 _: 1
               }),
@@ -5340,26 +5365,26 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 "header-class": "mail-col-when",
                 "body-class": "mail-col-when"
               }, {
-                body: I(({ data: W }) => [
+                body: j(({ data: W }) => [
                   t("span", Hr, b(a(Ul)(W.created_at)), 1)
                 ]),
                 _: 1
               })
             ]),
             _: 1
-          }, 8, ["value"])) : (l(), i("p", Dr, b(_.value ? "Nothing matches. Try another subject or recipient." : "No email was sent in this period."), 1)),
+          }, 8, ["value"])) : (l(), i("p", Dr, b($.value ? "Nothing matches. Try another subject or recipient." : "No email was sent in this period."), 1)),
           g.value ? (l(), i("div", Fr, [
-            A.value ? (l(), i("span", Jr, b(A.value), 1)) : S("", !0),
+            A.value ? (l(), i("span", Jr, b(A.value), 1)) : T("", !0),
             s(a(q), {
               label: A.value ? "Retry" : "Show more",
               severity: "secondary",
               outlined: "",
               loading: k.value,
-              disabled: V.value,
+              disabled: S.value,
               onClick: H
             }, null, 8, ["label", "loading", "disabled"])
-          ])) : S("", !0)
-        ], 64)) : S("", !0)
+          ])) : T("", !0)
+        ], 64)) : T("", !0)
       ], 64)),
       s(Ar, {
         "message-id": e.message,
@@ -5384,13 +5409,13 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
   setup(e, { emit: u }) {
     const n = e, d = u, f = he(Ma(n.route ?? "")), r = B(() => f.value), x = y(!1);
     Q(x, (N) => d("dirty-change", N), { flush: "sync" });
-    let v = !1;
-    async function _() {
+    let c = !1;
+    async function $() {
       if (!x.value) return !0;
-      if (v) return !1;
-      v = !0;
+      if (c) return !1;
+      c = !0;
       try {
-        return await qe.confirm({
+        return await Be.confirm({
           header: "Discard unsaved changes?",
           message: "Your changes to this resource are not saved yet.",
           acceptLabel: "Discard changes",
@@ -5398,23 +5423,23 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           acceptClass: "p-button-danger"
         });
       } finally {
-        v = !1;
+        c = !1;
       }
     }
-    function T(N, E) {
+    function C(N, E) {
       return N.name === "resource" && E.name === "resource" && N.kind === E.kind && N.resource === E.resource;
     }
     async function o(N) {
-      const E = Ie(N);
-      !T(r.value, N) && !await _() || (T(r.value, N) || (x.value = !1), f.value = N, n.route !== void 0 && E !== n.route && d("navigate", E));
+      const E = je(N);
+      !C(r.value, N) && !await $() || (C(r.value, N) || (x.value = !1), f.value = N, n.route !== void 0 && E !== n.route && d("navigate", E));
     }
     Q(() => n.route, async (N, E) => {
       if (N === void 0) return;
       const R = Ma(N);
-      if (Ie(R) !== Ie(f.value)) {
-        if (!T(f.value, R) && x.value) {
-          if (!await _()) {
-            E !== void 0 && n.route === N && d("navigate", Ie(f.value));
+      if (je(R) !== je(f.value)) {
+        if (!C(f.value, R) && x.value) {
+          if (!await $()) {
+            E !== void 0 && n.route === N && d("navigate", je(f.value));
             return;
           }
           x.value = !1;
@@ -5422,7 +5447,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         n.route === N && (f.value = R);
       }
     });
-    const h = Gl(), { lookupError: C } = h, g = y(), V = y(), U = y(""), k = we();
+    const h = Gl(), { lookupError: V } = h, g = y(), S = y(), U = y(""), k = we();
     async function p() {
       const N = k();
       U.value = "";
@@ -5430,26 +5455,26 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         const E = await Al.capabilities();
         if (!N()) return;
         if (g.value = E, !E.administer_delivery) {
-          V.value = void 0;
+          S.value = void 0;
           return;
         }
         const R = await Ll.status();
-        N() && (V.value = R);
+        N() && (S.value = R);
       } catch (E) {
         N() && (U.value = se(E, "Mail access and delivery settings could not be loaded."));
       }
     }
-    Fe(async () => {
+    Je(async () => {
       h.refresh(), await p();
     });
-    const c = y(!1), A = y(!1), z = y({});
+    const v = y(!1), A = y(!1), z = y({});
     function Z(N) {
-      z.value = N, c.value = !0;
+      z.value = N, v.value = !0;
     }
     _l(Qa, {
       library: h,
       capabilities: g,
-      delivery: V,
+      delivery: S,
       go: (N) => {
         o(N);
       },
@@ -5474,7 +5499,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
       variables: () => "tabler:variable",
       "used-by": () => "tabler:link",
       history: () => "tabler:history"
-    }, H = B(() => !!g.value?.administer_delivery), j = B(() => [
+    }, H = B(() => !!g.value?.administer_delivery), I = B(() => [
       { heading: "Library", items: [
         { value: "messages", label: "Messages", icon: fe.message },
         { value: "bases", label: "Base templates", icon: fe.base },
@@ -5482,11 +5507,11 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         { value: "assets", label: "Images", icon: fe.asset }
       ] },
       ...H.value ? [{ heading: "Delivery", items: [{ value: "activity", label: "Activity", icon: "tabler:activity" }] }] : []
-    ]), $ = { value: "all", label: "All resources", icon: "tabler:table" }, P = y("");
-    Q(() => Ie(r.value), () => {
+    ]), w = { value: "all", label: "All resources", icon: "tabler:table" }, P = y("");
+    Q(() => je(r.value), () => {
       P.value = "";
     });
-    const w = B(() => {
+    const _ = B(() => {
       const N = r.value;
       if (N.name === "resource")
         return {
@@ -5510,15 +5535,15 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
       o(N === "activity" ? { name: "activity" } : { name: "library", section: N });
     }
     const ae = y();
-    return Q(() => Ie(r.value), () => {
+    return Q(() => je(r.value), () => {
       ae.value?.scrollTo({ top: 0 });
     }), (N, E) => (l(), i("main", Kr, [
       s(Yl, {
         label: "Mail sections",
         title: "Mail",
         value: m.value,
-        groups: w.value ? w.value.groups : j.value,
-        "leading-item": w.value ? w.value.leading : $,
+        groups: _.value ? _.value.groups : I.value,
+        "leading-item": _.value ? _.value.leading : w,
         "onUpdate:value": L
       }, null, 8, ["value", "groups", "leading-item"]),
       t("div", Yr, [
@@ -5527,8 +5552,8 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
           ref: ae,
           class: re(["kx-main-scroll mail-main", { "mail-main-wide": r.value.name === "resource" && r.value.section === "content" }])
         }, [
-          U.value ? (l(), i("p", Gr, b(U.value), 1)) : S("", !0),
-          a(C) ? (l(), i("p", Zr, b(a(C)), 1)) : S("", !0),
+          U.value ? (l(), i("p", Gr, b(U.value), 1)) : T("", !0),
+          a(V) ? (l(), i("p", Zr, b(a(V)), 1)) : T("", !0),
           r.value.name === "resource" ? (l(), D(Ln, {
             key: r.value.kind + "/" + r.value.resource,
             kind: r.value.kind,
@@ -5540,7 +5565,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
               message: r.value.message,
               template: r.value.template
             }, null, 8, ["message", "template"])) : g.value ? (l(), i(K, { key: 1 }, [
-              s(Je, {
+              s(We, {
                 title: "Activity",
                 description: ""
               }),
@@ -5548,7 +5573,7 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
                 class: "kx-notice warn mail-block",
                 role: "alert"
               }, "Ask an administrator to grant you access to mail delivery.", -1))
-            ], 64)) : S("", !0)
+            ], 64)) : T("", !0)
           ], 64)) : r.value.section === "assets" ? (l(), D(Ho, {
             key: 4,
             asset: r.value.asset
@@ -5559,9 +5584,9 @@ const Dn = { class: "kx-modal-head-icon" }, qn = { class: "kx-modal-head-text" }
         ], 2)
       ]),
       s(or, {
-        visible: c.value,
+        visible: v.value,
         intent: z.value,
-        onClose: E[0] || (E[0] = (R) => c.value = !1)
+        onClose: E[0] || (E[0] = (R) => v.value = !1)
       }, null, 8, ["visible", "intent"]),
       s(il, {
         visible: A.value,

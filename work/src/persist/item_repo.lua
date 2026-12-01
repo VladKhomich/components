@@ -68,6 +68,11 @@ function M.count(db: storage.Executor, board_id: string): (integer?, error?)
     return codec.need_int(rows and rows[1], "n")
 end
 
+function M.has_items(db: storage.Executor, board_id: string): (boolean, error?)
+    local rows, err = db:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id LIMIT 1", { board_id })
+    return rows ~= nil and #rows > 0, err
+end
+
 function M.child_count(db: storage.Executor, board_id: string, parent_id: string): (integer?, error?)
     local rows, err = db:query("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND parent_id = $2",
         { board_id, parent_id })
@@ -75,11 +80,10 @@ function M.child_count(db: storage.Executor, board_id: string, parent_id: string
     return codec.need_int(rows and rows[1], "n")
 end
 
-function M.count_long_ranks(db: storage.Executor, board_id: string, limit: integer): (integer?, error?)
-    local rows, err = db:query("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND life <> 'purged' AND length(rank) > $2",
+function M.has_long_rank(db: storage.Executor, board_id: string, limit: integer): (boolean, error?)
+    local rows, err = db:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 AND life <> 'purged' AND length(rank) > $2 LIMIT 1",
         { board_id, limit })
-    if err then return nil, err end
-    return codec.need_int(rows and rows[1], "n")
+    return rows ~= nil and #rows > 0, err
 end
 
 function M.page_ids(db: storage.Executor, board_id: string, after: string, limit: integer): ({ types.Row }?, error?)

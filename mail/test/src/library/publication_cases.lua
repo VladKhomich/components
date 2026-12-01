@@ -39,6 +39,7 @@ local function register(support)
     end
 
     test.it("recovers sends through retention after all three publication attempts fail", function()
+        fixtures.start_retention(state)
         api_fixtures.settings("app.mail_harness:capture", "mail@example.org")
         state.capture_configured = true
         local member = api_fixtures.session("editor_sender")
@@ -50,11 +51,22 @@ local function register(support)
         fixtures.await_sync_idle()
         item.html, item.expected_revision = "{{ block body() }}New HTML{{ end }}", saved.revision
         item.preview_id = review({message = item.name, resources = {item}})
-        local id = "kickside.mail.projection:message." .. item.name .. ".html"
-        local changes = assert(registry.overlay(OWNER)):changes()
-        assert(changes:delete(id))
+        -- An overlay ownership conflict is permanent. Exercise exhausted transient
+        -- publication with a retryable worker error and the real Jobs scheduler.
+        local worker = "kickside.mail.jobs:publish_local"
+        local snapshot = assert(registry.snapshot())
+        local original = assert(snapshot:get(worker))
+        state.originals = {original}
+        local failing = assert(snapshot:get(worker))
+        failing.data.source = [[
+            return {run = function()
+                return nil, errors.new({kind = errors.UNAVAILABLE, retryable = true,
+                    message = "Publication temporarily unavailable"})
+            end}
+        ]]
+        local changes = snapshot:changes()
+        assert(changes:update(failing))
         assert(changes:apply())
-        publication_fault({id = id, kind = "registry.entry", meta = {}, data = {}}, "app.mail_library:publisher_collision")
         local result, err = fixtures.call(nil, "update", item)
         assert(result, tostring(err))
         test.eq(result.revision, assert(call("get", item)).revision)
@@ -74,7 +86,10 @@ local function register(support)
             return job and job.status == "dead" and job.attempts == 3
         end, "Library sync did not exhaust three failed publications")
         local exhausted = assert(fixtures.sync_job(result.seq))
-        clear_publication_fault()
+        local restore = assert(registry.snapshot()):changes()
+        assert(restore:update(original))
+        assert(restore:apply())
+        state.originals = {}
         fixtures.await_live(result.seq)
         local next_job = assert(fixtures.sync_job(result.seq, exhausted.id))
         test.is_true(next_job.execution_seq > 0)
@@ -110,7 +125,7 @@ local function register(support)
         fixtures.await_live(updated.seq)
     end)
 
-    test.it("fences committed content when the marker is lost until boot reconciliation", function()
+    test.it("repairs a lost local overlay on demand without another shared job", function()
         local item = own(candidate("message", "commit-check",
             "{{ block body() }}Old HTML{{ end }}", "{{ block body() }}Old text{{ end }}"))
         item.base, item.subject = "plain", "Commit check"
@@ -120,13 +135,19 @@ local function register(support)
         local updated = assert(call("update", item))
         test.eq(updated.revision, assert(call("get", item)).revision)
         fixtures.await_live(updated.seq)
+        fixtures.await_sync_idle()
+        local jobs_before = #fixtures.sync_jobs()
         local overlay = assert(registry.overlay(OWNER))
         local changes = overlay:changes()
         for _, entry in ipairs(assert(overlay:entries())) do assert(changes:delete(entry.id)) end
         assert(changes:apply())
-        local rendered, fenced = fixtures.mailer(nil, "preview", {template = item.name, vars = {}})
-        test.is_nil(rendered)
+        local first, fenced = fixtures.mailer(nil, "preview", {template = item.name, vars = {}})
+        test.is_nil(first)
         test.eq("mail_library_publishing", assert(fenced):details().code)
+        fixtures.await_live(updated.seq)
+        local rendered = assert(fixtures.mailer(nil, "preview", {template = item.name, vars = {}}))
+        test.not_nil(rendered.html:find("New HTML", 1, true))
+        test.eq(#fixtures.sync_jobs(), jobs_before)
         local scope = assert(security.scope()):with(assert(security.policy("app.mail_library:deny_marker_read")))
         local boot = assert(funcs.new():with_scope(scope))
         local failed = assert(fixtures.boot(boot))

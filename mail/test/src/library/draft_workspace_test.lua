@@ -10,6 +10,7 @@ local jet = require("jet")
 local references = require("references")
 local test = require("test")
 local threads_fixture = require("threads_fixture")
+local types = require("types")
 
 local OWNER = jet.draft_owner
 local MESSAGE = "workspace-message"
@@ -99,16 +100,26 @@ return {run = test.run_cases(function()
         end
 
         test.it("selects only the draft roots and their transitive template references", function()
-            local message = resource("message", MESSAGE, '{{ include "/part/direct" }}')
-            message.base = "workspace-base"
-            local base = resource("base", message.base, '{{ include "/part/transitive" }}')
-            local direct = resource("part", "direct", '{{ include "/part/transitive" }}')
-            local transitive = resource("part", "transitive", "Shared")
-            local unrelated = resource("part", "unrelated", "Omit")
-            local selected = references.closure({
+            local function stored(kind: string, name: string, body: string): types.Resource
+                return {kind = kind, name = name, title = name, description = "", html = body, text = body,
+                    schema = {type = "object", properties = {}}, samples = {}, state = "created", revision = 1}
+            end
+
+            local body = '{{ block body() }}{{ include "/part/direct" }}{{ end }}'
+            local message: types.ResourceContent = {
+                kind = "message", name = MESSAGE, title = MESSAGE, description = "", base = "workspace-base",
+                html = body, text = body,
+                subject = "Workspace subject", schema = {type = "object", properties = {}}, samples = {},
+            }
+            local base = stored("base", "workspace-base", '{{ include "/part/transitive" }}')
+            local direct = stored("part", "direct", '{{ include "/part/transitive" }}')
+            local transitive = stored("part", "transitive", "Shared")
+            local unrelated = stored("part", "unrelated", "Omit")
+            local items: types.ResourceMap = {
                 ["base/workspace-base"] = base, ["part/direct"] = direct,
                 ["part/transitive"] = transitive, ["part/unrelated"] = unrelated,
-            }, message, {}, {})
+            }
+            local selected = references.closure(items, message, {}, {})
             test.eq(4, #selected)
             test.eq(message.name, selected[1].name)
             test.eq(base.name, selected[2].name)
@@ -150,6 +161,7 @@ return {run = test.run_cases(function()
         end)
 
         test.it("sweeps a preview receipt at its expiry without changing live mail", function()
+            local owner = fixtures.retention_id()
             local draft = resource("message", MESSAGE, "Uncommitted preview body")
             draft.expected_revision = initial.revision
             local preview = assert(fixtures.call(editor, "preview", {message = MESSAGE, resources = {draft}}))
@@ -161,14 +173,17 @@ return {run = test.run_cases(function()
                 return rows[1] and rows[1].expires_at
             end
             local expires = assert(reserved())
-            local function sweep(at)
-                local executor = assert(funcs.new():with_context({mail_test_now = at * 1000}))
-                local report = assert(executor:call(fixtures.retention_id(), {}))
+            local function sweep()
+                local report = assert(funcs.call(owner, {}))
                 assert(report.success, tostring(report.error))
             end
-            sweep(expires - 1)
+            sweep()
             test.eq(expires, reserved())
-            sweep(expires)
+            assert(database.with_db(function(db)
+                return db:execute("UPDATE mail_library_preview SET expires_at=$1 WHERE id=$2",
+                    {time.now():unix() - 1, receipt})
+            end))
+            sweep()
             test.is_nil(reserved())
             local result, err = fixtures.call(editor, "save", {resources = {draft}, preview_id = receipt})
             test.is_nil(result)

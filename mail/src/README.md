@@ -23,7 +23,7 @@ With Mail Admin installed, open **Settings → Integrations → Mail** to choose
 
 ## Contracts and tools
 
-`kickside.mail:mailer` exposes `send`, `resend`, `get_message`, `list_messages`, `list_templates`, `get_template`, `preview`, `delivery_status`, and `send_delivery_test`. The corresponding tools are `MailSend`, `MailListTemplates`, `MailGetTemplate`, and `MailPreview`. The `kickside.mail.traits:mail` trait includes all four. The `kickside.mail.traits:mail_readonly` trait includes the three template tools.
+Lua callers open the mailer with `client.mailer()` from `kickside.mail:client` and invoke its methods on the returned handle. The contract exposes `send`, `resend`, `get_message`, `list_messages`, `list_templates`, `get_template`, `preview`, `delivery_status`, and `send_delivery_test`. The corresponding tools are `MailSend`, `MailListTemplates`, `MailGetTemplate`, and `MailPreview`. The `kickside.mail.traits:mail` trait includes all four. The `kickside.mail.traits:mail_readonly` trait includes the three template tools.
 
 Supply a nonempty `to` list and either a `template` with its `vars`, or a `subject` with `text`, `html`, or both. `cc` and `bcc` use the same address or `{user_id}` entries as `to`. After resolving user IDs, Mail includes each address once, comparing local parts exactly and domains case-insensitively in To, Cc, then Bcc order. Mail accepts unquoted ASCII local parts and dotted ASCII domains, including domains already encoded as Punycode. Subjects allow up to 255 characters and each raw or rendered body allows up to 256 KiB. `attachments` accepts up to ten upload references with a 25 MiB raw combined limit. The configured driver’s total message limit also applies, including attachment encoding overhead. Mail uses the basename of the supplied or stored upload filename, up to 255 bytes, and uses `attachment` for an empty name. An inline reference supplies a `content_id` that the HTML can address as `cid:<content_id>`.
 
@@ -153,8 +153,6 @@ stored `driver` setting (0 while it holds its default); pass it as
 
 ### Host requirements
 
-- `clock` provides the `now()` clock for library writes, preview expiry, and the retention owner. It defaults to Wippy's runtime clock.
-- `http_transport` provides the `request(method, url, options)` function used by Mail's public HTTP driver helper. It defaults to Wippy's HTTP client, which enforces the driver's outbound policy.
 
 ## Template library
 
@@ -162,7 +160,11 @@ The library stores messages, base templates, parts, and image assets. Messages, 
 
 Each edit appends an event to the library component’s thread. Create, update, base change, reset, and restore events carry the resulting resource snapshot. Content across both faces and the description is limited to 512 KiB per resource. The projection updates the library, reference index, and History together. The resource revision is its subject version, and `seq` is its position on the shared library thread. Unedited packaged originals start at revision zero.
 
-The `library_sync` job publishes Jet sets from the committed projection. Mail supports single-node template publishing in this release. A render checks the live registry marker against the committed template sequence and returns retryable `mail_library_publishing` while publication is pending. Jobs retries transient publication failures. At boot, Mail enqueues publication if the live marker is behind the committed template sequence. During normal operation, a lease-release hint for an exhausted library job lets the retention owner reconcile the marker. Jobs permits the enqueuer to choose `max_attempts`; Mail gives a publication job three transient attempts. The worker returns native failures with their retry flags intact. The pinned Jobs release classifies retryability by kind. Committed edits remain available through the library read model after projection.
+The `library_sync` job publishes Jet sets from the committed projection. Each runtime checks its own Jet marker against the template sequence in the shared database. A stale read returns retryable `mail_library_publishing` and wakes that runtime’s repair service. The service publishes from the committed projection under the Mail system actor. An idle node does no polling. Queued hints for a sequence already published on that node need no SQL query.
+
+Bind `kickside.mail:process_host` to a process host on each node. Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces. The read that detected a stale marker supplies only a sequence hint.
+
+Jobs retries transient publication failures. At boot, Mail enqueues publication if the live marker is behind the committed template sequence. During normal operation, a lease-release hint for an exhausted library job lets the retention owner reconcile the marker. Jobs permits the enqueuer to choose `max_attempts`; Mail gives a publication job three transient attempts. The worker returns native failures with their retry flags intact. The pinned Jobs release classifies retryability by kind. Committed edits remain available through the library read model after projection.
 
 A message selects its base as data. The base provides a `body()` block and the message supplies that block's content. Include a part by its absolute Jet name and pass its inputs as the context.
 
@@ -175,7 +177,7 @@ A message selects its base as data. The base provides a `body()` block and the m
 
 Parts read passed inputs through the dot context. Templates can also read `site.title`, `site.url`, `sender.name`, `message.subject`, and `message.preheader` in both faces. Use `vars` for declared message variables.
 
-Lua callers with **Edit mail library** open `kickside.mail:library` through `kickside.mail:client`. Use `list` for summaries (filter by `kind`, `state`, `base`, a search `q`, or up to 100 exact `names`; HTTP takes `names` comma-separated), `get` for editable source, `asset_content` for image bytes, and `read_history` and `read_revision` for saved versions. The write methods are `create`, `update`, `save`, `set_base`, `reset`, `restore`, `delete`, and `add_asset`. Use `send_test` to queue the selected saved message to the acting editor’s email address. Use `add_asset` for uploads. Omit `expected_revision` to create an image or provide the current revision to replace it. The existing HTTP POST and PUT paths dispatch uploads to this method.
+Lua callers with **Edit mail library** open `kickside.mail:library` with `client.library()`. Use `list` for summaries (filter by `kind`, `state`, `base`, a search `q`, or up to 100 exact `names`; HTTP takes `names` comma-separated), `get` for editable source, `asset_content` for image bytes, and `read_history` and `read_revision` for saved versions. The write methods are `create`, `update`, `save`, `set_base`, `reset`, `restore`, `delete`, and `add_asset`. Use `send_test` to queue the selected saved message to the acting editor’s email address. Use `add_asset` for uploads. Omit `expected_revision` to create an image or provide the current revision to replace it. The existing HTTP POST and PUT paths dispatch uploads to this method.
 
 Use `preview` to render a saved message or review a draft against a selected message. The HTTP preview path is `POST /mail/library/preview`. Preview the proposed non-image create, update, save, base change, reset, or restore, then send the returned `preview_id` with the write. Preview IDs belong to the issuing actor and expire after 15 minutes. Writes to an existing resource also require its current `expected_revision`. Supply a UUID `command_id` to replay the same write safely. A write can return `seq`, `committed: true`, and `projected: false` when the projection is still catching up. Refetch when the library invalidation arrives. `delete` acknowledges success with a boolean.
 
@@ -260,7 +262,6 @@ invalid_mail_resources                 Provide a valid batch of resource edits.
 invalid_mail_revision                  Provide a valid resource revision or event sequence.
 invalid_mail_test                      Send-test input must name a template or use the documented delivery test fields.
 invalid_message                        The send request contains unsupported fields or values.
-invalid_recent_senders_cursor          Restart paging with a valid recent-senders cursor.
 invalid_request                        Correct the operation's input and retry.
 invalid_revision_note                  Keep revision notes to 500 characters.
 invalid_subject                        Use a subject suitable for a mail header.

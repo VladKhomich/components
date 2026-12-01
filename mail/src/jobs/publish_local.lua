@@ -1,2 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-return require("time")
+local live = require("live")
+
+return {run = live.publish}

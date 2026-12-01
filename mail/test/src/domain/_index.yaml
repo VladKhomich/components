@@ -9,7 +9,9 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      digest: kickside.mail.domain:digest
+      edit: kickside.mail.domain:edit
       jet: kickside.mail.domain:jet
+      policy: kickside.mail.domain:policy
       references: kickside.mail.domain:references
       resource: kickside.mail.domain:resource
+      types: kickside.mail:types

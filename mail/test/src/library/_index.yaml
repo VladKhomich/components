@@ -65,6 +65,17 @@ entries:
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
       jet: kickside.mail.domain:jet
+      retention_fixture: app.mail_library:retention_fixture
+  - name: retention_fixture
+    kind: library.lua
+    source: &retention_source file://retention_fixture.lua
+    modules: &retention_modules [channel, events, process, time]
+  - name: retention_ready
+    kind: function.lua
+    meta: { type: kickside.retention.owner }
+    source: *retention_source
+    method: ready
+    modules: *retention_modules
   - name: invoke
     kind: function.lua
     source: *fixtures_source
@@ -114,6 +125,13 @@ entries:
       fixtures: app.mail_library:fixtures
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
+  - name: publisher_fixture_catalog
+    kind: security.policy
+    groups: [kickside.mail.security:local_publisher]
+    policy:
+      resources: [app.templates:reminder_template, app.mail_library:invalid_module_update, app.mail_library:invalid_template]
+      actions: [registry.get]
+      effect: allow
   - name: deny_marker_read
     kind: security.policy
     policy:
@@ -162,6 +180,7 @@ entries:
       jet: kickside.mail.domain:jet
       references: kickside.mail.domain:references
       threads_fixture: app.mail_library:threads_fixture
+      types: kickside.mail:types
   - name: assets_test
     kind: function.lua
     meta: { type: test, suite: mail_assets }
@@ -179,6 +198,7 @@ entries:
       asset_lifetime_cases: app.mail_library:asset_lifetime_cases
       asset_content_cases: app.mail_library:asset_content_cases
       asset_delivery_cases: app.mail_library:asset_delivery_cases
+      threads_fixture: app.mail_library:threads_fixture
   - name: asset_race_test
     kind: function.lua
     meta: { type: harness.fixture, suite: mail_asset_race }
@@ -250,12 +270,13 @@ entries:
   - name: asset_delivery_cases
     kind: library.lua
     source: file://asset_delivery_cases.lua
-    modules: [contract, funcs, security, uuid]
+    modules: [contract, security, uuid]
     imports:
       fixtures: app.mail_library:fixtures
       upload_types: kickside.uploads:types
       lookup: app.mail_library:upload_fixture
       settings: app.mail_api:fixtures
+      database: app:database_fixture
   - name: asset_expiry_test
     kind: function.lua
     meta: { type: test, suite: mail_asset_expiry }
@@ -331,3 +352,4 @@ entries:
       resource: kickside.mail.domain:resource
       fixtures: app.mail_library:fixtures
       jet: kickside.mail.domain:jet
+      client: kickside.mail:client

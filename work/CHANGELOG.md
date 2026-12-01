@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.1.55](https://github.com/kicksideai/components/compare/work-v0.1.54...work-v0.1.55) (2026-11-29)
+
+
+### Features
+
+* **mail:** mail module and mail admin ([#460](https://github.com/kicksideai/components/issues/460)) ([3dbcb60](https://github.com/kicksideai/components/commit/3dbcb60e3d7714fa3fbfb3b04feb4e8169a3ca1a))
+
+## [0.1.54](https://github.com/kicksideai/components/compare/work-v0.1.53...work-v0.1.54) (2026-11-28)
+
+
+### Bug Fixes
+
+* **work:** converge concurrent plugin attachment registration ([#470](https://github.com/kicksideai/components/issues/470)) ([de57b74](https://github.com/kicksideai/components/commit/de57b74082d87beeb59171a9daa684281e69ce2b))
+
+## [0.1.53](https://github.com/kicksideai/components/compare/work-v0.1.52...work-v0.1.53) (2026-11-28)
+
+
+### Bug Fixes
+
+* **work:** remove the temporary source version after publication ([#468](https://github.com/kicksideai/components/issues/468)) ([2c57cf6](https://github.com/kicksideai/components/commit/2c57cf6761904267c616556c38fefa76f83c6ae9))
+
+
+### Performance Improvements
+
+* **work:** avoid repeated board scans during maintenance ([#467](https://github.com/kicksideai/components/issues/467)) ([2b105fa](https://github.com/kicksideai/components/commit/2b105fa78fe8499d5151a4bd3731db170a12d940))
+
 ## [0.1.52](https://github.com/kicksideai/components/compare/work-v0.1.51...work-v0.1.52) (2026-11-25)
 
 

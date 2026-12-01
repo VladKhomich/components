@@ -7,10 +7,8 @@ entries:
     meta: { private: true, type: kickside.retention.owner }
     source: file://owner.lua
     method: run
+    modules: [time]
     imports:
-      time: kickside.mail.command:clock
-      config: kickside.mail.domain:config
-      policy: kickside.mail.domain:policy
       retention: kickside.mail.command:retention
       settings: kickside.mail.read:settings
       types: kickside.mail:types
@@ -40,15 +38,28 @@ entries:
     meta: {private: true, type: kickside.core.jobs.worker}
     source: file://library_sync.lua
     method: run
+    modules: [funcs]
     imports:
-      live: kickside.mail.command:live
       notify: kickside.mail.command:notify
     security:
       actor: {id: "system:kickside.mail.library"}
       policies:
+        - kickside.mail.security:local_publish_call
+        - kickside.core.retention:notify_access
+  - name: publish_local
+    kind: function.lua
+    meta: {private: true}
+    source: file://publish_local.lua
+    method: run
+    pool: {type: static, size: 1, workers: 1, buffer: 16}
+    imports:
+      live: kickside.mail.command:live
+    security:
+      actor: {id: "system:kickside.mail.library"}
+      groups: [kickside.mail.security:local_publisher]
+      policies:
         - kickside.mail.security:mail_db
         - kickside.mail.security:mail_config
-        - kickside.mail.security:template_access
         - kickside.mail.security:live_sets
         - kickside.mail.security:live_entries
         - kickside.mail.security:live_marker_write
@@ -56,7 +67,24 @@ entries:
         - kickside.mail.security:realtime_calls
         - kickside.mail.security:realtime_binding_open
         - kickside.mail.security:realtime_topics
-        - kickside.core.retention:notify_access
+  - name: local_repair
+    kind: process.lua
+    source: file://local_repair.lua
+    method: run
+    modules: [channel, events, funcs, logger, process, time]
+    imports: {live: kickside.mail.render:live}
+  - name: local_repair.service
+    kind: process.service
+    process: kickside.mail.jobs:local_repair
+    host: ""
+    lifecycle:
+      auto_start: true
+      depends_on: [wippy.bootloader:bootloader.service]
+      restart: {initial_delay: 1s, max_delay: 30s, max_attempts: 0}
+      security:
+        actor: {id: "system:kickside.mail.library"}
+        groups: [wippy.security:process]
+        policies: [kickside.mail.security:live_marker_read, kickside.mail.security:local_publish_listen, kickside.mail.security:local_publish_call]
   - name: reconcile
     kind: function.lua
     meta:
