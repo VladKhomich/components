@@ -40,7 +40,7 @@ function M.wait_for_change(id: string, what: string, start: (() -> ())?, check: 
     local inbox = assert(process.listen(topic))
     assert(process.registry.register(topic))
     allow_notices({ assert(process.pid()) })
-    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now())) or 60 * time.SECOND)
+    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now()):nanoseconds()) or 60 * time.SECOND)
     if start then start() end
     local ready = check()
     while not ready do
@@ -66,7 +66,7 @@ local function wait_jobs(ids: { string }, what: string, until_at: time.Time?)
     assert(#ids > 0, "missing Jobs record for " .. what)
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
-    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now())) or 60 * time.SECOND)
+    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now()):nanoseconds()) or 60 * time.SECOND)
     local current, err
     repeat
         current = {}
