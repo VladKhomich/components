@@ -29,11 +29,6 @@ end
 function M.run(input: Map): (unknown, error?)
     local op = input.op :: string
     local req = (input.request or {}) :: Map
-    if op == "prefix_registry_ready" then
-        local rows, err = component.query({ impl_ids = { "kickside.work.binding:registry" }, include = { meta = false }, limit = 1 })
-        if not rows then return nil, err end
-        return rows[1] ~= nil, nil
-    end
     if op == "register_schemaless" then return funcs.call("app:register_schemaless_board") end
     if op == "publish_flow" then return funcs.call("app:publish_flow") end
     if op == "grant" then

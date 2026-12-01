@@ -70,8 +70,8 @@ end
 function M.admin(work_tools: boolean?): Session
     local actor = actors.admin(work_tools)
     local session = open(actor, actors.scope(actor))
-    local ready, err = session.call("prefix_registry_ready", {})
-    assert(ready == true, tostring(err or "Work prefix registry was not provisioned"))
+    local boards, err = session.call("list", { limit = 1 })
+    assert(boards, "Work board listing is unavailable to the admin session: " .. tostring(err))
     return session
 end
 
