@@ -66,4 +66,18 @@ local function cleanup()
     end
     owned = {}
 end
-return { board = board, cleanup = cleanup, page_gate = page_gate, release = release, call = call, grant = grant, gate = gate, finished = finished, bulk = bulk, moved = moved, move_request = move_request }
+
+-- A board whose private level is held by an owner principal field.
+local function visibility_declaration()
+    return { key_prefix = fixture.fresh_prefix(), fields = {
+        { code = "title", form = "text", track = true },
+        { code = "level", form = "text", index = "key" },
+        { code = "owner", type = "principal", index = "key" },
+    }, item_types = { { id = "task", process = "flow", fields = { "title", "level", "owner" }, parent_types = { false, "task" } } },
+        processes = { { id = "flow", initial = "open", states = { { id = "open", category = "started" } } } },
+        visibility = { field = "level", bypass = "admin", levels = {
+            { id = "private", holders = { { field = "owner" } } },
+        } } }
+end
+
+return { board = board, cleanup = cleanup, page_gate = page_gate, release = release, call = call, grant = grant, gate = gate, finished = finished, bulk = bulk, moved = moved, move_request = move_request, visibility_declaration = visibility_declaration }

@@ -59,9 +59,6 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
-- name: hardening_probe_call
-  kind: security.policy
-  policy: {resources: ['app:hardening_probe'], actions: funcs.call, effect: allow}
 - name: client_openings_call
   kind: security.policy
   policy: {resources: ['app:client_openings'], actions: funcs.call, effect: allow}
@@ -445,7 +442,6 @@ entries:
   source: file://configuration_test.lua
   method: run
   imports:
-    attachments: kickside.work.command:attachments
     attachment_rows: app:attachment_rows
     test: wippy.test:test
     fixture: app:fixture

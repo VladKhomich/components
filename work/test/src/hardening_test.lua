@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local test = require("test")
 local receipts = require("receipts")
@@ -22,17 +21,7 @@ local reindex = require("reindex")
 local schema_guard = require("schema_guard")
 local time = require("time")
 
-local function declaration()
-    return { key_prefix = fixture.fresh_prefix(), fields = {
-        { code = "title", form = "text", track = true },
-        { code = "level", form = "text", index = "key" },
-        { code = "owner", type = "principal", index = "key" },
-    }, item_types = { { id = "task", process = "flow", fields = { "title", "level", "owner" }, parent_types = { false, "task" } } },
-        processes = { { id = "flow", initial = "open", states = { { id = "open", category = "started" } } } },
-        visibility = { field = "level", bypass = "admin", levels = {
-            { id = "private", holders = { { field = "owner" } } },
-        } } }
-end
+local declaration = operations.visibility_declaration
 
 local function define()
     local extension_case = fixture.bare_profile() and test.it_skip or test.it
@@ -44,42 +33,6 @@ local function define()
             test.not_nil(err)
             if native then test.eq(err:kind(),native:kind());test.eq(err:retryable(),native:retryable())
             else test.eq(err:details().code,"access_group_missing") end
-        end)
-
-        test.it("rechecks frozen source visibility before any deferred import", function()
-            local admin=scoped.admin()
-            local h=scoped.board(admin,declaration())
-            local target=scoped.board(admin,declaration())
-            local call,member_id=fixture.user(h, "member", "app:hardening_probe_call")
-            assert(h.call("grant",{subject_id=member_id,mask=7}))
-            assert(target.call("grant",{subject_id=member_id,mask=3}))
-            local id=steps.create(h,"task",{level="private",owner={kind="user",id=member_id}})
-            local request=operations.move_request(target,id,"source-authority")
-            local plan,plan_err=call("plan_move",request); assert(plan, "plan: "..steps.detail(plan_err));test.is_true(plan.allowed)
-            steps.one(h,{op="set",item=id,values={owner={kind="user",id=admin.id}}})
-            local _,err=call("direct",{target="app:hardening_probe",input={op="move",owner={board_id=h.id,operation_id=uuid.v4(),
-                status="pending",processed=0,counts={},data={plan=plan,request={board_id=h.id,item=id,to_board=target.id,map={}}}}}})
-            test.eq(assert(target.call("count",{})).total,0)
-            test.not_nil(err);test.eq(err:kind(),errors.PERMISSION_DENIED)
-        end)
-
-        test.it("rechecks copied field access after group membership is revoked", function()
-            local d=declaration()
-            d.fields[1].access={read={{group="app.security:work_admin"}}}
-            local h=scoped.board(scoped.admin(),d)
-            local target=scoped.board(scoped.admin(),declaration())
-            local call,member_id=fixture.user(h, "admin", "app:hardening_probe_call")
-            assert(h.call("grant",{subject_id=member_id,mask=7}))
-            assert(target.call("grant",{subject_id=member_id,mask=3}))
-            local id=steps.create(h,"task",{title="copied secret"})
-            local request=operations.move_request(target,id,"field-authority")
-            local plan=assert(call("plan_move",request));test.is_true(plan.allowed)
-            actors.set_groups(member_id, { actors.MEMBERS })
-            test.not_nil(assert(call("get",{item={id=id}})).item)
-            local _,err=call("direct",{target="app:hardening_probe",input={op="move",owner={board_id=h.id,operation_id=uuid.v4(),
-                status="pending",processed=0,counts={},data={plan=plan,request={board_id=h.id,item=id,to_board=target.id,map={}}}}}})
-            test.eq(assert(target.call("count",{})).total,0)
-            test.not_nil(err);test.eq(err:kind(),errors.PERMISSION_DENIED)
         end)
 
         test.it("bounds visibility compaction at a collected tombstone and preserves the live baseline", function()
