@@ -251,8 +251,8 @@ entries:
   - uuid
   - json
   - registry
+  - sql
   imports:
-    storage: kickside.work.persist:types
     actors: app:actors
 - name: scoped
   kind: library.lua

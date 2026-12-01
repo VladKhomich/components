@@ -7,7 +7,7 @@ local time = require("time")
 local uuid = require("uuid")
 local fixture = require("fixture")
 local scoped = require("scoped")
-local database = require("database")
+local sql = require("sql")
 local board_fold = require("board_fold")
 local domain = require("domain")
 
@@ -18,7 +18,7 @@ end
 local function define()
     test.describe("query scale", function()
         test.it("benchmarks filtered page, sorted page, count and indexed fold at 100000 items", function()
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             if db:type() ~= "postgres" then db:release(); return end
             local session = scoped.admin()
             local d = fixture.declaration(fixture.fresh_prefix())

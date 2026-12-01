@@ -221,7 +221,7 @@ entries:
     timeout: 600s
   source: file://plugin_schema_test.lua
   method: run
-  modules: [json, uuid, time]
+  modules: [json, uuid, time, sql]
   imports:
     schema_repo: kickside.work.persist:schema_repo
     board_repo: kickside.work.persist:board_repo
@@ -231,7 +231,6 @@ entries:
     steps: app:steps
     provider: app:plugin_provider
     reindex: app:reindex_threads
-    database: kickside.work.persist:db
     tables: kickside.work.persist:generated
     board_fold: kickside.work.persist:board_fold
     values: kickside.work.domain:values
