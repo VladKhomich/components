@@ -33,7 +33,8 @@ local function surface(owner: domain.OperationRow): (domain.OperationStatus?, er
     local ids: { string } = {}
     if admitted then
         local result, read_err = access.with_snapshot(board_id, nil,
-            function(tx: storage.Executor, board: domain.Board): (domain.ReadStamp & { ids: { [string]: boolean } }?, error?)
+            function(tx: storage.Executor, board: domain.Board):
+                ({ ids: { [string]: boolean }, as_of: integer?, generation: integer? }?, error?)
                 local allowed, err = visibility.permitted_items(tx, board, planned)
                 if err or not allowed then return nil, err end
                 return { ids = allowed }, nil
