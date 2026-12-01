@@ -2,17 +2,28 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { host } from '@wippy-fe/proxy'
+import { loadByTagName } from '@wippy-fe/proxy'
 import AdminApp from './AdminApp.vue'
 import { work } from '../../api'
 import { ApiError } from '../../transport'
 import { getButton } from '../../test/controls'
 import { deferred } from '../../test/fixtures'
-import { notify, subscriptions } from '../../test/setup'
+import { notify, subscriptions, visibility } from '../../test/setup'
 vi.mock('../../api', () => ({ work: { boards: vi.fn(), createBoard: vi.fn(), packs: vi.fn().mockResolvedValue([]) } }))
 const wrappers: ReturnType<typeof mount>[] = []
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(work.packs).mockResolvedValue([]); vi.mocked(work.boards).mockResolvedValue([{ board_id: 'b', title: 'Delivery', access: { read: true, write: true, admin: true }, generation: 7, item_count: 12, open_count: 5 }, { board_id: 'read', title: 'Read only', access: { read: true, write: false, admin: false }, generation: 2 }]) })
 afterEach(() => { for (const w of wrappers.splice(0)) w.unmount() })
 async function render() { const w = mount(AdminApp, { global: { stubs: { BoardSettings: true } } }); wrappers.push(w); await flushPromises(); return w }
+
+it('loads board settings when the admin page becomes visible after a load failure', async () => {
+  vi.mocked(loadByTagName).mockRejectedValueOnce(new Error('Settings temporarily unavailable'))
+  const w = await render()
+  await getButton(w, 'Settings for Delivery').trigger('click')
+  expect(w.get('[role="alert"]').text()).toContain('Board settings are unavailable.')
+  await Promise.all([...visibility].map(refresh => refresh()))
+  await flushPromises()
+  expect(w.get('kickside-work-board-settings').attributes('board-id')).toBe('b')
+})
 it.each([false, true])('retries a catalog outage in place and only shows an empty state after success (empty: %s)', async empty => {
   const rows = empty ? [] : await work.boards()
   vi.mocked(work.boards).mockClear()

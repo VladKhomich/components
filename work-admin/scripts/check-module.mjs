@@ -40,6 +40,7 @@ const runtime = owned.get('kickside.work.admin.security:module_runtime').policy
 const uiAccess = owned.get('kickside.work.admin.security:member_ui').policy
 const moduleAccess = owned.get('kickside.work.admin.security:module_access')
 const scope = owned.get('kickside.work.admin.security:user_security_scope')
+assert.equal(moduleAccess.meta.intent, 'module_access')
 assert.deepEqual([...moduleAccess.meta.includes].sort(), [
   'kickside.work.admin.security:member_endpoints',
   'kickside.work.admin.security:member_ui',
