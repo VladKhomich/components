@@ -54,7 +54,7 @@ local function release(h: fixture.Handle, gate_name: string)
     gates.released(h.id, gate_name)
 end
 local owned: { fixture.Handle } = {}
-local function board(options: { bare: boolean?, declaration: unknown?, member_only: boolean? }?): fixture.Handle
+local function board(options: { bare: boolean?, declaration: unknown? }?): fixture.Handle
     local h = fixture.board(options)
     owned[#owned + 1] = h
     return h

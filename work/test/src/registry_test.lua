@@ -24,7 +24,7 @@ local function define()
             local prefix = fixture.fresh_prefix()
             local out, err = h.call("apply_schema", { declaration = fixture.declaration(prefix) })
             test.is_nil(err, steps.detail(err))
-            test.eq(out.generation, 1)
+            test.eq(out.generation, 2)
         end)
 
         test.it("refuses claims from a member outside the administrator group", function()

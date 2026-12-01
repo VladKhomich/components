@@ -300,20 +300,19 @@ entries:
     comment: Runs one work operation under the caller's actor (harness only).
   source: file://work_call.lua
   method: run
-  modules: &work_call_modules
+  modules:
   - registry
   - contract
   - security
   - funcs
-  - uuid
   - json
-  imports: &work_call_imports
+  imports:
     board_client: kickside.work:client
     automations: kickside.automation:automation
     component: kickside.component:component
     component_envelope: kickside.component:envelope
   security:
-    policies: [app:placement_fixture_discovery, app:schemaless_fixture_call, app:fixture_actor_metadata]
+    policies: [app:placement_fixture_discovery, app:fixture_actor_metadata]
 - name: fixture_actor_metadata
   kind: security.policy.expr
   meta: {private: true, service_only: true, producers: [app:work_call, app:stage_delivery_actor]}
@@ -321,28 +320,6 @@ entries:
     resources: '*'
     actions: security.actor.create
     expression: resource == actor.ID
-    effect: allow
-- name: register_schemaless_board
-  kind: function.lua
-  source: file://work_call.lua
-  method: register_schemaless
-  modules: *work_call_modules
-  imports: *work_call_imports
-  security:
-    policies: [app:schemaless_fixture_create]
-- name: schemaless_fixture_call
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:work_call]}
-  policy:
-    resources: [app:register_schemaless_board]
-    actions: [registry.get, funcs.call]
-    effect: allow
-- name: schemaless_fixture_create
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:register_schemaless_board]}
-  policy:
-    resources: [kickside.work.binding:board]
-    actions: [component.kind.create, component.kind.update]
     effect: allow
 - name: rollup_fixture
   kind: library.lua

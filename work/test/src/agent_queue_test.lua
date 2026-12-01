@@ -44,7 +44,7 @@ local function define()
             test.eq(pack.title, "Agent Queue")
             local board = fixture.board({ bare = true })
             steps.call(board, "grant", { subject_id = admin.id, mask = 15 })
-            local request = { board_id = board.id, pack = PACK, version = pack.version, expected_generation = 0, key = "queue" }
+            local request = { board_id = board.id, pack = PACK, version = pack.version, expected_generation = 1, key = "queue" }
             test.eq(assert(admin.call("pack_apply", request)).status, "done")
             local schema = assert(admin.call("get_schema", {}, board.id))
             test.eq(schema.pack.id, PACK)

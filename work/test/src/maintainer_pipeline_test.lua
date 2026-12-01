@@ -95,12 +95,12 @@ end
 
 local function board(): (fixture.Handle, Call, string)
     local h = fixture.board({ bare = true })
-    local install = { pack = PACK, expected_generation = 0 }
+    local install = { pack = PACK, expected_generation = 1 }
     local plan, err = h.call("pack_plan", install)
     assert(plan, steps.detail(err))
-    test.eq(plan.class, "initial")
+    test.eq(plan.class, "additive")
     local installed, install_err = h.call("pack_apply", {
-        pack = PACK, expected_generation = 0, key = "maintainer-pipeline-pack", starter = false,
+        pack = PACK, expected_generation = 1, key = "maintainer-pipeline-pack", starter = false,
     })
     assert(installed, steps.detail(install_err))
     test.eq(installed.status, "done")
@@ -264,7 +264,7 @@ local function assert_ports(h: fixture.Handle)
             board_events[kind] = bodies
         end
     end
-    test.eq(#board_events["schema.applied"], 1)
+    test.eq(#board_events["schema.applied"], 2)
     for kind, bodies in pairs(board_events) do
         local name = "kickside.work.events:" .. kind:gsub("%.", "_") .. "_port"
         local port = assert(registry.get(name))

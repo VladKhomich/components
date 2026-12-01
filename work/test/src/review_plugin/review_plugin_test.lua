@@ -105,7 +105,7 @@ local function define()
 
         test.it("installs a pack and exercises the schema, index, queries, workflow, audit, tools and saved presentation", function()
             local h = fixture.board({ bare = true, tools = true, policy = NS .. "tool_access" })
-            local pack = { pack = NS .. "pack", expected_generation = 0 }
+            local pack = { pack = NS .. "pack", expected_generation = 1 }
             test.eq(call(h, "pack_plan", pack).version, "1.0.0")
             pack.key = "install-change-review"
             call(h, "pack_apply", pack)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Field usage under a redelivered fold batch.
+-- Field usage under a redelivered fold batch and the classification of a first schema.
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -7,6 +7,8 @@ local rows = require("rows")
 local database = require("database")
 local board_fold = require("board_fold")
 local domain = require("domain")
+local schema_plan = require("schema_plan")
+local uuid = require("uuid")
 
 local function define()
     test.describe("evolve", function()
@@ -27,6 +29,16 @@ local function define()
             test.is_nil(err)
             test.eq(rows.field_usage(h.id, 2), 1)
             test.eq(steps.get(h, id).item.values.estimate, 1)
+        end)
+
+        test.it("classifies the first schema as initial with an empty change list", function()
+            local d = fixture.declaration(fixture.fresh_prefix())
+            local plan = assert(database.with_db(function(db)
+                return schema_plan.plan(db, {}, uuid.v4(), { declaration = d }, nil, true)
+            end))
+            test.eq(plan.class, "initial")
+            test.eq(#plan.changes, 0)
+            test.eq(plan.generation, 1)
         end)
     end)
 end

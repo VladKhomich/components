@@ -27,10 +27,10 @@ local function track(admin, id)
     return id
 end
 local function empty(admin)
-    return track(admin, assert(admin.call("register_schemaless", {})).board_id)
+    return track(admin, assert(admin.call("create", { idempotency_key = uuid.v4(), title = "Empty board" })).board_id)
 end
 local function install(admin, id, pack, starter, key)
-    return admin.call("pack_apply", { board_id = id, pack = pack or "app.pack_catalog:kanban_pack", expected_generation = 0,
+    return admin.call("pack_apply", { board_id = id, pack = pack or "app.pack_catalog:kanban_pack", expected_generation = 1,
         key = key or "install", starter = starter })
 end
 local function schema(admin, id)
@@ -45,7 +45,7 @@ local function invalid_in_catalog(admin, id)
         if entry.id == PACK then pack = entry end
     end
     test.eq(assert(pack).problem.code, "invalid_pack")
-    local plan, err = admin.call("pack_plan", { board_id = id, pack = PACK, expected_generation = 0 })
+    local plan, err = admin.call("pack_plan", { board_id = id, pack = PACK, expected_generation = 1 })
     test.is_nil(plan)
     test.eq(err:kind(), errors.INVALID)
     test.eq(err:details().code, "invalid_pack")
@@ -80,10 +80,10 @@ local function define()
 
             local admin = scoped.admin()
             local id = empty(admin)
-            local request = { board_id = id, pack = PACK, expected_generation = 0, key = "invalid-view", starter = false }
+            local request = { board_id = id, pack = PACK, expected_generation = 1, key = "invalid-view", starter = false }
             local result, err = admin.call("pack_apply", request)
             local current = admin.call("get_schema", {}, id)
-            test.is_nil(current and current.generation, "malformed pack committed a schema: " .. json.encode({
+            test.eq(current and current.generation, 1, "malformed pack committed a schema: " .. json.encode({
                 status = result and result.status, error = steps.detail(err),
             }))
             test.is_nil(result)
@@ -102,10 +102,10 @@ local function define()
             local id = empty(admin)
             local result, err = install(admin, id, PACK, false, "unavailable-view")
             local current = admin.call("get_schema", {}, id)
-            test.is_nil(current and current.generation, "an unavailable saved-view type committed the pack schema")
+            test.eq(current and current.generation, 1, "an unavailable saved-view type committed the pack schema")
             test.is_nil(result)
             test.eq((err :: error):details().code, "invalid_view")
-            local plan, plan_err = admin.call("pack_plan", { board_id = id, pack = PACK, expected_generation = 0 })
+            local plan, plan_err = admin.call("pack_plan", { board_id = id, pack = PACK, expected_generation = 1 })
             test.is_nil(plan)
             test.eq((plan_err :: error):details().code, "invalid_view")
         end)
@@ -123,8 +123,8 @@ local function define()
 
             local admin = scoped.admin()
             local id = empty(admin)
-            local plan = assert(admin.call("pack_plan", { board_id = id, pack = PACK, expected_generation = 0 }))
-            test.eq(plan.class, "initial")
+            local plan = assert(admin.call("pack_plan", { board_id = id, pack = PACK, expected_generation = 1 }))
+            test.eq(plan.class, "additive")
             test.eq(assert(install(admin, id, PACK, false)).status, "done")
         end)
         test.it("rejects a malformed top-level process list before planning a pack upgrade", function()
@@ -140,10 +140,10 @@ local function define()
             data.processes = { { states = {} } }
             put(entry)
 
-            local request = { board_id = id, pack = PACK, expected_generation = 1, key = "invalid-process" }
+            local request = { board_id = id, pack = PACK, expected_generation = 2, key = "invalid-process" }
             local plan, plan_err = admin.call("pack_plan", request)
             local result, err = admin.call("pack_apply", request)
-            test.eq(schema(admin, id).generation, 1)
+            test.eq(schema(admin, id).generation, 2)
             test.is_nil(plan)
             test.is_nil(result)
             test.eq((plan_err :: error):details().code, "invalid_pack")
@@ -166,9 +166,9 @@ local function define()
 
             local admin = scoped.admin()
             local id = empty(admin)
-            local result, err = admin.call("pack_apply", { board_id = id, pack = PACK, expected_generation = 0, key = "mapped-fields" })
+            local result, err = admin.call("pack_apply", { board_id = id, pack = PACK, expected_generation = 1, key = "mapped-fields" })
             local current = admin.call("get_schema", {}, id)
-            test.is_nil(current and current.generation, "malformed field list committed a schema: " .. json.encode({
+            test.eq(current and current.generation, 1, "malformed field list committed a schema: " .. json.encode({
                 status = result and result.status,
                 fields = current and current.declaration.fields, error = steps.detail(err),
             }))
@@ -221,7 +221,7 @@ local function define()
             local changes = assert(registry.snapshot()):changes()
             changes:update(changed :: registry.Entry); assert(changes:apply())
             test.is_true(schema(admin, id).outdated)
-            local request = { board_id = id, pack = "app.pack_catalog:numeric_pack", expected_generation = 1, key = "numeric-upgrade" }
+            local request = { board_id = id, pack = "app.pack_catalog:numeric_pack", expected_generation = 2, key = "numeric-upgrade" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(#plan.conflicts, 0)
             test.eq(assert(admin.call("pack_apply", request)).status, "done")
@@ -243,9 +243,8 @@ local function define()
             local result, err = install(admin, id, "app.pack_catalog:numeric_pack", false)
             test.is_nil(result); test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "wip_policy_invalid")
-            local current, schema_err = admin.call("get_schema", {}, id)
-            test.is_nil(current); test.eq(schema_err:kind(), errors.NOT_FOUND)
-            test.eq(schema_err:details().code, "board_schema_missing")
+            local current = schema(admin, id)
+            test.eq(current.generation, 1); test.is_nil(current.pack)
         end)
         extension_case("accepts integral plugin template counts and ordering and refuses fractional counts", function()
             local admin = scoped.admin()
@@ -265,8 +264,8 @@ local function define()
         test.it("plans then installs schema provenance shared views and starter items on an empty board", function()
             local admin = scoped.admin()
             local id = empty(admin)
-            local plan = assert(admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 0 }))
-            test.eq(plan.class, "initial"); test.eq(#plan.views, 1); test.eq(#plan.conflicts, 0)
+            local plan = assert(admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1 }))
+            test.eq(plan.class, "additive"); test.eq(#plan.views, 1); test.eq(#plan.conflicts, 0)
             local applied = assert(install(admin, id, nil, true))
             test.eq(applied.status, "done")
             local view = schema(admin, id)
@@ -289,15 +288,34 @@ local function define()
             for _, event in ipairs(events) do
                 if event.type == "kickside.work.events:schema.applied" then schema_events[#schema_events + 1] = event end
             end
-            test.eq(#schema_events, 1)
-            local event = schema_events[1]
-            local body = type(event.body) == "string" and json.decode(event.body) or event.body
+            test.eq(#schema_events, 2)
+            local function decoded(e) return type(e.body) == "string" and json.decode(e.body) or e.body end
+            test.is_nil(decoded(schema_events[1]).pack)
+            local event = schema_events[2]
+            local body = decoded(event)
             test.eq(body.pack.id, "app.pack_catalog:kanban_pack"); test.not_nil(body.pack.base.schema)
             local entry = assert(registry.get(event.type))
             test.eq(entry.meta.output_kind, assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1].id)
             test.eq(entry.data.schema.additionalProperties, false)
             local valid, verr = json.validate(entry.data.schema, body)
             test.is_nil(verr, steps.detail(verr)); test.is_true(valid)
+        end)
+        test.it("emits schema events that validate for an empty first schema and a pack installed without maps", function()
+            local admin = scoped.admin()
+            local id = empty(admin)
+            assert(install(admin, id, nil, false))
+            local events = steps.events({ id = id, prefix = "", actor = admin.actor, executor = admin, call = function(op, request) return admin.call(op, request, id) end })
+            local schema = assert(registry.get("kickside.work.events:schema.applied")).data.schema
+            local applied = 0
+            for _, event in ipairs(events) do
+                if event.type == "kickside.work.events:schema.applied" then
+                    applied = applied + 1
+                    local body = type(event.body) == "string" and json.decode(event.body) or event.body
+                    local valid, verr = json.validate(schema, body)
+                    test.is_nil(verr, steps.detail(verr)); test.is_true(valid, "generation " .. tostring(body.generation))
+                end
+            end
+            test.eq(applied, 2)
         end)
         test.it("requires ADMIN generation agreement empty unprovenanced boards and installed plugins", function()
             local admin, member = scoped.admin(), scoped.member()
@@ -313,9 +331,9 @@ local function define()
             local _, missing = install(admin, id, "app.pack_catalog:missing_pack", false)
             test.eq(missing:kind(), errors.INVALID); test.eq(missing:details().code, "unknown_plugin")
             test.eq(missing:details().plugin, "app:absent_plugin")
-            local _, version = admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:kanban_pack", version = "9.0.0", expected_generation = 0 })
+            local _, version = admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:kanban_pack", version = "9.0.0", expected_generation = 1 })
             test.eq(version:details().code, "pack_version_unavailable")
-            local _, stale = admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1 })
+            local _, stale = admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 0 })
             test.eq(stale:details().code, "generation_changed")
         end)
         test.it("plans with board ADMIN independently of READ and WRITE", function()
@@ -334,7 +352,7 @@ local function define()
             assert(install(admin, id, nil, false))
             assert(admin.call("apply_schema", { declaration = { fields = { { code = "title", form = "text", title = "Local title" },
                 { code = "note", form = "text", title = "Local note" } } } }, id))
-            local request = { board_id = id, pack = "app.pack_catalog:kanban_next_pack", expected_generation = 2, key = "upgrade" }
+            local request = { board_id = id, pack = "app.pack_catalog:kanban_next_pack", expected_generation = 3, key = "upgrade" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(#plan.conflicts, 1); test.eq(plan.conflicts[1].path, "fields.title")
             test.eq(field(plan.declaration, "note").title, "Local note")
@@ -347,8 +365,8 @@ local function define()
             test.eq(field(result.declaration, "note").title, "Local note")
             test.eq(field(result.declaration, "estimate").title, "Estimate")
             test.eq(result.pack.id, "app.pack_catalog:kanban_next_pack")
-            test.eq(schema(admin, id).generation, 3)
-            local historical = assert(admin.call("get_schema", { generation = 1 }, id))
+            test.eq(schema(admin, id).generation, 4)
+            local historical = assert(admin.call("get_schema", { generation = 2 }, id))
             test.eq(historical.pack.id, "app.pack_catalog:kanban_pack")
         end)
         test.it("requires a resolution when a shared view changes locally and in the next pack", function()
@@ -357,7 +375,7 @@ local function define()
             assert(install(admin, id, nil, false))
             local view = admin.http("POST", "/" .. id .. "/list_views", {}).body.data.views[1]
             assert(admin.call("save_view", { view_id = view.view_id, title = "Local tasks", view = view.view }))
-            local request = { board_id = id, pack = "app.pack_catalog:kanban_next_pack", expected_generation = 1, key = "view-upgrade" }
+            local request = { board_id = id, pack = "app.pack_catalog:kanban_next_pack", expected_generation = 2, key = "view-upgrade" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(#plan.conflicts, 1); test.eq(plan.conflicts[1].path, "views.all")
             local _, conflict = admin.call("pack_apply", request)
@@ -377,7 +395,7 @@ local function define()
             incoming.meta.version = "1.1.0"
             incoming.data.views = {}
             put(incoming)
-            local request = { board_id = id, pack = PACK, expected_generation = 1, key = "remove-view" }
+            local request = { board_id = id, pack = PACK, expected_generation = 2, key = "remove-view" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(plan.class, "refused")
             test.eq(plan.refused[1].code, "views.all")
@@ -389,7 +407,7 @@ local function define()
             steps.deleted(view_id)
             test.eq(assert(admin.call("pack_apply", request)).status, "done")
             local current = schema(admin, id)
-            test.eq(current.generation, 2)
+            test.eq(current.generation, 3)
             test.eq(current.pack.version, "1.1.0")
             test.eq(current.pack.digest, plan.digest)
             test.eq(#admin.http("POST", "/" .. id .. "/list_views", {}).body.data.views, 0)
@@ -398,15 +416,15 @@ local function define()
             local admin = scoped.admin()
             local id = empty(admin)
             assert(install(admin, id, nil, true))
-            local request = { board_id = id, pack = "app.pack_catalog:renamed_pack", expected_generation = 1, key = "rename" }
+            local request = { board_id = id, pack = "app.pack_catalog:renamed_pack", expected_generation = 2, key = "rename" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(plan.maps.delivery.todo, "ready")
             test.eq(plan.class, "refused"); test.not_nil(plan.migration)
             local _, err = admin.call("pack_apply", request)
-            test.eq(err:details().code, "migration_required"); test.eq(schema(admin, id).generation, 1)
+            test.eq(err:details().code, "migration_required"); test.eq(schema(admin, id).generation, 2)
             request.maps = { delivery = { todo = "ready" } }
             assert(admin.call("pack_apply", request))
-            local refused = assert(admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:invalid_form_pack", expected_generation = 2 }))
+            local refused = assert(admin.call("pack_plan", { board_id = id, pack = "app.pack_catalog:invalid_form_pack", expected_generation = 3 }))
             test.eq(refused.class, "refused"); test.not_nil(refused.migration)
         end)
         test.it("removes an upstream policy override through the ordinary declaration defaults", function()
@@ -414,28 +432,28 @@ local function define()
             local id = empty(admin)
             assert(install(admin, id, "app.pack_catalog:policy_pack", false))
             test.eq(schema(admin, id).declaration.policy.audit_days, 7)
-            assert(admin.call("pack_apply", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1, key = "clear-policy", starter = false }))
+            assert(admin.call("pack_apply", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 2, key = "clear-policy", starter = false }))
             test.is_nil((schema(admin, id).declaration.policy or {}).audit_days)
         end)
         test.it("plans an automation type replacement as refused with a migration path before any commit", function()
             local admin = scoped.admin()
             local id = empty(admin)
             assert(install(admin, id, nil, false))
-            local request = { board_id = id, pack = "app.pack_catalog:automation_type_pack", expected_generation = 1, key = "replace-type" }
+            local request = { board_id = id, pack = "app.pack_catalog:automation_type_pack", expected_generation = 2, key = "replace-type" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(plan.class, "refused"); test.eq(plan.refused[1].what, "automation.type"); test.not_nil(plan.migration)
             local _, err = admin.call("pack_apply", request)
-            test.eq(err:details().code, "migration_required"); test.eq(schema(admin, id).generation, 1)
+            test.eq(err:details().code, "migration_required"); test.eq(schema(admin, id).generation, 2)
         end)
         test.it("refuses unsupported visibility removal with its migration path before any commit", function()
             local admin = scoped.admin()
             local id = empty(admin)
             assert(install(admin, id, "app.pack_catalog:visibility_pack", false))
-            local request = { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1, key = "remove-visibility" }
+            local request = { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 2, key = "remove-visibility" }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(plan.class, "refused"); test.eq(plan.refused[1].what, "visibility.remove"); test.not_nil(plan.migration)
             local _, err = admin.call("pack_apply", request)
-            test.eq(err:details().code, "migration_required"); test.eq(schema(admin, id).generation, 1)
+            test.eq(err:details().code, "migration_required"); test.eq(schema(admin, id).generation, 2)
         end)
         test.it("replays by key and refuses a different request under the key", function()
             local admin = scoped.admin()
@@ -443,10 +461,10 @@ local function define()
             local first = assert(install(admin, id, nil, true, "same"))
             local again = assert(install(admin, id, nil, true, "same"))
             test.eq(again.operation_id, first.operation_id); test.is_true(again.replayed)
-            local traced = assert(admin.call("pack_apply", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 0,
+            local traced = assert(admin.call("pack_apply", { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1,
                 key = "same", starter = true, trace_context = { trace_id = uuid.v4(), run_id = uuid.v4() } }))
             test.eq(traced.operation_id, first.operation_id); test.is_true(traced.replayed)
-            test.eq(schema(admin, id).generation, 1); test.eq(assert(admin.call("count", {}, id)).total, 2)
+            test.eq(schema(admin, id).generation, 2); test.eq(assert(admin.call("count", {}, id)).total, 2)
             local _, conflict = install(admin, id, nil, false, "same")
             test.eq(conflict:details().code, "idempotency_conflict")
         end)
@@ -474,7 +492,7 @@ local function define()
             local admin = scoped.admin()
             local id = empty(admin)
             assert(install(admin, id, "app.pack_catalog:pipeline_pack", false))
-            local request = { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1, key = "remove-plugin", starter = false }
+            local request = { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 2, key = "remove-plugin", starter = false }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(#plan.conflicts, 0)
             test.eq(#plan.declaration.plugins, 0)
@@ -488,7 +506,7 @@ local function define()
             local id = empty(admin)
             assert(install(admin, id, nil, false))
             assert(admin.call("apply_schema", { declaration = { plugins = { { use = "app:schema_template" } } } }, id))
-            local request = { board_id = id, pack = "app.pack_catalog:pipeline_pack", expected_generation = 2, key = "adopt-plugin", starter = false }
+            local request = { board_id = id, pack = "app.pack_catalog:pipeline_pack", expected_generation = 3, key = "adopt-plugin", starter = false }
             local plan = assert(admin.call("pack_plan", request))
             test.eq(#plan.conflicts, 0)
             test.eq(#plan.declaration.plugins, 1)
@@ -509,7 +527,7 @@ local function define()
             end)
             provider.seed(id, { fields = { { code = "frozen_score", form = "int" } }, item_types = { { id = "task", fields = { "frozen_score" } } } })
             probe.set_pause(id, "before_schema")
-            local request = { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 0, key = "frozen", starter = false,
+            local request = { board_id = id, pack = "app.pack_catalog:kanban_pack", expected_generation = 1, key = "frozen", starter = false,
                 plugin_configs = { ["app:schema_provider"] = { extra = true } } }
             local _, err = admin.call("pack_apply", request)
             test.eq(err:details().code, "pack_test_interrupted")
@@ -517,7 +535,7 @@ local function define()
             provider.seed(id, {}, "offline")
             probe.set_pause(id, "ready")
             steps.wait_for_slot(steps.board_job(id, "kickside.work.jobs:pack"))
-            test.eq(schema(admin, id).generation, 1)
+            test.eq(schema(admin, id).generation, 2)
             test.not_nil(field(schema(admin, id).compiled, "frozen_score"))
             test.eq(tonumber(provider.observe(id).calls), 1)
         end)
@@ -527,7 +545,7 @@ local function define()
             probe.set_pause(id, "paused")
             local _, err = install(admin, id, nil, true, "interrupted")
             test.not_nil(err); test.eq(err:details().code, "pack_test_interrupted")
-            test.eq(schema(admin, id).generation, 1)
+            test.eq(schema(admin, id).generation, 2)
             test.eq(schema(admin, id).pack.id, "app.pack_catalog:kanban_pack")
             test.eq(#admin.http("POST", "/" .. id .. "/list_views", {}).body.data.views, 1)
             probe.set_pause(id, "ready")
@@ -536,7 +554,7 @@ local function define()
             local resumed = assert(install(admin, id, nil, true, "interrupted"))
             test.eq(resumed.status, "done"); test.is_true(resumed.replayed)
             test.eq(#admin.http("POST", "/" .. id .. "/list_views", {}).body.data.views, 1)
-            test.eq(schema(admin, id).generation, 1)
+            test.eq(schema(admin, id).generation, 2)
             test.eq(assert(admin.call("count", {}, id)).total, 2)
             local automations = assert(component.list_system({ impl_ids = { "app:pack_automation" }, parent_id = id,
                 include = { meta = true, private_context = true }, limit = 100 }))
@@ -651,7 +669,7 @@ local function define()
             for _, board in ipairs(fleet.body.data.boards) do if board.board_id == id then found = true; test.is_true(board.outdated) end end
             test.is_true(found)
             test.is_nil(rerr, steps.detail(rerr)); test.eq(replay.operation_id, first.operation_id)
-            test.is_true(replay.replayed); test.eq(schema(admin, id).generation, 1)
+            test.is_true(replay.replayed); test.eq(schema(admin, id).generation, 2)
         end)
         test.it("keeps installed boards readable when the replacement pack declaration is malformed", function()
             local admin = scoped.admin()

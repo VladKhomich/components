@@ -5,7 +5,7 @@ entries:
 - name: model_seams_unit_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}
-  modules: [registry]
+  modules: [registry, uuid]
   source: file://model_seams_test.lua
   method: run
   imports:

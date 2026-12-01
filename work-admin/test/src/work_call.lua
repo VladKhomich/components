@@ -3,33 +3,13 @@
 local contract = require("contract")
 local security = require("security")
 local component = require("component")
-local envelope = require("envelope")
 local funcs = require("funcs")
-local uuid = require("uuid")
 local M = {}
 type Map = { [string]: unknown }
 type Service = { [string]: (Service, unknown) -> (unknown, error?) }
-function M.register_schemaless(): (unknown, error?)
-    local id = uuid.v4()
-    local result, err = assert(component.get_service()):register({
-        component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
-        additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
-            access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
-    })
-    if err then return nil, err end
-    local failure = envelope.error_of(result, "register")
-    if failure then return nil, failure end
-    local definition = assert(contract.get("kickside.core:threads"))
-    local client = assert(definition:with_actor(security.actor()):with_scope(security.scope()):open())
-    local _, thread_err = client:ensure_thread({ component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
-    if thread_err then return nil, thread_err end
-    return { board_id = id }, nil
-end
-
 function M.run(input: Map): (unknown, error?)
     local op = input.op :: string
     local req = (input.request or {}) :: Map
-    if op == "register_schemaless" then return funcs.call("app:register_schemaless_board") end
     if op == "publish_flow" then return funcs.call("app:publish_flow") end
     if op == "grant" then
         return assert(component.get_service()):grant_subtree({ root_component_id = input.board_id,
