@@ -122,7 +122,7 @@ function M.regional_workflow(): { [string]: unknown }
 end
 
 type Call = (string, unknown) -> (unknown, error?)
-type Handle = { id: string, prefix: string, actor: security.Actor, executor: unknown, call: Call }
+type Handle = { id: string, prefix: string, create_key: string?, actor: security.Actor, executor: unknown, call: Call }
 M.Handle = Handle
 
 local function handle_for(actor: security.Actor, board_id: string, prefix: string, executor: funcs.Executor): Handle
@@ -163,11 +163,13 @@ local function create(actor: security.Actor, policy: string?, declaration: unkno
         creator = assert(security.new_actor(actor:id(), meta))
     end
     local executor = actors.executor(creator, actors.scope(creator, policy))
+    local key = uuid.v4()
     local created, err = executor:call("app:work_call", { op = "create",
-        request = { idempotency_key = uuid.v4(), title = "Fixture board", declaration = declaration } })
+        request = { idempotency_key = key, title = "Fixture board", declaration = declaration } })
     if member then actors.set_groups(actor:id(), groups) end
     assert(created, tostring(err))
     assert(created.generation == 1, "schema generation")
+    created.create_key = key
     return created :: { [string]: unknown }
 end
 
@@ -184,6 +186,7 @@ function M.board(opts: { bare: boolean?, declaration: unknown?, actor: security.
     if opts and opts.bare then declaration = { key_prefix = prefix } end
     local created = create(actor, opts and opts.policy, declaration)
     local h = handle_for(actor, created.board_id :: string, prefix, actors.executor(actor, actors.scope(actor, opts and opts.policy)))
+    h.create_key = created.create_key :: string
     if not (opts and opts.actor) then return h end
     local admin_actor = actors.user(true)
     local admin = handle_for(admin_actor, h.id, prefix, actors.executor(admin_actor, actors.scope(admin_actor)))
