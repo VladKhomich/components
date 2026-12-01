@@ -57,6 +57,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
+    policy: kickside.work.domain:policy
     rollup: kickside.work.domain:rollup
     schema: kickside.work.domain:schema
     rollup_fixture: app:rollup_fixture
