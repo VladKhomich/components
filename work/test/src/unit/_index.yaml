@@ -133,3 +133,98 @@ entries:
     types: kickside.work:types
     fixture: app:fixture
     steps: app:steps
+- name: interval_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 300s
+    comment: Interval storage batches and a projection batch folded again.
+  source: file://interval_engine_test.lua
+  method: run
+  imports:
+    row_checks: app:rows
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
+    fold_intervals: kickside.work.persist:fold_intervals
+    storage: kickside.work.persist:types
+- name: history_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 300s
+    comment: Projection row decoding and fold idempotence under redelivery.
+  source: file://history_engine_test.lua
+  method: run
+  modules:
+  - json
+  - uuid
+  imports:
+    board_repo: kickside.work.persist:board_repo
+    row_checks: app:rows
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
+    board_fold: kickside.work.persist:board_fold
+- name: evolve_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 300s
+    comment: Field usage under a redelivered fold batch.
+  source: file://evolve_engine_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    rows: app:rows
+    database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
+    domain: kickside.work.persist:types
+- name: rank_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+    comment: Rank fold replay and throughput.
+  source: file://rank_engine_test.lua
+  method: run
+  modules:
+  - time
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    rows: app:rows
+    database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
+    domain: kickside.work.persist:types
+- name: hierarchy_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+    comment: Fold accounting for descendant moves.
+  source: file://hierarchy_engine_test.lua
+  method: run
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
+    domain: kickside.work.persist:types
