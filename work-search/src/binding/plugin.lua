@@ -9,6 +9,15 @@ local function describe(): { [string]: unknown }
         category = "Search",
         attachment = "kickside.work.search:attachment",
         manifest = "kickside.work.search:attachment_manifest",
+        placements = { {
+            id = "kickside.work.search:search_panel",
+            kind = "panel",
+            target = "board:search",
+            title = "Search",
+            tag = "kickside-work-search-panel",
+            access = "read",
+            order = 90,
+        } },
         capabilities = {
             search_resolvers = {
                 { id = "kickside.work.search:text", reads = { "title", "description" }, projection = "kickside.work.search:items" },

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-// Read a short-lived administrator session from stdin.
+// Run in Chromium against a local installation with a short-lived administrator session on stdin.
 import assert from 'node:assert/strict'
 import { access } from 'node:fs/promises'
 import { chromium } from 'playwright'

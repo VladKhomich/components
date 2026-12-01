@@ -11,15 +11,15 @@ let browser
 beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_BROWSER_WS) })
 afterAll(async () => { await browser?.close() })
 
-async function spacing(app, selector) {
-  return app.evaluate((element, selector) => {
+async function spacing(app, selector, tag) {
+  return app.evaluate((element, { selector, tag }) => {
     const root = element.shadowRoot
     const find = query => root.querySelector(query)
     const box = el => el?.getBoundingClientRect()
     const px = property => parseFloat(property)
     const head = find('.kanban-head')
     const tabs = find('.kanban-tabs')
-    const current = find(selector)
+    const current = (tag ? find(tag).shadowRoot : root).querySelector(selector)
     const lane = find('.kanban-column')
     const laneHead = box(find('.kanban-column-head'))
     const first = box(lane?.querySelector('.kanban-card'))
@@ -77,7 +77,7 @@ async function spacing(app, selector) {
       result.laneBottomBorder = px(getComputedStyle(lane).borderBlockEndWidth)
     }
     return result
-  }, selector)
+  }, { selector, tag })
 }
 
 test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
@@ -136,15 +136,14 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
       metrics.issueBody = await spacing(app, '.kanban-issue-body')
       await page.keyboard.press('Escape')
       await titleInPanel.waitFor({ state: 'hidden' })
-      for (const [tab, selector] of [['Backlog', '.kanban-views'], ['Sprints', '.kanban-sprints'], ['Search', '.kanban-search']]) {
+      for (const [tab, selector, tag] of [
+        ['Backlog', '.kanban-views'],
+        ['Sprints', ...(phase === 'before' ? ['.kanban-sprints'] : ['.planning-panel', 'kickside-work-planning-sprints'])],
+        ['Search', ...(phase === 'before' ? ['.kanban-search'] : ['.search-root', 'kickside-work-search-panel'])],
+      ]) {
         await app.getByRole('tab', { name: tab, exact: true }).click()
-        const view = app.locator(selector)
-        if (!(await view.isVisible())) {
-          const external = app.locator(tab === 'Sprints' ? 'kickside-work-sprints' : 'kickside-work-search')
-          await view.or(external).first().waitFor({ timeout: 10000 }).catch(() => {})
-        }
-        const content = await view.count() ? selector : '.kanban-plugin-content'
-        metrics[tab.toLowerCase()] = await spacing(app, content)
+        await app.locator(tag ? `${tag} ${selector}` : selector).waitFor()
+        metrics[tab.toLowerCase()] = await spacing(app, selector, tag)
         await capture(tab.toLowerCase())
       }
       for (const name of ['board', 'backlog', 'sprints', 'search']) {

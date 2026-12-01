@@ -347,6 +347,6 @@ for (let index = 1; index <= runs; index++) {
     await browser.close()
   }
   if (failures) break
-  console.log('PASS Fire run ' + index + '/' + runs)
+  console.log('PASS run ' + index + '/' + runs)
 }
 if (failures) process.exitCode = 1

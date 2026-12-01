@@ -62,6 +62,7 @@ return { run = test.run_cases(function()
                 ["kickside.work.planning:target_db"] = true,
                 ["kickside.work.planning.security:user_security_scope"] = true,
                 [PLANNING .. "api_router"] = true,
+                [PLANNING .. "ui_server"] = true,
             }
             local literal_types = { boolean = true, number = true, integer = true, string = true, object = true, array = true }
             for _, requirement in ipairs(assert(registry.find({ [".kind"] = "ns.requirement" }))) do
@@ -81,6 +82,7 @@ return { run = test.run_cases(function()
                 test.eq(assert(registry.get(id)).meta.router, "app:api", id)
             end
             test.eq(#planning_router.data.targets, 8)
+            test.eq(assert(registry.get(PLANNING .. "ui_static")).meta.server, "app:gateway")
         end)
 
         test.it("admits members to the declared Planning and sprint endpoints", function()

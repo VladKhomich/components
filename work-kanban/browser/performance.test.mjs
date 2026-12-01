@@ -149,8 +149,8 @@ test.each(cases)('%s board meets first paint, switch, panel and scroll budgets',
     await measure('warmBoardTab', () => tab('Board').click(), cardTitle)
     await measure('warmBacklog', () => tab('Backlog').click(), backlog)
     for (const [name, selector] of [
-      ['Sprints', '.kanban-sprints [data-sprint]'],
-      ['Search', '.kanban-search input[type="search"]'],
+      ['Sprints', phase === 'before' ? '.kanban-sprints [data-sprint]' : 'kickside-work-planning-sprints [data-sprint]'],
+      ['Search', phase === 'before' ? '.kanban-search input[type="search"]' : 'kickside-work-search-panel input[type="search"]'],
     ]) {
       await measure('first' + name, () => tab(name).click(), selector)
       await tab('Board').click()

@@ -11,6 +11,8 @@ entries:
     value: app:db
   - name: kickside.work.planning:api_router
     value: app:api
+  - name: kickside.work.planning:ui_server
+    value: app:gateway
 - name: work_time_sprint_reference_test
   kind: function.lua
   meta: {type: test, suite: work_time_sprint_reference, timeout: 90s}

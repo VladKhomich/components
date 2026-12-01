@@ -174,6 +174,26 @@ local function define()
             test.not_nil(checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id)
         end)
 
+        test.it("offers the Search board panel and serves its bundle", function()
+            local admin = session(true)
+            local id = create(admin, declaration(TEXT))
+            local schema = checked(admin("get_schema", { include_extensions = true }, id))
+            local panel: Map? = nil
+            for _, entry in ipairs(schema.extensions or {}) do
+                if entry.id == "kickside.work.search:search_panel" then panel = entry end
+            end
+            assert(panel, "Search board panel placement")
+            test.eq(panel.slot, "board_panel")
+            test.eq(panel.target, "board:search")
+            test.eq(panel.tag, "kickside-work-search-panel")
+            test.eq(panel.access, "read")
+            test.eq(panel.plugin, PLUGIN)
+            local bundle, err = http_client.get(gateway.url("/kickside-work-search/search.js"))
+            assert(bundle and not err, tostring(err))
+            test.eq(bundle.status_code, 200)
+            test.is_true(bundle.body:find('from "@wippy-fe/proxy"', 1, true) ~= nil, "the bundle defines its element")
+        end)
+
         test.it("refuses to open a resolver outside the Work plugins group", function()
             local admin = session(true)
             local answer, err = admin("open_resolver", {})

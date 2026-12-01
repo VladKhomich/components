@@ -6,16 +6,13 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import { onDeactivated, onScopeDispose, ref, shallowRef } from 'vue'
+import { onDeactivated, ref, shallowRef } from 'vue'
 import { principalRef, statusSeverity, type PresentationContext } from '../presentation/context'
 import IssueAssignee from '../presentation/IssueAssignee.vue'
 import IssuePriority from '../presentation/IssuePriority.vue'
 import IssueStatus from '../presentation/IssueStatus.vue'
 import IssueType from '../presentation/IssueType.vue'
-import { titleOf, type Cursor, type ItemSummary, type QueryPage, type WorkOperation } from '../presentation/query'
-
-import { workFailure } from '../work/errors'
-import type { SprintChoice, SprintChoices } from './sprints'
+import { titleOf, type ItemSummary, type QueryPage } from '../presentation/query'
 
 const props = defineProps<{
   page: QueryPage
@@ -23,56 +20,24 @@ const props = defineProps<{
   context: PresentationContext
   writable: boolean
   canEdit: boolean
-  planning: boolean
   fetching: boolean
   pendingIds: ReadonlySet<string>
   person: (item: ItemSummary) => string | undefined
-  sprints: (item: string, after?: Cursor) => Promise<SprintChoices>
 }>()
 const emit = defineEmits<{
-  open: [item: ItemSummary], page: [direction: -1 | 1], edit: [item: ItemSummary], apply: [operations: WorkOperation[]],
+  open: [item: ItemSummary], page: [direction: -1 | 1], edit: [item: ItemSummary],
 }>()
 const menu = ref<InstanceType<typeof Menu>>()
 const actions = shallowRef<MenuItem[]>([])
 const viewport = ref<HTMLElement>()
-let menuRequest = 0
-onScopeDispose(() => { menuRequest++ })
-onDeactivated(() => {
-  menuRequest++
-  menu.value?.hide()
-})
+onDeactivated(() => menu.value?.hide())
 
 function status(item: ItemSummary) {
   return typeof item.state === 'string' ? item.state : Object.values(item.state).join(', ')
 }
 function actionMenu(event: MouseEvent, item: ItemSummary) {
-  const request = ++menuRequest
-  const edit: MenuItem[] = props.canEdit ? [{ label: 'Edit fields', command: () => emit('edit', item) }] : []
-  actions.value = props.planning ? [...edit, { label: 'Checking eligible sprints…', disabled: true }] : edit
+  actions.value = [{ label: 'Edit fields', command: () => emit('edit', item) }]
   menu.value?.toggle(event)
-  if (props.planning) void load()
-  async function load(after?: Cursor, existing: SprintChoice[] = []) {
-    try {
-      const result = await props.sprints(item.id, after)
-      if (request !== menuRequest) return
-      const choices = [...existing, ...result.choices]
-      actions.value = [
-        ...edit,
-        ...choices.map(choice => ({
-          label: 'Move to ' + choice.label,
-          disabled: !choice.operation,
-          command: () => { if (choice.operation) emit('apply', [choice.operation]) },
-        })),
-        ...(!choices.length ? [{ label: 'No eligible sprints', disabled: true }] : []),
-        ...(result.after ? [{ label: 'Load more sprints', command: (menuEvent: { originalEvent: Event }) => {
-          menuEvent.originalEvent.preventDefault()
-          void load(result.after, choices)
-        } }] : []),
-      ]
-    } catch (error) {
-      if (request === menuRequest) actions.value = [...edit, { label: workFailure(error).message, disabled: true }]
-    }
-  }
 }
 function restore(item: string) {
   const button = viewport.value?.querySelector<HTMLElement>('[data-backlog-id="' + CSS.escape(item) + '"] button')
@@ -124,7 +89,7 @@ defineExpose({ restore })
           <span v-else class="kanban-empty-value">—</span>
         </template>
       </Column>
-      <Column v-if="writable && (canEdit || planning)" header-class="kanban-backlog-actions" body-class="kanban-backlog-actions">
+      <Column v-if="writable && canEdit" header-class="kanban-backlog-actions" body-class="kanban-backlog-actions">
         <template #header><span class="kanban-visually-hidden">Actions</span></template>
         <template #body="{ data }">
           <Button :aria-label="'Actions for ' + data.key" text size="small" severity="secondary"

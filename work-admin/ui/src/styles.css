@@ -17,6 +17,8 @@
 /* Surface and typography. */
 :host { display: block; height: 100%; min-height: 0; color: var(--p-text-color); background: var(--p-content-background); font-family: var(--kx-font-body); font-size: 13px; line-height: 1.5; }
 :host > div { height: 100%; min-height: 0; }
+/* The loader takes the viewport height as an only child, so it is held to this surface. */
+wippy-loading, wippy-error { height: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, h4, p { margin: 0; }
 h2 { font-size: 16px; font-weight: 700; }

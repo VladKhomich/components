@@ -7,7 +7,6 @@ import { Icon } from '@iconify/vue'
 import { useHostVisibilityRefresh } from '@wippy-fe/webcomponent-vue'
 import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onScopeDispose, ref, shallowRef, watch, type Component } from 'vue'
 import KanbanSkeleton from '../app/KanbanSkeleton.vue'
-import { sprintChoices } from '../backlog/sprints'
 import BoardViewport from '../board/BoardViewport.vue'
 import { planMove, type MovePlan } from '../board/move'
 import type { MoveResult } from '../board/useBoardMove'
@@ -17,14 +16,14 @@ import type { Issue } from '../issue/types'
 import { createCoordinator } from '../live/coordinator'
 import { subscribeBoard } from '../live/subscribe'
 import type { KanbanRoute } from '../route'
-import { isAccessLoss, planningPlugin, WorkError, type WorkClient } from '../work/client'
+import { isAccessLoss, WorkError, type WorkClient } from '../work/client'
 import { workFailure } from '../work/errors'
 import type { BoardOption, BoardSchema } from '../work/types'
 import { principalRef, statusSeverity, type PresentationContext } from './context'
 import FilterBar, { type ActiveFilter } from './FilterBar.vue'
 import { applyWork, command } from './mutation'
 import { readItemDetail } from './query'
-import type { Cursor, FirstViewRead, ItemDetail, ItemSummary, ViewReader, WorkCommand, WorkOperation } from './query'
+import type { FirstViewRead, ItemDetail, ItemSummary, ViewReader, WorkCommand, WorkOperation } from './query'
 import { usePages, type Swimlane } from './usePages'
 
 const BacklogEditor = defineAsyncComponent(() => import('../backlog/BacklogEditor.vue'))
@@ -66,7 +65,6 @@ const uncertain = shallowRef<WorkCommand>()
 const editor = shallowRef<ItemSummary>()
 const writable = computed(() => props.board.access.read && props.board.access.write)
 const placements = computed(() => checkPlacements(props.schema.extensions, props.board.access))
-const planning = computed(() => props.schema.plugins?.some(plugin => plugin.plugin === planningPlugin && plugin.active) === true)
 const pages = usePages({
   board: () => props.board, schema: () => props.schema, tab: () => props.route.tab, work: props.work, firstView: props.firstView,
   readView: () => props.readView,
@@ -290,9 +288,6 @@ function edit(item: ItemSummary) {
   mutationError.value = undefined
   editor.value = item
 }
-function sprints(item: string, after?: Cursor) {
-  return sprintChoices(props.work, props.board.board_id, item, after)
-}
 function apply(operations: WorkOperation[]) {
   if (operations.length) void write(command(operations))
 }
@@ -337,9 +332,9 @@ function apply(operations: WorkOperation[]) {
     </div>
     <KeepAlive :max="1">
       <BacklogTable v-if="route.tab === 'backlog' && backlog" ref="backlogTable" :page="backlog" :page-index="backlogIndex"
-        :context="context" :writable="writable" :can-edit="!!fieldControl" :planning="planning"
-        :fetching="fetching" :person="person" :pending-ids="pending" :sprints="sprints" @open="showItem" @page="pages.pageBacklog"
-        @edit="edit" @apply="apply">
+        :context="context" :writable="writable" :can-edit="!!fieldControl"
+        :fetching="fetching" :person="person" :pending-ids="pending" @open="showItem" @page="pages.pageBacklog"
+        @edit="edit">
         <template #empty>
           <EmptyState icon="tabler:list-details" role="status"
             :title="activeFilters.length ? 'No issues match these filters.' : 'No issues in the backlog.'" />

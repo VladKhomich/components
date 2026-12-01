@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { WippyVueElement } from '@wippy-fe/webcomponent-vue'
-import type { WippyElementConfig, WippyPropsSchema } from '@wippy-fe/webcomponent-vue'
-import { PrimeVuePlugin } from '@wippy-fe/theme/primevue-plugin'
-import type { Component } from 'vue'
-import type { ComponentProps } from './types'
+import type { WippyElementConfig, WippyPropsSchema, WippyVueElementConfig } from '@wippy-fe/webcomponent-vue'
 import stylesText from './styles.css?inline'
-interface Events { navigate: { route: string }; 'back-to-boards': Record<string, never>; 'dirty-change': { dirty: boolean } }
-export function element(rootComponent: Component, propsSchema: WippyPropsSchema) {
-  return class extends WippyVueElement<ComponentProps, Events> {
-    static get wippyConfig(): WippyElementConfig<ComponentProps> {
+
+// The element shell: its root component and plugins load on first connect.
+export function element<Props extends object, Events extends object>(lazyConfig: NonNullable<WippyVueElementConfig['lazyConfig']>, propsSchema: WippyPropsSchema) {
+  return class extends WippyVueElement<Props, Events> {
+    static get wippyConfig(): WippyElementConfig {
       return { propsSchema, hostCssKeys: ['themeConfigUrl', 'primeVueCssUrl', 'iframeCssUrl'] as const, inlineCss: stylesText }
     }
-    static get vueConfig() { return { rootComponent, plugins: [PrimeVuePlugin] } }
+    static get vueConfig(): WippyVueElementConfig { return { lazyConfig } }
   }
 }

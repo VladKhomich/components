@@ -2,7 +2,7 @@
 organization: kickside
 module: work-kanban
 type: plugin
-description: Kanban boards, backlog, sprints and issue search on KickSide Work.
+description: Kanban boards, backlog and issue search on KickSide Work, with views that board plugins add.
 license: LicenseRef-KickSide-Community-1.0
 repository: https://github.com/kicksideai/components
 homepage: https://wippy.ai
@@ -21,3 +21,5 @@ exclude:
 - 'app.**:**'
 - .wippy/**
 - .wippy:**
+- static/*.map
+- static/**/*.map

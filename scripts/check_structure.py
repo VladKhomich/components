@@ -1309,12 +1309,19 @@ def resource_items(rule, key="resources"):
                 yield str(r), res.item_lines[i]
 
 
+HOST_DEFAULTS = {"app:gateway", "app:processes"}
+
+
 def check_s15(m):
     for rel, doc in m.yaml_docs.items():
         if not rel.startswith("src/"):
             continue
         for s, line, key in walk_strings(doc):
             if key in PROSE_KEYS:
+                continue
+            if key == "default" and s in HOST_DEFAULTS:
+                # Owner rule 2026-11-03: a requirement added to a released module keeps
+                # existing installs booting, so the documented host defaults are allowed.
                 continue
             for mt in APP_ID_RE.finditer(s):
                 where = "requirement default" if key == "default" else "host id"

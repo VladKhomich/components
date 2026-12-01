@@ -26,6 +26,7 @@ export interface IssueType {
   process: string
   fields: string[]
   parent_types: (false | string)[]
+  plugin?: string
 }
 
 export interface State {

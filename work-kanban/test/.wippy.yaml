@@ -18,6 +18,7 @@ workspace:
     kickside/work-kanban: ..
     kickside/work-search: ../../work-search
     kickside/work-time: ../../work-time
+    kickside/work-planning: ../../work-planning
     kickside/work: ../../work
     kickside/agent-onboarding: ../../agent-onboarding
     kickside/sso: ../../sso

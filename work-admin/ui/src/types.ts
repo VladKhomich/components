@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import type { Principal } from './principals'
-export type ComponentProps = Record<string, unknown>
 export type Values = Record<string, unknown>
 export interface BoardAccess { read: boolean; write: boolean; admin: boolean }
 export interface BoardRow { board_id: string; title: string; description?: string; icon?: string; ui_app?: string; key_prefix?: string; item_count?: number; open_count?: number; generation?: number; status?: string; access?: BoardAccess }

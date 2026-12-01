@@ -16,6 +16,7 @@ type Map = { [string]: unknown }
 local PACK = "kickside.work.kanban:pack"
 local APP = "kickside.work.kanban:board_app"
 local SEARCH = "kickside.work.search:plugin"
+local PLANNING = "kickside.work.planning:plugin"
 local BOARDS = "/api/v1/work/boards"
 local SCOPE = "?ui_app=kickside.work.kanban%3Aboard_app&include_counts=false"
 
@@ -182,7 +183,7 @@ local function define()
             local owner = session("admin")
             local board = ok(owner.http("POST", BOARDS, draft("Grouped items"))).board_id :: string
             ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
-                declaration = { plugins = { { use = SEARCH }, { use = "test.kanban:search_plugin" } },
+                declaration = { plugins = { { use = PLANNING }, { use = SEARCH }, { use = "test.kanban:search_plugin" } },
                     scopes = { "kickside.work.search:text" } },
             }))
             local epic = create_item(owner, board, "epic", { title = "Delivery Epic" })
@@ -201,13 +202,19 @@ local function define()
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
             test.eq(schema.declaration.scopes[1], "kickside.work.search:text")
-            test.eq(schema.extensions[1].id, "test.kanban:search_panel")
+            -- One board panel per role: Search's own placement orders before the fixture's for board:search.
+            test.eq(#schema.extensions, 2)
+            test.eq(schema.extensions[1].id, "kickside.work.planning:sprints_panel")
+            test.eq(schema.extensions[1].target, "board:sprints")
+            test.eq(schema.extensions[2].id, "kickside.work.search:search_panel")
+            test.eq(schema.extensions[2].target, "board:search")
             ok(owner.http("POST", path .. "/apply_schema", {
                 expected_generation = schema.generation,
-                declaration = { scopes = {}, plugins = {} },
+                declaration = { scopes = {}, plugins = { { use = PLANNING } } },
             }))
             local deactivated = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
-            test.eq(#deactivated.extensions, 0)
+            test.eq(#deactivated.extensions, 1)
+            test.eq(deactivated.extensions[1].id, "kickside.work.planning:sprints_panel")
             local views = ok(owner.http("POST", path .. "/list_views", {})).views
             for _, view in ipairs(views) do
                 if view.title == "Board" or view.title == "Backlog" then

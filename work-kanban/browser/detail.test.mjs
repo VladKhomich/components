@@ -41,7 +41,7 @@ async function open({ width = 1440, colorScheme = 'light', reader = false, path 
 test('creates an issue with Work’s root default, patches in the drawer, posts and reads History', async () => {
   const { app, page, context, errors } = await open({ path: route(small) })
   try {
-    const summary = 'Fire create ' + crypto.randomUUID().slice(0, 8)
+    const summary = 'Browser create ' + crypto.randomUUID().slice(0, 8)
     await button(app, 'Create issue').click()
     const form = app.getByRole('dialog', { name: 'Create issue' })
     await form.getByRole('textbox', { name: 'Summary' }).fill(summary)
@@ -64,9 +64,9 @@ test('creates an issue with Work’s root default, patches in the drawer, posts 
     await menu.getByText('Link an open blocker to use this transition.', { exact: true }).waitFor()
     await button(menu, 'Start work').click()
     await button(issue, 'Status: In Progress').waitFor()
-    await issue.getByRole('textbox', { name: 'Add a comment' }).fill('Fire verifies the drawer comment.')
+    await issue.getByRole('textbox', { name: 'Add a comment' }).fill('The drawer keeps this comment.')
     await button(issue, 'Post comment').click()
-    await issue.getByText('Fire verifies the drawer comment.', { exact: true }).waitFor()
+    await issue.getByText('The drawer keeps this comment.', { exact: true }).waitFor()
     await button(issue, 'History').click()
     await issue.getByRole('listitem').filter({ hasText: summary + ' reviewed' }).getByText(/changed Summary/).first().waitFor()
     expect(errors).toEqual([])
@@ -282,7 +282,7 @@ test('keeps the board and Backlog available on an inactive Search deep link', as
   expect(off, 'the fixture board has both optional plugins disabled').toBeTruthy()
   const { app, context, errors } = await open({ path: route(off, 'search') })
   try {
-    await app.getByText('Search is not enabled for this board.', { exact: true }).waitFor()
+    await app.getByText('This view is not enabled for this board.', { exact: true }).waitFor()
     expect(await app.getByRole('tab').allTextContents()).toEqual(['Board', 'Backlog'])
     await app.getByRole('tab', { name: 'Board', exact: true }).click()
     await app.getByText('Core Work without plugins', { exact: true }).waitFor()

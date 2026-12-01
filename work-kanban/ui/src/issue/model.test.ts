@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { WorkError } from '../work/client'
 import { checkedWrite, KeyedWrite, transitionInputs, visibleFields, fieldChanges, statusChoices } from './model'
+import { completeItemPage } from './work'
 import type { Detail, Schema } from './types'
 
 const schema: Schema = {
@@ -28,6 +29,9 @@ const detail: Detail = {
 }
 
 describe('issue field and command mapping', () => {
+  it('refuses an incomplete page for issue reads', () => {
+    expect(() => completeItemPage({ items: [], after: 'cursor', incomplete: true })).toThrow(WorkError)
+  })
   it('shows only the caller-visible fields and orders summary and common fields first', () => {
     expect(visibleFields(schema, detail.item).map(field => field.code)).toEqual(['title', 'assignee', 'resolution'])
   })

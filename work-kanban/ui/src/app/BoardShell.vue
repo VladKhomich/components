@@ -5,7 +5,7 @@ import SystemTabs from '@kickside/ui-kit/SystemTabs.vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { computed, ref, watch } from 'vue'
-import { tabs, type KanbanTab } from '../route'
+import type { KanbanTab } from '../route'
 import type { BoardOption } from '../work/types'
 
 const props = defineProps<{
@@ -13,7 +13,7 @@ const props = defineProps<{
   active?: BoardOption
   summary?: string
   tab?: KanbanTab
-  tabs: KanbanTab[]
+  tabs: { value: KanbanTab, label: string }[]
   panel: string
   hasMore: boolean
   paging: boolean
@@ -34,8 +34,7 @@ watch(() => props.refreshing, (refreshing, _, cleanup) => {
   const timer = setTimeout(() => { showRefresh.value = true }, 200)
   cleanup(() => clearTimeout(timer))
 }, { immediate: true })
-const description = computed(() => props.summary ?? 'Track issues and plan sprints.')
-const tabLabels = { board: 'Board', backlog: 'Backlog', sprints: 'Sprints', search: 'Search' }
+const description = computed(() => props.summary ?? 'Track and plan issues.')
 const pickerParts = {
   label: { class: 'kanban-picker-title' },
   pcFilter: { root: { 'aria-label': 'Search boards' } },
@@ -53,8 +52,7 @@ function copy(kind: 'board' | 'issue') {
 }
 
 function changeTab(value: string) {
-  const tab = tabs.find(candidate => candidate === value)
-  if (tab) emit('tab', tab)
+  if (props.tabs.some(tab => tab.value === value)) emit('tab', value)
 }
 </script>
 
@@ -112,7 +110,7 @@ function changeTab(value: string) {
     </header>
     <SystemTabs
       class="kanban-tabs" :value="tab ?? ''" label="Work views"
-      :items="props.tabs.map(value => ({ value, label: tabLabels[value], controls: panel }))"
+      :items="props.tabs.map(tab => ({ ...tab, controls: panel }))"
       @update:value="changeTab"
     />
   </div>

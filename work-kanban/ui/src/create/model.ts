@@ -2,8 +2,9 @@
 import { fieldsFor, issuePageLimit } from '../issue/model'
 import type { IssueType, QueryCursor, Schema } from '../issue/types'
 
+// Kanban creates the board's own item types; a plugin presents the types it owns.
 export function issueTypes(schema: Schema) {
-  return schema.item_types.filter(type => type.id !== 'sprint' && type.id !== 'milestone')
+  return schema.item_types.filter(type => !type.plugin)
 }
 
 export function needsParent(type?: IssueType) {

@@ -26,9 +26,10 @@ const configSummary = computed(() => (props.plugins ?? []).flatMap(plugin => {
   if (!config && !enabling) return []
   const fields = configFields(plugin.config_schema).map(field => {
     const value = config?.[field.key]
-    if (plugin.plugin === 'kickside.work.planning:plugin' && field.key === 'issue_types') {
-      const labels = Array.isArray(value) ? value.map(id => draft.value.item_types?.find(type => type.id === id)?.title || humanize(id)) : []
-      return { title: 'Plan these item types', value: labels.join(', ') || 'Uses default' }
+    const items = field.schema.items
+    if (Array.isArray(value) && items && typeof items === 'object' && (items as Record<string, unknown>)['x-choices'] === 'board_item_types') {
+      const labels = value.map(id => draft.value.item_types?.find(type => type.id === id)?.title || humanize(String(id)))
+      return { title: field.title, value: labels.join(', ') || 'Uses default' }
     }
     if (value === undefined) return { title: field.title, value: 'Uses default' }
     if (field.schema.writeOnly || field.schema.format === 'password' || typeof value === 'object') return { title: field.title, value: 'Set' }

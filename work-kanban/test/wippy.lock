@@ -48,6 +48,8 @@ modules:
       version: 0.1.49
     - name: kickside/work-kanban
       version: 0.0.0
+    - name: kickside/work-planning
+      version: 0.1.5
     - name: kickside/work-search
       version: 0.1.4
     - name: kickside/workflows

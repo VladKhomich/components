@@ -295,6 +295,7 @@ entries:
   version: '*'
   parameters:
   - { name: 'kickside.work.search:target_db', value: 'app:search_db' }
+  - { name: 'kickside.work.search:ui_server', value: 'app:gateway' }
 - name: search_test
   kind: function.lua
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
