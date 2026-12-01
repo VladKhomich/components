@@ -41,7 +41,7 @@ local function define()
             test.eq(stranger.http("POST", route, { include_extensions = true }).status, 403)
             local anonymous = assert(http_client.request("POST", gateway.url("/api/work/boards" .. route),
                 { headers = { ["Content-Type"] = "application/json" }, body = '{"include_extensions":true}' }))
-            test.is_true(anonymous.status_code == 401 or anonymous.status_code == 403)
+            test.eq(anonymous.status_code, 401)
             test.is_nil(data(reader.http("POST", route, {})).extensions)
             test.is_nil(data(reader.http("POST", route, { include_extensions = false })).extensions)
             test.eq(reader.http("POST", route, { include_extensions = "true" }).status, 400)

@@ -498,9 +498,12 @@ local function define()
             local policy = assert(registry.get("kickside.work.security:module_access")).data.policy.resources
             local resources: { [string]: boolean } = {}
             for _, id in ipairs(policy) do resources[id] = true end
+            local routes = {}
+            for _, endpoint in ipairs(assert(registry.find({ [".kind"] = "http.endpoint" }))) do
+                if resources[tostring(endpoint.id)] then routes[endpoint.data.func] = endpoint end
+            end
             for _, method in ipairs({ "bulk", "bulk_status", "cancel_bulk", "plan_move", "move", "move_status" }) do
-                test.is_true(resources["kickside.work.api:" .. method .. ".endpoint"])
-                local endpoint = assert(registry.get("kickside.work.api:" .. method .. ".endpoint"))
+                local endpoint = assert(routes[method], method)
                 test.eq(endpoint.data.method, "POST")
                 test.eq(endpoint.data.path, "/work/boards/{id}/" .. method)
             end

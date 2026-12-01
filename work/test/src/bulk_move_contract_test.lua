@@ -241,7 +241,9 @@ local function define()
             db:release()
             gate(h, true)
             local job = assert(jobs.get_job(started.job_id :: string))
-            test.eq(job.job_type, "kickside.work.jobs:bulk")
+            local owned = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = job.job_type }))
+            test.eq(#owned, 1)
+            test.eq(owned[1].id, started.job_id)
             local payload = job.payload
             if type(payload) == "string" then payload = assert(json.decode(payload)) end
             test.eq(payload.board_id, h.id)

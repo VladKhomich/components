@@ -216,7 +216,8 @@ function M.migrated(h: fixture.Handle)
 end
 
 function M.process_jobs(h: fixture.Handle, accepted: { [string]: boolean }): { Map }
-    local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = "kickside.work.jobs:process" })
+    local enrolled = assert(jobs.get_job(M.board_job(h.id, "kickside.work.jobs:process")))
+    local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = enrolled.job_type })
     assert(found, M.detail(err))
     local matching: { Map } = {}
     for _, job in ipairs(found) do

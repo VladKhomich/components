@@ -11,7 +11,7 @@ local ITEM_CHECKED = "kickside.work.events:item.checked"
 local function define()
     test.describe("Work output ports", function()
         test.it("declares board event schemas and picker ports for automation outputs", function()
-            local binding = assert(registry.get("kickside.work.binding:board"))
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             for _, output in ipairs(binding.meta.events.output) do
                 local name = output.type:match(":(.+)$"):gsub("%.", "_")
                 local port = registry.get("kickside.work.events:" .. name .. "_port")
@@ -20,7 +20,7 @@ local function define()
                 else
                     local entry = assert(port)
                     test.eq(entry.data.event, output.type)
-                    test.eq(entry.data.binding, "kickside.work.binding:board")
+                    test.eq(entry.data.binding, binding.id)
                     local picker = entry.data.config_schema.thread_id
                     test.eq(picker.class, "work_board")
                     test.eq(picker.role, "primary")
@@ -37,7 +37,7 @@ local function define()
             for _, id in ipairs(policy.data.policy.resources) do listed[id] = true end
             local tools: { [string]: boolean } = {}
             for _, id in ipairs(assert(registry.get("kickside.work.security:work_tools")).data.policy.resources) do tools[id] = true end
-            local binding = assert(registry.get("kickside.work.binding:board"))
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             for _, output in ipairs(binding.meta.events.output) do
                 local name = output.type:match(":(.+)$"):gsub("%.", "_")
                 local public = output.type ~= ITEM_CHECKED

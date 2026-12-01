@@ -17,15 +17,16 @@ local M = {}
 
 function M.register_schemaless(): (unknown, error?)
     local id = uuid.v4()
+    local board_kind = tostring(assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1].id)
     local result, err = assert(component.get_service()):register({
-        component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
+        component_id = id, impl_id = board_kind, meta = { title = "Schema-less board" },
         additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
             access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
     })
     if err then return nil, err end
     local failure = component_envelope.error_of(result, "register")
     if failure then return nil, failure end
-    local _, thread_err = assert(threads.open()):ensure_thread({ component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
+    local _, thread_err = assert(threads.open()):ensure_thread({ component_id = id, impl_id = board_kind, thread_class = "work.board" })
     if thread_err then return nil, thread_err end
     return { board_id = id }, nil
 end

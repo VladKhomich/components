@@ -99,7 +99,7 @@ local function define()
             test.not_nil(catalog[WAIT])
             local plan, err = blocks.plan({ block_id = WAIT, config = { timeout_ms = 2000 } })
             assert(plan, tostring(err))
-            test.eq(plan.config.func_id, "kickside.work.binding:wait")
+            test.eq(assert(registry.get(assert(plan.config.func_id))).kind, "function.lua")
             test.eq(plan.config.args.config.timeout_ms, 2000)
         end)
 

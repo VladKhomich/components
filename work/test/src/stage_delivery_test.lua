@@ -326,7 +326,9 @@ local function define()
                 test.is_true(assert(payload:data()).acknowledged)
             end
             local stage = assert(h.call("list_stage_runs", { item = { id = entry.item } })).stage_runs[1]
-            test.is_true(stage.outcome == "passed" or stage.outcome == "failed")
+            local routed = ({ passed = "done", failed = "failed" })[stage.outcome]
+            test.not_nil(routed, stage.outcome)
+            test.eq(assert(h.call("get", { item = { id = entry.item } })).item.state, routed)
             test.eq(reports(h, entry.item), 1)
             local transitions = 0
             for _, event in ipairs(steps.events(h)) do

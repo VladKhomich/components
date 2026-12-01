@@ -67,7 +67,8 @@ local function projection(h: fixture.Handle, kind: string): (string, Map)
 end
 
 local function lifecycle_jobs(h: fixture.Handle): { Map }
-    return assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = "kickside.work.jobs:plugins" })) :: { Map }
+    local slot = assert(jobs.get_job(steps.board_job(h.id, "kickside.work.jobs:plugins")))
+    return assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = slot.job_type })) :: { Map }
 end
 
 local function attachment_rows(h: fixture.Handle): { Map }
@@ -147,10 +148,13 @@ local function define()
         end)
 
         local function settle_lifecycle(h: fixture.Handle, trigger: () -> (), committed: (() -> boolean)?)
-            local previous = lifecycle_jobs(h)[1]
-            local sequence = previous and previous.execution_seq or 0
+            local owned = assert(jobs.list_owner_jobs({ kind = "component", id = h.id })) :: { Map }
             trigger()
             local job = assert(lifecycle_jobs(h)[1], "the board plugin job is enrolled")
+            local sequence = 0
+            for _, previous in ipairs(owned) do
+                if previous.id == job.id then sequence = previous.execution_seq end
+            end
             steps.wait_for_job(job.id :: string, function(current): boolean
                 return current.execution_seq > sequence and current.status == "pending" and current.scheduled_at == nil
                     and (not committed or committed())
