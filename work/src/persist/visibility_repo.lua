@@ -9,17 +9,37 @@ local values = require("values")
 local M = {}
 
 -- Point conditions read canonical documents while an index rebuild is pending.
+function M.permitted_items(tx: storage.Executor, board: domain.Board, ids: { string }): ({ [string]: boolean }?, error?)
+    local condition, cerr = query_sql.item_visibility(board)
+    if cerr or not condition then return nil, cerr end
+    local size = math.min(100, 4095 - #condition.args)
+    local allowed: { [string]: boolean } = {}
+    for first = 1, #ids, size do
+        local args: { unknown } = { board.board_id }
+        local marks: { string } = {}
+        for i = first, math.min(first + size - 1, #ids) do
+            args[#args + 1], marks[#marks + 1] = ids[i], "?"
+        end
+        for _, value in ipairs(condition.args) do args[#args + 1] = value end
+        local statement = "SELECT r.item_id FROM kickside_work_item r WHERE r.board_id = ? AND r.item_id IN ("
+            .. table.concat(marks, ",") .. ") AND " .. condition.sql
+        local n = 0
+        statement = statement:gsub("%?", function(): string n = n + 1; return "$" .. n end)
+        local rows, err = tx:query(statement, args)
+        if err then return nil, err end
+        for _, row in ipairs(rows or {}) do
+            local id, id_err = codec.need(row, "item_id")
+            if id_err or not id then return nil, id_err end
+            allowed[id] = true
+        end
+    end
+    return allowed, nil
+end
+
 function M.permits(tx: storage.Executor, board: domain.Board, id: string): (boolean, error?)
     if not board.compiled.visibility then return true, nil end
-    local condition, cerr = query_sql.item_visibility(board)
-    if cerr or not condition then return false, cerr end
-    local args: { unknown } = { board.board_id, id }
-    for _, value in ipairs(condition.args) do args[#args + 1] = value end
-    local statement = "SELECT 1 AS allowed FROM kickside_work_item r WHERE r.board_id = ? AND r.item_id = ? AND " .. condition.sql
-    local n = 0
-    statement = statement:gsub("%?", function(): string n = n + 1; return "$" .. n end)
-    local rows, err = tx:query(statement, args)
-    return rows ~= nil and rows[1] ~= nil, err
+    local allowed, err = M.permitted_items(tx, board, { id })
+    return allowed ~= nil and allowed[id] == true, err
 end
 
 -- Durable visibility versions let a feed retract an item it previously exposed.

@@ -434,7 +434,11 @@ entries:
     plugin_lifecycle: kickside.work.command:plugin_lifecycle
     threads: kickside.work.command:threads
     operation_status: kickside.work.domain:operations
-    peers: kickside.work.read:peers
+    access: kickside.work.read:access
+    component: kickside.component:component
+    failure: kickside.work.domain:failure
+    visibility: kickside.work.persist:visibility_repo
+    storage: kickside.work.persist:types
     domain: kickside.work:types
     planner: kickside.work.command:move_plan
     operation_commands: kickside.work.command:operations

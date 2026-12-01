@@ -7,7 +7,11 @@ local uuid = require("uuid")
 local operation_commands = require("operation_commands")
 local receipts = require("receipts")
 local domain = require("domain")
-local peers = require("peers")
+local access = require("access")
+local component = require("component")
+local failure = require("failure")
+local visibility = require("visibility")
+local storage = require("storage")
 local threads = require("threads")
 local plugin_lifecycle = require("plugin_lifecycle")
 local M = {}
@@ -20,14 +24,24 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
 end
 local function surface(owner: domain.OperationRow): (domain.OperationStatus?, error?)
     local status = operation_status.status(owner)
-    local plan = owner.data.plan :: domain.MovePlan
+    local planned = status.items or {}
+    if #planned == 0 then return status, nil end
+    local board_id = (owner.data.plan :: domain.MovePlan).to_board
+    local _, access_err = component.validate_access(board_id, component.ACCESS.READ :: integer)
+    local admitted, err = failure.authorization(access_err :: error?)
+    if err then return nil, err end
     local ids: { string } = {}
-    for _, id in ipairs(status.items or {}) do
-        local ref, err = peers.reference({ board = plan.to_board, item = id })
-        if err then return nil, err end
-        if not (ref :: { unavailable: boolean? }).unavailable then ids[#ids + 1] = id end
+    if admitted then
+        local result, read_err = access.with_snapshot(board_id, nil,
+            function(tx: storage.Executor, board: domain.Board): (domain.ReadStamp & { ids: { [string]: boolean } }?, error?)
+                local allowed, err = visibility.permitted_items(tx, board, planned)
+                if err or not allowed then return nil, err end
+                return { ids = allowed }, nil
+            end, { admitted = { [board_id] = true }, holders = {} })
+        if read_err or not result then return nil, read_err end
+        for _, id in ipairs(planned) do if result.ids[id] then ids[#ids + 1] = id end end
     end
-    if #ids == #(status.items or {}) then return status, nil end
+    if #ids == #planned then return status, nil end
     status.item, status.items = nil, #ids > 0 and ids or nil
     return status, nil
 end
