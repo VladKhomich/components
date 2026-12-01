@@ -109,7 +109,7 @@ What Kickside supplies and PIM does not rebuild:
 | Configuration | `kickside.settings:definition` (admin-editable deployment defaults) |
 | UI | `view.component` tags loaded by `loadByTagName`, `ui.nav_item`; Inbox review Block for optional proposal routing |
 
-PIM is unpublished: one initial migration creates the final catalog, merge, retention, release-job, schema-work and teardown-queue tables in both SQL dialects, including the seeded retention position.
+One initial migration creates the catalog, asset ledger, merge, retention, release-job, schema-work and teardown-queue tables in both SQL dialects. The first retention sweep writes the position.
 
 Native error codes identify conditions across entrypoints. Local infrastructure errors use `contract_unavailable`, `database_unavailable`, `row_corrupt` or `internal`; malformed stored JSON and required SQL columns share `row_corrupt`. Domain request conditions such as `unknown_source`, `proposal_not_found`, and `removal_target_not_found` retain distinct codes. Context wrapping preserves the received kind, retryability and details.
 

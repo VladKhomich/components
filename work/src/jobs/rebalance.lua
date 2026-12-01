@@ -12,10 +12,33 @@ local threads = require("threads")
 local append = require("append")
 local types = require("types")
 local domain = require("domain")
+local storage = require("storage")
 
 local receipts = require("receipts")
 local limits = require("limits")
 local M = {}
+
+local function read_state(db: storage.Executor, board_id: string): (domain.RebalanceState?, error?)
+    local rows, err = job_rows.demand(db, board_id, "rebalance")
+    if err then return nil, err end
+    if not rows or not rows[1] then return nil, errors.new({ details = { code = "resource_not_found" }, kind = errors.NOT_FOUND, message = "rebalance demand is missing" }) end
+    local key, decode_err = store.need(rows[1], "key")
+    if decode_err or key == nil then return nil, decode_err end
+    local total, count_err = job_rows.population(db, board_id)
+    if count_err or not total then return nil, count_err end
+    local initial: domain.RebalanceState = { offset = 0, total = total, direction = "left" }
+    if key:sub(1, 1) ~= "{" then return initial, nil end
+    local decoded, json_err = json.decode(key)
+    if json_err then return nil, json_err end
+    local state = decoded :: domain.RebalanceState
+    if state.total ~= total then return initial, nil end
+    if total > 0 and state.direction == "right" and state.offset == 0 then
+        local long, rank_err = job_rows.has_long_rank(db, board_id, consts.LIMITS.rank_length)
+        if rank_err then return nil, rank_err end
+        if long then return initial, nil end
+    end
+    return state, nil
+end
 
 function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, error?)
     local settings, settings_err = limits.read()
@@ -35,20 +58,10 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     end
     local db, derr = store.open()
     if not db then return nil, derr end
-    local rows, rerr = job_rows.demand(db, board_id, "rebalance")
-    local total, terr = job_rows.population(db, board_id)
-    local long, lerr = job_rows.long_ranks(db, board_id, consts.LIMITS.rank_length)
+    local state, state_err = read_state(db, board_id)
     db:release()
-    if rerr or terr or lerr or not total or not long then return nil, rerr or terr or lerr end
-    if not rows or not rows[1] then return nil, errors.new({ details = { code = "resource_not_found" },  kind = errors.NOT_FOUND, message = "rebalance demand is missing" }) end
-    local key, decode_err = store.need(rows[1], "key")
-    if decode_err or key == nil then return nil, decode_err end
-
-    local state: domain.RebalanceState = { offset = 0, total = total, direction = "left" }
-    if key:sub(1, 1) == "{" then state = json.decode(key) :: domain.RebalanceState end
-    if state.total ~= total or (state.direction == "right" and state.offset == 0 and long > 0) then
-        state = { offset = 0, total = total, direction = "left" }
-    end
+    if state_err or not state then return nil, state_err end
+    local total = state.total
     if total == 0 or (state.direction == "right" and state.offset == 0) then return { done = true }, nil end
     local count = math.min(settings.rebalance_batch, state.direction == "left" and (total - state.offset) or state.offset)
     local offset = state.direction == "left" and state.offset or (state.offset - count)

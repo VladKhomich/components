@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.26](https://github.com/kicksideai/components/compare/pim-v0.1.25...pim-v0.1.26) (2026-11-28)
+
+
+### Bug Fixes
+
+* **pim:** fold asset ledger into initial catalog migration ([#455](https://github.com/kicksideai/components/issues/455)) ([cce4104](https://github.com/kicksideai/components/commit/cce4104dc188e2e00a716465920859e32c8cce29))
+
+## [0.1.25](https://github.com/kicksideai/components/compare/pim-v0.1.24...pim-v0.1.25) (2026-11-25)
+
+
+### Bug Fixes
+
+* **pim:** preserve schema ownership across generations ([#456](https://github.com/kicksideai/components/issues/456)) ([545b428](https://github.com/kicksideai/components/commit/545b4289954f92c1c940de8e4aab8f181edbfd99))
+
 ## [0.1.24](https://github.com/kicksideai/components/compare/pim-v0.1.23...pim-v0.1.24) (2026-11-24)
 
 

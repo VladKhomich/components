@@ -35,6 +35,11 @@ local function start_migration(tx: sql.Transaction, dialect: string, board_id: s
     return job_id, nil
 end
 
+local function has_retained_items(tx: sql.Transaction, board_id: string): (boolean, error?)
+    local rows, err = tx:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id LIMIT 1", { board_id })
+    return rows ~= nil and #rows > 0, err
+end
+
 local function apply_schema(tx: sql.Transaction, dialect: string, board: types.Board?, board_id: string, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult): (types.Board?, error?)
     local body = event.body
     local compiled = body.compiled
@@ -54,12 +59,12 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     local err: error?
     local encoded = json.encode(compiled)
     if not board then
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_board (board_id, key_prefix, generation, schema_version, compiled, digest, layout, applied_seq, counter,
+        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_board (board_id, key_prefix, generation, schema_version, compiled, digest, layout, applied_seq, snapshot_seq, counter,
                 tombstone_floor_seq, created_at, updated_at)
-            VALUES ($1, $2, $3, 1, $4, $5, NULL, 0, 0, 0, $6, $6)]], { board_id, compiled.key_prefix, body.generation, encoded, body.digest, at })
+            VALUES ($1, $2, $3, 1, $4, $5, NULL, 0, 0, 0, 0, $6, $6)]], { board_id, compiled.key_prefix, body.generation, encoded, body.digest, at })
         if err then return nil, errors.wrap(err, "board insert failed") end
         board = { schema_version = 1, board_id = board_id, key_prefix = compiled.key_prefix, generation = body.generation, compiled = compiled,
-            model = schema.model(compiled), digest = body.digest, applied_seq = 0, counter = 0, tombstone_floor_seq = 0 }
+            model = schema.model(compiled), digest = body.digest, applied_seq = 0, snapshot_seq = 0, counter = 0, tombstone_floor_seq = 0 }
     else
         err = fold_batch.exec(tx, [[UPDATE kickside_work_board SET key_prefix = $1, generation = $2, schema_version = schema_version + 1, compiled = $3, digest = $4, updated_at = $5
             WHERE board_id = $6]], { compiled.key_prefix, body.generation, encoded, body.digest, at, board_id })
@@ -87,9 +92,9 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if needs_reindex or #(pending or {}) > 0 then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
+        local has_items, cerr = has_retained_items(tx, board_id)
         if cerr then return nil, cerr end
-        if count and count > 0 then
+        if has_items then
             local fields = tables.unbuilt(previous, compiled)
             if compiled.visibility then fields[#fields + 1] = compiled.visibility.field end
             local seen: { [string]: boolean } = {}
@@ -129,9 +134,9 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if needs_recompute then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
+        local has_items, cerr = has_retained_items(tx, board_id)
         if cerr then return nil, cerr end
-        if count and count > 0 then
+        if has_items then
             err = fold_rollup.demand(tx, dialect, board, result, batch.trace_context)
             if err then return nil, err end
         end

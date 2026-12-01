@@ -58,6 +58,8 @@ Keep the canonical description within 65,536 bytes. Type, check, scope, app and 
 
 Resolve against the effective configuration as the caller. The schema command validates the fragment and stores `{ fragment, version?, digest }` on that catalog's membership entry. An administrator names the plugin again in a schema plan or apply to adopt a new fragment. A provider failure leaves the stored copy readable. The first owner of an aspect namespace or vocabulary code retains that name across generations, including across removal. Families adopt contributed aspects like other aspects. Attributes retain their IDs by code across fragment updates. Export carries the stored fragment, and import resolves the source again on the target.
 
+Planning or applying a change of owner returns `schema_owner_changed` with `kind` (`aspect` or `vocabulary`), `name`, `previous_owner` and `proposed_owner`. The literal `catalog` identifies catalog-owned names. When a stored compiled schema predates the ownership map, PIM recovers owners from its stored declaration and plugin fragments.
+
 ### `kickside.pim:attribute_type`
 
 | Method | Request | Result |

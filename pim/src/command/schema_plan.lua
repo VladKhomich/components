@@ -127,7 +127,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.CatalogSta
             local claim, conflict = plugins.seam(seams, id)
             return claim ~= nil and claim.scope ~= nil, conflict
         end,
-    })
+    }, prev_declaration)
     if cerr or not next_compiled then return nil, cerr end
     local aerr = plugins.admit(next_compiled, prev, discovered)
     if aerr then return nil, aerr end

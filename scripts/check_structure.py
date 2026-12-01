@@ -904,6 +904,17 @@ def owning_peer(ns, peers):
     return max(prefixed, key=lambda p: len(p.root_ns)) if prefixed else None
 
 
+def published_event(owner, ref, entry):
+    """An event the owner publishes through one of its automation ports is public."""
+    meta = entry.data.get("meta")
+    if not isinstance(meta, dict) or not str(meta.get("type", "")).endswith("threads.event"):
+        return False
+    for e in owner.by_id.values():
+        if isinstance(e.data, dict) and e.data.get("event") == ref:
+            return True
+    return False
+
+
 def foreign_private(m, ref, peers, key=None):
     """Returns a reason when ref ns:name is private to another module, else None.
 
@@ -924,6 +935,8 @@ def foreign_private(m, ref, peers, key=None):
             if name in PUBLIC_NAMES or (entry and entry.kind == "contract.definition"):
                 return None
             return f"{owner.name} root entry {ref} is not its contract, client or types"
+        if entry is not None and published_event(owner, ref, entry):
+            return None
         if ref in owner.public_groups:
             if key == "groups":
                 return None
@@ -1296,12 +1309,19 @@ def resource_items(rule, key="resources"):
                 yield str(r), res.item_lines[i]
 
 
+HOST_DEFAULTS = {"app:gateway", "app:processes"}
+
+
 def check_s15(m):
     for rel, doc in m.yaml_docs.items():
         if not rel.startswith("src/"):
             continue
         for s, line, key in walk_strings(doc):
             if key in PROSE_KEYS:
+                continue
+            if key == "default" and s in HOST_DEFAULTS:
+                # Owner rule 2026-11-03: a requirement added to a released module keeps
+                # existing installs booting, so the documented host defaults are allowed.
                 continue
             for mt in APP_ID_RE.finditer(s):
                 where = "requirement default" if key == "default" else "host id"

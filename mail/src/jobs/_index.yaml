@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: kickside.mail.jobs
+entries:
+  - name: owner
+    kind: function.lua
+    meta: { private: true, type: kickside.retention.owner }
+    source: file://owner.lua
+    method: run
+    modules: [time]
+    imports:
+      retention: kickside.mail.command:retention
+      settings: kickside.mail.read:settings
+      types: kickside.mail:types
+    security:
+      actor: { id: "system:kickside.mail.retention" }
+      policies:
+        - kickside.mail.security:realtime_calls
+        - kickside.mail.security:realtime_binding_open
+        - kickside.mail.security:realtime_topics
+        - kickside.mail.security:mail_db
+        - kickside.mail.security:mail_config
+        - kickside.core.jobs.security:module_access
+        - kickside.mail.security:job_notify
+        - kickside.mail.security:projection_sync
+        - kickside.mail.security:projection_config
+        - kickside.mail.security:live_marker_read
+        - kickside.mail.security:settings_read
+        - kickside.mail.security:library_retention_threads
+        - kickside.mail.security:library_threads_caller
+        - kickside.core.security:module_access
+        - kickside.mail.security:library_threads_read
+        - kickside.mail.security:asset_reaper
+        - kickside.mail.security:scratch_sets
+        - kickside.mail.security:scratch_entries
+  - name: library_sync
+    kind: function.lua
+    meta: {private: true, type: kickside.core.jobs.worker}
+    source: file://library_sync.lua
+    method: run
+    modules: [funcs]
+    imports:
+      notify: kickside.mail.command:notify
+    security:
+      actor: {id: "system:kickside.mail.library"}
+      policies:
+        - kickside.mail.security:local_publish_call
+        - kickside.core.retention:notify_access
+  - name: publish_local
+    kind: function.lua
+    meta: {private: true}
+    source: file://publish_local.lua
+    method: run
+    pool: {type: static, size: 1, workers: 1, buffer: 16}
+    imports:
+      live: kickside.mail.command:live
+    security:
+      actor: {id: "system:kickside.mail.library"}
+      groups: [kickside.mail.security:local_publisher]
+      policies:
+        - kickside.mail.security:mail_db
+        - kickside.mail.security:mail_config
+        - kickside.mail.security:live_sets
+        - kickside.mail.security:live_entries
+        - kickside.mail.security:live_marker_write
+        - kickside.mail.security:overlay_originals
+        - kickside.mail.security:realtime_calls
+        - kickside.mail.security:realtime_binding_open
+        - kickside.mail.security:realtime_topics
+  - name: local_repair
+    kind: process.lua
+    source: file://local_repair.lua
+    method: run
+    modules: [channel, events, funcs, logger, process, time]
+    imports: {live: kickside.mail.render:live}
+  - name: local_repair.service
+    kind: process.service
+    process: kickside.mail.jobs:local_repair
+    host: ""
+    lifecycle:
+      auto_start: true
+      depends_on: [wippy.bootloader:bootloader.service]
+      restart: {initial_delay: 1s, max_delay: 30s, max_attempts: 0}
+      security:
+        actor: {id: "system:kickside.mail.library"}
+        groups: [wippy.security:process]
+        policies: [kickside.mail.security:live_marker_read, kickside.mail.security:local_publish_listen, kickside.mail.security:local_publish_call]
+  - name: reconcile
+    kind: function.lua
+    meta:
+      private: true
+      type: bootloader
+      requires: [wippy.migration:migration_bootloader]
+      order: 35
+    source: file://reconcile.lua
+    method: boot
+    imports:
+      live: kickside.mail.command:live
+      scratch: kickside.mail.render:scratch
+      error_envelope: kickside.contract:error_envelope
+    security:
+      actor: { id: "system:kickside.mail.library" }
+      policies:
+        - kickside.mail.security:mail_db
+        - kickside.mail.security:mail_config
+        - kickside.core.jobs.security:module_access
+        - kickside.mail.security:job_notify
+        - kickside.mail.security:projection_sync
+        - kickside.mail.security:projection_config
+        - kickside.mail.security:live_marker_read
+        - kickside.mail.security:scratch_sets
+        - kickside.mail.security:scratch_entries

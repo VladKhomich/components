@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +58,19 @@ EXPECTED_BAD = {
     ("S16", "src/persist/repo.lua", 3),
 }
 
+EXPECTED_BAD_PLATFORM = {
+    ("src/jobs/_index.yaml", 12, "meta.private: true"),
+    ("src/jobs/_index.yaml", 13, "private 'persist' namespace"),
+    ("src/jobs/_index.yaml", 14, "meta.service_only: true"),
+    ("src/jobs/_index.yaml", 16, "private 'persist' namespace"),
+    ("src/jobs/worker.lua", 3, "meta.private: true"),
+    ("src/jobs/worker.lua", 4, "binding namespace"),
+    ("src/jobs/worker.lua", 5, "handler of kplat.jobs:other_binding method run"),
+    ("src/jobs/worker.lua", 6, "private 'persist' namespace (no such entry declared)"),
+    ("src/security/_index.yaml", 9, "used as a policy resource"),
+    ("src/security/_index.yaml", 16, "neither a contract's default binding nor a component kind"),
+}
+
 EXPECTED_BAD_PLUGIN = {
     ("S6", "src/_index.yaml", 18),
     ("S6", "src/_index.yaml", 24),
@@ -68,10 +81,46 @@ def fixture(name):
     return os.path.join(FIXTURES, name)
 
 
+PLATFORM = [fixture("platform")]
+
+
 class StructureCheckTest(unittest.TestCase):
+    def test_mail_structure_target_passes_on_mail(self):
+        repo = Path(HERE).parent
+        result = subprocess.run(
+            ["make", "-C", "mail", "structure"], cwd=repo,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("mail (kickside.mail): 0 findings", result.stdout)
+
+    def test_mail_admin_tab_can_name_its_dependency_http_endpoint(self):
+        repo = Path(HERE).parent
+        module = check_structure.run(repo / "mail-admin", peer_dirs=[repo / "mail"])
+        self.assertEqual([str(f) for f in module.findings], [])
+
+    def test_mail_structure_target_rejects_a_violation(self):
+        repo = Path(HERE).parent
+        with tempfile.TemporaryDirectory(prefix="mail-structure-", dir=HERE) as directory:
+            root = Path(directory)
+            shutil.copytree(fixture("good"), root / "mail")
+            (root / "mail/src/violation.lua").write_text("return {}\n", encoding="utf-8")
+            for path in ("mail/Makefile", "mail/scripts/check-module.mjs",
+                         "scripts/check_structure.py", "scripts/module-rules.mjs"):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(repo / path, target)
+
+            result = subprocess.run(
+                ["make", "-C", "mail", "structure"], cwd=root,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+            )
+        self.assertIn("S3 src/violation.lua:1", result.stdout)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
     def test_pim_event_port_allows_only_the_documented_catalog_binding_field(self):
         repo = Path(HERE).parent
-        with TemporaryDirectory(dir=repo, prefix=".pim-port-") as directory:
+        with tempfile.TemporaryDirectory(dir=repo, prefix=".pim-port-") as directory:
             plugin = Path(directory) / "third-plugin"
             shutil.copytree(repo / "pim/test/plugins/third-plugin", plugin)
             peers = [repo / "pim"]
@@ -93,7 +142,7 @@ class StructureCheckTest(unittest.TestCase):
 
     def test_pim_structure_target_enforces_findings(self):
         repo = Path(HERE).parent
-        with TemporaryDirectory(dir=repo, prefix=".pim-structure-") as directory:
+        with tempfile.TemporaryDirectory(dir=repo, prefix=".pim-structure-") as directory:
             root = Path(directory)
             for relative in (
                 "pim/Makefile", "pim/wippy.yaml", "pim/scripts/check-module.mjs",
@@ -117,6 +166,13 @@ class StructureCheckTest(unittest.TestCase):
             self.assertIn("S3 src/structure_fixture.lua:1", output)
             self.assertNotEqual(planted.returncode, 0, output)
 
+    def test_pim_plugin_adapters_cannot_import_reads(self):
+        m = check_structure.run(fixture("pim"))
+        self.assertEqual(m.level("plugins"), "persist")
+        self.assertEqual([(f.rule, f.file, f.line) for f in m.findings], [
+            ("S2", "src/plugins/_index.yaml", 10),
+        ])
+
     def test_conforming_module_is_clean(self):
         m = check_structure.run(fixture("good"), greenfield=["good"], peer_dirs=[fixture("good-plugin")])
         self.assertEqual([str(f) for f in m.findings], [])
@@ -126,28 +182,6 @@ class StructureCheckTest(unittest.TestCase):
         got = {(f.rule, f.file, f.line) for f in m.findings}
         self.assertEqual(got, EXPECTED_BAD)
         self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES) - {"S17"})
-
-    def test_platform_privacy_reports_private_function_references(self):
-        repo = Path(HERE).parent
-        with TemporaryDirectory(dir=repo, prefix=".s17-") as directory:
-            root = Path(directory)
-            platform = root / "platform"
-            namespace = platform / "src"
-            namespace.mkdir(parents=True)
-            (namespace / "_index.yaml").write_text(
-                'version: "1.0"\nnamespace: kplat.test\nentries:\n'
-                '  - name: callback\n    kind: function.lua\n    meta: {private: true}\n',
-                encoding="utf-8",
-            )
-            module = root / "good"
-            shutil.copytree(fixture("good"), module)
-            source = module / "src/api/list.lua"
-            with source.open("a", encoding="utf-8") as handle:
-                handle.write('\nlocal callback = "kplat.test:callback"\n')
-            checked = check_structure.run(module, platform=[platform])
-            findings = [f for f in checked.findings if f.rule == "S17"]
-            self.assertEqual(len(findings), 1)
-            self.assertIn("meta.private: true", str(findings[0]))
 
     def test_s10_applies_only_to_greenfield_modules(self):
         m = check_structure.run(fixture("bad"))
@@ -184,19 +218,35 @@ class StructureCheckTest(unittest.TestCase):
         })
 
     def test_layer_overrides_place_module_specific_folders(self):
-        m = check_structure.Module(fixture("good"))
+        m = check_structure.run(fixture("mail"))
         self.assertEqual(m.level("persist"), "persist")
-        self.assertIsNone(m.level("render"))
-        m.levels.update(check_structure.LAYER_OVERRIDES["kickside.mail"])
         self.assertEqual(m.level("delivery"), "jobs")
         self.assertEqual(m.level("render"), "persist")
+        self.assertEqual(m.level("settings"), "jobs")
+        self.assertEqual([str(f) for f in m.findings if f.rule == "S2"], [])
+        self.assertEqual(check_structure.Module(fixture("good")).level("settings"), "persist")
 
-    def test_pim_plugin_adapters_cannot_import_reads(self):
-        m = check_structure.run(fixture("pim"))
-        self.assertEqual(m.level("plugins"), "persist")
-        self.assertEqual([(f.rule, f.file, f.line) for f in m.findings], [
-            ("S2", "src/plugins/_index.yaml", 10),
-        ])
+    def test_mail_overlay_wildcards_allow_template_get_only_on_draft_sets(self):
+        m = check_structure.run(fixture("mail"))
+        got = [(f.file, f.line) for f in m.findings if f.rule == "S14"]
+        self.assertEqual(got, [("src/security/_index.yaml", line) for line in (26, 26, 32, 39, 51)])
+
+    def test_mail_owns_its_overlay_namespaces_without_index_files(self):
+        m = check_structure.run(fixture("mail"), peer_dirs=[fixture("good")])
+        got = [f.message.split()[1].removesuffix(":") for f in m.findings if f.rule == "S6"]
+        self.assertCountEqual(got, ["kickside.mail.other:*", "kickside.mail.mailgun.draft:*"])
+        peer = check_structure.Module(fixture("good"))
+        reason = check_structure.foreign_private(peer, "kickside.mail.projection:marker", [m])
+        self.assertEqual(reason, "private namespace kickside.mail.projection of mail")
+
+    def test_mail_overlay_wildcards_do_not_apply_to_other_modules(self):
+        m = check_structure.Module(fixture("mail"))
+        m.root_ns = "kickside.mail.admin"
+        check_structure.check_s14(m)
+        got = [f.line for f in m.findings if f.rule == "S14"]
+        self.assertIn(8, got)
+        self.assertIn(14, got)
+        self.assertIn(20, got)
 
     def test_peer_module_allows_root_client_and_contracts_only(self):
         peer = check_structure.Module(fixture("good"))
@@ -206,6 +256,51 @@ class StructureCheckTest(unittest.TestCase):
         self.assertIsNotNone(check_structure.foreign_private(fake, "acme.good.read:reader", [peer]))
         self.assertIsNone(check_structure.foreign_private(fake, "acme.good.security:plugins", [peer], "groups"))
         self.assertIsNotNone(check_structure.foreign_private(fake, "acme.good.security:plugins", [peer]))
+
+    def test_platform_index_records_entry_facts(self):
+        p = check_structure.Platform(PLATFORM)
+        self.assertEqual({m.root_ns for m in p.modules}, {"kplat.jobs", "kickside.settings"})
+        runtime = p.entries["kplat.jobs.security:module_runtime"]
+        self.assertTrue(runtime.private)
+        self.assertEqual(runtime.where, "core/kjobs/src/security/_index.yaml:15")
+        self.assertEqual(p.entries["kplat.jobs.security:module_access"].role, "module_access policy")
+        self.assertTrue(p.entries["kplat.jobs.security:worker_only"].service_only)
+        self.assertEqual(p.entries["kplat.jobs.persist:repo"].segment, "persist")
+        self.assertTrue(p.entries["kplat.jobs:api_binding"].default_binding)
+        self.assertFalse(p.entries["kplat.jobs:other_binding"].default_binding)
+        self.assertEqual(p.entries["kplat.jobs.binding:run_func"].role, "binding function")
+        self.assertEqual(p.entries["kplat.jobs:list_handler"].handler_of, "kplat.jobs:other_binding method run")
+        self.assertEqual(p.entries["kplat.jobs.api:status"].handler_of, "endpoint kplat.jobs.api:status.endpoint")
+        self.assertEqual(p.entries["kplat.jobs.api:status.endpoint"].role, "endpoint")
+        self.assertIs(p.owner("kplat.jobs.persist"), p.owner("kplat.jobs"))
+        self.assertIs(p.resolve("kplat.jobs:jobs.enqueue"), p.entries["kplat.jobs:jobs"])
+
+    def test_public_platform_references_pass(self):
+        m = check_structure.run(fixture("good-platform"), platform=PLATFORM)
+        self.assertEqual([str(f) for f in m.findings], [])
+
+    def test_private_platform_references_are_refused_with_the_platform_file(self):
+        m = check_structure.run(fixture("bad-platform"), platform=PLATFORM)
+        self.assertEqual({f.rule for f in m.findings}, {"S17"})
+        got = {(f.file, f.line) for f in m.findings}
+        self.assertEqual(got, {(rel, line) for rel, line, _ in EXPECTED_BAD_PLATFORM})
+        for rel, line, why in EXPECTED_BAD_PLATFORM:
+            message = next(f.message for f in m.findings if (f.file, f.line) == (rel, line))
+            self.assertIn(why, message)
+            self.assertRegex(message, r"\((?:core|platform)/[\w/]+_index\.yaml:\d+\)$|no such entry declared\)$")
+
+    def test_endpoint_outside_policy_resources_and_allowlisted_endpoint_pass(self):
+        p = check_structure.Platform(PLATFORM)
+        self.assertIsNone(check_structure.platform_private(p, "kplat.jobs.api:status.endpoint", False))
+        self.assertIsNotNone(check_structure.platform_private(p, "kplat.jobs.api:status.endpoint", True))
+        self.assertIsNone(check_structure.platform_private(p, "kickside.settings.api:list_settings.endpoint", True))
+
+    def test_platform_namespaces_move_from_s6_heuristic_to_s17(self):
+        without = check_structure.run(fixture("bad-platform"))
+        self.assertNotIn("S17", {f.rule for f in without.findings})
+        self.assertIn("S6", {f.rule for f in without.findings})
+        with_platform = check_structure.run(fixture("bad-platform"), platform=PLATFORM)
+        self.assertNotIn("S6", {f.rule for f in with_platform.findings})
 
     def test_lua_lexer_ignores_comments_and_keeps_string_lines(self):
         strings, code = check_structure.lua_lex('-- SELECT x FROM t\nlocal a = [[\nSELECT 1 FROM t]]\nlocal b = "x"\n')
