@@ -49,6 +49,7 @@ for (const file of (await walk(resolve(root, 'src'))).filter(path => path.endsWi
 }
 
 const family = ['work', 'work-planning', 'work-time', 'work-search', 'work-kanban', 'work-admin', 'work-templates', 'work-agent-queue']
+const hostScoped = new Set(['work-admin'])
 const table = 'kickside_(?:work_|job|event|component|thread|setting|retention|user|projection)\\w*|app_users?\\w*|wippy_\\w+'
 const tableStart = '(?:"?\\w+"?\\s*\\.\\s*)?"?'
 const writes = new RegExp(`\\b(?:insert\\s+(?:or\\s+\\w+\\s+)?into|replace\\s+into|update(?:\\s+or\\s+\\w+)?|delete\\s+from|truncate(?:\\s+table)?)\\s+${tableStart}(?:${table})\\b`, 'i')
@@ -96,8 +97,15 @@ const productionLua = new Set(registrySources.flatMap(({ files, sources }) =>
   sources.filter((_, index) => files[index].endsWith('.lua'))))
 for (const { module, files, sources } of registrySources) {
   const registries = await parseYamlDocuments(sources.filter((_, index) => /\.ya?ml$/.test(files[index])))
-  const policies = registries.flatMap(registry => registry.entries ?? []).filter(entry => entry.meta?.intent === 'module_access')
-  if (policies.length !== 1 || policies[0].kind !== 'security.policy' || policies[0].meta.private
+  const entries = registries.flatMap(registry => registry.entries ?? [])
+  const declared = entries.filter(entry => entry.meta?.intent === 'module_access')
+  // Security's members composition grants every module_access policy to all members, so a module whose
+  // access the host assigns to a group of its choice names the policy and leaves the intent out.
+  const policies = hostScoped.has(module) ? entries.filter(entry => entry.name === 'module_access') : declared
+  if (hostScoped.has(module) && declared.length !== 0) {
+    report(`${module}/src: host-scoped access declares no module_access intent while members composition ignores the host group`)
+  }
+  if (policies.length !== 1 || policies[0].kind !== 'security.policy' || policies[0].meta?.private
       || !Array.isArray(policies[0].groups) || policies[0].groups.length !== 0) {
     report(`${module}/src: I1 requires exactly one public security.policy with meta.intent: module_access and groups: []`)
   }

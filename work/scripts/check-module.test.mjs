@@ -15,6 +15,7 @@ const access = `- name: module_access
   groups: []
   policy: {resources: 'kickside.work:board', actions: registry.get, effect: allow}
 `
+const hostAccess = access.replace('meta: {intent: module_access}', 'meta: {title: Work Admin}')
 let root
 
 function write(path, content) {
@@ -43,7 +44,7 @@ before(() => {
   for (const module of modules) {
     const namespace = 'kickside.' + module.replace('-', '.').replace('-', '_')
     write(`${module}/src/_index.yaml`, `namespace: ${namespace}\nentries:\n- {name: definition, kind: ns.definition}\n`)
-    write(`${module}/src/security/_index.yaml`, `namespace: ${namespace}.security\nentries:\n${access}`)
+    write(`${module}/src/security/_index.yaml`, `namespace: ${namespace}.security\nentries:\n${module === 'work-admin' ? hostAccess : access}`)
     write(`${module}/test/src/case.lua`, '-- Public test case\n')
   }
   write('work-admin/ui/src/client.ts', 'export const board = "kickside.work:board"\n')
@@ -76,11 +77,11 @@ test('the plugin ID gate covers Admin and Kanban UI source', () => {
 test('I1 requires one public, ungrouped module_access policy in each Work module', () => {
   const clean = conformance()
   assert.equal(clean.status, 0, clean.output)
-  const path = 'work-admin/src/security/_index.yaml'
-  const index = 'namespace: kickside.work.admin.security\nentries:\n'
+  const path = 'work-kanban/src/security/_index.yaml'
+  const index = 'namespace: kickside.work.kanban.security\nentries:\n'
   try {
     for (const entries of [
-      access.replace('intent: module_access', 'title: Work Admin'),
+      access.replace('intent: module_access', 'title: Work Kanban'),
       access + access.replace('name: module_access', 'name: other'),
       access.replace('groups: []', 'groups: [app:members]'),
       access.replace('kind: security.policy', 'kind: registry.entry'),
@@ -89,10 +90,29 @@ test('I1 requires one public, ungrouped module_access policy in each Work module
       write(path, index + entries)
       const result = conformance()
       assert.equal(result.status, 1, result.output)
-      assert.match(result.output, /work-admin.*I1.*module_access/)
+      assert.match(result.output, /work-kanban.*I1.*module_access/)
     }
   } finally {
     write(path, index + access)
+  }
+})
+
+test('a host-scoped module names its access policy and declares no intent', () => {
+  const path = 'work-admin/src/security/_index.yaml'
+  const index = 'namespace: kickside.work.admin.security\nentries:\n'
+  try {
+    for (const [entries, message] of [
+      [access, /work-admin.*host-scoped access declares no module_access intent/],
+      [hostAccess.replace('name: module_access', 'name: other'), /work-admin.*I1.*module_access/],
+      [hostAccess.replace('groups: []', 'groups: [app:members]'), /work-admin.*I1.*module_access/],
+    ]) {
+      write(path, index + entries)
+      const result = conformance()
+      assert.equal(result.status, 1, result.output)
+      assert.match(result.output, message)
+    }
+  } finally {
+    write(path, index + hostAccess)
   }
 })
 
