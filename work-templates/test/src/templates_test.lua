@@ -268,6 +268,7 @@ return { run = test.run_cases(function()
             local action = assert(registry.get(ACTION))
             test.eq(action.meta.group, "Work")
             local port = assert(registry.get("kickside.work.templates:recurring"))
+            test.eq(port.meta.group, "Work")
             test.eq(port.data.output_schema.required[1], "id")
         end)
 
