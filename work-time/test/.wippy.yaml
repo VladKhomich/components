@@ -32,20 +32,6 @@ vars:
   pg_username: kickside
   pg_password: kickside
 profiles:
-  empty-export:
-    override:
-      app:work_time_empty_export_test:meta.type: test
-      kickside.work.time:time_binding:contracts:
-      - contract: kickside.work.time:time
-        default: true
-        methods:
-          create: kickside.work.time.binding:handle_create
-          edit: kickside.work.time.binding:handle_edit
-          delete: kickside.work.time.binding:handle_delete
-          list: kickside.work.time.binding:handle_list
-          summary: kickside.work.time.binding:handle_summary
-          context: kickside.work.time.binding:handle_context
-          totals: app:work_time_empty_report
   without-planning:
     disable:
       namespaces: ['kickside.work.planning.**', 'app.work_time_planning']

@@ -2,7 +2,7 @@
 local sql = require("sql")
 local time = require("time")
 local channel = require("channel")
-local process = require("process")
+local events = require("events")
 local domain = require("domain")
 local M = {}
 
@@ -10,28 +10,21 @@ local function interrupted(message: string, code: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = message, details = { code = code } })
 end
 
-local function key(board_id: string, gate: string): string
-    return "work.fixture.operation." .. gate .. "." .. board_id
-end
-
-local function signal(name: string)
-    local pid, err = process.registry.lookup(name, process.registry.LOCAL)
-    assert(not err or errors.is(err, errors.NOT_FOUND), tostring(err))
-    if pid then assert(process.send(pid, name)) end
+local function signal(system: string, kind: string)
+    assert(events.send(system, kind, "/" .. kind))
 end
 
 function M.arrived()
-    signal("work.fixture.realtime")
+    signal("work.fixture.realtime", "arrived")
 end
 
 function M.released(board_id: string, gate: string)
-    signal(key(board_id, gate))
+    signal("work.fixture.operation", gate .. "." .. board_id)
 end
 
 function M.wait_for_release(board_id: string, gate: string): boolean
-    local name = key(board_id, gate)
-    local inbox = assert(process.listen(name))
-    assert(process.registry.register(name))
+    local releases = assert(events.subscribe("work.fixture.operation", gate .. "." .. board_id))
+    local released = releases:channel()
     local deadline = time.after("60s")
     local ready = false
     repeat
@@ -40,11 +33,10 @@ function M.wait_for_release(board_id: string, gate: string): boolean
         db:release()
         ready = tonumber(rows[1].released) == 1
         if ready then break end
-        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        local selected = channel.select({ released:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
     until ready
-    assert(process.registry.unregister(name))
-    process.unlisten(inbox)
+    releases:close()
     return ready
 end
 

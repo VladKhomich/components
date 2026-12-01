@@ -21,20 +21,8 @@ entries:
   modules: [json]
 - name: work_time_empty_export_test
   kind: function.lua
-  meta: {suite: work_time_empty_export, timeout: 120s}
+  meta: {type: test, suite: work_time_empty_export, timeout: 120s}
   source: file://contracts_test.lua
   method: empty_export
   modules: *modules
   imports: *imports
-- name: work_time_empty_report
-  kind: function.lua
-  source: |
-    return { run = function(): (nil, error?) return nil, nil end }
-  method: run
-- name: work_time_empty_export_access
-  kind: security.policy
-  groups: [kickside.security.groups:members]
-  policy:
-    resources: [app:work_time_empty_report]
-    actions: [funcs.call]
-    effect: allow

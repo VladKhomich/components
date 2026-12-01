@@ -4,7 +4,7 @@ local json = require("json")
 local time = require("time")
 local sql = require("sql")
 local channel = require("channel")
-local process = require("process")
+local events = require("events")
 local funcs = require("funcs")
 local fixture = require("fixture")
 local actors = require("actors")
@@ -17,6 +17,7 @@ local component = require("component")
 local jobs = require("jobs")
 
 local M = {}
+local REALTIME_SIGNALS = "work.fixture.realtime"
 
 type Map = { [string]: unknown }
 type PluginView = domain.PluginView
@@ -136,36 +137,32 @@ function M.collect_tombstone(h: fixture.Handle, cursor: unknown): Map
 end
 
 function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
-    local meta = "work.fixture.realtime"
-    local updates = assert(process.listen(meta))
-    assert(process.registry.register(meta))
+    local notices = assert(events.subscribe(REALTIME_SIGNALS))
+    local notified = notices:channel()
     local deadline = time.after(until_at and until_at:sub(time.now()) or 60 * time.SECOND)
     local ready = check()
     while not ready do
-        local selected = channel.select({ updates:case_receive(), deadline:case_receive() })
+        local selected = channel.select({ notified:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
         ready = check()
     end
-    assert(process.registry.unregister(meta))
-    process.unlisten(updates)
+    notices:close()
     assert(ready, "timed out waiting for " .. what)
 end
 
 function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget: string?)
-    local name = "work.fixture.realtime.component." .. id
-    local inbox = assert(process.listen(name))
-    assert(process.registry.register(name))
+    local notices = assert(events.subscribe(REALTIME_SIGNALS, "component." .. id))
+    local notified = notices:channel()
     local deadline = time.after(budget or "60s")
     local timed_out = false
     while not check() do
-        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        local selected = channel.select({ notified:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then
             timed_out = true
             break
         end
     end
-    assert(process.registry.unregister(name))
-    process.unlisten(inbox)
+    notices:close()
     if timed_out then error("timed out waiting for " .. what, 0) end
 end
 
