@@ -93,6 +93,9 @@ local function register(support)
         fixtures.await_live(result.seq)
         local next_job = assert(fixtures.sync_job(result.seq, exhausted.id))
         test.is_true(next_job.execution_seq > 0)
+        local failed = assert(fixtures.sync_job(result.seq, nil, "dead"))
+        test.eq("dead", failed.status, "A newer publication job must not hide an exhausted job")
+        test.eq(3, failed.attempts)
         test.not_nil(assert(fixtures.render(nil, {template = item.name, vars = {}})).html:find("New HTML", 1, true))
         test.not_nil(assert(fixtures.mailer(sender, "send", {
             template = item.name, vars = {}, to = {"reader@example.org"},
