@@ -96,6 +96,36 @@ test('I1 requires one public, ungrouped module_access policy in each Work module
   }
 })
 
+test('the unit suite imports its own module privates and nothing else', () => {
+  write('work/test/src/unit/fold.yaml', `namespace: app
+entries:
+- name: fold_test
+  kind: function.lua
+  imports: {fold: 'kickside.work.persist:board_fold', codec: 'kickside.work.persist:codec'}
+`)
+  write('work-time/test/src/unit/cursor.yaml', "imports: {cursor: 'kickside.work.time.read:cursor'}\n")
+  const clean = conformance()
+  assert.equal(clean.status, 0, clean.output)
+
+  write('work/test/src/fold.yaml', "imports: {fold: 'kickside.work.persist:board_fold'}\n")
+  write('work/test/src/unit/foreign.yaml', "imports: {rows: 'kickside.work.time.persist:worklog_repo'}\n")
+  write('work-time/test/src/unit/host.yaml', "imports: {fold: 'kickside.work.persist:board_fold'}\n")
+  write('work/test/src/unit/forged.lua', `db:execute("INSERT INTO kickside_work_item VALUES (?)")
+funcs.call("app:trusted_append", event)
+`)
+  const dirty = conformance()
+  assert.notEqual(dirty.status, 0)
+  for (const location of [
+    'work/test/src/fold.yaml:1: private Work reference',
+    'work/test/src/unit/foreign.yaml:1: private Work reference',
+    'work-time/test/src/unit/host.yaml:1: private Work reference',
+    'work/test/src/unit/forged.lua:1: SQL write into module or platform state',
+    'work/test/src/unit/forged.lua:2: forged event fixture',
+  ]) assert.ok(dirty.output.includes(location), location + '\n' + dirty.output)
+  rmSync(resolve(root, 'work/test/src/fold.yaml'))
+  for (const module of ['work', 'work-time']) rmSync(resolve(root, module, 'test/src/unit'), { recursive: true })
+})
+
 test('the harness integrity gate reports source locations and permits public fixtures', () => {
   write('work/test/src/public.lua', `client.board():create(input)
 threads:prune_boundary(input)

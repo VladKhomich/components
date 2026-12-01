@@ -104,6 +104,7 @@ for (const { module, files, sources } of registrySources) {
 
   const testRoot = resolve(root, '..', module, 'test')
   const namespace = 'kickside.' + module.replace('-', '.').replace('-', '_')
+  const ownLayer = new RegExp(`^${namespace.replaceAll('.', '\\.')}\\.(?:api|binding|command|jobs|persist|plugins|read):`)
   const testFiles = (await walk(testRoot))
     .filter(file => /\.(lua|ya?ml|[cm]?js|ts|sh|sql)$/.test(file)).sort()
   const policyFiles = []
@@ -131,9 +132,12 @@ for (const { module, files, sources } of registrySources) {
         if (!/^\s*(?:--|#|\/\/)/.test(lines[line - 1])) report(`${path}:${line}: ${message}`)
       }
     }
+    // Engine unit tests live under test/src/unit and may import their own module's private entries.
+    const unit = path.startsWith(`${module}/test/src/unit/`)
     for (const [index, line] of lines.entries()) {
       if (/^\s*(?:--|#|\/\/)/.test(line)) continue
       if ([...line.matchAll(privateWork)].some(([id]) => !/\.api:[\w.-]+\.endpoint$/.test(id)
+        && !(unit && ownLayer.test(id))
         && !(id.startsWith(namespace + '.persist:') && retentionRepo.test(id))
         && !(module === 'work' && publicJobLocator.exec(line)?.[1] === id)
         && !workRetentionImports.get(path)?.has(id)
