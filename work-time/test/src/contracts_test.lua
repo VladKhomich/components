@@ -252,7 +252,7 @@ end)
 
 M.empty_export = test.run_cases(function()
     test.describe("Time CSV export", function()
-        test.it("exports only the header row for a board window with no logged time", function()
+        test.it("exports a zero board row for a window with no logged time", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)
             local active = admin.http("POST", "/" .. board.id .. "/apply_schema", {
@@ -266,7 +266,8 @@ M.empty_export = test.run_cases(function()
             local today = time.now():utc():format("2006-01-02")
             local reply = admin.http("GET", "/" .. board.id .. "/time/export.csv?group_by=board&from=" .. today .. "&to=" .. today)
             test.eq(reply.status, 200, reply.raw)
-            test.eq(reply.raw, '"board_id","sprint","person","person_name","week","entry_count","minutes","original_minutes","points"\r\n')
+            test.eq(reply.raw, '"board_id","sprint","person","person_name","week","entry_count","minutes","original_minutes","points"\r\n'
+                .. '"' .. board.id .. '","","","","","0","0","",""\r\n')
         end)
     end)
 end)
