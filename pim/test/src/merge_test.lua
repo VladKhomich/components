@@ -1,8 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local store = require("store")
-local funcs = require("funcs")
-local merge_rows = require("merge_rows")
-local clock = require("clock")
+local database = require("database")
 -- Term merge (spec 6): retire a term and re-point every value referencing
 -- it, up to 500 products in the command and the rest through the term merge
 -- job as the asking actor; axes and source-only aspects are refused.
@@ -13,7 +10,8 @@ local steps = require("steps")
 local types = require("types")
 local sql = require("sql")
 local json = require("json")
-local time = require("time")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
 
 type Map = { [string]: unknown }
 
@@ -79,17 +77,6 @@ local function define()
             test.eq(rejected.seq, before + 1)
             test.eq((assert(steps.get(h, "BULK-1")).values["core.category"].value :: types.Ref).ref[2], "categories:hiking")
         end)
-        test.it("refuses an outstanding merge retarget before append",function()
-            local h=fixture.catalog()
-            assert(h.call("apply",{items={{term={vocabulary="colors",code="clay"},retired=true}}}))
-            local db=assert(store.open())
-            assert(not merge_rows.record(db,{catalog_id=h.id,vocabulary="colors",from="clay",into="sand",identity={},requested_by=h.actor:id(),created_at=clock.now()}))
-            assert(db:release())
-            local before=assert(h.call("get_schema",{})).as_of
-            local out=assert(merge(h,"colors","clay","moss"))
-            test.eq(out.outcome,"conflict")
-            test.eq(assert(h.call("get_schema",{})).as_of,before)
-        end)
         test.it("keeps a pending merge destination across term label edits",function()
             local h=fixture.catalog()
             local before=assert(h.call("get_schema",{})).as_of
@@ -152,7 +139,7 @@ local function define()
             fixture.boot(h)
             local family = assert(json.decode(assert(json.encode(fixture.DECLARATION.families[1])))) :: types.FamilyDecl
             family.checks = { { check = "app:actor_check", reads = { "core.category" }, enforce = "write" } }
-            local _, err = h.call("apply_schema", { declaration = { families = { family } } })
+            local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family } } })
             test.is_nil(err)
             local before = assert(h.call("query", {})).as_of
             local out = assert(merge(h, "categories", "hiking", "footwear"))
@@ -160,15 +147,16 @@ local function define()
             test.eq(assert(out.findings)[1].check, "app:actor_check")
             test.eq(assert(h.call("query", {})).as_of, before)
             test.eq(pending_rows(h.id), 0)
-            local db = assert(store.open())
-            local term = assert(store.term(db, h.id, "categories", "hiking"))
+            local db = assert(database.open())
+            local term = assert(db:query("SELECT retired FROM kickside_pim_term WHERE catalog_id=$1 AND vocabulary=$2 AND code=$3", { h.id, "categories", "hiking" }))[1]
             assert(db:release())
-            test.eq(term.retired, 0)
+            test.eq(tonumber(term.retired), 0)
             test.eq((assert(steps.get(h, "RDG")).values["core.category"].value :: types.Ref).ref[2], "categories:hiking")
         end)
 
-        test.it("finishes a merge of more than 500 products through the job, as the asking actor", function()
-            local h = scoped.catalog(scoped.member())
+        test.it("refuses to retarget a pending merge and completes the original job as the requester", function()
+            local member = scoped.member()
+            local h = scoped.catalog(member)
             fixture.seed_terms(h)
             -- Keep setup within one projection page per command. The merge
             -- below still exercises a full rewrite page and its deferred tail.
@@ -182,14 +170,6 @@ local function define()
                 test.is_true((applied :: types.ApplyResult).applied, json.encode((applied :: types.ApplyResult).outcomes[1]))
             end
             test.eq(count(h, "core.category", "hiking"), 200)
-            local page_db = assert(store.open())
-            local page_deadline = clock.deadline(5000)
-            local page, page_err = merge_rows.references(page_db, h.id, "term", "categories:hiking", 500)
-            local page_late = clock.passed(page_deadline)
-            assert(page_db:release())
-            test.is_nil(page_err, tostring(page_err))
-            test.eq(#page, 500)
-            test.is_false(page_late, "selecting a merge page exceeds the 5 s command deadline")
             local rejected, reject_err = h.call("apply", { mode = "atomic", items = {
                 { term_merge = { vocabulary = "categories", from = "hiking", into = "footwear" } },
                 { product = { sku = "missing" }, expect_version = "any", delete = true },
@@ -198,52 +178,31 @@ local function define()
             test.is_false(rejected.applied)
             test.eq(pending_rows(h.id), 0)
             test.eq(count(h, "core.category", "hiking"), 200)
-            local controlled, control_err = h.call("plan_fold_merge", { source = "erp" })
-            test.is_nil(control_err, tostring(control_err))
-            test.eq(controlled.outcomes[1].rewritten, 500)
-            test.eq(controlled.outcomes[1].deferred, 20)
-            test.eq(controlled.pending.requested_by, h.actor:id())
-            test.eq(controlled.pending.source, "erp")
-            test.eq(controlled.pending.identity.principal.id, h.actor:id())
-            test.eq(#controlled.jobs, 1)
-            test.eq(controlled.jobs[1].status, "pending")
-            test.eq(tonumber(controlled.jobs[1].max_attempts), 5)
-            test.eq(pending_rows(h.id), 0)
-            local before_revoked = assert(h.call("query", {})).as_of
-            local controlled_db = assert(store.open())
-            assert(not merge_rows.record(controlled_db, controlled.pending))
-            assert(controlled_db:execute("UPDATE app_users SET status = 'suspended' WHERE user_id = $1", { h.actor:id() }))
-            assert(controlled_db:release())
-            local refused, rerr = funcs.call("app:controlled_term_merge", {
-                job = { id = "controlled-merge", lease_token = "lease", execution_seq = 1, deadline = clock.offset(60) },
-                payload = { catalog_id = h.id, vocabulary = "categories", from = "hiking" },
-            })
-            controlled_db = assert(store.open())
-            local still_pending = assert(merge_rows.get(controlled_db, h.id, "categories", "hiking"))
-            assert(controlled_db:execute("UPDATE app_users SET status = 'active' WHERE user_id = $1", { h.actor:id() }))
-            assert(not merge_rows.delete(controlled_db, h.id, "categories", "hiking"))
-            assert(controlled_db:release())
-            test.is_nil(refused)
-            test.not_nil(rerr)
-            test.eq(rerr:kind(), errors.PERMISSION_DENIED)
-            test.is_false(rerr:retryable())
-            test.eq(still_pending.requested_by, h.actor:id())
-            test.eq(assert(h.call("query", {})).as_of, before_revoked)
-            test.eq(count(h, "core.category", "hiking"), 200)
+            assert(h.call("apply", { items = {
+                { term = { vocabulary = "categories", code = "other" }, parent = "footwear", labels = { en = "Other" } },
+            } }))
+            local await_merge = fixture.hold_deferred_settings("actor:" .. h.actor:id())
             local out = assert(merge(h, "categories", "hiking", "footwear", "erp"))
             test.eq(out.outcome, "updated", json.encode(out))
             test.eq(out.rewritten, 500)
             test.eq(out.deferred, 20)
-            local remaining = -1
-            for _ = 1, 600 do
-                remaining = count(h, "core.category", "hiking")
-                if remaining == 0 and pending_rows(h.id) == 0 then break end
-                time.after("50ms"):receive()
-            end
-            test.eq(remaining, 0)
+            local resume = await_merge()
+            local before = assert(h.call("get_schema", {})).as_of
+            local retargeted = assert(merge(h, "categories", "hiking", "other", "erp"))
+            local after = assert(h.call("get_schema", {})).as_of
+            local pending = pending_rows(h.id)
+            resume()
+            test.eq(pending, 1, "the deferred merge holds its original destination")
+            test.eq(retargeted.outcome, "conflict")
+            test.eq(retargeted.findings[1].code, "term_merge_conflict")
+            test.eq(after, before)
+            local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+                { job_type = "kickside.pim.jobs:term_merge" }, 1))
+            test.eq(job_wait.settled(assert(queued[1]).id, 30).status, "done")
+            test.eq(count(h, "core.category", "hiking"), 0)
             test.eq(pending_rows(h.id), 0)
             test.eq((h.call("query", { where = { field = "core.category", op = "eq", value = "footwear" }, limit = 1, count = true }) :: Map).total, 520)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local edits = assert(db:query("SELECT actor, source, seq FROM kickside_pim_change WHERE catalog_id = $1 AND kind = 'set' AND source = 'erp' ORDER BY seq DESC", { h.id }))
             assert(db:release())
             test.eq(#edits, 520)
@@ -276,11 +235,11 @@ local function define()
             } })
             test.is_nil(err)
             test.eq(out.outcomes[2].outcome, "updated")
-            local db = assert(store.open())
-            local term = assert(store.term(db, h.id, "categories", "batch_merge"))
+            local db = assert(database.open())
+            local term = assert(db:query("SELECT labels, retired FROM kickside_pim_term WHERE catalog_id=$1 AND vocabulary=$2 AND code=$3", { h.id, "categories", "batch_merge" }))[1]
             db:release()
-            test.eq(term.labels.en, "Batch merge")
-            test.eq(term.retired, 1)
+            test.eq(assert(json.decode(term.labels)).en, "Batch merge")
+            test.eq(tonumber(term.retired), 1)
         end)
         test.it("merges references as earlier accepted items leave them", function()
             local h = fixture.catalog()

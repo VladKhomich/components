@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.settings
+entries:
+  - name: label
+    kind: registry.entry
+    meta: { type: kickside.settings:definition }
+    namespace: example.third
+    key: label
+    value_type: string
+    default: Bench
+    title: Inspection label
+    scope: global
+    editable: true
+    visible: true

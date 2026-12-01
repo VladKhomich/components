@@ -3,9 +3,9 @@
 
 ## Catalog UI binding
 
-A UI module registers a `registry.entry` with `meta.type: kickside.pim.ui.app`, a title, an icon, and one destination. Use `meta.page` for a local catalog-route prefix or `meta.component` for a web component tag. Append a slash and the encoded catalog component ID to the route, or pass the ID to the component as its `catalog-id` property. An optional `meta.packs` list names suitable PIM packs. Grant registry discovery for these entries to callers who can use them.
+See [plugin UI apps and packs](PLUGINS.md#tools-ui-apps-and-optional-capabilities) for how shell providers publish catalog destinations.
 
-`create` and `PIMCatalogCreate` accept an optional `ui_app` registry entry ID. The optional `pack` names a `kickside.pim.pack` registry entry with a `data.ui_app` preset. An explicit creation argument takes precedence. Catalog ADMIN can set the binding through `update`, `PIMCatalogUpdate`, or `POST /pim/catalogs/{id}/settings`. Pass an empty string to clear it. PIM validates the effective binding against the caller-visible registry before writing it. Schema application preserves the binding.
+`create` and `PIMCatalogCreate` accept an optional `ui_app` ID. The optional `pack` selects a preset. An explicit `ui_app` takes precedence. Catalog ADMIN can set the binding through `update`, `PIMCatalogUpdate`, or `POST /pim/catalogs/{id}/settings`. Pass an empty string to clear it. PIM validates the effective binding against admitted providers before writing it. Schema application preserves the binding.
 
 `list`, `PIMCatalogs`, and `GET /pim/catalogs` expose the optional binding for each readable catalog. Pass `ui_app` to apply the exact filter before pagination and use the same filter with each `after` offset. The exact catalog summary also returns the binding when set.
 
@@ -21,7 +21,7 @@ through the seams in §3 and §12.
 | Module | Holds | Depends on |
 |---|---|---|
 | `kickside/pim` | domain, persistence, projection, commands, reads, schema, release, proposals, history, trash, contracts `kickside.pim:catalog` and `kickside.pim:link_target`, backend extension types (type, aspect, check, scope), settings definitions, HTTP API, portability, retention owner, catalog component binding | core, component, jobs, execution, contract, migration, settings |
-| `kickside/pim-ui` | the visual shell: `view.component` surfaces (catalog grid, product editor, schema, proposals), create/manage views, `ui.nav_item` (with `access`), UI extension types (editor, link view, panel, column, action), the extensions endpoint, and its own policy granting `registry.get` on its announced views | pim (HTTP + contract only) |
+| `kickside/pim-ui` | The visual shell supplies catalog surfaces, a `ui.nav_item` and a renderer for plugin placements from `get_schema`. | pim (HTTP + contract only) |
 | `kickside/pim-flow` | integration: pullable sources (products, publications, proposals), writable sink, event ports, Blocks, agent tools trait — thin bindings over the catalog contract; imports nothing from `kickside.pim.persist` | pim, data, automation |
 
 The backend imports nothing from the shell. It declares no views or navigation entries. Separate admin or consumer modules use the catalog contract and HTTP API and own their platform mounts.
@@ -30,13 +30,13 @@ Namespaces (one concern each):
 
 - `kickside/pim`: `kickside.pim` (definition, deps, requirements, consts,
   types, requests, contracts `catalog` and `link_target`) · `.binding` (kind,
-  deletable, service binding) · `.events` · `.domain` (document, resolve,
+  deletable, service binding, public metadata) · `.events` · `.domain` (document, resolve,
   evaluate, snapshot, policy) · `.schema` (compile, merge, classify, sections) ·
-  `.persist` (store, read_model, proposal_rows, retention_rows, derived,
-  item_index, projection, public_meta, materializer, tables) · `.migrations` ·
+  `.persist` (catalog, product, term, derived, release, proposal, history, merge,
+  receipt, creation, asset and rebuild repositories, item index, projection, materializer) · `.migrations` ·
   `.command` (create, items, item_state, item_patch, writer, proposals, releases) ·
   `.read` (access, locate, reader, feeds, releases) · `.service` · `.api` · `.jobs`
-  (rebuild) · `.retention` · `.types` · `.extensions` (checks) · `.settings` ·
+  (rebuild) · `.retention` · `.types` · `.plugins` (checks) · `.settings` ·
   `.security` · `.portability`. Sink, source and ports live in `kickside/pim`
   until the `kickside/pim-flow` split (17).
 - `kickside/pim-ui`: `kickside.pim.ui` (definition, static, views, nav item)
@@ -109,7 +109,7 @@ What Kickside supplies and PIM does not rebuild:
 | Configuration | `kickside.settings:definition` (admin-editable deployment defaults) |
 | UI | `view.component` tags loaded by `loadByTagName`, `ui.nav_item`; Inbox review Block for optional proposal routing |
 
-PIM is unpublished: one initial migration creates the final catalog, merge, retention, release-job, schema-work and teardown-queue tables in both SQL dialects, including the seeded retention position.
+One initial migration creates the catalog, asset ledger, merge, retention, release-job, schema-work and teardown-queue tables in both SQL dialects. The first retention sweep writes the position.
 
 Native error codes identify conditions across entrypoints. Local infrastructure errors use `contract_unavailable`, `database_unavailable`, `row_corrupt` or `internal`; malformed stored JSON and required SQL columns share `row_corrupt`. Domain request conditions such as `unknown_source`, `proposal_not_found`, and `removal_target_not_found` retain distinct codes. Context wrapping preserves the received kind, retryability and details.
 
@@ -119,7 +119,8 @@ Native error codes identify conditions across entrypoints. Local infrastructure 
 | Missing or malformed persisted column | `INTERNAL` | `row_corrupt` | false |
 | Settings read returns no usable result | `UNAVAILABLE` | `settings_unavailable` | true |
 | Stored setting violates its declaration | `INTERNAL` | `settings_value_invalid` | false |
-| Plugin id names no plugin entry | `INVALID` | `unknown_plugin` | false |
+| Plugin id names no plugin binding | `INVALID` | `unknown_plugin` | false |
+| Installed plugin binding denied by admission policy | `INVALID` | `plugin_not_admitted` | false |
 | Malformed plugin declaration | `INVALID` | `plugin_invalid` | false |
 | Invalid contributed tool declaration | `INVALID` | `plugin_tool_invalid` | false |
 | Invalid declared projection | `INVALID` | `plugin_projection_invalid` | false |
@@ -157,7 +158,7 @@ Keeper mechanisms PIM does not need, and why:
 | Keeper | PIM |
 |---|---|
 | Outbox, input/output workers, retry processor | The Core thread is the outbox; the projection is the single input worker; Jobs and dataflow carry async work with their own retry policy |
-| Same-transaction plugin hooks | Plugins never write inside a PIM transaction (§3.9) |
+| Same-transaction plugin hooks | Plugins never write inside a PIM transaction ([plugin lifecycle](PLUGINS.md#lifecycle-and-guarantees)) |
 | Counter delta + boot repair + periodic sweep | Counters are projection fields written by the single writer in the fold transaction; nothing bypasses it |
 | `audit_log` written by handlers | Change history is a projection (5.6) |
 | Physical plugin columns (later folded into JSONB) | Values in the document, generated indexed columns per catalog |
@@ -201,7 +202,7 @@ including source stamps, is limited to 256 KiB.
 | `quantity` | `{"v": dec, "u": unit}` with the attribute's unit table |
 | `bool` | `true` / `false` |
 | `time` | `YYYY-MM-DD` or RFC3339 UTC `…Z`, with at least one digit after a fractional separator |
-| `ref` | `{"ref": [kind, id]}`; kinds: `term`, `product`, `asset`, `component`, and link kinds (3.3) |
+| `ref` | `{"ref": [kind, id]}`; kinds: `term`, `product`, `asset`, `component`, and link kinds ([link targets](PLUGINS.md#kicksidepimlink_target)) |
 | `record` | object of named members whose values are forms; depth ≤ 3 |
 
 Record depth counts record forms, including the attribute itself; list/set
@@ -265,7 +266,7 @@ values. A catalog import can reattach only versions its destination owns.
 
 `component` targets must be readable by the principal. PIM resolves components through the Component read
 contract and embeds their title (or ID when there is no title) in releases.
-Other link-kind targets are resolved by their owner (3.3).
+Other link-kind targets are resolved by their owner ([link targets](PLUGINS.md#kicksidepimlink_target)).
 
 ### 2.6 Resolution
 
@@ -285,654 +286,44 @@ Provenance: `{ level: own | inherited, context, fallback, default, source }`.
 
 ### 2.7 Evaluation
 
-`evaluate(item_view, requirement_sets, cost)` over the complete item view:
+Readiness combines the item's stored interactive findings with its resolved
+requirement sets. Required attributes must be present. Authored attributes
+must come from the requested context without fallback or a default. View-wide
+check findings belong to each requirement set of the family.
 
-1. family checks with admitted `cost` (`interactive` for readiness,
-   `interactive + release` for release);
-2. per requirement set: required attributes present; `authored` attributes
-   resolved from the requested context itself (no fallback, no default).
-
-Returns findings per set; view-wide findings belong to every set. A check
-that fails to run yields `check_unavailable`.
+Commands stamp findings into the event when they create, change, move or
+restore a live item, so that item's readiness is current when the command
+returns. A model change updates its descendants' resolved requirements in the
+fold and marks check-backed readiness `check_pending`. A schema rebuild or
+check revision rescan marks affected items pending in bounded pages. Pending
+items are unready in check-backed sets until the check job records current
+findings. Release evaluates interactive and release-cost checks against the
+current view.
 
 ## 3. Extension model
 
-A plugin is an ordinary Kickside module (own namespace, migrations, tables,
-endpoints) plus, when it has UI, a separate UI module. The backend module
-depends on `kickside/pim` with `ns.dependency` and declares extensions as
-registry entries or contract bindings; PIM discovers them by `meta.type` or
-contract. Each seam below states what PIM runs, when, as whom, and how a
-failure surfaces.
-
-The owner is the catalog, identified by `catalog_id`; the host is
-`kickside/pim`. The host
-never knows a specific plugin; a plugin never reaches into host internals
-(no imports of host implementation namespaces, no host tables, no private
-functions): it uses the host contract, the declared seams and its own tables.
-
-**Grant obligation.** PIM calls plugin code as two principals: the command
-caller (types, link resolvers and enforced checks in prepare and validate)
-and the catalog's execution identity (checks in the fold and release; it is
-the identity the catalog projection is registered with — the creator, or a
-service principal set by the catalog ADMIN — resolved live). Both reach plugin
-entries through their groups. A plugin ships a `<plugin>.security:pim_access`
-policy granting `registry.get` and `funcs.call` / `contract.call` on exactly
-its seam entries, targeted by its `user_security_scope` requirement. Without
-it the seam fails closed (`unavailable` / `check_unavailable`), never open;
-discovery runs `registry.find` under the same principal, so an ungranted seam
-is invisible rather than half-visible.
-
-| Seam | Declared as | Runs | Failure |
-|---|---|---|---|
-| Type | `kickside.pim.type` entry | command prepare, as caller | item `invalid` / command `unavailable` |
-| Plugin | `kickside.pim.plugin` entry; explicit schema membership; configuration in its attachment | host validates schema commands and configuration; lifecycle job converges | structured `problem` and per-plugin `lifecycle`; host and other plugins continue |
-| Link kind | binding of contract `kickside.pim:link_target` | command prepare and release, as caller | item `invalid_reference` / command `unavailable` |
-| Check | `kickside.pim.check` entry | fold and release as the catalog identity; enforced writes as caller | `check_unavailable` finding; enforced → item rejected |
-| Scope | `kickside.pim.scope` entry (declarative) | query | query `invalid` / `unavailable` |
-| Feeds | consume PIM sources (§12) | plugin's own dataflow | plugin's own retries |
-| Writes | `apply` / sink as a registered source (§6) | PIM command | ordinary outcomes |
-| UI (pim-ui) | `kickside.pim.ui.editor`, `.link`, `.panel`, `.column`, `.action` | browser | slot falls back to the shell's view |
-| Shell | `ui.nav_item`, Blocks, tools | Kickside shell | Kickside's own |
-
-PIM owns its extension vocabulary: `kickside.pim.type`, `kickside.pim.plugin`,
-`kickside.pim.check`, `kickside.pim.scope` and the `kickside.pim:schema_provider`
-contract. Scope entries address rows with `catalog_column` and `product_column`.
-
-### 3.1 Types — `kickside.pim.type`
-
-```yaml
-- name: gtin
-  kind: registry.entry
-  meta:
-    type: kickside.pim.type
-    form: text
-    indexes: [none, key]
-    config_schema: { type: object, properties: { prefix: { type: string } } }
-    functions:
-      normalize: acme.gs1:gtin_normalize     # optional
-      validate:  acme.gs1:gtin_validate      # optional
-```
-
-The form normalizes first; the type's `normalize` refines a valid form value
-and its `validate` returns findings. Both are pure, batched per attribute
-(`{ config, values[] }` → `{ results[] }`, one result per value in order:
-`{ value } | { error }` from normalize, `{ findings: [{ code?, message }] }`
-from validate), and run once per attribute per command in prepare, as the
-caller, over the distinct values the command sets. A refused value makes its
-item `invalid` (the error as the finding, or the findings); a function that
-fails or answers out of shape makes the command `unavailable` (retryable,
-code `contract_unavailable`). Compile checks an attribute's `config`
-against the type's `config_schema`. Catalog import replays values accepted
-when they were exported and skips the functions. They never run in the
-projection or a rebuild, and never define key or order (0.4).
-
-Built-in pack `kickside.pim.types`: `text`, `rich_text`, `identifier`,
-`integer`, `number`, `quantity`, `money`, `boolean`, `date`, `datetime`,
-`select` (term), `reference` (product), `asset` (product media), `link` (bound link kind), `record`.
-Built-in type metadata declares `config_schema` for supported representation
-settings: text/identifier key matching, integer and decimal scale/range,
-Money currency, Quantity units/canonical unit and numeric index settings, and
-record members.
-Quantity requires a nonempty unit map and canonical unit; the compiler retains
-its conversion-factor and canonical-factor checks. Shared schema forms consume
-this metadata rather than duplicating type-specific editors.
-
-An attribute declaration may carry `width` (`full`, `half`, `third`,
-`quarter`): its share of a form row in the product editor's twelve-column
-grid. Compile defaults it from the form (`record`, text that cannot be
-key-indexed and repeated values take the row; `bool`, `int`, `dec`, `time` a
-third; the rest, quantity included, a half), `get_schema` reports the
-resolved width on every attribute,
-and a width change is cosmetic. Rows follow the declaration's attribute
-order, so an admin lays a form out by ordering attributes and setting widths;
-the schema admin page exposes the widths as one apply.
-
-`schema_options` (READ) answers what a catalog's schema may name from the
-registry: attribute types with forms, indexes and config schemas, product
-scopes with their filters, every installed plugin in the §3.2 state shape
-with `config_schema`, and bound link kinds. A declaration the engine refuses is listed
-with its `problem` rather than hidden. The pages' schema builder and the
-`PIMSchemaOptions` agent tool read it before planning a change; the builder
-edits one draft (fields, dimensions, vocabularies and terms, families, channels
-and sources, plugins and scopes, policy, raw JSON), reviews it with
-`plan_schema` and applies it as one generation with `expected_generation`.
-The pim-ui builder reads plugin options from this host backend response. It
-edits membership as `plugins: [{ use }]`, keeps initial configuration in a
-separate `plugin_configs` request field, and uses `configure_plugin` for later
-configuration changes. It renders `active`, structured `problem`, `lifecycle`
-and per-kind projection progress from the host's plugin list.
-
-### 3.2 Plugin declaration, membership and configuration
-
-The registry holds declarations only. A catalog's aspects and attributes are
-data in its declaration (inline aspects), set by its ADMIN through
-`apply_schema`; nothing in the write path reads aspect content from the
-registry and nothing tracks registry drift.
-
-One `registry.entry`, `meta.type: kickside.pim.plugin`, declares a plugin.
-
-| Field | Meaning |
-|---|---|
-| `title`, `description`, `icon` | display |
-| `category` | optional purpose heading that groups the plugin in catalog administration |
-| `attachment` | binding id of the plugin's attachment component kind; required |
-| `config_schema` | JSON schema of the per-catalog configuration; no secret-annotated property at any depth (properties, items, allOf/anyOf/oneOf, `$defs`, local `$ref`); secrecy comes from the schema annotation, never from a property's name |
-| `settings` | deployment defaults for configuration values only; a deployment default never activates a plugin |
-| `schema` | optional schema provider (declaration fragment for the catalog's schema) |
-| `requires` | plugin ids that must be active on the same catalog |
-| `seams` | ids of the types, scopes, checks and link kinds this plugin owns; a catalog's schema may name a seam only while its owning plugin is active there |
-| `projections` | §3.11 |
-| `tools` | agent tool ids contributed while active (§3.12) |
-
-A declaration that fails validation is reported as an installed plugin with a
-structured `problem { code, message, field? }`; it is never activatable, and it
-never fails a listing, a read, the host projection or another plugin. Codes:
-`unknown_plugin` (id names no plugin entry), `plugin_invalid` (malformed
-declaration), `plugin_tool_invalid`, `plugin_projection_invalid`,
-`plugin_interface_version_unsupported`,
-`plugin_required` (a dependency is not active), `plugin_seam_unowned`,
-`plugin_seam_conflict` (the schema names a seam claimed by multiple plugins),
-`plugin_config_invalid`, `plugin_inactive`. A registry or dependency failure
-keeps its native kind and code; only a truly missing or malformed entry becomes
-one of these `errors.INVALID` codes (`plugin_inactive` is `errors.NOT_FOUND`).
-The same code set applies to types, scopes and link kinds: `unknown_type`,
-`unknown_scope`, `unknown_link_kind`.
-Seam admission reads ownership from the installed declarations. Resolving a
-catalog schema checks the runtime dependencies of plugins active there.
-
-A plugin declares itself once with a `kickside.pim.plugin` entry:
-
-```yaml
-- name: plugin
-  kind: registry.entry
-  meta:
-    type: kickside.pim.plugin
-    interface_version: 1                  # optional: defaults to 1
-    title: Shipping
-    settings: acme.shipping                # its deployment configuration defaults namespace
-    attachment: acme.shipping:attachment   # required: attachment component kind
-    tools: [acme.shipping.tools:quote]      # optional: registered meta.type tool ids
-    config_schema: { type: object, properties: { carrier: { type: string } }, required: [carrier] }
-    schema:                                # optional: where the fields it contributes come from (one of)
-      template:                            # a static fragment: aspects and vocabularies, attributes without ids
-        aspects: [ { namespace: shipping, attributes: [ { code: weight, type: kickside.pim.types:quantity, index: number,
-          config: { units: { g: "1", kg: "1000" }, canonical: g, scale: 0 } } ] } ]
-      provider: acme.shipping:schema       # or a kickside.pim:schema_provider binding resolving the fragment per catalog
-```
-
-PIM accepts manifest interface version `1`, including when
-`interface_version` is omitted. Other values fail with native
-`errors.INVALID` and `details.code = "plugin_interface_version_unsupported"`
-before PIM validates the rest of the manifest. The provider's fragment
-`version` and a projection's `revision` describe their own separate contracts.
-
-Membership is explicit and lives in the catalog's schema declaration:
-`plugins: [ { use: <plugin id> } ]`. Present means active, absent means inactive.
-The list follows PIM's named-entry merge rule (§8), keyed by `use`: named
-entries replace their predecessors, omitted entries remain, and
-`remove.plugins: [<plugin id>, ...]` removes membership. There is no `enabled`
-flag. Membership without field changes is cosmetic: a new generation, no
-catalog rebuild.
-
-Configuration is attachment data, never part of the schema declaration and
-never a registry entry. Initial values come with the activating schema command
-(`plugin_configs: { <plugin id>: { ... } }` on `create` or `apply_schema`);
-later changes go through the host contract method
-`configure_plugin { catalog_id, plugin, config, reset? }` (ADMIN), which appends one
-catalog fact event when configuration changes or the caller supplies `reset: true`.
-Both validate the effective configuration (deployment
-defaults overlaid by the catalog's values) against `config_schema` before
-anything is appended; an invalid effective configuration refuses with
-`plugin_config_invalid` and nothing changes. The validated effective configuration is a snapshot at
-activation or `configure_plugin`; changing deployment defaults affects the next
-configuration command, not a running activation's services or workers.
-
-Deactivation (the plugin leaves the list) is refused with `plugin_required`
-while another active plugin requires it, and with `plugin_seam_in_use` while
-the compiled schema uses one of its seams. This includes fields from retained
-and newly resolved plugin fragments, link targets fixed by type metadata, and
-targets in nested record members. Secrets never enter plugin configuration:
-`format: password` and `writeOnly` annotations mark secrets. Credentials live
-in the attachment (`credential_schema`) or a connection component that config
-names by id.
-
-One entry shape applies wherever plugin state is answered (`get_schema.plugins`,
-a list, and the options listing):
-
-```
-{ plugin: <id>, interface_version?: integer, title, description, icon, category?, installed: boolean, active: boolean,
-  attachment_id?: string, config?: object,          -- the validated effective configuration
-  requires: [..], tools: [..],
-  lifecycle: { state: "pending" | "ready" | "failed", error?: { kind, code, message, field?, projection?, start_seq?, max_pruned_seq? } },
-  projections: { <kind>: { cursor_id, last_seq, status, parked, bootstrapping, error? } },
-  problem?: { code, message, field? },
-  references?: { fields, scopes, checks, plugins, shell_bindings } }
-```
-
-`get_schema.plugins` lists active and installed plugins whose metadata the caller
-can read. Both it and `schema_options.plugins` include the accepted
-`interface_version` for loaded manifests. The options listing also includes
-`config_schema`. A listed plugin uses the title of its readable manifest.
-An uninstalled active plugin uses its catalog attachment's stored title.
-The catalog's committed declaration and fields remain readable
-with catalog READ. An explicit `plugin_context` request also requires registry
-access to the requested plugin. For a missing or incompatible active plugin,
-references identify affected catalog fields, filter sets, readiness checks,
-dependent plugins and any affected or unavailable catalog app binding. Schema
-admission retains installed seam ownership in the compiled schema so the
-catalog can explain those references after an uninstall. A missing required
-configuration setting identifies its field.
-
-Plugins declare deployment defaults through `kickside.settings:definition`
-entries in their `settings` namespace; deployment admins edit those values on
-the Settings page. Defaults supply configuration values only.
-
-The host contract method `plugin_context { catalog_id, plugin }` (READ) answers
-`{ attachment_id, config, lifecycle, projections, retention: { event_days } }` for an active plugin and
-refuses `errors.NOT_FOUND / plugin_inactive` otherwise. This is the only
-admission a plugin service needs: no plugin parses `get_schema`, searches
-components, reads private attachment context or validates configuration again.
-Services and projection workers receive the same effective configuration. The context answers PIM’s catalog event-retention window from `catalog_event_retention_days`, independently of plugin configuration.
-A service fails closed when attributes required by its operation are absent. Stored configuration is checked against the current declaration before service admission, without merging deployment defaults again.
-
-**Plugin fields.** A plugin with a `schema` source contributes aspects and
-vocabularies to every catalog that names it. PIM owns schema resolution through its plugin extension: when a request names a plugin entry, the write path
-resolves the plugin's schema **as the caller** - the template as it stands,
-or the provider binding's answer to `resolve({ catalog_id, plugin, config, current })` where `config` is the effective config and `current` the
-copy the catalog holds - and stores the answer on the membership entry as
-`schema: { fragment, version?, digest }`. The fragment compiles with the
-catalog's own aspects: its attributes keep their ids by code across
-resolutions, carry `plugin` in `get_schema.attributes`, index like any other
-attribute (layout columns, rebuild) and are adopted by families like any
-other aspect. An aspect namespace or vocabulary code has one owner in a
-catalog. The compiler records its first owner, either the catalog or a plugin
-ID, across generations, including after removal. Only that owner can declare
-the name again. Planning and applying a proposal with a different owner return
-`schema_owner_changed` with `kind` (`aspect` or `vocabulary`), `name`,
-`previous_owner` and `proposed_owner`. The literal `catalog` identifies
-catalog-owned names. The compiler also rejects duplicate declarations by name
-and fragment attributes carrying an ID. A request can carry `schema` on an
-entry only if the copy equals the one the catalog holds, so the declaration
-`get_schema` answers re-applies as `unchanged`.
-
-The copy is catalog data: the fold never calls a provider, a plugin release
-or a change in the provider's own store reaches a catalog only when an ADMIN
-names the entry again (`plan_schema` with the entry shows the diff,
-`unchanged` when the source still agrees), and a provider failure fails the
-plan and leaves the catalog on its copy. Export carries the copy; import
-strips it and resolves again on the target, so a catalog never depends on a
-plugin's store it cannot reach. `remove.plugins` drops the fields with the
-entry (semantic when they hold values; families listing the aspect change in
-the same request).
-
-A provider lets a plugin own its field declarations wherever it keeps them -
-a settings web component writing the plugin's own table, a connection's
-remote schema - while PIM sees only declaration-shaped data: the "dynamic
-fields" plugin is a provider plus the UI that edits its store and then names
-the entry again on the catalogs it serves.
-
-### 3.3 Link kinds — contract `kickside.pim:link_target`
-
-A plugin that owns entities products point at (locations, suppliers,
-brands, price lists) binds PIM's link-target contract:
-
-```yaml
-- name: location_target
-  kind: contract.binding
-  contracts:
-    - contract: kickside.pim:link_target
-      methods: { resolve: inventory.pim:resolve_locations, describe: inventory.pim:describe_locations }
-  meta:
-    kind: inventory.location               # the ref kind
-    title: Location
-```
-
-`resolve({ catalog_id, ids })` runs as the caller and returns `{ ids }`, the
-ids that exist and are visible to it; `describe({ catalog_id, ids })` returns
-`{ targets: { [id] = { label, data? } } }` and is embedded into release
-snapshots as `links["kind:id"]`, so a release reads without the owner (0.7).
-Link ids are visible to every catalog reader; live labels and details come
-through the owner, and labels embedded in a release are catalog-readable by
-design. An attribute links with the built-in type `kickside.pim.types:link`
-(form ref, index none or key) and `config: { target: inventory.location }`;
-compile refuses a target no binding declares, and `product` and `term`,
-which have their own types. A kind two bindings claim is a configuration
-error. Payload fields on a link (Keeper's pivot columns) are a `record` with
-one `ref` member.
-
-- Values live in the document: links are atomic with the product, versioned,
-  in history, exports and release snapshots; key-indexed link attributes
-  filter through the item table and `list_links` finds the products that
-  point at one target.
-- Prepare resolves targets once per command per kind, as the caller: the
-  first value of a kind collects every id of that kind the command's items
-  set. An id the binding omits → item `invalid` (finding code
-  `invalid_reference`); a binding error or timeout → command `unavailable`
-  (retryable, code `contract_unavailable`), nothing applied.
-- `invalid_reference` is the one finding code for a referent the catalog does
-  not hold: an unresolved link id, an unknown parent, product or term. The
-  sink (§12) answers an item that failed only on such findings as
-  `dependency_missing`, retriable at item scope, so deliveries out of order
-  retry instead of poisoning; a retired term is plain `invalid`.
-- Release asks each kind's owner to describe the ids a snapshot carries; an
-  id the owner no longer knows is left out of `links`; an owner that fails
-  fails the release command.
-- A target deleted later degrades: the ref stays, restore keeps it, the
-  owner's UI shows it as unavailable, and the owner clears or re-points links
-  through `apply` as a source, finding them with `list_links` (§7).
-
-### 3.4 Checks — `kickside.pim.check`
-
-```yaml
-meta: { type: kickside.pim.check, comment: Net weight within the carrier's limit }
-```
-
-Pure: `{ config, view, product: { product_id, sku, family, level } }` →
-`{ findings }`, where `view` holds the attributes the family's check entry
-`reads`, by code and context. Families list checks
-(`{ check, reads, cost, config, enforce }`); the projection evaluates
-`interactive` checks into readiness; release adds `release` checks. Checks
-are the only plugin code in the fold; a failure is a `check_unavailable`
-finding, never a stalled projection.
-Each invocation has 250 ms to return. PIM cancels an overdue call and
-rejects a findings list whose JSON representation exceeds 8 KiB.
-
-`enforce: write` turns the check's findings into item rejections. Compile
-accepts it only for `cost: interactive` checks whose `reads` are owned at
-one level, so the check runs on that level's products and a model edit never
-evaluates its descendants at the head. Enforced checks run in prepare, as the
-caller, over the product as the item would leave it and before the command's
-state changes; `check_unavailable` rejects. The published
-`kickside.pim:family_check` input includes optional `previous_status` and
-`proposed_status`. A write-enforced check receives the candidate's status even
-when it stays the same. A creation omits `previous_status`. Readiness and
-release checks omit both fields. Write enforcement runs at `apply`, `propose`
-(which validates the edits as the proposer before recording the submission) and
-at `decide`. `restore` and catalog import are exempt: they bring back values
-that were accepted when they were written.
-
-### 3.5 Scopes — `kickside.pim.scope`
-
-Plugin data that changes faster than product content (stock, live prices)
-stays in plugin tables. A scope declares how PIM may filter items by it; PIM
-generates the SQL with its dialect compiler, so no plugin SQL text exists:
-
-```yaml
-- name: stock
-  kind: registry.entry
-  meta:
-    type: kickside.pim.scope
-    table: inventory_stock                  # in PIM's database (target_db)
-    catalog_column: catalog_id
-    product_column: product_id
-    filters:
-      location:  { column: location_id, type: text,    ops: [eq, in] }
-      available: { column: available,   type: integer, ops: [gt, gte, eq] }
-```
-
-A query names it: `scopes: [{ id: "inventory.pim:stock", where: { available:
-{ gt: 0 }, location: { eq: "WH1" } } }]`. PIM validates identifiers against
-`^[a-z_][a-z0-9_]{0,62}$`, values against the declared types and ops, and
-requires a row matching the candidate's catalog and product ID and all
-predicates in the scope. Predicates within one scope combine with AND.
-An unknown scope or a missing table is `invalid`; a database error is
-`unavailable`. The plugin owns the table, its retention and an index leading
-with `(catalog_column, product_column)`; PIM cannot verify the index, so the
-query scan cap (§7) is the guard.
-
-A scope entry declares `access: read | write | admin` on the catalog; PIM
-resolves it per caller and refuses the scope otherwise. Scope tables live in
-PIM's database (install constraint). Scopes only filter: PIM never selects
-plugin columns, so plugin values reach the UI through the plugin's own API
-(3.7).
-
-### 3.6 Feeds and writes
-
-Plugins read PIM through the contract and the pullable sources (§12) and
-write through `apply` or the sink as a registered source. A plugin read
-model uses a declared `input: state` projection: the platform invokes the plugin
-worker, which consumes `plugin_feed` with a host-issued opaque token (§3.11).
-Ports only wake consumption.
-
-A plugin publishes its own events on the catalog thread, so an automation on
-a catalog picks a plugin event the same way it picks a catalog event. The
-plugin declares its event types (`kickside.core.threads.event`) with
-`meta.output_kind` naming a sibling kind it owns: a `contract.binding` whose
-`meta.class` holds the catalog thread class `pim.catalog` and whose
-`meta.events.output` lists the events as `system_only`. Core admits such an
-event on a catalog thread from a producer holding `threads.output.publish`
-on the event type; the plugin grants that to its own command functions
-through a `service_only` policy. The plugin's ports bind
-`kickside.pim.binding:catalog`, so their picker lists catalogs. A table-first
-plugin publishes after its transaction commits and converges through its own
-rows: each row that produces events carries a publication stamp, each event
-carries the row id as its external identity, every command publishes the
-unstamped rows before it answers, and the threads writer answers the stored
-event for a repeated identity instead of a second one. PIM's own binding
-declares no plugin event; the catalog projection folds only its own types.
-
-### 3.7 UI extensions
-
-UI extension declarations and browser widgets belong to the separate shell modules. The core exposes plugin schema options, caller-scoped catalog access and the backend extension contracts; it bundles no UI implementation or shared UI dependency.
-
-### 3.8 Not extension points
-
-- **Transaction or fold hooks.** In a command a hook writes state a lost
-  append contradicts; in the projection a plugin fault blocks catch-up and
-  delays every command. Changes to plugin projection code can leave read models
-  stale, and plugins installed later need a way to backfill. Plugins use feeds
-  (3.6) or independent declared cursors (3.11).
-- **Plugin command handlers.** Plugins write as sources through `apply`.
-- **Plugin key/order functions, SQL-returning scopes, read-enrichment hooks
-  on `get`, purge participants, global plugin columns, DDL on registry
-  reload.**
-
-### 3.9 Plugin lifecycle per catalog
-
-A plugin joins a catalog through the explicit schema membership in §3.2;
-its aspects, sources, scopes and channels remain catalog data. No catalog is
-configured by writing registry entries.
-
-- The host owns the attachment: only a PIM-held successful creation record proves
-  it may adopt an existing deterministic ID; kind, title, parent and caller-provided
-  private context provide no provenance. A catalog creation uses the same rule.
-  Component registration, context updates and deletion use public operations.
-  It creates one attachment component per catalog
-  and plugin at activation (identity derived from catalog, plugin and activation
-  generation), stores the configuration in it, and removes it at deactivation
-  through the platform deletion lifecycle. A plugin never creates, locates or
-  deletes its attachment and never computes its identity. Deletion completion
-  is the platform's lifecycle state; the host does not poll it.
-- Convergence runs outside the host projection: the schema fold records the
-  desired plugin state in the same transaction and enrolls a host lifecycle job
-  (platform Jobs, leased, idempotent, resumable). The host projection acknowledges
-  its batch independently of plugin outcomes. The job creates and removes
-  attachments, registers and removes plugin projections, and writes `lifecycle`
-  per plugin. A plugin whose declaration is invalid or missing is left as it is
-  (nothing is torn down on an invalid declaration) and reported `failed` with
-  its `problem`; every other plugin and the host continue. Convergence validates
-  stored configuration against the installed manifest before applying it. The
-  periodic pass revisits failed active declarations after package and configuration changes.
-- Catalog deletion tears down every attachment through the same lifecycle.
-- Plugin teardown (`deletable` binding of the attachment) deletes the plugin's
-  rows in bounded primary-key pages and answers the platform's native
-  continuation while rows remain; the attachment association is removed last.
-  Deactivation refuses with `plugin_cleanup_unavailable` when the attachment's
-  deletion binding is absent. Restore the package that provides the binding
-  before deactivating the plugin.
-
-The attachment is owned by the catalog (`owner` meta = `catalog_id`). Its
-credentials (`credential_schema`) are stripped on export; its execution
-identity is set by the catalog ADMIN through the platform's identity path.
-
-The lifecycle job bounds projection discovery by platform pages, retains only the current discovery cursor in pending intent and drains it on completion. Declared kinds use exact cursor lookups so unrelated projections cannot hide configuration resets.
-
-
-Reactivation carries earlier attachment deletion obligations forward until the
-public Component delete operation accepts them. A new attachment resets every
-projection even when configuration and revision are unchanged. Retryable lifecycle
-failures stay pending and reach Jobs as native errors; deterministic plugin
-failures isolate. Removal uses stored attachment and projection identities without
-requiring a loadable manifest. A bounded plugin scan reconciles ready registrations
-every five minutes; revision changes append a host rebuild fact through the exact
-producer policy on `plugin_batch`. Read-only entries hold no producer capability.
-An unchanged lifecycle pass does not rewrite attachment owner/configuration,
-catalog plugin state or the plugin scan position; an actual change still converges
-through the same owner operations.
-
-### 3.10 Where plugin data lives
-
-| Data | Home | Why |
-|---|---|---|
-| Descriptive, releasable, reviewed (dimensions, materials, HS code) | adopted aspect values, written by users or the plugin as a source | versioned, readiness, releases, proposals |
-| Pointers to plugin entities (supplier, location, brand) | link attributes | atomic, filterable, in snapshots |
-| Operational, high-churn (stock, live prices, reservations) | plugin tables + scope + panel | no product versions per change |
-| Derived from products (search index, feeds, counters) | plugin read model from the products feed | rebuildable from state |
-
-### 3.11 Declared plugin projections
-
-A plugin declaration carries projections in this shape:
-
-```
-projections:
-  - kind: <id unique in the plugin>
-    input: state | events
-    worker_ref: func://<plugin function>
-    events: [<host event kind>, ...]     # input: events only
-    revision: <integer, default 1>
-```
-
-The host registers each declared projection of an active plugin on the catalog's
-thread with the platform projection mechanism, removes it at deactivation, and
-re-registers with a reset when the effective configuration or `revision` differs
-from what the cursor was registered with.
-
-A registration never replays history from sequence zero. Every (re)registration
-is caused by a catalog event (activation, `configure_plugin`, or a host-appended
-`plugin.rebuild` fact when only `revision` changed) and starts at that event:
-`start_seq` is the causing event's sequence. History before it is not delivered:
-it may already be pruned. Unchanged configuration and revision preserve the cursor.
-If a required registration starts in pruned history, lifecycle reports
-`plugin_projection_history_pruned`. An administrator can submit the current
-configuration with `reset: true` to start at a fresh fact. State workers rebuild
-from current records. Event workers receive facts from the reset point forward.
-
-- `input: state` is the way a plugin builds a read model of the catalog's records.
-  The platform invokes the plugin's `worker_ref` itself as the registered worker,
-  with ordinary callback authority. Each invocation calls the host contract
-  `plugin_feed { catalog_id, plugin, kind, token? }` (READ, contract only; no HTTP
-  route or agent tool) with the opaque token kept in its projection body. The host
-  validates catalog READ and active plugin membership and answers
-  `{ attachment_id, config, bootstrap, gap?, changes, token, done }`: one bounded page
-  of its durable state feed (the one `list_changes` answers), with upserts carrying
-  the record and deletes for trashed and purged records. An absent token starts
-  from the beginning with `bootstrap: true`. When tombstone pruning expires a
-  token, the first replacement page starts from the beginning with both
-  `bootstrap: true` and `gap: { floor }`, where `floor` is the tombstone floor
-  sequence. The worker clears its replica for the catalog before applying the
-  replacement changes and commits the reset, changes, and replacement token
-  together. Ordinary bootstrap pages and continuations using the replacement
-  token omit `gap` unless a later expiry starts another replacement.
-  The host owns the token format, paging and bootstrap bookkeeping. The worker
-  maps `changes` to its own store, stores the returned token in the body and
-  reports progress. It acknowledges the triggering range only when `done` is
-  true and its writes commit. `done` requires the host materialization to reach
-  the catalog thread head sampled before reading the page, with no rebuild or
-  remaining page. The native catalog cursor covers filtered plugin-owned facts
-  that do not update the PIM read model.
-  The worker does no paging logic, event decoding, attachment or configuration
-  lookup and never interprets the token. `bootstrap` stays true until the feed
-  reaches the registration position after a (re)registration; per-kind
-  `bootstrapping` reads the host-issued token. The feed reports every record
-  whose readable document changed, including descendants whose inherited or
-  rolled-up values changed.
-- `input: events` delivers declared host event kinds directly to `worker_ref`
-  from the registration point in bounded native platform batches. The worker
-  obtains attachment and configuration context from `plugin_context`. It is for
-  reactions to facts (a record was purged), not for building a model of state.
-- A deterministic worker error parks that projection only. The host and other
-  plugins continue while Core manages transient worker failures. `projections[kind]` shows `last_seq`, `parked`, `bootstrapping`, `error`.
-  A stopped or invalid cursor reports `parked`. A missing or superseded
-  registration leaves the other cursors' status visible.
-  Exact-id callback policies admit the platform process group; direct member
-  calls to plugin workers are refused. The host has no nested worker adapter.
-
-State feed upserts include the referenced terms' current labels alongside the
-record's resolved values. A change to a referenced term's labels enrolls the
-existing bounded catalog rebuild, so state consumers receive refreshed records
-without scanning the catalog themselves. The state adapter acknowledges a range
-only after any catalog rebuild affecting that range completes.
-
-Registration sets the native cursor immediately before the causing event, so
-activation alone delivers that event and bootstraps an otherwise idle catalog.
-
-Known platform gap: the resolved owner scope refuses a nested plugin-worker
-call, while published Core rejects a configured security frame on any projection
-worker; producer metadata alone does not attach a policy to that frame.
-
-
-Each worker is a `function.lua` with `meta.type: projection.worker`,
-`method: run`, and no configured security frame. Core validates its `func://`
-reference and worker binding before the host registers the cursor. A missing
-worker, a wrong worker type or a malformed projection declaration is
-`INVALID / plugin_projection_invalid` and becomes the plugin's structured
-`problem`; native registry and dependency failures retain their kind and code.
-
-The host uses a projection key scoped to the plugin; Core stores the catalog
-execution identity on the cursor and wakes it after committed appends. The
-host's platform callback receives `thread_id`, `cursor`, `projection`, events
-and `range` and returns `{ body, last_seq }` only after committed worker writes
-and bounded feed progress permit acknowledgement. It releases every DB handle;
-writes are idempotent by thread and sequence or stable domain keys. Core
-advances the event position, including filtered events, and owns event replay;
-the host owns the state-feed cursor. Reading a historical schema generation
-never requires its former plugin cursors to exist; its declaration retains
-its membership and resolved schema copies.
-
-A plugin cursor is not a fold hook (3.8): it has its own cursor, uses the
-catalog execution identity stored by Core, and writes only its own read model
-and KB behind its attachment. A worker never modifies products directly;
-writeback uses the host `apply` contract as a registered source. Search and
-Ask revalidate hits through the catalog contract under the caller, including
-catalog ACL, scopes, fields and visibility, before returning evidence.
-Plugin entries, attachment bindings with deletable, configuration schemas,
-events with sibling `meta.output_kind`, ports, exact module access policies,
-service-only producers, identity grants and UI slots are declarations.
-
-### 3.12 Declared plugin tools
-
-A `kickside.pim.plugin` registry declaration may carry `meta.tools`, a list of registry ids. Plugin declaration validation resolves every id and requires `meta.type: tool`; missing ids, non-tool entries and malformed lists refuse with native `errors.INVALID`, `details.code = "plugin_tool_invalid"`. Both `schema_options.plugins[]` and `get_schema.plugins[]` carry the declared `tools` list alongside the other declaration fields.
-
-`kickside.pim.traits:pim_readonly` declares `build_func_id: kickside.pim.traits:build_reads` and `kickside.pim.traits:pim_trait` declares `build_func_id: kickside.pim.traits:build`; each trait names its own entry, so the role comes from the declaration. The platform invokes the build function once at compilation with `(prompt, merged_context)` and merges its `{ tools, prompt?, context? }` contribution into the trait. When context names `catalog_id`, the function calls the catalog contract as the caller and contributes tools only for plugins active there. A caller without catalog READ receives no contribution. Without a context catalog, it contributes tools from every valid installed declaration. Readonly includes only tools whose `mcp.required_scopes` is exactly `[state.read]`; working includes all declared plugin tools. `pim_admin` contributes none and its prompt says it pairs with the working trait. Working plus administration compiles each core tool exactly once.
-
-Each tool maps to one exact contract method under the calling actor and scope. Its generic handler copies call arguments, uses trait context only for an omitted catalog id accepted by the method, calls the module client and adds `success = true`. Call arguments win, including invalid values that the contract must refuse. The contract owns validation, access and activation; an inactive catalog refuses with a native `errors.NOT_FOUND` whose `details.code` is `plugin_inactive`. Handlers do not repeat activation checks. Catalog access boundaries preserve the received error kind and source code; dependency denials without a code remain native dependency errors. Trait context reaches tools through `ctx.get`.
-
-Every tool declares a title, a unique PascalCase product alias, a model-facing description of its action, access and result, exact contract input schema, output schema and `mcp.required_scopes`: `state.read` for reads, `state.write` for state changes. Every named input property, including nested filter nodes and value coordinates, carries an actionable description of at most 200 characters. Product references accept `{id}` or `{sku}` with id precedence; inventory locations accept `{id}` or `{code}` with non-empty id precedence. Context maps use dimension names and members declared by `PIMSchemaGet`, and write coordinates supply every dimension in the attribute scope. Proposal inputs expose only existing-product value and status edits. Apply versions are integers or the explicit string `any`; proposal versions are captured at creation, and releases require an integer version. Product and location references name at least one supported identity, stock reads supply a product or product-id list, and reservation lookups supply a key or reservation id. Request structure and top-level enums validate before planning: malformed envelopes return native `INVALID` with `details.code = invalid_request` without appending. Batch-item values judged by the pipeline remain open in schemas and produce their own outcomes, including malformed versions, unknown statuses and missing release versions. Unknown read status filters remain request errors. Search returns hits; ask may additionally return an answer when authorized passages exist. Release and withdrawal channel lists use declared channel codes; omission selects every channel and an empty list selects none. Non-string channel entries produce per-item `invalid_channel` findings; unknown string codes produce `unknown_channel`. Both leave that item unchanged and preserve the other items' outcomes. Registry conformance tests compare contract and tool input schemas in full, including descriptions, check nested description presence and length, compare answer schemas with the tool success field, enforce method coverage or a reasoned exclusion, and require each module's exact `tool_access` policy to equal its declared tools, traits and trait build functions. Trait discovery and build invocation require tool access independently of module membership. Plugins ship their own exact tool policies and no traits. Product-owned catalog rebuild maintenance belongs to pim_admin; provider seams stay outside traits.
-
-The shared declaration grammar in `src/schema/declaration.json` describes sections,
-nested required fields and coordinates for create, plan and apply. Channels use
-`id`; aspects use `namespace`, attributes use local `code` (or an existing `id`
-for renaming), and dimensions use `name` and `members`. Generated contract/tool
-schemas and the runtime merge shape use that grammar. Compilation remains
-authoritative for types, configuration, policy and compatibility. Contract
-answers preserve declared JSON object identity, including empty maps; arrays
-and pipeline-owned open JSON values retain their existing shape.
-
-Inventory contributes reads `list_locations`, `get_stock`, `get_reservation`, `list_reservations` and writes `receive`, `adjust`, `reserve`, `commit`, `release` through `kickside.pim.inventory:inventory`. `upsert_location` remains administration; `sweep` remains maintenance. Knowledge contributes the existing `search` tool and `ask`, both reads through `kickside.pim.knowledge:knowledge`; `status` stays outside. Core exposes `configure_plugin` as `PIMConfigurePlugin` and `rebuild` as `PIMRebuild` in `pim_admin`, retaining catalog ADMIN checks. `schema_provider.resolve`, `link_target.resolve`/`describe`, `plugin_context` and `plugin_feed` remain contract-only provider or worker seams.
-
-The platform MCP server expands only static trait `tools`; dynamic plugin contributions require upstream MCP support. Modules do not duplicate plugin tools into static traits.
-
-
-### 3.13 Plugin obligations
-
-A plugin's services admit a call with `plugin_context` and the host's access
-rules, authorize every referenced record on the catalog the host resolves it
-to (a record that belongs to another catalog than the one the call names is
-refused), keep bounded, drained cleanup for every table (rows of removed or
-published things do not accumulate on a living catalog), answer native errors
-with kind and `details.code` through every boundary including HTTP, and ship
-exact-id policies. A plugin ships no Block that duplicates a tool.
-
+See [Build a PIM plugin](PLUGINS.md) for admission, contract schemas,
+configuration, attachment lifecycle, feeds, events, tools and UI placements.
+
+`schema_options` (READ) lists types, scopes, link kinds and admitted apps and
+packs, plus plugin views with their configuration schemas. `get_schema`
+returns the public schema and per-catalog plugin status, including lifecycle,
+projection progress and structured problems. Schema builders plan a draft
+before applying it with `expected_generation`.
+
+PIM provides the built-in types `text`, `rich_text`, `identifier`, `integer`,
+`number`, `quantity`, `money`, `boolean`, `date`, `datetime`, `select`,
+`reference`, `asset`, `link` and `record` in `kickside.pim.types`. Their
+configuration schemas describe representation settings such as text matching,
+numeric scale and range, currencies, quantity units and record members.
+Quantity requires a units map and a canonical unit. The compiler validates the
+conversion factors.
+
+An attribute can set `width` to `full`, `half`, `third` or `quarter`. Record
+fields, text without key indexing, and repeated fields default to a full row.
+Boolean, integer, decimal and time forms default to a third. Other forms
+default to half. `get_schema` reports the resolved width. Field order and width
+are cosmetic schema changes.
 
 ## 4. Families, hierarchy, vocabularies
 
@@ -1031,7 +422,15 @@ resolve attribute IDs and context keys while the generation is retained.
 A product's version counts its product events and equals Core's
 `subject_version` of `p:<id>`.
 Apply product events carry the command's source and any supplied provenance.
-Events ≤ 4 MB; a release snapshot ≤ 512 KB.
+PIM measures the complete encoded event after adding attribution and any receipt.
+The row budget is 4,194,304 bytes, including the Threads event type, role, content
+type, subject and external identity. Product events carrying checks have a
+2,457,600-byte body budget, internal check stamps 983,040 bytes and submitted
+proposals 1,638,400 bytes. The release snapshot budget is 524,288 bytes.
+An oversized batch returns INVALID with `event_too_large` before reserving its
+key or appending any event. Schema preview, apply and catalog creation budget
+six times the canonical declaration and compiled snapshot, plus the other
+fields and envelope space. An oversized schema returns `schema_too_large`.
 
 Idempotency: successful commands, including successful no-ops, record receipts
 in `kickside_pim_receipt`. Effectful commands carry the request hash and outcome
@@ -1130,7 +529,7 @@ history and checkpoint commit clears it. Redelivery resumes from the remaining
 rows. Ordinary product events stop after the event that reaches the budget.
 Catch-up keeps read-your-writes by waiting for the seq. Schema folds record
 plugin desired state and enroll the host lifecycle job in the fold transaction
-(§3.9). The configuration fact from `configure_plugin` updates desired state
+([plugin lifecycle](PLUGINS.md#lifecycle-and-guarantees)). The configuration fact from `configure_plugin` updates desired state
 and enrolls the same job in its fold transaction. Plugin convergence never
 gates the catalog checkpoint or acknowledgement. After commit the worker
 publishes public meta (`component.set_meta`).
@@ -1175,7 +574,7 @@ values and axis slot free, references valid; otherwise `conflict` or
 `invalid` with the clashing keys. Every stored coordinate and value is validated
 against the current form, context, index and family ownership before append;
 incompatible representations remain trashed. After the
-trash window (§5.9) the retention owner (`kickside.pim.retention:owner`,
+trash window (§5.9) the retention owner (`kickside.pim.jobs:owner`,
 running as a `system:` actor) appends `pim.product.purged`, an output
 declared `system_only: true`; the fold drops the document and refs and keeps a
 tombstone row (`product_id`, `sku`, `state = purged`, `state_at`, `updated_seq`) so feeds
@@ -1193,7 +592,7 @@ causes a gap, and the consumer resyncs from cursor zero.
 | `release_model` | one-shot | release commands over a model's items |
 | `term_merge` | one-shot, key `(vocabulary, from, into)` | rewrite values of a merged term |
 | `import` | one-shot per file | import batches with frozen idempotency keys |
-| host plugin lifecycle | leased, idempotent, resumable per catalog | converge stored desired plugin state, attachments, projections and per-plugin lifecycle (§3.9) |
+| host plugin lifecycle | leased, idempotent, resumable per catalog | converge stored desired plugin state, attachments, projections and per-plugin lifecycle ([plugin lifecycle](PLUGINS.md#lifecycle-and-guarantees)) |
 
 Jobs carry no identity. Jobs that append events (`release_model`,
 `term_merge`, `import`) store the requesting actor's captured identity
@@ -1210,7 +609,7 @@ reads stay `rebuilding: true`, and the next
 `apply_schema` or the ADMIN method `rebuild` wakes it to resume from its
 cursor. Failure state lives only on the Jobs row (`last_error`, read with
 `jobs.get_job` through `catalog.rebuild_job`); public meta shows it as
-`rebuild_error` while the rebuild is pending. `kickside.pim.retention:owner` (`kickside.retention.owner`) purges trash past
+`rebuild_error` while the rebuild is pending. `kickside.pim.jobs:owner` (`kickside.retention.owner`) purges trash past
 its window, change rows and tombstones past theirs. Each invocation shares the
 configured row budget (500 by default) across global creation and receipt expiry,
 teardown, and active catalog retention. Teardown and active retention also share
@@ -1250,8 +649,8 @@ The projection and post-commit entrypoints therefore require exact framework
 invocation grants, with no member invocation grant. Metadata validation of a
 plugin worker uses a separate read-only declaration capability.
 
-`kickside.pim.persist:publish_meta` admits catalog readers and republishes stored
-counts; `kickside.pim.extensions:plugin_projections` requires WRITE and enrolls
+`kickside.pim.binding:publish_meta` admits catalog readers and republishes stored
+counts; The plugin lifecycle demand requires WRITE and enrolls
 the host lifecycle job to converge only toward stored desired plugin state. It does not
 perform convergence in the catalog projection or wait for attachment deletion.
 Neither accepts caller-provided counts or plugin choices as authority.
@@ -1545,22 +944,22 @@ so no read path reaches the catalog tables without it. Item queries are
 compiled by one read-model query builder (`kickside.pim.read:select`) over
 `sql.builder`: identifiers come only from the compiled layout (and, with
 scopes, from validated scope declarations), values are bound, and the builder
-writes the dialect's placeholders. Scopes gate on the reader's access (3.5).
+writes the dialect's placeholders. Scopes gate on the reader's access ([plugin scopes](PLUGINS.md#kicksidepimscope)).
 The catalog is the security unit: READ sees every item of the catalog.
 
 | Read | Returns |
 |---|---|
 | `get({ product, context?, min_seq? })` | product identity and lineage, values resolved for the context with provenance, readiness, `release_id`, and `publications: [{ channel, release_id, state }]` |
-| `query({ where?, text?, family?, status?, parent?, root?, ready?, published?, scopes?, sort?, limit?, after?, count?, min_seq? })` | live items by a filter tree over item-table columns and set membership, text, readiness, hierarchy (`parent`/`root`: a product ref; `root` must name a root product, and both combine), publication (`published: { channel }`) and scopes (3.5); sorted on item-table columns; keyset pages (≤ 200); with `count: true`, `total` exact to 10,000 matches within the walk below, otherwise what it counted with `estimated: true`; a filtered query walks at most 200,000 rows per request and, stopping early, answers what it found with `incomplete: true` and `after` to continue from |
+| `query({ where?, text?, family?, status?, parent?, root?, ready?, published?, scopes?, sort?, limit?, after?, count?, min_seq? })` | live items by a filter tree over item-table columns and set membership, text, readiness, hierarchy (`parent`/`root`: a product ref; `root` must name a root product, and both combine), publication (`published: { channel }`) and scopes ([plugin scopes](PLUGINS.md#kicksidepimscope)); sorted on item-table columns; keyset pages (≤ 200); with `count: true`, `total` exact to 10,000 matches within the walk below, otherwise what it counted with `estimated: true`; a filtered query walks at most 200,000 rows per request and, stopping early, answers what it found with `incomplete: true` and `after` to continue from |
 | `list_history({ product?, before?, limit? })` | change rows newest first (5.6) |
 | `list_links({ kind, target, cursor?, limit? })` | products referencing a target, for every ref kind (`product`, `term`, `asset`, `component`, link kinds), from `ref(catalog_id, kind, target)` |
 | `get_release({ release_id })` | the immutable snapshot, hash, version, generation and channels |
 | `get_model_release({ request_id })` | queued model-release progress and status in the addressed catalog (§9) |
 | `wait_for_product({ product, predicate, cursor?, min_seq?, timeout_ms? })` | a deadline-bound wait over a live product in the addressed catalog (§12) |
 | `list_releases({ product, before?, limit? })` | a product's immutable release snapshots and metadata, newest first |
-| `get_schema({ generation? })` | the declaration and compiled public parts of the head (including an initially empty schema), or of a past generation; `plugins` is the per-catalog state list in §3.2 |
-| `plugin_context({ catalog_id, plugin })` | contract-only READ; `{ attachment_id, config, lifecycle, projections }` for an active plugin (§3.2) |
-| `plugin_feed({ catalog_id, plugin, kind, token? })` | contract-only READ; one bounded state page `{ attachment_id, config, bootstrap, gap?, changes, token, done }` for an active declared state projection (§3.11) |
+| `get_schema({ generation? })` | the declaration and compiled public parts of the head (including an initially empty schema), or of a past generation; `plugins` reports per-catalog plugin status (§3) |
+| `plugin_context({ catalog_id, plugin })` | contract-only READ; [active plugin context](PLUGINS.md#kicksidepimcatalog-for-plugin-services-and-workers) |
+| `plugin_feed({ catalog_id, plugin, kind, token? })` | contract-only READ; one bounded state page `{ attachment_id, config, bootstrap, gap?, changes, token, done }` for an active declared state projection ([plugin projections](PLUGINS.md#state-and-event-projections)) |
 | `explain({ product, attr, context })` | the resolution steps (2.6) and the findings behind readiness |
 | `list_changes`, `list_publications` | the feeds (§12) |
 
@@ -1589,7 +988,7 @@ UI.
 ### 7.1 Route and access inventory
 
 The authenticated router exposes these exact paths, relative to the host API
-prefix. All catalog endpoints belong to `kickside.pim.security:pim_endpoint_access`,
+prefix. All catalog endpoints belong to `kickside.pim.security:member_endpoints`,
 selected by `module_access`; method authorization then enforces the catalog ACL.
 `CREATE` means an authenticated catalog creator; `list` discovers only catalogs
 the caller can read. ADMIN and WRITE are independent grants, not implied by READ.
@@ -1823,11 +1222,11 @@ ordered changes and merges bounded pages in the feed's `(updated_seq, product_id
 
 | Surface | Kind | Contract |
 |---|---|---|
-| `kickside.pim.source:products` | `kickside.data:pullable` | live, trashed and tombstoned products in `(updated_seq, product_id)` order up to `applied_seq` (while `rebuilding`, up to the rebuilding generation's `schema.applied` seq − 1, so rows the rebuild stamps with that seq are never skipped); `op` upsert (live) or delete (trashed, purged); `item_key` = product id; `dedup_key` = `product_id:updated_seq`; `source_version` = 20-digit zero-padded `updated_seq`; payload: sku, family, parent, level, status, version, resolved values per served context; `source_gap` below the tombstone floor; config `{ catalog_id, families?, aspects? }` |
-| `kickside.pim.source:publications` | `kickside.data:pullable` | per channel, `(seq, product_id)` order and cursor; upsert = published release snapshot, delete = withdrawal; `item_key` = product id, `dedup_key` = `channel:product_id:seq`, `source_version` = 20-digit zero-padded `seq` |
-| `kickside.pim.source:proposals` | `kickside.data:pullable` | pending proposals in `(created_at, proposal_id)` order with the same tuple as the resumable cursor, for inbox routing (§11); `item_key`, `dedup_key` and `source_version` = proposal id, `occurred_at` = `created_at` |
+| `kickside.pim.sink:products_feed` | `kickside.data:pullable` | live, trashed and tombstoned products in `(updated_seq, product_id)` order up to `applied_seq` (while `rebuilding`, up to the rebuilding generation's `schema.applied` seq − 1, so rows the rebuild stamps with that seq are never skipped); `op` upsert (live) or delete (trashed, purged); `item_key` = product id; `dedup_key` = `product_id:updated_seq`; `source_version` = 20-digit zero-padded `updated_seq`; payload: sku, family, parent, level, status, version, resolved values per served context; `source_gap` below the tombstone floor; config `{ catalog_id, families?, aspects? }` |
+| `kickside.pim.sink:publications` | `kickside.data:pullable` | per channel, `(seq, product_id)` order and cursor; upsert = published release snapshot, delete = withdrawal; `item_key` = product id, `dedup_key` = `channel:product_id:seq`, `source_version` = 20-digit zero-padded `seq` |
+| `kickside.pim.sink:proposals` | `kickside.data:pullable` | pending proposals in `(created_at, proposal_id)` order with the same tuple as the resumable cursor, for inbox routing (§11); `item_key`, `dedup_key` and `source_version` = proposal id, `occurred_at` = `created_at` |
 | `kickside.pim.flow.sink:products` | `kickside.data:writable` | `upsert` items as a registered source; idempotency `sink/(origin, sink_op, key)` |
-| collection ports | `kickside.automation.port` | standalone `kickside.pim.source:products_port`, `publications_port` and `proposals_port` bind their corresponding pullables |
+| collection ports | `kickside.automation.port` | standalone `kickside.pim.sink:products_feed_port`, `publications_port` and `proposals_port` bind their corresponding pullables |
 | event ports | `kickside.automation.port` | one per event type; wake-ups, not state |
 | Blocks | `kickside.block` (`kickside.pim.blocks`) | `get_product`, `query_products`, `apply`, `release`: one function Block per composed contract method; config `catalog_id` through the catalog picker, input = the method's request without it, run as the Flow's caller. The Wait for PIM product Block also configures its timeout. |
 | Agent tools | `agent.trait` `kickside.pim.traits:pim_readonly` | `PIMCatalogs` → `list`, `PIMSchemaGet` → `get_schema`, `PIMSchemaOptions` → `schema_options`, `PIMTerms` → `list_terms`, `PIMQuery` → `query`, `PIMGet` → `get`, `PIMExplain` → `explain`, `PIMHistory` → `list_history`, `PIMLinks` → `list_links`, `PIMProposals` → `list_proposals`, `PIMReleases` → `list_releases`, `PIMReleaseGet` → `get_release`, `PIMModelReleaseGet` → `get_model_release`, `PIMWaitForProduct` → `wait_for_product`, `PIMPublications` → `list_publications`, `PIMChanges` → `list_changes` |
@@ -1838,7 +1237,7 @@ Feeds are cursor-resumable over durable state, so a plugin installed a year
 later builds its read model from the state feed's beginning. For declared
 `input: state` projections, the platform invokes the plugin worker, which calls
 `plugin_feed` and stores its opaque token; the host owns paging and the feed
-position (§3.11). Direct feed consumers remain
+position ([plugin projections](PLUGINS.md#state-and-event-projections)). Direct feed consumers remain
 idempotent by `item_key` + `source_version`. The state-feed cursor is independent
 of the event registration position; event history never replays from zero.
 
@@ -1878,14 +1277,16 @@ id, SKU, status and version.
 Component ACL: READ — read, propose, feeds; WRITE — apply, decide, release,
 withdraw, delete, restore; ADMIN — schema, plugin configuration, policy,
 sources, channels, restore mode, export, rebuild. Aspect write rules and source
-bindings narrow WRITE. Seams declare
-`access` (panels, settings tabs) and PIM resolves it server-side per catalog;
-the UI never infers capability. Security: `module_access` bundle (catalog
-endpoints, views, inbox type), `kickside.pim.security:module_runtime` for
-internal namespaces, exact endpoint ids, explicit `registry.get` grants for
-announced views shipped by the module that owns the views (`pim-ui`, plugin UI
-modules). Plugin seam grants: §3. Agents and automations act under their `kickside.execution`
-identity bound to a source.
+bindings narrow WRITE. PIM checks access for scope queries and catalog
+commands. The shell checks the access declared by each placement before rendering. The `module_access` bundle exposes the catalog
+service, traits, tools, Blocks, and integration bindings and ports for registry
+discovery. Its private policies authorize the catalog contract, authenticated
+endpoints, job declarations, and Component, integration and Block dispatch.
+`port_schemas` lets Automation read the schemas declared by the event ports.
+`tool_access` authorizes tool and trait builder invocation. The modules that
+own announced views grant their own registry access. Plugin seam grants
+follow §3. Agents and automations act under their `kickside.execution` identity
+bound to a source.
 
 Core's thread routes retain their platform access rules: updating thread
 attributes and retention requires WRITE; deleting the catalog thread requires
@@ -1899,9 +1300,7 @@ caller's component access. The producer capability is the private
 (`create`, `apply_schema`, `configure_plugin`, the host lifecycle job's
 revision rebuild, `apply`, `decide`, `release`, `withdraw`, sink `write`,
 `import_into`), held by no group, and used only after the function has checked
-catalog access. A plugin module grants its users `registry.get` on its manifests
-and `funcs.call` on the check functions they run; without those the plugin is
-refused at adoption.
+catalog access. Plugin admission uses the [host policy group](PLUGINS.md#admission-and-security).
 
 ## 14. Interfaces
 
@@ -1910,7 +1309,7 @@ published Lua `registry.current_version():id()` for invalidation. Byte-integer
 definitions validate every byte and convert in chunks of at most 4,096 bytes.
 Malformed bytes return `INTERNAL / contract_schema_invalid`.
 
-The vocabulary in `src/contracts/vocabulary.json` generates the catalog method
+The vocabulary in `contract-sources/vocabulary.json` generates the catalog method
 schemas, tool schemas and Lua limits. The same definitions supply the query and
 mutation Block schemas. Run `node scripts/generate-contracts.mjs` after changing
 the vocabulary. Apply and proposal batches admit up to 500 items. Release and
@@ -1925,7 +1324,7 @@ PIMDecide also reports the decision status and any application result. In a
 PIMRelease outcome, `queued` means work is pending and supplies `request_id`
 and `job_id` for tracking.
 
-- Contract `kickside.pim:catalog` (binding `kickside.pim.service:catalog`):
+- Contract `kickside.pim:catalog` (binding `kickside.pim.binding:catalog_service`):
   `create`, `list`, `get_schema`, `plan_schema`, `apply_schema`, `get`,
   `query`, `explain`, `list_history`, `list_links`, `list_changes`, `list_publications`,
   `get_release`, `list_releases`, `apply`, `propose`, `decide`, `list_proposals`,
@@ -1938,8 +1337,8 @@ and `job_id` for tracking.
   | `apply_schema` | ADMIN | declaration, `expected_generation?`, idempotency and separate `plugin_configs?` |
   | `plan_schema` | ADMIN | schema request with initial `plugin_configs?`; validates without append |
   | `configure_plugin { catalog_id, plugin, config, reset? }` | ADMIN | validates effective attachment configuration before appending one catalog fact |
-  | `plugin_context { catalog_id, plugin }` | READ | contract only; active plugin context (§3.2) |
-  | `plugin_feed { catalog_id, plugin, kind, token? }` | READ | contract only; bounded durable state page and opaque token (§3.11) |
+  | `plugin_context { catalog_id, plugin }` | READ | contract only; [active plugin context](PLUGINS.md#kicksidepimcatalog-for-plugin-services-and-workers) |
+  | `plugin_feed { catalog_id, plugin, kind, token? }` | READ | contract only; bounded durable state page and opaque token ([plugin projections](PLUGINS.md#state-and-event-projections)) |
 
 Successful `create` validates and prepares the initial schema using the same
 planner as `apply_schema` before registration. The registration winner appends
@@ -1960,7 +1359,7 @@ catalog without a committed schema is refused with `CONFLICT / catalog_not_initi
 when encountered. The caller can retry creation with a fresh idempotency key.
 Administration opens the new catalog's schema editor with “Define its schema”.
 
-- Contract `kickside.pim:link_target` (3.3) bound by plugins.
+- Contract `kickside.pim:link_target` ([link targets](PLUGINS.md#kicksidepimlink_target)) bound by plugins.
 - HTTP (pim): the exact method/path/access inventory is §7.1.
 - Shell (pim-ui): `GET /pim-ui/catalogs/{id}/extensions`, `ui.nav_item`
   (Products), `view.component` surfaces (catalog grid, product editor,
@@ -1970,11 +1369,13 @@ Administration opens the new catalog's schema editor with “Define its schema�
   pending_proposal_count, generation, status, rebuild_error.
 - Portable export/import rejects locally malformed requests with `INVALID`,
   `details.code = invalid_request` and `retryable = false` in its failure envelope.
-- Realtime: every projection commit updates public meta, and Kickside's
+- Realtime: after each projection commit, PIM refreshes public meta. If the
+  refresh fails, PIM logs the error and keeps the committed result. Kickside's
   `set_meta` notifies every catalog reader on `component.<catalog_id>` with
-  `component.meta.changed` (carrying `last_event_seq`). Clients treat it as a
-  wake-up and read `list_changes` from their cursor; realtime carries no state and
-  the feed is the durable source. Audience and delivery belong to the
+  `component.meta.changed` with the public display fields. Clients treat it as a
+  wake-up and read `list_changes` from their cursor. When a reader needs the
+  catalog projection's applied sequence, `get_catalog` returns `last_event_seq`.
+  Audience and delivery belong to the
   platform (`kickside/component`, `kickside/realtime`, relay).
 
 ## 15. Durability summary
@@ -2054,7 +1455,7 @@ feed backfill from zero.
 
 ## 17. Installation
 
-PIM's `target_db` must be the Core database; plugin scope tables live in that same database. Sink, sources, ports, Blocks and agent tools are included in the core. UI shells and reference plugin implementations are delivered independently.
+PIM's `target_db` must be the Core database. Scope bindings choose their own storage. Sink, sources, ports, Blocks and agent tools are included in the core. UI shells and reference plugin implementations are delivered independently.
 
 ## 18. Non-goals
 
@@ -2225,10 +1626,11 @@ identity. Concurrent catalog insertion or removal may shift the offset.
 `GET /pim/catalogs/{id}/summary`, and supplies the settings title. Both reads take
 counts, generation and rebuild status from committed catalog state.
 
-Portable schema and plugin configuration files are bounded to 4 MiB during
-reading, before JSON decoding. Product chunks additionally allow at most
-1,000 lines, 1 MiB per line, depth 24 and 65,536 structural entries before any
-row is decoded. Exports obey those chunk budgets and stream vocabulary terms
+Portable export requires ADMIN and READ. Its schema, terms and products come
+from one committed catalog snapshot. Portable schema and plugin configuration
+files are bounded to 4 MiB during reading, before JSON decoding. Product chunks
+additionally allow at most 1,000 lines, 1 MiB per line, depth 24 and 65,536
+structural entries before any row is decoded. Exports obey those chunk budgets and stream vocabulary terms
 in parent-first order with a depth-bounded stack and indexed sibling seeks.
 Live products seek `(level, product_id)` through a matching partial live index;
 publication feeds seek `(seq, product_id)` through

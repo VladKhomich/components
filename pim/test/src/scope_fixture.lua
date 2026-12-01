@@ -16,8 +16,9 @@ local function denied(err: unknown, what: string)
 end
 
 local function grant(h: fixture.Handle, to: scoped.Session, mask: integer)
-    local _, err = h.call("grant", { subject_id = to.id, mask = mask })
+    local result, err = h.call("grant", { subject_id = to.id, mask = mask })
     assert(not err, tostring(err))
+    test.is_true(result.success, json.encode(result))
 end
 
 local function settle(h: fixture.Handle)

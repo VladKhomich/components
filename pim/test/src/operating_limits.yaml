@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+  - name: operating_limits_test
+    kind: function.lua
+    meta: { type: test, suite: kickside_pim }
+    method: run
+    source: file://operating_limits_test.lua
+    modules: [fs, json]
+    imports:
+      test: wippy.test:test
+      fixture: app:fixture
+      catalog_fixture: app:catalog_fixture
+      portable: kickside.pim.domain:portable
+      policy: kickside.pim.domain:policy

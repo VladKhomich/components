@@ -3,7 +3,7 @@ version: "1.0"
 namespace: kickside.pim.types
 
 # Built-in PIM types. A type names its canonical form and the index kinds it
-# supports; contributed types use the same meta.type from their own modules.
+# supports.
 entries:
   - name: text
     kind: registry.entry

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.traits
+entries:
+  - name: sampled_products
+    kind: function.lua
+    source: file://sampled_products.lua
+    method: run
+    imports: { client: 'kickside.pim:client' }
+    meta:
+      type: tool
+      title: Sampled products
+      llm_alias: InspectionSampledProducts
+      description: Find sampled products with the given recorded SKU.
+      input_schema: &request '{"type":"object","required":["catalog_id","sku"],"additionalProperties":false,"properties":{"catalog_id":{"type":"string"},"sku":{"type":"string"}}}'
+      output_schema: '{"type":"object","required":["items"],"properties":{"items":{"type":"array","items":{"type":"object"}}}}'
+
+  - name: record_sample
+    kind: function.lua
+    source: file://record_sample.lua
+    method: run
+    modules: [contract]
+    imports:
+      client: kickside.pim:client
+      component: kickside.component:component
+      store: example.third.persist:store
+    security:
+      policies: [example.third.security:storage, example.third.security:storage_config, example.third.security:publish, example.third.security:append]
+    meta:
+      type: tool
+      title: Record inspection sample
+      llm_alias: InspectionRecordSample
+      description: Record the first sample for a product in a writable catalog with Inspection active.
+      input_schema: *request
+      output_schema: '{"type":"object","required":["recorded"],"properties":{"recorded":{"type":"boolean"}}}'

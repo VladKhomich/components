@@ -3,6 +3,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 import { webComponent } from './admin'
+import { webComponent as settingsComponent } from './settings'
+import AdminRoot from './app/AdminRoot.vue'
+import SettingsApp from './app/SettingsApp.vue'
 import packageJson from '../package.json'
 
 vi.mock('@wippy-fe/webcomponent-vue', () => ({ WippyVueElement: class {}, define: vi.fn() }))
@@ -18,7 +21,7 @@ it('mounts exactly the admin and settings components on System with both host in
     expect(view.events).not.toHaveProperty('dirty-changed')
   }
   expect(views.find((view: { name: string }) => view.name === 'catalog_settings').props.properties).toMatchObject({ 'catalog-id': { type: 'string' }, embedded: { type: 'boolean' } })
-  expect(entries.find((entry: { name: string }) => entry.name === 'settings_tab')).toMatchObject({ component_tag: 'kickside-pim-admin', access: 'kickside.pim.api:apply_schema.endpoint' })
+  expect(entries.find((entry: { name: string }) => entry.name === 'settings_tab')).toMatchObject({ component_tag: 'kickside-pim-admin', access: 'kickside.pim.admin.api:defaults.endpoint' })
   expect(entries.some((entry: { meta?: { type?: string } }) => entry.meta?.type === 'ui.nav_item')).toBe(false)
 })
 
@@ -30,4 +33,14 @@ it('publishes the runtime System route default and the registry description', as
   expect(route).toStrictEqual({ type: 'string', default: '' })
   expect(admin.props.properties.route).toStrictEqual({ ...route, description: expect.stringMatching(/\S/) })
   expect(packageJson.wippy.props.properties.route).toStrictEqual(admin.props.properties.route)
+})
+
+it('loads each root component and its plugins on first connect', async () => {
+  for (const [load, root] of [[webComponent, AdminRoot], [settingsComponent, SettingsApp]] as const) {
+    const { vueConfig } = await load()
+    expect(vueConfig).not.toHaveProperty('rootComponent')
+    const config = await vueConfig.lazyConfig!()
+    expect(config.rootComponent).toBe(root)
+    expect(config.plugins).toHaveLength(1)
+  }
 })

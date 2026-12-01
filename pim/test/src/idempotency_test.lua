@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Idempotency keys: replay, conflicts, namespaces and what is stored.
 local test = require("test")
+local faults = require("faults")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local types = require("types")
-local clock = require("clock")
-local prune = require("prune")
+local retention = require("retention")
+local time = require("time")
+local receipt_repo = require("receipt_repo")
 
 local function apply(h: fixture.Handle, items: { types.ApplyItem }, ns: string, key: string, extra: { [string]: unknown }?): (types.ApplyResult?, error?)
     local request: { [string]: unknown } = { items = items, idempotency = { namespace = ns, key = key } }
@@ -116,7 +118,8 @@ local function define()
             local generation = assert(h.call("get_schema", {})).schema_generation
             local request = { expected_generation = generation, items = { create("CONCURRENT-GUARDED") },
                 idempotency = { namespace = "ui", key = "concurrent-guarded" } }
-            local duplicate, duplicate_err = h.call("apply_with_interleaved_guarded_receipt", { request = request })
+            faults.arm(h.id, "guarded_winner", { vocabularies = { { code = "concurrent_schema" } } }, request)
+            local duplicate, duplicate_err = h.call("apply", request)
             local control = assert(h.call("apply", request))
             test.is_true(control.replayed, "ordinary retry must see the committed matching receipt")
             test.eq(control.outcomes[1].outcome, "created")
@@ -181,37 +184,20 @@ local function define()
             test.is_true(rerun.replayed)
         end)
 
-        test.it("expires actual eventful and no-op receipts so their keys can be reused", function()
-            local h = fixture.catalog()
-            local initial = assert(apply(h, { create("RECEIPT-A") }, "expiry", "eventful"))
-            test.eq(initial.outcomes[1].outcome, "created")
-            local product = assert(h.call("get", { product = { sku = "RECEIPT-A" } })).product
-            local same: types.ApplyItem = { product = { sku = "RECEIPT-A" }, expect_version = product.version, status = product.status }
-            test.eq(assert(apply(h, { same }, "expiry", "noop")).outcomes[1].outcome, "unchanged")
-            test.is_true(assert(apply(h, { create("RECEIPT-A") }, "expiry", "eventful")).replayed)
-            test.is_true(assert(apply(h, { same }, "expiry", "noop")).replayed)
-            local db = assert(store.open())
-            local expired = assert(db:execute([[UPDATE kickside_pim_receipt SET expires_at=$1
-                WHERE catalog_id=$2 AND marker LIKE 'r:6:expiry%']],
-                { "2000-01-01T00:00:00Z", h.id }))
-            test.eq(expired.rows_affected, 2)
-            assert(db:release())
-            test.is_true(assert(fixture.retain()).success)
-            local check = assert(store.open())
-            local receipts = assert(check:query([[SELECT marker FROM kickside_pim_receipt
-                WHERE catalog_id=$1 AND marker LIKE 'r:6:expiry%']], { h.id }))
-            assert(check:release())
-            test.eq(#receipts, 0)
-            local reused = assert(apply(h, { same }, "expiry", "eventful"))
-            test.eq(reused.outcomes[1].outcome, "unchanged")
-            test.is_nil(reused.replayed)
-            test.eq(assert(apply(h, { create("RECEIPT-B") }, "expiry", "noop")).outcomes[1].outcome, "created")
-            local kept = assert(h.call("get", { product = { sku = "RECEIPT-A" } })).product
-            test.eq(kept.product_id, product.product_id)
-            test.eq(kept.version, product.version)
+        test.it("keeps fresh receipt keys reserved on replay", function()
+            local h = fixture.catalog({ bare = true })
+            local first = assert(apply(h, { create("ORIGINAL") }, "expiry", "event"))
+            local unchanged = { { product = { sku = "ORIGINAL" }, expect_version = 1, status = "active" } }
+            test.is_nil(assert(apply(h, unchanged, "expiry", "noop")).seq)
+            test.is_true(assert(apply(h, { create("ORIGINAL") }, "expiry", "event")).replayed)
+            test.is_true(assert(apply(h, unchanged, "expiry", "noop")).replayed)
+            local reused, conflict = apply(h, { create("REUSED") }, "expiry", "event")
+            test.is_nil(reused)
+            test.eq(assert(conflict):details().code, "idempotency_conflict")
+            test.eq(assert(h.call("get", { product = { sku = "ORIGINAL" } })).product.product_id, first.outcomes[1].product_id)
         end)
 
-        test.it("expires keyed no-ops and eventful receipts while preserving product state", function()
+        test.it("expires keyed eventful and no-op receipts and permits both keys to be reused", function()
             local h = fixture.catalog({ bare = true })
             local first = assert(apply(h, { create("ORIGINAL") }, "expiry", "event"))
             local unchanged = { { product = { sku = "ORIGINAL" }, expect_version = 1, status = "active" } }
@@ -219,24 +205,44 @@ local function define()
             test.is_true(assert(apply(h, { create("ORIGINAL") }, "expiry", "event")).replayed)
             test.is_true(assert(apply(h, unchanged, "expiry", "noop")).replayed)
 
-            local db = assert(store.open())
-            local actor = h.actor:id()
-            local suffix = #actor .. ":" .. actor
-            local expired = assert(db:execute("UPDATE kickside_pim_receipt SET expires_at = $1 WHERE catalog_id = $2 AND marker IN ($3, $4)",
-                { clock.ago(1), h.id, "r:6:expiry5:event" .. suffix, "r:6:expiry4:noop" .. suffix }))
-            test.eq(tonumber(expired.rows_affected), 2)
-            local cutoff = "2090-01-01T00:00:00Z"
-            if db:type() == "sqlite" then cutoff = "2090-01-01 00:00:00" end
-            local pruned = assert(prune.prune_thread(db, h.id, { cutoff = cutoff }))
-            test.eq(pruned.max_pruned_seq, first.seq)
-            assert(db:release())
-            test.is_true(assert(fixture.retain()).success)
-
-            for _, key in ipairs({ "event", "noop" }) do
-                local reused = assert(apply(h, { create("REUSED-" .. key) }, "expiry", key))
-                test.eq(reused.outcomes[1].outcome, "created")
-                test.is_nil(reused.replayed)
+            local function expire(before, limit)
+                return assert(database.with_tx("expire receipts", function(tx)
+                    return receipt_repo.expire_orphans(tx, limit, before)
+                end))
             end
+            local actor = h.actor:id()
+            local marker = "r:6:expiry"
+            local suffix = #actor .. ":" .. actor
+            local function stored(key)
+                local receipt, err = database.with_db(function(ex)
+                    return receipt_repo.get(ex, h.id, marker .. #key .. ":" .. key .. suffix)
+                end)
+                assert(not err, tostring(err))
+                return receipt
+            end
+            local expires_at = assert(database.with_db(function(db)
+                local rows = assert(db:query("SELECT expires_at FROM kickside_pim_receipt WHERE catalog_id=$1 AND marker LIKE $2",
+                    { h.id, marker .. "%" }))
+                test.eq(#rows, 2)
+                return math.max(assert(time.parse(time.RFC3339, rows[1].expires_at)):unix(),
+                    assert(time.parse(time.RFC3339, rows[2].expires_at)):unix()), nil
+            end))
+            test.is_false(assert(stored("event")).receipt.noop)
+            test.is_true(assert(stored("noop")).receipt.noop)
+            expire(retention.at(expires_at - retention.DAY), 5000)
+            test.not_nil(stored("event"))
+            test.not_nil(stored("noop"))
+            local before = retention.at(expires_at + 1)
+            test.eq(expire(before, 1), 1)
+            expire(before, 5000)
+            test.is_nil(stored("event"))
+            test.is_nil(stored("noop"))
+            local reused = assert(apply(h, unchanged, "expiry", "event"))
+            test.eq(reused.outcomes[1].outcome, "unchanged")
+            test.is_nil(reused.replayed)
+            local created = assert(apply(h, { create("REUSED") }, "expiry", "noop"))
+            test.eq(created.outcomes[1].outcome, "created")
+            test.is_nil(created.replayed)
             local original = assert(h.call("get", { product = { sku = "ORIGINAL" } })) :: types.GetResult
             test.eq(original.product.product_id, first.outcomes[1].product_id)
             test.eq(original.product.version, 1)

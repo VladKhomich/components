@@ -1,18 +1,17 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local retention = require("retention")
+local time = require("time")
 local registry = require("registry")
 local json = require("json")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local types = require("types")
 
--- every_event drives one catalog through every command kind, so its thread
--- holds each catalog event type at least once.
+-- Drive the public commands through their catalog binding.
 local function every_event(h: fixture.Handle)
     assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:strict_plugin" } } },plugin_configs={["app:strict_plugin"]={endpoint="before"}} }))
     assert(h.call("configure_plugin", { plugin = "app:strict_plugin", config = { endpoint="after" } }))
-    assert(h.executor:call("app:plugin_rebuild", { catalog_id = h.id, plugin = "app:strict_plugin" }))
     fixture.boot(h)
     local proposal = assert(h.call("propose", { items = { { product = { sku = "RDG" },
         set = { { attr = "core.care", value = "Proposed care" } } } } })) :: types.ProposeResult
@@ -31,13 +30,6 @@ local function every_event(h: fixture.Handle)
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", delete = true } } })
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", restore = true } } })
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", delete = true } } })
-    local db = assert(store.open())
-    assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3",
-        { "2000-01-01T00:00:00Z", h.id, id }))
-    db:release()
-    local out = fixture.retain()
-    assert(out.success == true, tostring(out.error))
-    assert(h.call("settle", {}))
     assert(h.call("release", { items = { { product = { sku = "RDG" }, expect_version = steps.version(h, "RDG") } } }))
 end
 
@@ -133,7 +125,7 @@ local function define()
             end
         end)
 
-        test.it("publishes ports for public catalog events and keeps asset lifecycle events internal", function()
+        test.it("publishes ports for public catalog events and keeps maintenance events internal", function()
             local binding = assert(registry.get("kickside.pim.binding:catalog"))
             local outputs = {}
             local internal = {}
@@ -142,14 +134,17 @@ local function define()
                 if event.meta.internal == true then internal[#internal + 1] = o.type
                 else outputs[o.type] = true end
             end
-            test.eq(#internal, 2)
+            test.eq(#internal, 3)
             table.sort(internal)
             test.eq(internal[1], "kickside.pim.events:asset.reserved")
             test.eq(internal[2], "kickside.pim.events:assets.reaping")
+            test.eq(internal[3], "kickside.pim.events:product.checked")
             local ports = assert(registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.automation.port" }))
             local seen = {}
             for _, p in ipairs(ports) do
-                if tostring(p.id):find("^kickside%.pim%.ports:") then
+                local event_name = p.data.event and p.data.event:match("^kickside%.pim%.events:(.+)$")
+                if event_name then
+                    test.eq(tostring(p.id), "kickside.pim.events:" .. event_name:gsub("%.", "_") .. "_port")
                     test.eq(p.data.binding, "kickside.pim.binding:catalog", tostring(p.id))
                     test.is_true(outputs[p.data.event] == true, tostring(p.id))
                     local event = assert(registry.get(p.data.event))
@@ -158,15 +153,23 @@ local function define()
                 end
             end
             for t in pairs(outputs) do test.is_true(seen[t] == true, t) end
+            test.is_nil(registry.get("kickside.pim.events:product_checked_port"))
         end)
 
-        test.it("emits a schema-valid body for every public catalog event", function()
+        test.it("emits schema-valid public events from catalog commands and retention", function()
             local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
             every_event(h)
+            retention.drain(time.now():unix() + 2 * retention.DAY)
+            test.is_true(assert(h.call("settle", {})).done)
             local binding = assert(registry.get("kickside.pim.binding:catalog"))
             local declared: { [string]: boolean } = {}
             for _, o in ipairs(binding.meta.events.output) do
-                if not assert(registry.get(o.type)).meta.internal then declared[o.type] = true end
+                -- The installed plugin revision cases exercise the reconciliation event.
+                if o.type ~= "kickside.pim.events:plugin.rebuild"
+                    and not assert(registry.get(o.type)).meta.internal then
+                    declared[o.type] = true
+                end
             end
             local page = assert(h.call("events", {}))
             local rows: { types.RawEvent } = page.events
@@ -191,12 +194,19 @@ local function define()
             test.eq(sink_binding.meta.delivery, "at_least_once")
             test.eq(sink_binding.meta.input_shape, "record")
             test.not_nil(sink.data.operations.upsert)
-            local source = assert(registry.get("kickside.pim.source:publications_port"))
+            local write = assert(registry.get(sink_binding.data.contracts[1].methods.write))
+            test.eq(#((write.data.security or {}).policies or {}), 0)
+            local apply = assert(registry.get("kickside.pim.binding:apply"))
+            local policies: { [string]: boolean } = {}
+            for _, policy in ipairs(apply.data.security.policies) do policies[policy] = true end
+            test.is_true(policies["kickside.pim.security:item_output_publish"] == true)
+            test.is_true(policies["kickside.pim.security:plugin_calls"] == true)
+            local source = assert(registry.get("kickside.pim.sink:publications_port"))
             local source_binding = assert(registry.get(source.data.binding))
             test.eq(source_binding.data.contracts[1].contract, "kickside.data:pullable")
             test.is_true(source.data.config_schema.channel.required)
-            for _, name in ipairs({ "products", "proposals" }) do
-                local port = assert(registry.get("kickside.pim.source:" .. name .. "_port"))
+            for _, name in ipairs({ "products_feed", "proposals" }) do
+                local port = assert(registry.get("kickside.pim.sink:" .. name .. "_port"))
                 local binding = assert(registry.get(port.data.binding))
                 test.eq(binding.data.contracts[1].contract, "kickside.data:pullable")
                 test.is_true(port.data.config_schema.catalog_id.required)

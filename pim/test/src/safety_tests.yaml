@@ -14,39 +14,53 @@ entries:
       fixture: app:fixture
       scoped: app:scoped
       values: kickside.pim.domain:values
-      store: kickside.pim.persist:store
+      database: app:database
 
   - name: retention_deadline_test
     kind: function.lua
     meta: { type: test, suite: a_retention_deadlines, timeout: 30s }
     source: file://retention_deadline_test.lua
     method: run
-    modules: [funcs, time]
+    modules: [registry]
     imports:
-      defaults: kickside.pim.settings:defaults
-      retention_rows: kickside.pim.persist:retention_rows
       test: wippy.test:test
-      fixture: app:fixture
-      store: kickside.pim.persist:store
-      clock: kickside.pim:clock
-      retention_service: app:retention_service
+      policy: kickside.pim.domain:policy
 
-  - name: retention_service
-    kind: library.lua
-    source: file://retention_service.lua
-    modules: [process, time, channel]
+  - name: settings_faults
+    kind: store.memory
+
+  - name: settings_fault_store
+    kind: security.policy
+    policy:
+      effect: allow
+      resources: [app:settings_faults]
+      actions: [store.get, store.key.get, store.key.set, store.key.delete]
 
   - name: settings_failure_fixture
     kind: library.lua
     source: file://settings_failure_fixture.lua
+    modules: [contract, security, store]
+    imports: {faults: app:thread_faults_lib}
 
-  - name: settings_failure_defaults
-    kind: library.lua
-    source: file://settings_defaults.lua
-    imports:
-      contract: app:settings_failure_fixture
-      policy: kickside.pim.domain:policy
-      types: kickside.pim:types
+  - name: settings_fixture_get_namespace
+    kind: function.lua
+    source: file://settings_failure_fixture.lua
+    method: get_namespace
+    modules: [contract, security, store]
+    imports: {faults: app:thread_faults_lib}
+    security: {policies: [app:settings_fault_store, app:thread_fault_store]}
+
+  - name: fixture_settings
+    kind: contract.binding
+    contracts:
+      - contract: kickside.settings:settings
+        default: true
+        methods:
+          get: kickside.settings:get
+          set: kickside.settings:set
+          unset: kickside.settings:unset
+          list: kickside.settings:list
+          get_namespace: app:settings_fixture_get_namespace
 
   - name: settings_errors_test
     kind: function.lua
@@ -55,8 +69,8 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      fixture: app:settings_failure_fixture
-      defaults: app:settings_failure_defaults
+      fixture: app:fixture
+      faults: app:settings_failure_fixture
 
   - name: member_scope
     kind: library.lua
@@ -70,41 +84,6 @@ entries:
     source: file://direct_call.lua
     method: run
     modules: [funcs, registry]
-
-  - name: contract_failure_fixture
-    kind: library.lua
-    source: file://contract_failure_fixture.lua
-
-  - name: client_error_probe
-    kind: library.lua
-    source: file://client_error_probe.lua
-    modules: [security]
-    imports:
-      contract: app:contract_failure_fixture
-      failure: kickside.pim:failure
-
-  - name: contract_errors_test
-    kind: function.lua
-    meta: { type: test, suite: kickside_pim }
-    source: file://contract_errors_test.lua
-    method: run
-    imports:
-      requests: app:request_error_probe
-      test: wippy.test:test
-      fixture: app:contract_failure_fixture
-      client: app:client_error_probe
-
-  - name: request_error_probe
-    kind: library.lua
-    source: file://request_error_probe.lua
-    imports:
-      trim_text: kickside.pim:text
-      json: app:schema_json_probe
-      registry: app:schema_registry_probe
-      contract: app:contract_failure_fixture
-      shape: kickside.pim:shape
-      types: kickside.pim:types
-
 
   - name: declaration_test
     kind: function.lua
@@ -134,7 +113,7 @@ entries:
       fixture: app:fixture
       steps: app:steps
       catalog_fixture: app:catalog_fixture
-      store: kickside.pim.persist:store
+      database: app:database
       types: kickside.pim:types
 
   - name: schema_bounds_test
@@ -155,29 +134,8 @@ entries:
     method: run
     modules: [registry]
     imports:
+      receipt_repo: kickside.pim.persist:receipt_repo
       test: wippy.test:test
       fixture: app:fixture
-      store: kickside.pim.persist:store
+      database: app:database
       types: kickside.pim:types
-
-  - name: schema_json_probe
-    kind: library.lua
-    source: file://schema_json_probe.lua
-    modules: [json]
-
-  - name: request_cache_test
-    kind: function.lua
-    meta: { type: test, suite: kickside_pim }
-    source: file://request_cache_test.lua
-    method: run
-    imports:
-      test: wippy.test:test
-      requests: app:request_error_probe
-      fixture: app:contract_failure_fixture
-      decoder: app:schema_json_probe
-
-  - name: schema_registry_probe
-    kind: library.lua
-    source: file://schema_registry_probe.lua
-    imports:
-      fixture: app:contract_failure_fixture

@@ -18,7 +18,7 @@ class QueryPlans(unittest.TestCase):
     def tearDown(self):
         self.db.close()
     def test_asset_retention_seeks_only_collectible_versions(self):
-        source = (ROOT / "src/persist/asset_rows.lua").read_text()
+        source = (ROOT / "src/persist/asset_repo.lua").read_text()
         self.db.execute("""INSERT INTO kickside_pim_catalog
             (catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
             VALUES('catalog',1,'{}','','','',1,0,0,0,0,'','')""")
@@ -36,13 +36,54 @@ class QueryPlans(unittest.TestCase):
             print(f"asset retention {method} plan:", plan)
 
     def test_release_seeks_product(self):
-        source = (ROOT / "src/command/releases.lua").read_text()
+        source = (ROOT / "src/persist/release_repo.lua").read_text()
         query = re.search(r"query\(\[\[(SELECT p\.channel, p\.release_id, r\.hash.*?)\]\]", source, re.S).group(1)
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(("catalog", "00100"))).fetchall())
         self.assertIn("catalog_id=? AND product_id=?", plan)
         print("release publication lookup plan:", plan)
+
+    def test_trash_retention_seeks_and_excludes_the_exact_cutoff(self):
+        source = (ROOT / "src/persist/product_repo.lua").read_text()
+        query = re.search(r"function M.trashed.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        before, edge, after = "2026-11-25T12:00:00Z", "2026-11-25T12:00:01Z", "2026-11-25T12:00:02Z"
+        self.db.executemany(
+            """INSERT INTO kickside_pim_product
+               (catalog_id,product_id,sku,root_id,family,level,is_item,state,status,version,document,source_seq,
+                created_seq,updated_seq,state_at)
+               VALUES('catalog',?1,?1,?1,'generic',0,1,?2,'active',1,'{}','{}',1,1,?3)""",
+            [("earlier-a", "trashed", before), ("earlier-b", "trashed", before),
+             ("at-edge", "trashed", edge), ("later", "trashed", after), ("other-state", "purged", before)],
+        )
+        first = named(("catalog", edge, "", "", 1))
+        second = named(("catalog", edge, before, "earlier-a", 10))
+        next_second = named(("catalog", after, before, "earlier-b", 10))
+        self.assertEqual(self.db.execute(query, first).fetchall(), [("earlier-a", 1, before)])
+        self.assertEqual(self.db.execute(query, second).fetchall(), [("earlier-b", 1, before)])
+        self.assertEqual(self.db.execute(query, next_second).fetchall(), [("at-edge", 1, edge)])
+        for params in (first, second, next_second):
+            plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, params).fetchall())
+            self.assertIn("kickside_pim_product_retention", plan)
+            self.assertNotIn("TEMP B-TREE", plan)
+            print("trash retention keyset plan:", plan)
+    def test_model_release_seeks_only_open_requests_for_the_version(self):
+        source = (ROOT / "src/persist/release_job_repo.lua").read_text()
+        query = re.search(r"function M.active.*?ex:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        self.db.executemany("""INSERT INTO kickside_pim_release_job
+            (catalog_id,request_id,model_id,version,root,identity,job_id,after_product,done)
+            VALUES('catalog',?,'model',?,1,'{}','job','',?)""",
+            [(f"completed-{n:05}", 1, 1) for n in range(10000)] +
+            [(f"other-version-{n:05}", 2, 0) for n in range(10000)] +
+            [("active", 1, 0)])
+        params = ("catalog", "model", 1)
+        rows, steps = self.measure(query, params)
+        plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(params)).fetchall())
+        self.assertEqual(rows, [("active", "job")])
+        self.assertIn("kickside_pim_release_job_model (catalog_id=? AND model_id=? AND version=?)", plan)
+        self.assertLess(steps, 100)
+        print("model release admission plan:", plan, "VM steps:", steps)
+
     def test_proposal_quota_and_decision_use_indexed_access(self):
-        source = (ROOT / "src/persist/proposal_rows.lua").read_text()
+        source = (ROOT / "src/persist/proposal_repo.lua").read_text()
         quota = re.search(r"\[\[(SELECT COUNT\(\*\) AS n FROM.*?)\]\]", source, re.S).group(1)
         decision = re.search(r"\[\[(UPDATE kickside_pim_proposal.*?)\]\]", source, re.S).group(1)
         self.db.executemany("""INSERT INTO kickside_pim_proposal
@@ -58,7 +99,7 @@ class QueryPlans(unittest.TestCase):
         self.assertIn("catalog_id=? AND proposal_id=?", decision_plan)
         print("proposal quota and decision plans:", quota_plan, decision_plan)
     def test_channel_cleanup_page_work_is_constant(self):
-        source = (ROOT / "src/persist/schema_cleanup.lua").read_text()
+        source = (ROOT / "src/persist/release_repo.lua").read_text()
         query = re.search(r"\[\[(SELECT product_id FROM kickside_pim_publication.*?)\]\]", source, re.S).group(1)
         steps = []
         for page in range(80):
@@ -90,8 +131,8 @@ class QueryPlans(unittest.TestCase):
         self.db.executemany("INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at) VALUES(?,1,'{}','','','',1,0,0,0,0,'','')",
                             [(f"{n:06}",) for n in range(100001)])
         self.db.execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned) SELECT catalog_id,0 FROM kickside_pim_catalog WHERE catalog_id < '100000'")
-        source = (ROOT / "src/persist/retention_rows.lua").read_text()
-        query = re.search(r"function M.catalogs.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        source = (ROOT / "src/persist/maintenance_repo.lua").read_text()
+        query = re.search(r"local CATALOGS_POSTGRES = \[\[(.*?)\]\]", source, re.S).group(1).replace(' COLLATE "C"', '')
         costs = []
         for cursor, inclusive in [("000000", 1), ("049999", 0), ("099999", 0)]:
             # One catalog slot plus one lookahead.
@@ -101,7 +142,7 @@ class QueryPlans(unittest.TestCase):
         self.assertLess(max(costs), 200, "catalog discovery must not walk a prefix to fill the page")
 
     def test_live_family_occupancy_is_an_indexed_existence_seek(self):
-        source = (ROOT / "src/persist/store.lua").read_text()
+        source = (ROOT / "src/persist/product_repo.lua").read_text()
         query = re.search(r"function M.family_occupied.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         self.db.executemany(
             """INSERT INTO kickside_pim_product(catalog_id,product_id,sku,root_id,family,level,is_item,state,status,version,document,source_seq,created_seq,updated_seq)
@@ -135,8 +176,8 @@ class QueryPlans(unittest.TestCase):
     def test_publication_tuple_seek(self):
         self.db.execute("UPDATE kickside_pim_publication SET state='withdrawn'")
         self.db.executemany("INSERT INTO kickside_pim_publication VALUES('catalog','web',?,?,'withdrawn',1,'2000')", [(f"{n:05}", f"{n:05}") for n in range(4000,8000)])
-        source = (ROOT / "src/persist/read_model.lua").read_text()
-        query = re.search(r"function M.publications.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        source = (ROOT / "src/persist/release_repo.lua").read_text()
+        query = re.search(r"function M.feed.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         costs = []
         for cursor in ["00000", "04000", "07799"]:
             params = ("catalog", "web", 1, cursor, 200) if "(p.seq, p.product_id)" in query else ("catalog", "web", 1, 1, cursor, 200)
@@ -150,7 +191,7 @@ class QueryPlans(unittest.TestCase):
         self.assertLess(max(costs), 15000)
     def test_publication_expiry_and_floor_use_index_seeks(self):
         self.db.execute("UPDATE kickside_pim_publication SET state='withdrawn' WHERE product_id >= '03900'")
-        retention = (ROOT / "src/persist/retention_rows.lua").read_text()
+        retention = (ROOT / "src/persist/release_repo.lua").read_text()
         expiry = re.search(r"function M.prune_publications.*?tx:query\(\[\[(.*?)\]\]", retention, re.S).group(1)
         params = ("catalog", "2001", 50)
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + expiry, named(params)).fetchall())
@@ -160,7 +201,7 @@ class QueryPlans(unittest.TestCase):
         self.assertEqual(len(rows), 50)
         self.assertLess(steps, 1000)
         self.db.execute("INSERT INTO kickside_pim_publication_floor VALUES('catalog','web',1,'03950')")
-        read = (ROOT / "src/persist/read_model.lua").read_text()
+        read = (ROOT / "src/persist/release_repo.lua").read_text()
         floor = re.search(r"function M.publication_floor.*?db:query\(\[\[(.*?)\]\]", read, re.S).group(1)
         # Positional binding matches the runtime's SQLite driver.
         params = ("catalog", "web", 1, "03949", 0, "")
@@ -170,7 +211,7 @@ class QueryPlans(unittest.TestCase):
         self.assertEqual(self.db.execute(floor, ("catalog", "web", 1, "03949", 1, "03950")).fetchall(), [(1, "03950", 0)])
     def test_export_tuple_seek(self):
         self.db.executemany("INSERT INTO kickside_pim_product(catalog_id,product_id,sku,root_id,family,level,is_item,state,status,version,document,source_seq,created_seq,updated_seq) VALUES('catalog',?,?,?,'generic',0,1,'live','active',1,'{}','{}',1,1)", [(f"{n:05}", f"sku{n}", f"{n:05}") for n in range(8000)])
-        source = (ROOT / "src/persist/read_model.lua").read_text()
+        source = (ROOT / "src/persist/product_repo.lua").read_text()
         query = re.search(r"function M.export_page.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         costs = []
         for cursor in ["00000", "03000", "06999"]:
@@ -192,7 +233,7 @@ class QueryPlans(unittest.TestCase):
             for path in ("1", "2")
         ))
         self.db.execute("ANALYZE")
-        source = (ROOT / "src/persist/merge_rows.lua").read_text()
+        source = (ROOT / "src/persist/derived_repo.lua").read_text()
         holders = re.search(r"\[\[(SELECT DISTINCT product_id.*?)\]\]", source, re.S).group(1)
         page = re.search(r"\[\[(SELECT product_id, attribute_id, ctx, path.*?)\]\]", source, re.S).group(1)
         excluded = " AND product_id NOT IN ($4)"

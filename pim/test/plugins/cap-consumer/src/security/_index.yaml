@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.cap.consumer.security
+entries:
+  - name: capability_calls
+    kind: security.policy
+    meta: { private: true }
+    groups: [example.cap.consumer.security:inspection_providers]
+    policy:
+      resources: [example.cap.consumer:inspection, label]
+      actions: [contract.get, contract.call]
+      effect: allow

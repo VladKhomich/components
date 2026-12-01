@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf.traits
+entries:
+  - name: stocked_products
+    kind: function.lua
+    source: file://stocked_products.lua
+    method: run
+    imports: { client: 'kickside.pim:client' }
+    meta:
+      type: tool
+      title: Shelved products
+      llm_alias: ShelfStockedProducts
+      description: List products assigned to a shelf bin in a readable catalog with Shelf active.
+      input_schema: |
+        {"type":"object","required":["catalog_id","bin"],"additionalProperties":false,"properties":{
+          "catalog_id":{"type":"string","description":"Catalog with the Shelf plugin active."},
+          "bin":{"type":"string","description":"Normalized shelf bin code, for example A-12."}}}
+      output_schema: '{"type":"object","required":["items"],"properties":{"items":{"type":"array","items":{"type":"object"}}}}'
+      mcp: { required_scopes: [state.read] }

@@ -8,7 +8,7 @@ local function define()
             local attributes = {}
             for i = 1, 401 do attributes[i] = { code = "v" .. i, type = "text", index = "text" } end
             local compiled, err = schema.compile(nil, { aspects = { { namespace = "probe", attributes = attributes } } }, {
-                type_of = function(id: string): (types.TypeMeta?, error?) return { type = id, form = "text", indexes = { "none", "text" } }, nil end,
+                type_of = function(_id: string): (types.TypeMeta?, error?) return { form = "text", indexes = { "none", "text" } }, nil end,
             })
             test.is_nil(compiled)
             test.not_nil(err)
@@ -24,7 +24,7 @@ local function define()
                     { name = "b", members = members, fallback = { m1 = fallback } },
                 }, aspects = { { namespace = "probe", attributes = { { code = "value", type = "text", scope = { "a", "b" } } } } } }
             end
-            local lookups = { type_of = function(id: string): (types.TypeMeta?, error?) return { type = id, form = "text", indexes = { "none" } }, nil end }
+            local lookups = { type_of = function(_id: string): (types.TypeMeta?, error?) return { form = "text", indexes = { "none" } }, nil end }
             test.not_nil((schema.compile(nil, declaration(7), lookups)))
             local compiled, err = schema.compile(nil, declaration(8), lookups)
             test.is_nil(compiled)

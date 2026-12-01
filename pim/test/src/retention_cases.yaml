@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: app
+entries:
+  - name: audit_http_test
+    kind: function.lua
+    source: file://audit_http_test.lua
+    method: run
+    meta: {type: test, suite: kickside_pim}
+    imports:
+      scoped: app:scoped
+      test: wippy.test:test
+  - name: model_release_retention_test
+    kind: function.lua
+    source: file://model_release_retention_test.lua
+    method: run
+    meta: {type: test, suite: kickside_pim, timeout: 180s}
+    modules: [json, fs, funcs, time]
+    imports:
+      job_wait: app:job_wait
+      test: wippy.test:test
+      fixture: app:fixture
+      database: app:database
+  - name: creation_retention_test
+    kind: function.lua
+    source: file://creation_retention_test.lua
+    method: run
+    meta: {type: test, suite: kickside_pim, timeout: 180s}
+    modules: [funcs, json, uuid, time]
+    imports:
+      test: wippy.test:test
+      fixture: app:fixture
+      database: app:database
+      creation_repo: kickside.pim.persist:creation_repo
+      retention: app:retention_fixture
+  - name: retention_fixture
+    kind: library.lua
+    source: file://retention_fixture.lua
+    modules: [funcs, time]
+    imports:
+      database: app:database
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+  - name: retention_pass
+    kind: function.lua
+    source: file://retention_pass.lua
+    method: run
+    modules: [contract, time]
+    security:
+      actor: { id: system:kickside.pim.retention }
+      policies:
+        - kickside.pim.security:catalog_registry
+        - kickside.pim.security:module_runtime
+        - kickside.pim.security:retention_db_access
+        - kickside.pim.security:purge_output_publish
+        - kickside.pim.security:catalog_delete_report
+        - kickside.pim.security:subject_retirement
+        - kickside.pim.security:upload_reap_call
+        - kickside.pim.security:upload_reap
+    imports:
+      database: app:database
+      owner: kickside.pim.jobs:retention
+      policy: kickside.pim.domain:policy
+  - name: archive_retention_test
+    kind: function.lua
+    source: file://archive_retention_test.lua
+    method: run
+    meta: {type: test, suite: b_retention, timeout: 300s}
+    modules: [time]
+    imports:
+      test: wippy.test:test
+      fixture: app:fixture
+      steps: app:steps
+      retention: app:retention_fixture
+      database: app:database
+      catalog_repo: kickside.pim.persist:catalog_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo

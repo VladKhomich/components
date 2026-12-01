@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+organization: example
+module: cap-provider
+description: Default inspection capability provider fixture.

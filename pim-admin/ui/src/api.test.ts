@@ -46,14 +46,14 @@ it('ignores fields of the wrong type in a proxy rejection', async () => {
     message: 'Denied', status: undefined, kind: undefined, details: undefined, retryable: undefined,
   })
 })
-it('accepts the projection endpoint’s status at the top level', async () => {
+it('resumes a plugin projection by its kind and key', async () => {
   vi.mocked(api.put).mockResolvedValueOnce({ data: { success: true, cursor_id: 'cursor', status: 'active' } })
-  await expect(pim.resumePluginProjection('a/b', 'cursor')).resolves.toMatchObject({ status: 'active' })
-  expect(api.put).toHaveBeenLastCalledWith('/api/v1/threads/a%2Fb/projections/resume', { cursor_id: 'cursor' })
+  await expect(pim.resumePluginProjection('a/b', 'demo:plugin', 'demo:index')).resolves.toMatchObject({ status: 'active' })
+  expect(api.put).toHaveBeenLastCalledWith('/api/v1/threads/a%2Fb/projections/resume', { kind: 'demo:index', projection_key: 'kickside.pim.plugin:demo:plugin', cursor_key: 'default' })
 })
 it('rejects a projection reply without its declared status', async () => {
   vi.mocked(api.put).mockResolvedValueOnce({ data: { success: true } })
-  await expect(pim.resumePluginProjection('cat', 'cursor')).rejects.toMatchObject({
+  await expect(pim.resumePluginProjection('cat', 'demo:plugin', 'demo:index')).rejects.toMatchObject({
     kind: 'INTERNAL', details: { code: 'response_envelope_invalid' },
   })
 })

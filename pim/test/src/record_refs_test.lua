@@ -3,7 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local catalog_fixture = require("catalog_fixture")
-local store = require("store")
+local database = require("database")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -11,7 +11,7 @@ type Map = { [string]: unknown }
 local function catalog(): fixture.Handle
     local h = fixture.catalog()
     fixture.boot(h)
-    assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+    assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:link_targets_plugin" } }, aspects = { { namespace = "core", attributes = {
         { code = "bundle", type = "kickside.pim.types:record", cardinality = "list", config = { members = {
             detail = { form = "record", members = {
                 related = { form = "ref", target = "product" },
@@ -75,7 +75,7 @@ local function define()
         test.it("embeds nested term and link labels in an immutable release", function()
             local h = catalog()
             assert(h.call("apply", { items = { { term = { vocabulary = "colors", code = "lichen" }, labels = { en = "Lichen" } } } }))
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("CREATE TABLE IF NOT EXISTS pim_test_locations (id TEXT PRIMARY KEY, label TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)", {}))
             assert(db:execute("INSERT INTO pim_test_locations (id, label) VALUES ($1, $2)", { h.id, "Depot" }))
             assert(db:release())

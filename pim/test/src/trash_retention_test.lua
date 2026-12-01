@@ -1,268 +1,289 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Trash, restore, purge and retention: a trashed product frees its keys, restore
--- revalidates at the head, and the retention owner purges past the window,
--- leaves tombstones, prunes them and the change history, and raises the floor.
 local test = require("test")
-local funcs = require("funcs")
-local json = require("json")
-local steps = require("steps")
 local fixture = require("fixture")
-local store = require("store")
-local retention_rows = require("retention_rows")
-local types = require("types")
-local clock = require("clock")
-
-local OLD = "2000-01-01T00:00:00Z"
-
-local version = steps.version
-
+local catalog_fixture = require("catalog_fixture")
+local steps = require("steps")
 local trash_fixture = require("trash_fixture")
-local trash, restore, exec, product, run_owner = trash_fixture.trash, trash_fixture.restore, trash_fixture.exec, trash_fixture.product, trash_fixture.run_owner
+local retention = require("retention")
+local database = require("database")
+local product_repo = require("product_repo")
+local maintenance_repo = require("maintenance_repo")
+local history = require("history")
+local faults = require("faults")
+local json = require("json")
+local time = require("time")
+local funcs = require("funcs")
+local process = require("process")
+local channel = require("channel")
+
+local DAY = retention.DAY
+
+local function hold_purge(h, now)
+    local topic = "restore_during_purge:" .. h.id
+    local appending = assert(process.listen(topic))
+    faults.arm(h.id, "restore_during_purge", nil, { pid = tostring(process.pid()), topic = topic })
+    local pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+    local response = pass:response()
+    local selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+    local rounds = 0
+    for _ = 1, 300 do
+        if selected.channel ~= response then break end
+        local payload, err = pass:result()
+        local out = assert(payload, tostring(err)):data()
+        if out.sweep_complete then rounds = rounds + 1 end
+        assert(rounds < 2, "retention completed without attempting the purge")
+        pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+        response = pass:response()
+        selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+    end
+    process.unlisten(appending)
+    assert(selected.channel == appending, "retention did not attempt the purge")
+    return function()
+        assert(process.send(selected.value, topic, true))
+        local resumed = channel.select({ response:case_receive(), time.after("10s"):case_receive() })
+        assert(resumed.channel == response, "the sweep did not return")
+        local payload, err = pass:result()
+        return assert(payload, tostring(err)):data()
+    end
+end
 
 local function define()
-    test.describe("retention across catalogs", function()
-        test.it("persists the first full trash page when no other class changes", function()
-            local h = fixture.catalog({ bare = true })
-            local create: { types.ApplyItem }, deletes: { types.ApplyItem } = {}, {}
-            for i = 1, 26 do
-                local product = { sku = "RETENTION-TRASH-" .. i }
-                create[i] = { product = product, create = { family = "generic" } }
-                deletes[i] = { product = product, expect_version = 1, delete = true }
+    test.describe("trash retention", function()
+        test.it("selects trash strictly before its cutoff and leaves live products alone", function()
+            local h = fixture.catalog()
+            assert(h.call("apply", { items = {
+                { product = { sku = "victim" }, create = {} },
+                { product = { sku = "live" }, create = {} },
+            } }))
+            local id = trash_fixture.trash(h, "victim")
+            local trashed = assert(trash_fixture.product(h, id))
+            local at = assert(time.parse(time.RFC3339, trashed.state_at)):unix()
+            local function select_at(cutoff)
+                return assert(database.with_db(function(db)
+                    return product_repo.trashed(db, h.id, retention.at(cutoff), 5)
+                end))
             end
-            test.is_true(assert(h.call("apply", { items = create })).applied)
-            test.is_true(assert(h.call("apply", { items = deletes })).applied)
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_pim_product SET state_at=$1 WHERE catalog_id=$2", { clock.ago(1000), h.id }))
-            local tied = assert(db:query([[SELECT product_id FROM kickside_pim_product
-                WHERE catalog_id=$1 ORDER BY state_at,product_id LIMIT 1 OFFSET 24]], { h.id }))
-            local last = tied[1].product_id
-            assert(not retention_rows.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
-            assert(db:release())
-            local sweep = assert(funcs.call("kickside.pim.retention:owner", {}))
-            test.is_true(sweep.success, tostring(sweep.error))
-            test.is_true(sweep.needs_continue)
-            local read = assert(store.open())
-            local purges = tonumber(assert(read:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id=$1 AND type='kickside.pim.events:product.purged'", { h.id }))[1].n)
-            local cursor = assert(json.decode(assert(read:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1", { h.id }))[1].retention_after))
-            assert(read:release())
-            test.eq(purges, 25)
-            test.not_nil(cursor.trash, "full trash page left no durable keyset")
-            test.eq(assert(json.decode(cursor.trash)).id, last)
-            local settled = assert(h.call("settle", {}))
-            test.is_true(settled.done)
-            run_owner(h)
-            local check = assert(store.open())
-            local after = assert(check:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1", { h.id }))[1]
-            local left = assert(check:query("SELECT product_id FROM kickside_pim_product WHERE catalog_id=$1 AND state='trashed'", { h.id }))
-            assert(check:release())
-            test.is_nil(assert(json.decode(after.retention_after)).trash, "a partial page clears the durable keyset")
-            test.eq(#left, 0)
+            test.eq(#select_at(at), 0)
+            local eligible = select_at(at + 1)
+            test.eq(#eligible, 1)
+            test.eq(eligible[1].product_id, id)
+            test.eq(tonumber(eligible[1].version), trashed.version)
         end)
 
-        test.it("keeps retaining the other catalogs when one fails, and reports the failure", function()
-            local broken = fixture.catalog()
-            fixture.boot(broken)
-            local healthy = fixture.catalog()
-            fixture.boot(healthy)
-            local sku = "RDG-moss-40"
-            local version = healthy.call("get", { product = { sku = sku } }).product.version
-            local _, derr = healthy.call("apply", { items = { { product = { sku = sku }, expect_version = version, delete = true } } })
-            test.is_nil(derr)
-            local db = assert(store.open())
-            local kept = assert(db:query("SELECT compiled FROM kickside_pim_catalog WHERE catalog_id = $1", { broken.id }))[1].compiled
-            assert(db:execute("UPDATE kickside_pim_catalog SET compiled = '{not json' WHERE catalog_id = $1", { broken.id }))
-            assert(db:execute("UPDATE kickside_pim_product SET state_at = '2000-01-01T00:00:00Z' WHERE catalog_id = $1 AND state = 'trashed'", { healthy.id }))
-            db:release()
-            local out, err = fixture.retain()
-            local restore = assert(store.open())
-            assert(restore:execute("UPDATE kickside_pim_catalog SET compiled = $1 WHERE catalog_id = $2", { kept, broken.id }))
-            restore:release()
-            test.is_nil(err)
-            test.is_true(out.success)
-            test.not_nil(out.blocked[1].error)
-            local settled, serr = healthy.call("settle", {})
-            test.is_nil(serr)
-            test.is_true(settled.done)
-            local _, gone = healthy.call("get", { product = { sku = sku } })
-            test.not_nil(gone)
-            local read = assert(store.open())
-            local rows = assert(read:query("SELECT state FROM kickside_pim_product WHERE catalog_id = $1 AND sku = $2 AND state = 'purged'", { healthy.id, sku }))
-            read:release()
-            test.eq(#rows, 1)
-        end)
-    end)
-
-    test.describe("retention windows", function()
-        test.it("purges by the catalog's trash window", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local applied = h.call("apply_schema", { declaration = { policy = { trash_days = 30 } } })
-            test.not_nil(applied)
-            local id = trash(h, "RDG-moss-41")
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { clock.ago(20), h.id, id })
-            run_owner(h)
-            test.eq((product(h, id) :: types.Product).state, "trashed")
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { clock.ago(31), h.id, id })
-            run_owner(h)
-            test.eq((product(h, id) :: types.Product).state, "purged")
+        test.it("applies each catalog's trash window over the deployment default", function()
+            local fast, ordinary, slow = fixture.catalog(), fixture.catalog(), fixture.catalog()
+            assert(fast.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 10 } } }))
+            assert(slow.call("apply_schema", { declaration = { policy = { trash_days = 30 } } }))
+            local ids = {}
+            for i, h in ipairs({ fast, ordinary, slow }) do
+                assert(h.call("apply", { items = { { product = { sku = "victim" }, create = {} } } }))
+                ids[i] = trash_fixture.trash(h, "victim")
+            end
+            local now = time.now():unix()
+            retention.drain(now, { trash_days = 3 })
+            test.eq(catalog_fixture.catalog(fast).trashed_count, 1)
+            test.is_nil(steps.get(fast, "victim"))
+            retention.drain(now + 2 * DAY, { trash_days = 3 })
+            test.is_true(assert(fast.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(fast, ids[1])).state, "purged")
+            test.eq(assert(trash_fixture.product(ordinary, ids[2])).state, "trashed")
+            test.eq(assert(trash_fixture.product(slow, ids[3])).state, "trashed")
+            retention.drain(now + 4 * DAY, { trash_days = 3 })
+            test.is_true(assert(ordinary.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(ordinary, ids[2])).state, "purged")
+            test.eq(trash_fixture.restore(slow, ids[3]).outcome, "updated")
+            test.eq(assert(steps.get(slow, "victim")).product.product_id, ids[3])
         end)
 
-        test.it("prunes history past 365 days when the audit window is zero", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            assert(h.call("apply_schema", { declaration = { policy = { audit_days = 0 } } }))
-            local subject = "p:" .. h.call("get", { product = { sku = "RDG-moss-40" } }).product.product_id
-            exec("UPDATE kickside_pim_change SET at = $1 WHERE catalog_id = $2 AND subject = $3", { clock.ago(364), h.id, subject })
-            run_owner(h)
-            test.is_true(#h.call("list_history", { product = { sku = "RDG-moss-40" }, limit = 50 }).entries > 0)
-            exec("UPDATE kickside_pim_change SET at = $1 WHERE catalog_id = $2 AND subject = $3", { clock.ago(366), h.id, subject })
-            run_owner(h)
-            test.eq(#h.call("list_history", { product = { sku = "RDG-moss-40" }, limit = 50 }).entries, 0)
-        end)
-
-        test.it("returns retained product history after tombstone removal", function()
+        test.it("keeps a purge tombstone through its window and refuses restore", function()
             local h = fixture.catalog()
             assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1, audit_days = 365 } } }))
-            test.eq(steps.one(h, { product = { sku = "AUDIT-TRAIL" }, create = {} }).outcome, "created")
-            local id = trash(h, "AUDIT-TRAIL")
-            local function expire()
-                exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3",
-                    { clock.ago(2), h.id, id })
-                run_owner(h)
+            assert(h.call("apply", { items = {
+                { product = { sku = "victim" }, create = {} },
+                { product = { sku = "survivor" }, create = {} },
+            } }))
+            local early = assert(h.call("list_changes", {})).next
+            local id = trash_fixture.trash(h, "victim")
+            retention.drain(time.now():unix() + 2 * DAY)
+            test.is_true(assert(h.call("settle", {})).done)
+            local tomb = assert(trash_fixture.product(h, id))
+            test.eq(tomb.state, "purged")
+            test.is_nil(next(tomb.document))
+            local events = fixture.events(h)
+            local purge = assert(events[#events])
+            test.eq(purge.type, "kickside.pim.events:product.purged")
+            test.eq(purge.subject, "p:" .. id)
+            test.eq(purge.body.product_id, id)
+            test.eq(purge.body.at, tomb.state_at)
+            test.eq(trash_fixture.restore(h, id).outcome, "invalid")
+            local purged_at = assert(time.parse(time.RFC3339, tomb.state_at)):unix()
+            local function tombstones(before)
+                return assert(database.with_db(function(db)
+                    return maintenance_repo.tombstones(db, h.id, retention.at(before), 1)
+                end))
             end
-            expire()
-            test.eq(assert(product(h, id)).state, "purged")
-            expire()
-            test.is_nil(product(h, id))
-            local all = assert(h.call("list_history", {})) :: types.HistoryResult
-            local subject = "p:" .. id
-            local retained = 0
-            for _, row in ipairs(all.entries) do
-                if row.subject == subject then retained = retained + 1 end
-            end
-            test.eq(retained, 3)
-            local specific, err = h.call("list_history", { product = { id = id } })
-            test.is_nil(err, tostring(err))
-            test.eq(#(specific :: types.HistoryResult).entries, retained)
-            local before: string? = nil
-            for _, kind in ipairs({ "purged", "deleted", "created" }) do
-                local page = assert(h.call("list_history", { product = { id = id }, before = before, limit = 1 })) :: types.HistoryResult
-                test.eq(page.entries[1].kind, kind)
-                before = assert(page.next)
-            end
-            local last = assert(h.call("list_history", { product = { id = id }, before = before })) :: types.HistoryResult
-            test.eq(#last.entries, 0)
-            exec("UPDATE kickside_pim_change SET at = $1 WHERE catalog_id = $2 AND subject = $3", { clock.ago(366), h.id, subject })
-            run_owner(h)
-            local _, missing = h.call("list_history", { product = { id = id } })
-            test.eq(assert(missing):details().code, "product_not_found")
+            test.eq(#tombstones(purged_at), 0)
+            test.eq(tombstones(purged_at + 1)[1].product_id, id)
+            local bootstrap = assert(h.call("list_changes", { cursor = { seq = 0, product_id = "" }, limit = 1 }))
+            test.is_nil(bootstrap.gap)
+            retention.drain(purged_at + DAY)
+            test.eq(assert(trash_fixture.product(h, id)).state, "purged")
+            retention.drain(purged_at + DAY + 1)
+            test.is_nil(trash_fixture.product(h, id))
+            local gap = assert(h.call("list_changes", { cursor = early }))
+            test.eq(assert(gap.gap).floor, tomb.updated_seq)
+            test.eq(#gap.items, 0)
+            test.is_false(gap.has_more)
+            test.eq(gap.next.seq, early.seq)
+            local waited = assert(h.call("wait_for_product", { product = { sku = "survivor" },
+                predicate = { status = "active" }, cursor = early, timeout_ms = 1000 }))
+            test.eq(waited.status, "matched")
+            test.is_true(waited.cursor.seq >= tomb.updated_seq)
+            local stale = assert(h.call("list_changes", { cursor = bootstrap.next }))
+            test.eq(assert(stale.gap).floor, tomb.updated_seq)
+            local fresh = assert(h.call("list_changes", { cursor = { seq = 0, product_id = "" }, limit = 1 }))
+            test.is_nil(fresh.gap)
+            test.eq(fresh.next.expiry_floor, tomb.updated_seq)
+            local pull_start = assert(h.call("pull_products", { limit = 1 }))
+            test.is_true(pull_start.success)
+            test.eq(pull_start.next_cursor.expiry_floor, tomb.updated_seq)
+            local pull_next = assert(h.call("pull_products", { cursor = pull_start.next_cursor, limit = 1 }))
+            test.is_true(pull_next.success)
+            test.eq(pull_next.next_cursor.expiry_floor, tomb.updated_seq)
+            local pull = assert(h.call("pull_products", { cursor = early }))
+            test.is_false(pull.success)
+            test.eq(pull.error.code, "cursor_expired")
+            test.eq(pull.error.details.code, "source_gap")
+            test.eq(pull.error.details.floor, tomb.updated_seq)
+            test.is_false(pull.error.retriable)
+            local retained = assert(h.call("list_history", { product = { id = id } })).entries
+            test.eq(#retained, 3)
+            test.eq(retained[1].kind, "purged")
+            test.eq(retained[1].actor, "system:kickside.pim.retention")
+            test.eq(retained[2].kind, "deleted")
+            test.eq(retained[3].kind, "created")
         end)
 
-        test.it("prunes old change rows in bounded catalog shares", function()
+        test.it("does not purge a product restored after the trash scan", function()
             local h = fixture.catalog()
-            fixture.boot(h)
-            local count_old = function(): integer
-                local db = assert(store.open())
-                local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_change WHERE catalog_id = $1 AND at < $2", { h.id, "2001-01-01T00:00:00Z" }))
-                db:release()
-                return math.tointeger(tonumber(rows[1].n)) :: integer
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "race" }, create = {} } } }))
+            local id = trash_fixture.trash(h, "race")
+            local before = assert(trash_fixture.product(h, id))
+            local resume = hold_purge(h, time.now():unix() + 2 * DAY)
+            test.eq(trash_fixture.restore(h, id).outcome, "updated")
+            test.is_true(resume().needs_continue)
+            local live = assert(h.call("get", { product = { id = id } })).product
+            test.eq(live.version, before.version + 1)
+            test.eq(assert(trash_fixture.product(h, id)).state, "live")
+            for _, event in ipairs(fixture.events(h)) do
+                test.is_false(event.type == "kickside.pim.events:product.purged")
             end
-            for i = 1, 501 do
-                exec([[INSERT INTO kickside_pim_change (catalog_id, seq, n, subject, kind, attribute_id, ctx, before, after, actor, source, origin, at)
-                    VALUES ($1, $2, 1, 'p:x', 'value', NULL, NULL, NULL, NULL, 'a', NULL, NULL, $3)]], { h.id, 1000000 + i, OLD })
+        end)
+
+        test.it("defers a product with a newer trash version until the next scan", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "changed" }, create = {} } } }))
+            local id = trash_fixture.trash(h, "changed")
+            local first = assert(trash_fixture.product(h, id))
+            local now = time.now():unix() + 2 * DAY
+            local resume = hold_purge(h, now)
+            test.eq(trash_fixture.restore(h, id).outcome, "updated")
+            test.eq(trash_fixture.trash(h, "changed"), id)
+            test.is_true(resume().needs_continue)
+            local newer = assert(trash_fixture.product(h, id))
+            test.eq(newer.state, "trashed")
+            test.eq(newer.version, first.version + 2)
+            retention.drain(now)
+            test.is_true(assert(h.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(h, id)).state, "purged")
+        end)
+
+        test.it("reports an isolated catalog failure and continues healthy retention", function()
+            local broken, healthy = fixture.catalog(), fixture.catalog()
+            local ids = {}
+            for i, h in ipairs({ broken, healthy }) do
+                assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+                assert(h.call("apply", { items = { { product = { sku = "isolation" }, create = {} } } }))
+                ids[i] = trash_fixture.trash(h, "isolation")
             end
-            test.eq(count_old(), 501)
-            local first = run_owner(h)
-            test.is_true(first.needs_continue == true)
-            local left=count_old()
-            test.is_true(left<501 and left>=451,"one catalog receives at most 50 rows of the shared budget")
-            for _=1,50 do if count_old()==0 then break end;run_owner(h) end
-            test.eq(count_old(),0)
+            faults.arm(broken.id, "purge_refused")
+            local now = time.now():unix() + 2 * DAY
+            local fault
+            for _ = 1, 300 do
+                local pass = retention.pass(now)
+                for _, blocked in ipairs(pass.blocked) do
+                    if blocked.component_id == broken.id then fault = blocked.error end
+                end
+                if fault then break end
+            end
+            test.not_nil(tostring(assert(fault)):find("fixture refused kickside.pim.events:product.purged", 1, true))
+            test.eq(assert(trash_fixture.product(broken, ids[1])).state, "trashed")
+            retention.drain(now)
+            test.is_true(assert(healthy.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(healthy, ids[2])).state, "purged")
+        end)
+
+        test.it("persists a full trash page before sweeping the remaining keys", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 10 } } }))
+            local create, deletes = {}, {}
+            for i = 1, 26 do
+                local product = { sku = "trash-page-" .. i }
+                create[i] = { product = product, create = {} }
+                deletes[i] = { product = product, expect_version = 1, delete = true }
+            end
+            assert(h.call("apply", { items = create }))
+            assert(h.call("apply", { items = deletes }))
+            local now = time.now():unix() + 2 * DAY
+            local rows = assert(database.with_db(function(db)
+                return product_repo.trashed(db, h.id, retention.at(now - DAY), 26)
+            end))
+            test.eq(#rows, 26)
+            local cursor, rounds = nil, 0
+            for _ = 1, 300 do
+                local sweep = retention.pass(now, { maintenance_rows = 500 }, h.id)
+                local saved = sweep.observation.retention_after
+                cursor = saved and assert(json.decode(saved)) or nil
+                if cursor and cursor.trash then
+                    test.is_true(sweep.needs_continue)
+                    break
+                end
+                if sweep.sweep_complete then rounds = rounds + 1 end
+                assert(rounds < 2, "a full rotation left no trash checkpoint")
+            end
+            test.eq(assert(json.decode(assert(cursor.trash))).id, rows[25].product_id)
+            retention.drain(now)
+            test.is_true(assert(h.call("settle", {})).done)
+            test.eq(catalog_fixture.catalog(h).trashed_count, 0)
+        end)
+
+        test.it("prunes change history in bounded shares and leaves newer history alone", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { audit_days = 0 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "history" }, create = {} } } }))
+            test.eq(steps.set(h, "history", "core.gtin", "retention-gtin").outcome, "updated")
+            local now = time.now():unix()
+            retention.drain(now + 364 * DAY, { audit_days = 106751 })
+            local function entries()
+                return assert(h.call("list_history", { limit = 100 })).entries
+            end
+            local before = #entries()
+            test.is_true(before >= 2)
+            local function prune(cutoff, limit)
+                return assert(database.with_tx("prune history", function(tx)
+                    return history.prune(tx, h.id, retention.at(cutoff), limit)
+                end))
+            end
+            test.eq(prune(now - DAY, 1), 0)
+            test.eq(prune(now + DAY, 1), 1)
+            test.eq(#entries(), before - 1)
+            test.eq(prune(now + DAY, 100), before - 1)
+            test.eq(#entries(), 0)
+            test.eq(assert(steps.get(h, "history")).values["core.gtin"].value, "retention-gtin")
         end)
     end)
+end
 
-    test.describe("retention owner", function()
-        test.it("purges trash past the window and keeps a tombstone until its own window ends", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local id = trash(h, "RDG-moss-41")
-            run_owner(h)
-            test.eq(product(h, id).state, "trashed")
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { OLD, h.id, id })
-            local out = run_owner(h)
-            test.is_true(out.deleted >= 1)
-            local tomb = product(h, id)
-            test.eq(tomb.state, "purged")
-            test.eq(next(tomb.document), nil)
-            local history = h.call("list_history", { product = { id = id }, limit = 1 })
-            test.eq(history.entries[1].kind, "purged")
-            test.eq(history.entries[1].actor, "system:kickside.pim.retention")
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { OLD, h.id, id })
-            run_owner(h)
-            test.is_nil(product(h, id))
-            local db = assert(store.open())
-            local catalog = assert(store.catalog(db, h.id))
-            db:release()
-            test.eq(catalog.tombstone_floor_seq, tomb.updated_seq)
-        end)
-
-        test.it("purges nothing a restore overtook between the scan and the append", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local id = trash(h, "RDG-moss-40")
-            local stale = (product(h, id) :: types.Product).version
-            local restored = restore(h, id)
-            test.eq(restored.outcome, "updated")
-            local current = (product(h, id) :: types.Product).version
-            exec("UPDATE kickside_pim_product SET state = 'trashed', state_at = $1, version = $2 WHERE catalog_id = $3 AND product_id = $4",
-                { "2000-01-01T00:00:00Z", stale, h.id, id })
-            local out = run_owner(h)
-            test.is_true(out.needs_continue == true)
-            exec("UPDATE kickside_pim_product SET state = 'live', state_at = NULL, version = $1 WHERE catalog_id = $2 AND product_id = $3", { current, h.id, id })
-            local db = assert(store.open())
-            local purged = assert(db:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id = $1 AND type = $2", { h.id, "kickside.pim.events:product.purged" }))
-            db:release()
-            test.eq(math.tointeger(purged[1].n), 0)
-            test.eq((product(h, id) :: types.Product).state, "live")
-        end)
-
-        test.it("purges strictly past the window, leaving a product exactly at its edge", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local id = trash(h, "RDG-moss-40")
-            local edge = "2020-06-01T12:00:00Z"
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { edge, h.id, id })
-            local db = assert(store.open())
-            local at_edge = assert((retention_rows.trashed(db, h.id, edge, 10)))
-            local past = assert((retention_rows.trashed(db, h.id, "2020-06-01T12:00:01Z", 10)))
-            db:release()
-            test.eq(#at_edge, 0)
-            test.eq(#past, 1)
-            test.eq(past[1].product_id, id)
-        end)
-
-        test.it("leaves a product changed since the scan for a later pass", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local id = trash(h, "RDG-moss-42")
-            exec("UPDATE kickside_pim_product SET state_at = $1, version = version + 7 WHERE catalog_id = $2 AND product_id = $3",
-                { OLD, h.id, id })
-            local out = run_owner(h)
-            test.is_true(out.needs_continue == true)
-            test.eq((product(h, id) :: types.Product).state, "trashed")
-        end)
-
-        test.it("prunes change history past the audit window", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local before = h.call("list_history", { product = { sku = "RDG-moss-40" }, limit = 50 })
-            exec("UPDATE kickside_pim_change SET at = $1 WHERE catalog_id = $2 AND subject = $3",
-                { OLD, h.id, "p:" .. h.call("get", { product = { sku = "RDG-moss-40" } }).product.product_id })
-            run_owner(h)
-            local after = h.call("list_history", { product = { sku = "RDG-moss-40" }, limit = 50 })
-            test.is_true(#before.entries > 0)
-            test.eq(#after.entries, 0)
-            test.eq(version(h, "RDG-moss-40"), 1)
-        end)
-    end)end
 return { run = test.run_cases(define) }

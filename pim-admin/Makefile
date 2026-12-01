@@ -2,7 +2,6 @@
 WIPPY ?= wippy
 WIPPY_ARGS ?=
 VERSION ?= $(shell node -p "require('../.release-please-manifest.json')['pim-admin'] || '0.1.0'")
-PIM_ADMIN_PG_PORT ?= 5434
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
@@ -36,7 +35,8 @@ check:
 test:
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(WIPPY_ARGS)
 test-pg:
-	$(MAKE) test WIPPY_ARGS="--profile postgres --set vars.pg_port=$(PIM_ADMIN_PG_PORT) $(WIPPY_ARGS)"
+	cd test && WIPPY="$(WIPPY)" bash ../../test-support/postgres.sh kickside_test_pim_admin \
+		bash -ec './run.sh --profile postgres --set "vars.pg_host=$$PGHOST" --set "vars.pg_port=$$PGPORT" --set "vars.pg_database=$$PGDATABASE" "$$@"' bash $(WIPPY_ARGS)
 pack:
 	cd test && $(WIPPY) pack --module kickside/pim-admin --embed kickside.pim.admin:ui_fs .wippy/pim-admin.wapp
 	mkdir -p .wippy/pack

@@ -6,14 +6,15 @@ entries:
   - name: threads
     kind: library.lua
     meta:
-      comment: Typed Core threads client - open as the caller, append under expect, catch up, find receipts.
+      comment: Writes and catches up catalog threads under the caller's scope.
     source: file://threads.lua
-    modules: [contract, security, json]
     imports:
-      failure: kickside.pim:failure
-      narrow: kickside.pim:narrow
-      clock: kickside.pim:clock
+      failure: kickside.pim.domain:failure
+      narrow: kickside.pim.domain:narrow
+      clock: kickside.pim.time:clock
+      read_threads: kickside.pim.read:threads
       types: kickside.pim:types
+      event_bounds: kickside.pim.domain:event_bounds
 
   - name: pipeline
     kind: library.lua
@@ -21,8 +22,11 @@ entries:
       comment: Command pipeline - idempotent receipts, append under the attempt's guard, rebuild on a lost race, read-your-writes.
     source: file://pipeline.lua
     imports:
-      clock: kickside.pim:clock
+      command_types: kickside.pim.command:types
+      clock: kickside.pim.time:clock
       threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
+      failure: kickside.pim.domain:failure
       receipts: kickside.pim.command:receipts
       types: kickside.pim:types
 
@@ -31,8 +35,9 @@ entries:
     source: file://receipts.lua
     modules: [hash]
     imports:
-      failure: kickside.pim:failure
-      clock: kickside.pim:clock
+      command_types: kickside.pim.command:types
+      failure: kickside.pim.domain:failure
+      clock: kickside.pim.time:clock
       values: kickside.pim.domain:values
       types: kickside.pim:types
 
@@ -43,17 +48,33 @@ entries:
     source: file://items.lua
     modules: [uuid]
     imports:
-      failure: kickside.pim:failure
+      command_types: kickside.pim.command:types
+      derived_repo: kickside.pim.persist:derived_repo
+      failure: kickside.pim.domain:failure
       terms: kickside.pim.command:terms
+      domain_items: kickside.pim.domain:items
       types: kickside.pim:types
-      consts: kickside.pim:consts
-      store: kickside.pim.persist:store
+      persist_types: kickside.pim.persist:types
+      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       policy: kickside.pim.domain:policy
       item_state: kickside.pim.command:item_state
       item_patch: kickside.pim.command:item_patch
       evaluate: kickside.pim.domain:evaluate
-      checks: kickside.pim.extensions:checks
+      checks: kickside.pim.command:checks
+      check_runner: kickside.pim.plugins:checks
+
+  - name: checks
+    kind: library.lua
+    source: file://checks.lua
+    imports:
+      writer: kickside.pim.command:writer
+      runner: kickside.pim.plugins:checks
+      consts: kickside.pim.domain:consts
+      evaluate: kickside.pim.domain:evaluate
+      types: kickside.pim:types
+      threads: kickside.pim.command:threads
+      clock: kickside.pim.time:clock
 
   - name: item_state
     kind: library.lua
@@ -61,79 +82,150 @@ entries:
       comment: Command state - the catalog as earlier items in the command left it.
     source: file://item_state.lua
     imports:
-      failure: kickside.pim:failure
-      merge_rows: kickside.pim.persist:merge_rows
-      derived: kickside.pim.persist:derived
+      command_types: kickside.pim.command:types
+      domain_items: kickside.pim.domain:items
+      derived: kickside.pim.domain:derived
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
+      failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
       types: kickside.pim:types
-      consts: kickside.pim:consts
-      store: kickside.pim.persist:store
+      persist_types: kickside.pim.persist:types
 
   - name: item_patch
     kind: library.lua
     meta:
       comment: Item patches - values checked against the attribute, source rights and index.
     source: file://item_patch.lua
-    modules: [hash, json]
+    modules: [json]
     imports:
+      command_types: kickside.pim.command:types
+      domain_items: kickside.pim.domain:items
+      derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references
-      shape: kickside.pim:shape
-      type_functions: kickside.pim.extensions:type_functions
-      links: kickside.pim.extensions:links
+      type_functions: kickside.pim.plugins:attribute_types
+      links: kickside.pim.plugins:links
       types: kickside.pim:types
-      consts: kickside.pim:consts
-      store: kickside.pim.persist:store
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
       values: kickside.pim.domain:values
       item_state: kickside.pim.command:item_state
 
   - name: writer
     kind: library.lua
-    meta:
-      comment: The single PIM write path - head-checked appends with projection catch-up.
     source: file://writer.lua
-    modules: [security, uuid, funcs]
+    modules: [security, logger]
     imports:
-      policy: kickside.pim.domain:policy
-      receipts: kickside.pim.persist:receipts
-      release_jobs: kickside.pim.persist:release_jobs
-      clock: kickside.pim:clock
-      failure: kickside.pim:failure
-      pipeline: kickside.pim.command:pipeline
-      plugins: kickside.pim.extensions:plugins
-      types: kickside.pim:types
+      command_types: kickside.pim.command:types
+      clock: kickside.pim.time:clock
       component: kickside.component:component
-      consts: kickside.pim:consts
-      proposal_rows: kickside.pim.persist:proposal_rows
-      store: kickside.pim.persist:store
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      catalog_repo: kickside.pim.persist:catalog_repo
+      defaults: kickside.pim.read:settings
+      domain_items: kickside.pim.domain:items
+      pipeline: kickside.pim.command:pipeline
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
+      policy: kickside.pim.domain:policy
+      receipt_repo: kickside.pim.persist:receipt_repo
       threads: kickside.pim.command:threads
+
+  - name: schema_commands
+    kind: library.lua
+    source: file://schema_commands.lua
+    imports:
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      writer: kickside.pim.command:writer
+      catalog_repo: kickside.pim.persist:catalog_repo
       jobs: kickside.core.jobs:jobs
+      plugins: kickside.pim.plugins:catalog
+      plugin_config: kickside.pim.command:plugin_config
+      schema_plan: kickside.pim.command:schema_plan
+      values: kickside.pim.domain:values
+
+  - name: product_commands
+    kind: library.lua
+    source: file://product_commands.lua
+    imports:
+      command_types: kickside.pim.command:types
+      clock: kickside.pim.time:clock
+      component: kickside.component:component
+      database: kickside.pim.persist:db
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      writer: kickside.pim.command:writer
       items: kickside.pim.command:items
+      receipts: kickside.pim.command:receipts
+      release_job_repo: kickside.pim.persist:release_job_repo
       releases: kickside.pim.command:releases
       schema_plan: kickside.pim.command:schema_plan
-      proposals: kickside.pim.command:proposals
-      defaults: kickside.pim.settings:defaults
+
+  - name: proposal_commands
+    kind: library.lua
+    source: file://proposal_commands.lua
+    modules: [funcs, logger, uuid]
+    imports:
+      command_types: kickside.pim.command:types
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      writer: kickside.pim.command:writer
+      capture: kickside.pim.command:proposals
+      domain_items: kickside.pim.domain:items
+      items: kickside.pim.command:items
+      policy: kickside.pim.domain:policy
+      proposal_repo: kickside.pim.persist:proposal_repo
+      proposals: kickside.pim.domain:proposals
+      schema_plan: kickside.pim.command:schema_plan
       values: kickside.pim.domain:values
+
+  - name: maintenance
+    kind: library.lua
+    source: file://maintenance.lua
+    imports:
+      consts: kickside.pim.domain:consts
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      writer: kickside.pim.command:writer
+      codec: kickside.pim.persist:codec
+      threads: kickside.pim.command:threads
 
   - name: schema_plan
     kind: library.lua
     source: file://schema_plan.lua
     imports:
-      failure: kickside.pim:failure
-      plugins: kickside.pim.extensions:plugins
-      attachments: kickside.pim.extensions:plugin_attachments
-      links: kickside.pim.extensions:links
-      scopes: kickside.pim.extensions:scopes
+      command_types: kickside.pim.command:types
+      plugins_types: kickside.pim.plugins:types
+      catalog_repo: kickside.pim.persist:catalog_repo
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
+      failure: kickside.pim.domain:failure
+      plugins: kickside.pim.plugins:catalog
+      schemas: kickside.pim.plugins:schemas
+      type_entries: kickside.pim.plugins:attribute_types
+      plugin_config: kickside.pim.command:plugin_config
+      links: kickside.pim.plugins:links
       types: kickside.pim:types
-      consts: kickside.pim:consts
-      seams: kickside.pim.extensions:seams
-      store: kickside.pim.persist:store
+      persist_types: kickside.pim.persist:types
+      consts: kickside.pim.domain:consts
       terms: kickside.pim.command:terms
-      schema: kickside.pim.schema:compile
-      declaration: kickside.pim.schema:merge
-      changes: kickside.pim.schema:classify
+      schema: kickside.pim.domain:compile
+      declaration: kickside.pim.domain:merge
+      changes: kickside.pim.domain:classify
       values: kickside.pim.domain:values
+      event_bounds: kickside.pim.domain:event_bounds
 
   - name: releases
     kind: library.lua
@@ -142,16 +234,23 @@ entries:
     source: file://releases.lua
     modules: [hash, uuid]
     imports:
+      command_types: kickside.pim.command:types
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
+      release_repo: kickside.pim.persist:release_repo
       execution_identity: kickside.execution:execution_identity
-      links: kickside.pim.extensions:links
-      consts: kickside.pim:consts
-      store: kickside.pim.persist:store
-      release_jobs: kickside.pim.persist:release_jobs
+      links: kickside.pim.plugins:links
+      consts: kickside.pim.domain:consts
+      jobs: kickside.core.jobs:jobs
+      database: kickside.pim.persist:db
+      failure: kickside.pim.domain:failure
+      release_job_repo: kickside.pim.persist:release_job_repo
       evaluate: kickside.pim.domain:evaluate
-      checks: kickside.pim.extensions:checks
+      checks: kickside.pim.plugins:checks
       snapshot: kickside.pim.domain:snapshot
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: proposals
     kind: library.lua
@@ -159,55 +258,47 @@ entries:
       comment: Stored proposals - base versions, decisions and the apply request that accepts one.
     source: file://proposals.lua
     imports:
-      failure: kickside.pim:failure
-      store: kickside.pim.persist:store
+      domain_types: kickside.pim.domain:types
+      product_repo: kickside.pim.persist:product_repo
+      failure: kickside.pim.domain:failure
+      proposals: kickside.pim.domain:proposals
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: ui_app
     kind: library.lua
     source: file://ui_app.lua
-    modules: [registry, security]
     imports:
       component: kickside.component:component
-      consts: kickside.pim:consts
-      failure: kickside.pim:failure
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
-
-  - name: ui_app_key
-    kind: registry.entry
-    meta: { type: kickside.component.owned_meta_key, key: pim_ui_app }
-    validator: kickside.pim.command:authorize_ui_app
-
-  - name: authorize_ui_app
-    kind: function.lua
-    source: file://ui_app.lua
-    method: authorize
-    modules: [registry, security]
-    imports:
-      component: kickside.component:component
-      consts: kickside.pim:consts
-      failure: kickside.pim:failure
-      types: kickside.pim:types
+      writer: kickside.pim.command:writer
 
   - name: create
     kind: library.lua
     meta:
       comment: Actor-scoped, idempotent catalog creation through the threads contract, with an optional initial schema.
     source: file://create.lua
-    modules: [hash, security, json]
+    modules: [hash, security, json, uuid]
     imports:
+      identity: kickside.pim.domain:identity
+      catalog_repo: kickside.pim.persist:catalog_repo
       component_types: kickside.component:types
       envelope: kickside.component:envelope
-      creations: kickside.pim.persist:creations
+      creation_repo: kickside.pim.persist:creation_repo
       ui_app: kickside.pim.command:ui_app
-      failure: kickside.pim:failure
+      schema_commands: kickside.pim.command:schema_commands
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       writer: kickside.pim.command:writer
-      store: kickside.pim.persist:store
-      trim_text: kickside.pim:text
+      database: kickside.pim.persist:db
+      trim_text: kickside.pim.domain:text
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       threads: kickside.pim.command:threads
 
   - name: terms
@@ -215,15 +306,127 @@ entries:
     meta: { comment: Sequential term edits and validated merge planning. }
     source: file://terms.lua
     imports:
-      term_line: kickside.pim:term_line
-      failure: kickside.pim:failure
+      command_types: kickside.pim.command:types
+      domain_items: kickside.pim.domain:items
+      term_repo: kickside.pim.persist:term_repo
+      term_line: kickside.pim.domain:term_line
+      failure: kickside.pim.domain:failure
       references: kickside.pim.domain:references
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.time:clock
+      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       item_state: kickside.pim.command:item_state
       item_patch: kickside.pim.command:item_patch
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       execution_identity: kickside.execution:execution_identity
       resolve: kickside.pim.domain:resolve
+
+  - name: assets
+    kind: library.lua
+    source: file://assets.lua
+    modules: [uuid, funcs]
+    imports:
+      component: kickside.component:component
+      clock: kickside.pim.time:clock
+      writer: kickside.pim.command:writer
+      asset_repo: kickside.pim.persist:asset_repo
+      consts: kickside.pim.domain:consts
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+      database: kickside.pim.persist:db
+      persist_types: kickside.pim.persist:types
+
+  - name: plugin_lifecycle
+    kind: library.lua
+    source: file://plugin_lifecycle.lua
+    modules: [json, logger]
+    imports:
+      command_types: kickside.pim.command:types
+      component: kickside.component:component
+      threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
+      plugins: kickside.pim.plugins:catalog
+      plugin_shape: kickside.pim.domain:plugin_shape
+      lifecycle_calls: kickside.pim.plugins:lifecycle_calls
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      jobs: kickside.core.jobs:jobs
+      values: kickside.pim.domain:values
+      attachments: kickside.pim.command:attachments
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+
+  - name: plugin_config
+    kind: library.lua
+    source: file://plugin_config.lua
+    imports:
+      defaults: kickside.pim.read:settings
+      lifecycle_calls: kickside.pim.plugins:lifecycle_calls
+      plugin_shape: kickside.pim.domain:plugin_shape
+      types: kickside.pim:types
+
+  - name: import
+    kind: library.lua
+    source: file://import.lua
+    modules: [fs, json, hash]
+    imports:
+      product_repo: kickside.pim.persist:product_repo
+      term_line: kickside.pim.domain:term_line
+      input: kickside.pim.command:portable_files
+      portable: kickside.pim.domain:portable
+      consts: kickside.pim.domain:consts
+      clock: kickside.pim.time:clock
+      threads: kickside.pim.command:threads
+      defaults: kickside.pim.read:settings
+      error_envelope: kickside.contract:error_envelope
+      failure: kickside.pim.domain:failure
+      component: kickside.component:component
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
+      product_commands: kickside.pim.command:product_commands
+      schema_commands: kickside.pim.command:schema_commands
+      jobs: kickside.core.jobs:jobs
+      execution_identity: kickside.execution:execution_identity
+      values: kickside.pim.domain:values
+      references: kickside.pim.domain:references
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+      import_repo: kickside.pim.persist:import_repo
+
+  - name: portable_files
+    kind: library.lua
+    source: file://portable_files.lua
+    modules: [fs, json]
+    imports:
+      error_envelope: kickside.contract:error_envelope
+      failure: kickside.pim.domain:failure
+      portable: kickside.pim.domain:portable
+      types: kickside.pim:types
+
+  - name: attachments
+    kind: library.lua
+    source: file://attachments.lua
+    modules: [contract, uuid]
+    imports:
+      identity: kickside.pim.domain:identity
+      database: kickside.pim.persist:db
+      values: kickside.pim.domain:values
+      component_types: kickside.component:types
+      registration: kickside.component.binding:child_registration
+      creation_repo: kickside.pim.persist:creation_repo
+      component: kickside.component:component
+      envelope: kickside.component:envelope
+      types: kickside.pim:types
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types

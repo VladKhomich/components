@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+organization: example
+module: cap-consumer
+description: Optional inspection capability consumer fixture.

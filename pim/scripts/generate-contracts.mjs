@@ -5,12 +5,9 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const readJSON = async path => JSON.parse(await readFile(resolve(root, path), 'utf8'))
-const declaration = await readJSON('src/schema/declaration.json')
-const { methods, tools, definitions, limits } = await readJSON('src/contracts/vocabulary.json')
+const declaration = await readJSON('contract-sources/declaration.json')
+const { methods, tools, definitions, limits } = await readJSON('contract-sources/vocabulary.json')
 const check = process.argv.includes('--check')
-const license = 'SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0'
-const generated = 'Generated from the catalog vocabulary by scripts/generate-contracts.mjs.'
-
 definitions.declaration = declaration
 
 function limit(name) {
@@ -45,6 +42,20 @@ async function output(path, value) {
 
 const yamlString = value => "'" + value.replaceAll("'", "''") + "'"
 const yamlSchema = schema => yamlString(JSON.stringify(schema))
+
+async function outputBlock(path, comment, name, body) {
+  const source = await readFile(resolve(root, path), 'utf8')
+  const begin = `${comment} BEGIN generated ${name}`
+  const end = `${comment} END`
+  const lines = source.split('\n')
+  const first = lines.indexOf(begin)
+  const last = lines.indexOf(end, first + 1)
+  if (first === -1 || first !== lines.lastIndexOf(begin) || last === -1) {
+    throw new Error(`Missing or duplicate generated ${name} markers in ${path}`)
+  }
+  await output(path, [...lines.slice(0, first + 1), body, ...lines.slice(last)].join('\n'))
+}
+
 const contracts = expand(methods)
 const methodEntries = Object.entries(contracts).map(([name, { description, input, output }]) => [
   `      - name: ${name}`,
@@ -57,19 +68,13 @@ const methodEntries = Object.entries(contracts).map(([name, { description, input
   `            definition: ${yamlSchema(output)}`,
 ].join('\n'))
 
-await output('src/contracts/catalog.yaml', `# ${license}
-# ${generated}
-version: "1.0"
-namespace: kickside.pim
-entries:
-  - name: catalog
+await outputBlock('src/_index.yaml', '  #', 'catalog contract', `  - name: catalog
     kind: contract.definition
     meta:
       title: PIM catalog
       comment: The catalog service - schema, products, reads, proposals and releases. Every method runs under the caller's identity.
     methods:
-${methodEntries.join('\n')}
-`)
+${methodEntries.join('\n')}`)
 
 const toolEntries = Object.entries(expand(tools)).map(([name, tool]) => {
   const { input, output } = contracts[tool.method ?? name]
@@ -89,16 +94,10 @@ const toolEntries = Object.entries(expand(tools)).map(([name, tool]) => {
     source: file://pim_tool.lua
     method: ${name}
     modules: [ctx]
-    imports: { catalog_client: kickside.pim:client }
-`
+    imports: { catalog_client: kickside.pim:client, types: kickside.pim:types }`
 })
 
-await output('src/traits/tools.yaml', `# ${license}
-# ${generated}
-version: "1.0"
-namespace: kickside.pim.traits
-entries:
-${toolEntries.join('\n')}`)
+await outputBlock('src/traits/_index.yaml', '  #', 'tools', toolEntries.join('\n\n'))
 
 const blocks = {
   query_products: {
@@ -150,12 +149,9 @@ const blockText = blockSource.split('\n').map(line => {
 if (slots.size) throw new Error(`Missing Block schemas: ${[...slots].join(', ')}`)
 await output(blockPath, blockText)
 
-await output('src/contracts/limits.lua', `-- ${license}
--- ${generated}
-return {
+await outputBlock('src/types.lua', '--', 'limits', `local LIMITS = {
 ${Object.keys(limits).map(name => `    ${name} = ${limit(name)},`).join('\n')}
-}
-`)
+}`)
 
 const proposed = contracts.propose.input.properties
 const proposalResult = contracts.propose.output
@@ -197,22 +193,16 @@ const decided = {
     result: contracts.apply.output,
   },
 }
-await output('src/events/proposals.yaml', `# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-# Generated from the catalog contract by scripts/generate-contracts.mjs.
-version: "1.0"
-namespace: kickside.pim.events
-entries:
-  - name: proposal.submitted
+await outputBlock('src/events/_index.yaml', '  #', 'proposal events', `  - name: proposal.submitted
     kind: registry.entry
     meta: { type: kickside.core.threads.event, comment: "A proposal is submitted for review." }
     schema: ${JSON.stringify(submitted)}
   - name: proposal.decided
     kind: registry.entry
     meta: { type: kickside.core.threads.event, comment: "A proposal decision is recorded." }
-    schema: ${JSON.stringify(decided)}
-`)
+    schema: ${JSON.stringify(decided)}`)
 
-await output('src/schema/declaration_shape.lua', `-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+await output('src/domain/declaration_shape.lua', `-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Generated from declaration.json by scripts/generate-contracts.mjs.
 local json = require("json")
 local types = require("types")

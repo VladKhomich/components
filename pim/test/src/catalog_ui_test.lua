@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local registry = require("registry")
 local scoped = require("scoped")
 local scope_fixture = require("scope_fixture")
 
@@ -13,6 +14,14 @@ end
 
 local function define()
     test.describe("catalog UI binding", function()
+        test.it("owns the protected UI metadata key in the catalog binding namespace", function()
+            local key = assert(registry.get("kickside.pim.binding:ui_app_key"))
+            test.eq(key.meta.key, "pim_ui_app")
+            test.eq(key.data.validator, "kickside.pim.binding:authorize_ui_app")
+            test.eq(assert(registry.get(key.data.validator)).kind, "function.lua")
+            test.is_nil(registry.get("kickside.pim.command:ui_app_key"))
+        end)
+
         test.it("filters the caller's readable catalogs by UI before pagination", function()
             local owner, hidden_owner, reader = scoped.member(), scoped.member(), scoped.member()
             local first = create(owner, "Tracker catalog", TRACKER)
@@ -72,7 +81,9 @@ local function define()
             local _, outsider_err = owner.call("grant", { subject_id = outsider.id, mask = 3 }, catalog)
             assert(not outsider_err, tostring(outsider_err))
             local outsider_write, err = outsider.call("set_component_meta", { pim_ui_app = ALTERNATE }, catalog)
-            test.is_true(err ~= nil or outsider_write.success == false, "the metadata key stays protected outside PIM's member scope")
+            test.is_nil(err)
+            test.is_false(outsider_write.success)
+            test.eq(outsider_write.kind, errors.PERMISSION_DENIED)
             local _, invalid = owner.call("update", { ui_app = PACK }, catalog)
             test.not_nil(invalid)
             test.eq(invalid:details().code, "invalid_ui_app")

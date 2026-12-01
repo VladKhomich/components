@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf.domain
+entries:
+  - name: normalize
+    kind: function.lua
+    source: file://shelf.lua
+    method: normalize
+    imports: { types: 'kickside.pim:types' }
+
+  - name: validate
+    kind: function.lua
+    source: file://shelf.lua
+    method: validate
+    imports: { types: 'kickside.pim:types' }
+
+  - name: check
+    kind: function.lua
+    source: file://shelf.lua
+    method: check
+    imports: { types: 'kickside.pim:types' }

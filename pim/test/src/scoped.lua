@@ -118,8 +118,8 @@ function M.catalog(session: Session, bare: boolean?): fixture.Handle
 end
 
 -- member is a user of the platform Members group.
-function M.member(): Session
-    local actor = actors.member((uuid.v4()))
+function M.member(tools: boolean?): Session
+    local actor = actors.member(uuid.v4(), tools)
     return open(actor, assert(member_scope.resolve(actor)))
 end
 

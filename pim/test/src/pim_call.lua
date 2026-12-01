@@ -7,9 +7,8 @@ local security = require("security")
 local funcs = require("funcs")
 local component = require("component")
 
-local merge_fixture = require("merge_fixture")
-local conflict_fixture = require("conflict_fixture")
-local conflict_writer = require("conflict_writer")
+local catalog_client = require("catalog_client")
+local jobs = require("jobs")
 local M = {}
 
 local CATALOG_METHODS = { create = true, list = true, get_catalog = true, update = true, get_schema = true, plan_schema = true, apply_schema = true, get = true,
@@ -37,36 +36,17 @@ function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.catalog_id, input.request or {}
     if CATALOG_METHODS[op] then
         if op ~= "create" and op ~= "list" then req.catalog_id = id end
-        local service = open("kickside.pim:catalog")
-        return invoke(service, op, req)
+        local service, err = catalog_client.open()
+        if err then return nil, err end
+        return invoke(service :: Service, op, req)
     end
-    if op == "apply_conflicted" then
-        conflict_fixture.configure(id, req.changed_generation == true)
-        return conflict_writer.apply(id, req.request)
-    end
-    if op == "apply_with_interleaved_guarded_receipt" then
-        conflict_fixture.interleave_guarded_receipt(id, req.request)
-        return conflict_writer.apply(id, req.request)
-    end
-    if op == "decide_with_source_revocation" then
-        conflict_fixture.revoke_source(id, req.declaration, req.timing)
-        return conflict_writer.decide(id, req.request)
-    end
-    if op == "interrupt_decision" then
-        conflict_fixture.interrupt_command(req.phase)
-        return conflict_writer.decide(id, req.request)
-    end
-    if op == "interrupt_submission" then
-        conflict_fixture.interrupt_command("acknowledgement")
-        return conflict_writer.propose(id, req.request)
-    end
-    if op == "plan_fold_merge" then return merge_fixture.plan(id, req.source) end
     if op == "batch" then
-        local service = open("kickside.pim:catalog")
+        local service, open_err = catalog_client.open()
+        if open_err then return nil, open_err end
         local results = {}
         for i, r in ipairs(req.requests) do
             r.catalog_id = id
-            local out, err = invoke(service, "apply", r)
+            local out, err = invoke(service :: Service, "apply", r)
             if err then return nil, err end
             results[i] = out
         end
@@ -87,11 +67,14 @@ function M.run(input: unknown): (unknown, error?)
             projection_key = req.projection_key, cursor_key = req.cursor_key,
         })
     end
+    if op == "projection_cursor" then
+        return invoke(open("kickside.core:threads"), "get_projection_cursor", { thread_id = id, kind = "kickside.pim:catalog_model" })
+    end
     if op == "projection_padding" then
         local client = open("kickside.core:threads")
         for n=1,200 do
             local _,err=invoke(client,"register_projection",{thread_id=id,kind=string.format("aaa:padding_%03d",n),
-                worker_ref="func://kickside.pim.persist:projection",worker_input_mode="prefetch_events",start_seq=0,events={input={{type="app:padding"}}}})
+                worker_ref="func://app:plugin_projection_worker",worker_input_mode="prefetch_events",start_seq=0,events={input={{type="app:padding"}}}})
             if err then return nil,err end
         end
         return true,nil
@@ -114,16 +97,16 @@ function M.run(input: unknown): (unknown, error?)
     if op == "plugin_projections" then
         return invoke(open("kickside.core:threads"), "list_projections", { thread_id = id, limit = 1000 })
     end
-    if op == "plugin_sync" then
-        return funcs.call("kickside.pim.extensions:plugin_projections", { catalog_id = id })
+    if op == "demand_plugin_job" then
+        return jobs.enqueue({ namespace = "pim", scope = "plugins", key = id,
+            owner_locator = { kind = "component", id = id }, slot = true, demand = true,
+            job_type = "kickside.pim.jobs:plugins", immutable_payload = { catalog_id = id } })
     end
     if op == "events" then
         local threads = open("kickside.core:threads")
-        return invoke(threads, "list_events", { thread_id = id, from_seq = 1, ascending = true, limit = 1000 })
-    end
-    if op == "inventory_stock_changed" then
-        return invoke(open("kickside.core:threads"), "append_events", { thread_id = id,
-            events = { { type = "app:inventory.stock.changed", body = req } } })
+        return invoke(threads, "list_events", {
+            thread_id = id, from_seq = req.from_seq or 1, ascending = true, limit = req.limit or 1000,
+        })
     end
     if op == "grant" then
         local service = assert(component.get_service())
@@ -140,7 +123,7 @@ function M.run(input: unknown): (unknown, error?)
     if op == "component_meta" then
         local rows, err = component.query({ component_ids = { id }, include = { meta = true }, limit = 1 })
         if err then return nil, err end
-        return rows[1].meta, nil
+        return rows[1] and rows[1].meta, nil
     end
     if op == "catalog_registrations" then
         local ids = {}
@@ -156,27 +139,22 @@ function M.run(input: unknown): (unknown, error?)
     if op == "delete_component" then
         return assert(component.get_service()):delete({ component_id = id })
     end
-    if op == "delete_catalog_rows" then
-        return funcs.new():with_context({ component_id = id }):call("kickside.pim.binding:delete_func", {})
+    if op == "deletable" then
+        return invoke(open("kickside.contract:deletable", "kickside.pim.binding:catalog", { component_id = id }), "delete", req)
     end
-    if op == "rebuild_batch" then
-        req.catalog_id = id
-        return funcs.call("kickside.pim.jobs:rebuild_batch", req)
-    end
-    if op == "release_model_batch" then
-        req.catalog_id = id
-        return funcs.call("kickside.pim.jobs:release_model_batch", req)
+    if op == "register_component" then
+        return assert(component.get_service()):register(req)
     end
     if op == "pull_products" or op == "pull_proposals" then
         req.config = req.config or {}
         req.config.catalog_id = id
-        local binding = op == "pull_products" and "kickside.pim.source:products" or "kickside.pim.source:proposals"
+        local binding = op == "pull_products" and "kickside.pim.sink:products_feed" or "kickside.pim.sink:proposals"
         return invoke(open("kickside.data:pullable", binding), "pull", req)
     end
     if op == "pull" then
         req.config = req.config or {}
         req.config.catalog_id = id
-        return invoke(open("kickside.data:pullable", "kickside.pim.source:publications"), "pull", req)
+        return invoke(open("kickside.data:pullable", "kickside.pim.sink:publications"), "pull", req)
     end
     if op == "sink" then
         req.config = req.config or {}

@@ -23,7 +23,7 @@ end
 local WEIGHT = { check = "app:weight_check", reads = { "logistics.net_weight" }, config = { max = 2 }, enforce = "write" }
 
 local function enforced(h: fixture.Handle, checks: { Map })
-    local _, err = h.call("apply_schema", { declaration = { families = { footwear(checks) } } })
+    local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { footwear(checks) } } })
     assert(not err, tostring(err))
 end
 
@@ -67,7 +67,7 @@ local function define()
                 { check = "app:weight_check", enforce = "write" },
                 { check = "app:weight_check", reads = { "logistics.net_weight" }, enforce = "always" },
             } :: { Map }) do
-                local _, err = h.call("plan_schema", { declaration = { families = { footwear({ bad }) } } })
+                local _, err = h.call("plan_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { footwear({ bad }) } } })
                 test.not_nil(err, json.encode(bad))
                 test.eq((err :: error):kind(), errors.INVALID)
             end

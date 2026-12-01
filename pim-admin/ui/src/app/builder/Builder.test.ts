@@ -17,7 +17,7 @@ vi.mock('../../api', () => ({ pim: { schema: vi.fn(), schemaOptions: vi.fn(), pl
 beforeEach(() => {
   vi.mocked(host.confirm).mockResolvedValue(true)
   vi.mocked(pim.schema).mockResolvedValue(structuredClone(schema))
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], link_kinds: [] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] })
 })
 it('shows a planning transport failure as an error (M18)', async () => {
   const w = mount(SchemaBuilder, { props: { catalogId: 'cat' } }); await flushPromises()
@@ -56,7 +56,7 @@ it('shows rejected retirement findings (M19)', async () => {
 })
 
 it('sends initial plugin configuration with the reviewed activation', async () => {
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], link_kinds: [], plugins: [{ ...pluginFixture('stock'), config_schema: {type:'object'} }] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], checks: [], link_kinds: [], ui_apps: [], packs: [], plugins: [{ ...pluginFixture('stock'), config_schema: {type:'object'} }] })
   vi.mocked(pim.planSchema).mockResolvedValue({generation:2,class:'additive',changes:[],refused:[]})
   vi.mocked(pim.applySchema).mockResolvedValue({generation:2,class:'additive'})
   const w = mount(SchemaBuilder, {props:{catalogId:'cat'}})
@@ -75,7 +75,7 @@ it('sends initial plugin configuration with the reviewed activation', async () =
   w.unmount()
 })
 const pluginOptions = {
-  types: [], scopes: [], link_kinds: [],
+  types: [], scopes: [], checks: [], link_kinds: [], ui_apps: [], packs: [],
   plugins: [{
     ...pluginFixture('stock'), title: 'Inventory',
     config_schema: { type: 'object', properties: { hold_seconds: { type: 'integer' } } },

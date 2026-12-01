@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third
+entries:
+  - name: definition
+    kind: ns.definition
+    meta: { title: Inspection example }
+
+  - name: dep.pim
+    kind: ns.dependency
+    component: kickside/pim
+    version: "*"
+
+  - name: dep.core
+    kind: ns.dependency
+    component: kickside/core
+    version: "*"
+
+  - name: dep.component
+    kind: ns.dependency
+    component: kickside/component
+    version: "*"
+
+  - name: dep.contract
+    kind: ns.dependency
+    component: kickside/contract
+    version: "*"
+
+  - name: dep.settings
+    kind: ns.dependency
+    component: kickside/settings
+    version: "*"
+
+  - name: dep.migration
+    kind: ns.dependency
+    component: wippy/migration
+    version: "*"
+
+  - name: dep.automation
+    kind: ns.dependency
+    component: kickside/automation
+    version: "*"
+
+  - name: target_db
+    kind: ns.requirement
+    meta: { value_kind: db.sql }
+    targets:
+      - { entry: example.third.migrations:01_inspection, path: .meta.target_db }
+      - { entry: example.third.persist:config, path: .meta.db_id }
+      - { entry: example.third.security:storage, path: .policy.resources }
+
+  - name: ui_server
+    kind: ns.requirement
+    meta: { value_kind: http.service }
+    targets:
+      - { entry: example.third.view:ui_static, path: .meta.server }

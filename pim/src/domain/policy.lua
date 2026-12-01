@@ -2,6 +2,7 @@
 -- Catalog policy keys: deployment defaults come from the kickside.pim settings
 -- namespace and a catalog overrides them in its declaration's policy section.
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
 
@@ -91,6 +92,41 @@ function M.effective(defaults: types.Policy, overrides: types.PolicyOverrides?):
         job_batches = o.job_batches or defaults.job_batches,
         import_rows = o.import_rows or defaults.import_rows,
     }
+end
+
+
+-- Cutoffs use Unix seconds.
+function M.cutoffs(policy: domain_types.RetentionWindows, now: integer): { [string]: integer }
+    return {
+        audit = now - policy.audit_days * 86400,
+        trash = now - policy.trash_days * 86400,
+        tombstone = now - policy.tombstone_days * 86400,
+        proposal = now - policy.proposal_days * 86400,
+        release_job = now - policy.completed_work_days * 86400,
+        release_abandoned = now - policy.abandoned_work_days * 86400,
+        import_map = now - policy.import_days * 86400,
+        import_work = now - policy.import_days * 86400,
+        pending_creation = now - policy.pending_creation_days * 86400,
+    }
+end
+
+function M.asset_reap_due(due_at: string?, now: string): boolean
+    return due_at ~= nil and due_at <= now
+end
+
+function M.sweep_position(position: domain_types.SweepPosition, progress: domain_types.SweepProgress): (domain_types.SweepPosition, boolean, integer?)
+    local deadline = progress.deadline_ms
+    local more = progress.scan_more or progress.backlog or progress.deferred
+    if deadline and deadline <= progress.now_ms then deadline, more = nil, true end
+    local catalog_id = progress.last_catalog_id or position.catalog_id
+    return {
+        catalog_id = progress.scan_more and catalog_id or "",
+        inclusive = progress.scan_more and not progress.last_catalog_id and position.inclusive or 0,
+        product_after = more and progress.cycle or "",
+        deadline_ms = progress.scan_more and deadline or nil,
+        pending = progress.scan_more and progress.backlog and 1 or 0,
+        cleanup_turn = progress.cleanup_turn,
+    }, more, deadline
 end
 
 return M

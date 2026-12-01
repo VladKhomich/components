@@ -56,7 +56,8 @@ function M.check(input: { config: { mode: string? }, view: { [string]: { [string
         local wait = channel.new()
         wait:receive()
     end
-    if mode == "slow" then require("time").sleep("2s") end
+    if mode == "slow" then require("time").sleep("3s") end
+    if mode == "delayed" then require("time").sleep("400ms") end
     if mode == "scalar" then return "pass", nil end
     if mode == "oversized" then return { findings = { { message = string.rep("missing certificate ", 10000) } } }, nil end
     if not (input.view["compliance.certificate"] or {})[""] then

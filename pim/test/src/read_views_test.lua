@@ -72,13 +72,22 @@ local function define()
             test.eq(out.items[1].path, "1")
         end)
 
-        test.it("exposes defaults, owners and channels in get_schema", function()
+        test.it("exposes public family and dimension fields in get_schema", function()
             local h = fixture.catalog()
             local schema = h.call("get_schema", {})
             test.eq(schema.attributes["core.care"].default, "Clean with a damp cloth.")
-            test.eq(schema.families.footwear.owner["core.size"], 2)
+            local family = schema.families.footwear
+            test.eq(family.item_level, 2)
+            test.eq(family.levels[3].axes[1], "core.size")
+            test.is_nil(family.owner)
+            test.is_nil(family.checks)
             test.not_nil(schema.channels.web)
             test.eq(#schema.dimensions, 2)
+            for _, dimension in ipairs(schema.dimensions) do
+                test.not_nil(dimension.members[1])
+                test.not_nil(dimension.fallback)
+                test.is_nil(dimension.member_set)
+            end
         end)
 
         test.it("answers an empty publications feed and pages it after a cursor", function()

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.view
+entries:
+  - name: ui_fs
+    kind: fs.directory
+    directory: ./src/view
+    auto_init: true
+
+  - name: ui_static
+    kind: http.static
+    path: /example-inspection
+    fs: example.third.view:ui_fs
+    options: { mime_types: { .js: application/javascript } }
+
+  - name: inspection
+    kind: registry.entry
+    meta:
+      type: view.component
+      title: Inspection
+      announced: true
+      auto_register: true
+      tag_name: example-inspection
+      base_path: example-inspection
+      entry_point: inspection.js
+    props:
+      type: object
+      properties:
+        catalog-id: { type: string }
+        product-id: { type: string }

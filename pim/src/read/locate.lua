@@ -4,35 +4,17 @@ local component = require("component")
 local access = require("access")
 local consts = require("consts")
 local failure = require("failure")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local types = require("types")
 
 local M = {}
 
 local trim = require("trim_text").trim
 
-local function committed(ids: { string }): ({ [string]: types.Row }?, error?)
-    if #ids == 0 then return {}, nil end
-    local params: { string } = {}
-    for i = 1, #ids do params[i] = "$" .. tostring(i) end
-    return store.with_db(function(db: types.Executor): ({ [string]: types.Row }?, error?)
-        local rows, err = db:query("SELECT catalog_id, generation, product_count, item_count, rebuild_after"
-            .. " FROM kickside_pim_catalog WHERE catalog_id IN (" .. table.concat(params, ",") .. ")", ids)
-        if err then return nil, errors.wrap(err, "catalog discovery failed") end
-        local by_id: { [string]: types.Row } = {}
-        for _, row in ipairs(rows or {}) do
-            local decoded, derr = store.decode_row(row, { catalog_id = "text", generation = "int",
-                product_count = "int", item_count = "int" })
-            if derr or not decoded then return nil, derr end
-            by_id[decoded.catalog_id :: string] = decoded
-        end
-        return by_id, nil
-    end)
-end
-
 -- Page the actor-scoped component directory and look up committed state by id.
 function M.readable(maximum: integer?, offset: integer?, exact: string?, filters: types.ListRequest?): ({ types.CatalogSummary }?, error?, integer?)
-    local limit = maximum or consts.LIMITS.page_default
+    local limit = maximum or types.LIMITS.page_default
     local start = offset or 0
     local mask = component.ACCESS.READ
     if filters and filters.admin_only then mask = mask | component.ACCESS.ADMIN end
@@ -41,7 +23,7 @@ function M.readable(maximum: integer?, offset: integer?, exact: string?, filters
     local rows, err = component.query({ impl_ids = { consts.CATALOG_IMPL }, access_mask = mask, text = text,
         meta = ui_app and { pim_ui_app = ui_app } or nil, component_ids = exact and { exact } or nil, include = { meta = true, access = true },
         order_by = { field = "component_id", direction = "ASC" }, limit = exact and 1 or limit + 1, offset = start })
-    if err then return nil, errors.wrap(err, "catalog lookup failed") end
+    if err then return nil, failure.coded(err, "catalog_lookup_failed") end
     local ids: { string } = {}
     local live: { types.ComponentRow } = {}
     for i, raw in ipairs((rows or {}) :: { types.ComponentRow }) do
@@ -53,7 +35,9 @@ function M.readable(maximum: integer?, offset: integer?, exact: string?, filters
             live[#live + 1] = raw
         end
     end
-    local by_id, cerr = committed(ids)
+    local by_id, cerr = database.with_db(function(ex)
+        return catalog_repo.committed(ex, ids)
+    end)
     if cerr or not by_id then return nil, cerr end
     local out: { types.CatalogSummary } = {}
     for i, id in ipairs(ids) do
@@ -65,6 +49,7 @@ function M.readable(maximum: integer?, offset: integer?, exact: string?, filters
         local meta = row.meta or {}
         local title = trim(meta.title)
         out[i] = { catalog_id = id, access = granted, title = title ~= "" and title or "Catalog", ui_app = meta.pim_ui_app,
+            last_event_seq = exact and (state.applied_seq :: integer) or nil,
             generation = state.generation :: integer, product_count = state.product_count :: integer,
             item_count = state.item_count :: integer, status = type(state.rebuild_after) == "string" and "rebuilding" or "ready" }
     end
@@ -75,7 +60,7 @@ end
 function M.summary(id: string): (types.CatalogSummary?, error?)
     local rows, err = M.readable(1, 0, id)
     if err or not rows then return nil, err end
-    if not rows[1] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "catalog not found", details = { code = "catalog_not_found" } }) end
+    if not rows[1] then return nil, failure.catalog_not_found() end
     return rows[1], nil
 end
 
@@ -97,7 +82,7 @@ function M.resolve(explicit: string?): (string?, error?)
             details = { code = "catalog_ambiguous" } })
     end
     if first then return first.catalog_id, nil end
-    return nil, errors.new({ kind = errors.NOT_FOUND, message = "no catalog is available; create one first", details = { code = "catalog_not_found" } })
+    return nil, failure.catalog_not_found("no catalog is available; create one first")
 end
 
 return M

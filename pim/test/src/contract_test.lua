@@ -1,17 +1,17 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local consts = require("consts")
 local json = require("json")
 local types = require("types")
-local sql = require("sql")
+local channel = require("channel")
+local faults = require("faults")
+local process = require("process")
 local fixture = require("fixture")
-local requests = require("requests")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local registry = require("registry")
 local time = require("time")
-local summary_component = require("summary_component")
-local summary_locate = require("summary_locate")
+local shape = require("shape")
+local catalog_client = require("catalog_client")
 
 type Map = { [string]: unknown }
 
@@ -20,8 +20,26 @@ local METHODS = { "create", "list", "update", "get_schema", "plan_schema", "appl
     "list_links", "explain", "list_changes", "list_publications", "get_release", "get_model_release", "wait_for_product",
     "list_releases", "list_terms", "schema_options" }
 
+local function check_output(method: string, output: unknown): error?
+    local declaration = assert(registry.get("kickside.pim:catalog"))
+    for _, entry in ipairs(declaration.data.methods) do
+        if entry.name == method then
+            local schema = entry.output_schemas[1].definition
+            if type(schema) == "string" then schema = assert(json.decode(schema)) end
+            return shape.check(shape.tolerant(schema), output, method .. " result")
+        end
+    end
+    error("catalog method is missing: " .. method)
+end
+
 local function define()
     test.describe("request parsing", function()
+        test.it("exports a single catalog handle opener", function()
+            local names = {}
+            for name in pairs(catalog_client) do names[#names + 1] = name end
+            table.sort(names)
+            test.eq(table.concat(names, ","), "open")
+        end)
         test.it("answers every method in the shape its contract declares", function()
             local h = fixture.catalog()
             fixture.boot(h)
@@ -30,7 +48,7 @@ local function define()
             local function shaped(method: string, request: Map): Map
                 local out, err = h.call(method, request)
                 test.is_nil(err, method .. ": " .. tostring(err))
-                test.is_nil(requests.check_output(method, out), method)
+                test.is_nil(check_output(method, out), method)
                 return out :: Map
             end
             shaped("list", {})
@@ -52,10 +70,19 @@ local function define()
             for _, t in ipairs(options.types :: { Map }) do type_ids[t.id :: string] = t end
             test.eq(assert(type_ids["kickside.pim.types:text"]).form, "text")
             test.eq(#(assert(type_ids["kickside.pim.types:quantity"]).indexes :: { string }), 3)
-            test.is_true(type(assert(type_ids["app:formless_type"]).problem) == "string", "a refused type declaration is listed with its problem")
-            local scope_ids: { [string]: boolean } = {}
-            for _, s in ipairs(options.scopes :: { Map }) do scope_ids[s.id :: string] = true end
-            test.is_true(scope_ids["app:stock_scope"] == true, "harness scope listed")
+            test.eq(assert(type_ids["app:code_type"]).title, "Code")
+            local checks: { [string]: Map } = {}
+            for _, check in ipairs(options.checks :: { Map }) do checks[check.id :: string] = check end
+            test.eq(assert(checks["app:weight_check"]).title, "Maximum weight")
+            test.eq(checks["app:weight_check"].plugin, "app:seam_fixture")
+            local scope_ids: { [string]: types.ScopeOption } = {}
+            for _, scope in ipairs(options.scopes :: { types.ScopeOption }) do scope_ids[scope.id] = scope end
+            local stock = assert(scope_ids["app:stock_scope"])
+            test.eq(stock.title, "Stock by location")
+            test.eq(stock.filters.location.type, "text")
+            test.eq(table.concat(stock.filters.location.ops, ","), "eq,in")
+            test.eq(assert(scope_ids["app:cost_scope"]).access, "write")
+            test.is_nil(scope_ids["app:hostile_scope"])
             local plugin_ids: { [string]: Map } = {}
             for _, p in ipairs(options.plugins :: { Map }) do plugin_ids[p.plugin :: string] = p end
             test.eq(assert(plugin_ids["app:zones_plugin"]).installed, true)
@@ -90,12 +117,13 @@ local function define()
             local trace = { trace_id = "trace-1", run_id = "run-1", correlation_key = "corr-1" }
             local out, err = h.call("apply", { trace_context = trace, items = { { product = { sku = "RDG" }, expect_version = steps.version(h, "RDG"), status = "draft" } } })
             test.is_nil(err)
-            local db = assert(store.open())
-            local rows = assert(db:query("SELECT trace_id, run_id, correlation_key FROM kickside_event WHERE thread_id = $1 AND seq = $2", { h.id, out.seq }))
-            db:release()
-            test.eq(rows[1].trace_id, "trace-1")
-            test.eq(rows[1].run_id, "run-1")
-            test.eq(rows[1].correlation_key, "corr-1")
+            local carried
+            for _, event in ipairs(fixture.events(h)) do
+                if event.seq == out.seq then carried = event.trace_context end
+            end
+            test.eq(assert(carried).trace_id, trace.trace_id)
+            test.eq(carried.run_id, trace.run_id)
+            test.eq(carried.correlation_key, trace.correlation_key)
             local _, refused = h.call("apply", { trace_context = { trace_id = "t", other = "x" }, items = {} })
             test.not_nil(refused)
             test.eq((refused :: error):kind(), errors.INVALID)
@@ -174,6 +202,15 @@ local function define()
     end)
 
     test.describe("catalog contract", function()
+        test.it("returns the reader's native product refusal through the handle", function()
+            local h = fixture.catalog()
+            local value, err = h.call("get", { product = { sku = "missing" } })
+            test.is_nil(value)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.NOT_FOUND)
+            test.eq(err:details().code, "product_not_found")
+        end)
+
         test.it("keeps a stored product reference set when apply sends a non-array replacement", function()
             local h = fixture.catalog()
             local target = assert(steps.one(h, { product = { sku = "TARGET" }, create = {} }).product_id)
@@ -193,16 +230,16 @@ local function define()
             local schema = assert(h.call("get_schema", {})) :: types.SchemaView
             local attribute = tostring(schema.attributes["core.care"].id)
             local length_without_source = #json.encode({ [attribute] = { [""] = { p = "" } } })
-            local payload = string.rep("x", consts.LIMITS.document_bytes - length_without_source)
+            local payload = string.rep("x", types.LIMITS.document_bytes - length_without_source)
             local persisted_bytes = #json.encode({ [attribute] = { [""] = { p = payload, s = "erp" } } })
-            test.is_true(persisted_bytes > consts.LIMITS.document_bytes)
+            test.is_true(persisted_bytes > types.LIMITS.document_bytes)
             local out = assert(h.call("apply", { source = "erp", items = {
                 { product = { sku = "DOCUMENT-LIMIT" }, create = {}, set = { { attr = "core.care", value = payload } } },
             } })) :: types.ApplyResult
             test.eq(out.outcomes[1].outcome, "invalid", "the attributed document needs " .. persisted_bytes .. " bytes")
             test.is_nil((steps.get(h, "DOCUMENT-LIMIT")))
 
-            local exact = payload:sub(1, #payload - (persisted_bytes - consts.LIMITS.document_bytes))
+            local exact = payload:sub(1, #payload - (persisted_bytes - types.LIMITS.document_bytes))
             local accepted = assert(h.call("apply", { source = "erp", items = {
                 { product = { sku = "DOCUMENT-LIMIT" }, create = {}, set = { { attr = "core.care", value = exact } } },
             } })) :: types.ApplyResult
@@ -212,11 +249,12 @@ local function define()
             test.eq(#(committed.values["core.care"].value :: string), #exact)
         end)
 
-        test.it("reads committed summary state before public metadata is published", function()
+        test.it("uses committed summary state when public component metadata is stale", function()
             local h = fixture.catalog({ bare = true })
-            summary_component.metadata({ title = "New catalog" })
-            local summary = assert(summary_locate.summary(h.id))
-            test.eq(summary.generation, 1, "summary before first metadata publication")
+            assert(h.call("settle", {}))
+            test.is_true(assert(h.call("set_component_meta", { title = "New catalog" })).success)
+            local summary = assert(h.call("get_catalog", {}))
+            test.eq(summary.generation, 1)
             test.eq(summary.product_count, 0)
             test.eq(summary.item_count, 0)
             test.eq(summary.status, "ready")
@@ -224,17 +262,18 @@ local function define()
             test.is_true(summary.access.read)
             test.is_true(summary.access.write)
             test.is_true(summary.access.admin)
-            local discovered = assert(summary_locate.readable(1, 0, h.id))
-            test.eq(#discovered, 1, "discovery before first metadata publication")
+            local discovered = assert(h.call("list", { limit = 1 })).catalogs
+            test.eq(#discovered, 1)
             test.eq(discovered[1].generation, 1)
 
             assert(h.call("apply_schema", { expected_generation = 1,
                 declaration = { aspects = { { namespace = "core" } } } }))
             assert(h.call("apply", { items = { { product = { sku = "first" }, create = { family = "generic" } } } }))
-            summary_component.metadata({ title = "Renamed catalog", generation = 1,
-                product_count = 0, item_count = 0, status = "rebuilding" })
-            local current = assert(summary_locate.summary(h.id))
-            test.eq(current.generation, 2, "summary before updated metadata publication")
+            assert(h.call("settle", {}))
+            test.is_true(assert(h.call("set_component_meta", { title = "Renamed catalog", generation = 1,
+                product_count = 0, item_count = 0, status = "rebuilding" })).success)
+            local current = assert(h.call("get_catalog", {}))
+            test.eq(current.generation, 2)
             test.eq(current.product_count, 1)
             test.eq(current.item_count, 1)
             test.eq(current.status, "ready")
@@ -245,7 +284,7 @@ local function define()
             local binding = assert(registry.get("kickside.pim.binding:catalog_service"))
             local methods = binding.data.contracts[1].methods
             for _, name in ipairs(METHODS) do
-                test.eq(methods[name], "kickside.pim.service:" .. name)
+                test.eq(methods[name], "kickside.pim.binding:" .. name)
                 local fn = assert(registry.get(methods[name]))
                 test.eq(fn.kind, "function.lua")
             end
@@ -262,7 +301,7 @@ local function define()
             test.is_true(view.access.read)
             test.is_true(view.access.write)
             test.is_true(view.access.admin)
-            test.is_nil(requests.check_output("get_schema", view))
+            test.is_nil(check_output("get_schema", view))
             local page, qerr = h.call("query", { count = true })
             test.is_nil(qerr, tostring(qerr))
             test.eq(#page.items, 0)
@@ -365,7 +404,7 @@ local function define()
             test.eq(ambiguous:details().code, "catalog_ambiguous")
         end)
 
-        test.it("resolves the only catalog in one directory query after rejected creations", function()
+        test.it("resolves the only catalog after rejected creations", function()
             local h = fixture.catalog({ bare = true })
             for i = 1, 128 do
                 local _, err = h.call("create", { idempotency_key = "rejected-" .. tostring(i),
@@ -373,9 +412,11 @@ local function define()
                 test.eq(err:kind(), errors.INVALID)
                 test.eq(err:details().code, "invalid_schema")
             end
-            summary_component.directory(assert(h.call("catalog_registrations", {})) :: { string })
-            test.eq(assert(summary_locate.resolve()), h.id)
-            test.eq(summary_component.query_count(), 1)
+            local schema = assert(h.executor:call("app:pim_call", { op = "get_schema", request = {} }))
+            test.eq(schema.generation, assert(h.call("get_schema", {})).generation)
+            local catalogs = assert(h.call("list", {})).catalogs
+            test.eq(#catalogs, 1)
+            test.eq(catalogs[1].catalog_id, h.id)
         end)
 
         test.it("plans a schema change without applying it", function()
@@ -428,50 +469,49 @@ local function define()
 
         test.it("publishes catalog counts, generation and rebuild state as public meta", function()
             local h = fixture.catalog()
+            local booted = fixture.watch_meta(h, 9, 1, "ready")
             fixture.boot(h)
-            local function meta(): unknown
-                return h.call("list", {}).catalogs[1]
-            end
-            local m
-            for _ = 1, 100 do
-                m = meta()
-                if m.product_count == 9 then break end
-                time.after("50ms"):receive()
-            end
+            booted()
+            local m = assert(h.call("list", {})).catalogs[1]
             test.eq(m.product_count, 9)
             test.eq(m.item_count, 6)
             test.eq(m.generation, 1)
-            h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
-                { code = "care", type = "kickside.pim.types:text", default = "Hand wash.", index = "key" } } } } } })
-            for _ = 1, 200 do
-                m = meta()
-                if m.generation == 2 and m.status == "ready" then break end
-                time.after("50ms"):receive()
-            end
+            local rebuilt = fixture.watch_meta(h, 9, 2, "ready")
+            assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+                { code = "care", type = "kickside.pim.types:text", default = "Hand wash.", index = "key" } } } } } }))
+            rebuilt()
+            m = assert(h.call("list", {})).catalogs[1]
             test.eq(m.generation, 2)
             test.eq(m.status, "ready")
         end)
 
-        test.it("notifies every catalog reader of each committed change on the catalog topic", function()
+        test.it("notifies each catalog reader of committed public counts on the catalog topic", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local root = h.call("get", { product = { sku = "RDG" } })
-            local out = h.call("apply", { items = { { product = { sku = "RDG" }, expect_version = root.product.version,
-                set = { { attr = "core.name", ctx = { locale = "en" }, value = "Live" } } } } })
-            local seq = out.seq
-            local found = false
-            for _ = 1, 100 do
-                local db = assert(sql.get("app:db"))
-                local rows = db:query([[SELECT event, last_event_seq FROM pim_realtime_notices WHERE user_id = $1 AND topic = $2]],
-                    { h.actor:id(), "component." .. h.id })
-                db:release()
-                for _, r in ipairs(rows or {}) do
-                    if r.event == "component.meta.changed" and math.tointeger(tonumber(r.last_event_seq)) == seq then found = true end
-                end
-                if found then break end
-                time.after("50ms"):receive()
+            local _, first_reader = fixture.user(h)
+            local _, second_reader = fixture.user(h)
+            for _, id in ipairs({ first_reader, second_reader }) do
+                test.is_true(assert(h.call("grant", { subject_id = id, mask = 1 })).success)
             end
-            test.is_true(found)
+            local topic = "component." .. h.id
+            local notices = assert(process.listen(topic))
+            local pending = {}
+            for _, id in ipairs({ h.actor:id(), first_reader, second_reader }) do
+                pending[id] = true
+                faults.arm(h.id .. ":" .. id .. ":10", "meta_observed", nil, { pid = tostring(process.pid()), topic = topic })
+            end
+            local out = assert(h.call("apply", { items = { { product = { sku = "LIVE" }, create = { family = "footwear" } } } }))
+            test.eq(out.outcomes[1].outcome, "created")
+            local deadline = time.after("10s")
+            for _ = 1, 3 do
+                local observed = channel.select({ notices:case_receive(), deadline:case_receive() })
+                if observed.channel ~= notices then break end
+                test.eq(observed.value.topic, topic)
+                test.is_true(pending[observed.value.user_id])
+                pending[observed.value.user_id] = nil
+            end
+            process.unlisten(notices)
+            test.is_nil(next(pending), "every reader receives the new count")
         end)
 
         test.it("keeps one decision per proposal", function()

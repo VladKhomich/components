@@ -2,8 +2,9 @@
 local test = require("test")
 local registry = require("registry")
 local fixture = require("fixture")
-local store = require("store")
 local types = require("types")
+local database = require("database")
+local receipt_repo = require("receipt_repo")
 
 type Map = { [string]: unknown }
 
@@ -13,6 +14,7 @@ local function define()
             local family = assert(registry.get("app:spec_fixture")).data.family
             local h = fixture.catalog({ bare = true })
             local out, err = h.call("apply_schema", { declaration = {
+                plugins = { { use = "app:seam_fixture" } },
                 dimensions = { { name = "locale", members = { "en", "de" } } },
                 vocabularies = { { code = "colors" } },
                 aspects = {
@@ -30,17 +32,15 @@ local function define()
             } })
             test.is_nil(err)
             test.not_nil(out)
-            if out then
-                local compiled = assert(h.call("get_schema", {})).families.footwear
-                test.eq(compiled.owner["shipping.weight"], 2)
-                test.eq(compiled.item_level, 2)
-                test.eq(#compiled.checks, 1)
-            end
+            local view = assert(h.call("get_schema", {})).families.footwear
+            test.eq(view.item_level, 2)
+            test.is_nil(view.owner)
+            test.is_nil(view.checks)
         end)
 
         test.it("matches the route inventory and the endpoint policy exactly", function()
             local expected = assert(registry.get("app:spec_fixture")).data.routes :: { Map }
-            local resources = assert(registry.get("kickside.pim.security:pim_endpoint_access")).data.policy.resources :: { string }
+            local resources = assert(registry.get("kickside.pim.security:member_endpoints")).data.policy.resources :: { string }
             local granted: { [string]: boolean } = {}
             for _, id in ipairs(resources) do granted[id] = true end
             local count = 0
@@ -59,7 +59,7 @@ local function define()
             end
         end)
 
-        test.it("replays retained receipts independently of event expiry", function()
+        test.it("replays the original stored receipt after newer catalog writes", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local function command(): types.ApplyResult
@@ -72,9 +72,11 @@ local function define()
             test.is_true(replay.replayed)
             test.eq(replay.seq, first.seq)
             test.eq(assert(h.call("get", { product = { sku = "RDG" } })).values["core.care"].value, "later")
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM kickside_event WHERE thread_id = $1 AND seq = $2", { h.id, first.seq }))
-            assert(db:release())
+            local actor = h.actor:id()
+            local key = "r:4:test6:window" .. #actor .. ":" .. actor
+            local stored = assert(database.with_db(function(db) return receipt_repo.get(db, h.id, key) end))
+            test.eq(stored.first_seq, first.seq)
+            test.eq(stored.receipt.result.outcomes[1].product_id, first.outcomes[1].product_id)
             local after = command()
             test.is_true(after.replayed)
             test.eq(assert(h.call("get", { product = { sku = "RDG" } })).values["core.care"].value, "later")

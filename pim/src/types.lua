@@ -2,18 +2,43 @@
 -- Shared PIM types. Modules import this library and annotate with types.<Type>.
 -- Values that cross a boundary (requests, decoded JSON, registry meta) enter as
 -- unknown and are narrowed by the declaration or value checks before use.
-local sql = require("sql")
+-- BEGIN generated limits
+local LIMITS = {
+    items = 500,
+    release_items = 100,
+    columns = 12,
+    page = 200,
+    page_default = 50,
+    discovery_page = 100,
+    feed_page = 500,
+    count = 10000,
+    scan = 200000,
+    wait_max_ms = 60000,
+    wait_default_ms = 30000,
+    request_bytes = 4194304,
+    request_depth = 16,
+    request_entries = 4096,
+    asset_bytes = 26214400,
+    merge_inline = 500,
+    document_bytes = 262144,
+    dimensions = 4,
+    members = 64,
+    depth = 2,
+    descendants = 2000,
+    indexed_columns = 400,
+    command_deadline_ms = 5000,
+    term_depth = 64,
+    requirement_sets = 64,
+    snapshot_bytes = 524288,
+    fold_rows = 20000,
+    merge_holders = 20000,
+    sku_bytes = 128,
+}
+-- END
 
 -- JSON documents as decoded or encoded.
 type Json = nil | boolean | number | string | { Json } | { [string]: Json }
 type JsonObject = { [string]: Json }
-
--- A database handle or an open transaction; statements run on either.
-type Executor = sql.DB | sql.Transaction
-
--- SQL parameter lists and result rows; rows are narrowed field by field.
-type SqlParams = { unknown }
-type Row = { [string]: unknown }
 
 -- Canonical values. The attribute's form gives which variant a value holds.
 type Dec = { m: integer, e: integer }
@@ -80,7 +105,7 @@ type Declaration = {
 type Attribute = {
     id: integer, code: string, aspect: string, type: string, form: string, scope: { string },
     cardinality: string, index: string, unique: boolean, config: AttributeConfig, default: Value?,
-    status: string, vocabulary: string?, index_contexts: { string }, functions: TypeFunctions?, width: string?,
+    status: string, vocabulary: string?, index_contexts: { string }, type_binding: string?, width: string?,
 }
 -- Refined is what a type's functions made of one requested value: the value
 -- the patch takes, the error that refuses it, or the findings that reject it.
@@ -90,7 +115,7 @@ type Level = { axes: { string } }
 type Requirement = { id: string, contexts: { Ctx }, require: { string }, authored: { string } }
 -- A compiled family check; an enforced check rejects writes of the products at
 -- level, the one level owning everything it reads.
-type Check = { fn: string, digest: string, reads: { string }, cost: string, config: JsonObject, enforce: boolean, level: integer? }
+type Check = { binding: string, revision: integer, reads: { string }, cost: string, config: JsonObject, enforce: boolean, level: integer? }
 type Family = { code: string, owner: { [string]: integer }, levels: { Level }, item_level: integer, requirements: { Requirement }, checks: { Check } }
 type Channel = { id: string, requirements: { string }, families: { string }? }
 -- A compiled aspect; plugin names the plugin whose resolved schema contributes it.
@@ -99,31 +124,49 @@ type Source = { id: string, ordering: string, writes: { [string]: boolean }, pri
 type Vocabulary = { code: string, semantic: boolean, hierarchical: boolean }
 -- Membership retains the host-held schema copy resolved for this plugin.
 type PluginEntry = { use: string, schema: PluginSchema? }
--- Where a plugin's schema fragment comes from: a static template in the manifest
+-- Where a plugin's schema fragment comes from: a static template in the description
 -- or a kickside.pim:schema_provider binding.
 type PluginSchemaSource = { template: JsonObject?, provider: string? }
 -- A resolved fragment as the catalog stores it: the fragment in the declaration
 -- vocabulary, the provider's version when it gives one, and the fragment's digest.
 type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
--- Registry metadata authored by a plugin, before the host applies defaults.
-type PluginProjectionDeclaration = { kind: string, worker_ref: string, input: "state" | "events", revision: integer?, events: { string }? }
-type PluginManifest = {
-    type: "kickside.pim.plugin", interface_version: integer?, title: string?, description: string?, icon: string?, category: string?, settings: string?,
-    attachment: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
-    tools: { string }?, requires: { string }?, seams: { string }?,
+-- Contributions declared by a plugin.
+type ToolDirectory = { find: (ToolDirectory, { id: string }) -> (JsonObject?, error?) }
+type PluginTool = { id: string, access: "read" | "write" }
+type PluginType = { id: string, title: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
+type PluginCheck = { id: string, title: string, revision: integer }
+type ScopeFilter = { type: "text" | "integer", ops: { string } }
+type ScopeOption = { id: string, title: string, access: "read" | "write" | "admin", filters: { [string]: ScopeFilter } }
+type LinkKindOption = { kind: string, binding: string, title: string }
+type UIApp = { id: string, title: string, icon: string, page: string?, component: string? }
+type Pack = { id: string, title: string, ui_app: string }
+type Placement = {
+    slot: "panel" | "editor" | "link" | "column" | "action", tag: string, title: string,
+    access: "read" | "write" | "admin", order: integer?, target: string?,
+    type_ref: string?, kind: string?, aspects: { string }?,
 }
--- Plugin is a loaded kickside.pim.plugin manifest.
-type Plugin = {
-    id: string, interface_version: integer, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string?, config_schema: JsonObject, schema: PluginSchemaSource?,
-    projections: { PluginProjection }?, tools: { string }?, requires: { string }?, seams: { string }?,
+type Described = {
+    id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
+    settings: string?, attachment: string, manifest: string, config_schema: JsonObject, schema: PluginSchemaSource?,
+    projections: { PluginProjection }, tools: { PluginTool }, requires: { string },
+    types: { PluginType }, checks: { PluginCheck }, scopes: { ScopeOption },
+    link_kinds: { LinkKindOption }, ui_apps: { UIApp }, packs: { Pack }, placements: { Placement },
 }
+type PluginBinding = {
+    describe: (PluginBinding, JsonObject) -> (unknown, error?),
+    validate_config: (PluginBinding, { catalog_id: string, config: JsonObject }) -> (unknown, error?),
+    attached: (PluginBinding, { catalog_id: string, attachment_id: string, generation: integer, config: JsonObject }) -> (unknown, error?),
+    detached: (PluginBinding, { catalog_id: string, attachment_id: string }) -> (unknown, error?),
+}
+type PluginDiscovery = { id: string, described: Described?, problem: error? }
 type PluginLifecycleError = {
     kind: string, code: string?, message: string, field: string?, projection: string?, start_seq: integer?, max_pruned_seq: integer?,
 }
-type PluginLifecycle = { state: string, error: PluginLifecycleError? }
-type PluginIntent = { removing: {string}?, projection_after: string?, active: boolean, generation: integer, seq: integer, attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle }
-type PluginProjection = { kind: string, worker_ref: string, input: string, revision: integer, events: { string } }
-type PluginProjectionState = { cursor_id: string, last_seq: integer, status: string, parked: boolean, bootstrapping: boolean, error: string? }
+type PluginLifecycle = { state: "pending" | "ready" | "failed" | "stale", error: PluginLifecycleError? }
+type PluginIntent = { removing: {string}?, projection_after: string?, active: boolean, generation: integer, seq: integer,
+    attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle, digest: string?, check_revisions: { [string]: integer }? }
+type PluginProjection = { kind: string, worker: string, input: string, revision: integer, events: { string } }
+type PluginProjectionState = { last_seq: integer, status: string, parked: boolean, bootstrapping: boolean, error: string? }
 -- What a provider resolves against: the catalog, the plugin's effective config
 -- and the copy the catalog holds.
 type ResolveContext = { catalog_id: string, config: JsonObject, current: PluginSchema? }
@@ -139,11 +182,11 @@ type PluginConfigRequest = { plugin: string, config: JsonObject, reset: boolean?
 type PluginFeedRequest = { catalog_id: string, plugin: string, kind: string, token: string? }
 -- On a gap, clear the catalog replica before applying changes and commit both with the replacement token.
 type PluginFeed = { attachment_id: string, config: JsonObject, bootstrap: boolean, gap: FeedGap?, changes: { ChangeItem }, token: string, done: boolean }
-type PluginContext = ReadStamp & { attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, retention: { event_days: integer } }
+type PluginContext = { attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, retention: { event_days: integer } }
 type PluginReferences = { fields: { string }, scopes: { string }, checks: { string }, plugins: { string }, shell_bindings: { string } }
 type PluginView = { plugin: string, interface_version: integer?, title: string?, description: string?, icon: string?, category: string?, installed: boolean, active: boolean,
     attachment_id: string?, config: JsonObject?, requires: { string }, tools: { string }, lifecycle: PluginLifecycle,
-    projections: { [string]: PluginProjectionState }, problem: PluginProblem?, references: PluginReferences? }
+    projections: { [string]: PluginProjectionState }, placements: { Placement }, problem: PluginProblem?, references: PluginReferences? }
 
 -- The generated layout: index columns per indexed attribute context, and one
 -- flag column per requirement set holding the item's readiness. Key and number
@@ -161,17 +204,17 @@ type Compiled = {
     schema_owners: SchemaOwners?, layout: Layout, next_attribute_id: integer, layout_digest: string, digest: string,
     by_id: { [integer]: Attribute }?, has_assets: boolean?,
 }
-type Catalog = {
+type CatalogState = {
     catalog_id: string, generation: integer, applied_seq: integer, compiled: Compiled,
     plugin_state: { [string]: PluginIntent }, plugin_after: string?, item_table: string, digest: string, layout_digest: string, rebuild_after: string?, rebuild_seq: integer?,
-    rebuild_job: string?, rebuild_storage: RebuildStorage?, pending_columns: { string },
+    rebuild_job: string?, rebuild_storage: RebuildStorage?, pending_columns: { string }, checks_rescan_after: string?,
     product_count: integer, item_count: integer, trashed_count: integer, tombstone_floor_seq: integer,
 }
 type Product = {
     product_id: string, sku: string, family: string, parent_id: string?, root_id: string, level: integer,
     is_item: integer, axis_key: string?, version: integer, status: string, state: string, state_at: string?,
     document: Document, source_seq: { [string]: integer }, created_seq: integer?, updated_seq: integer?,
-    release_id: string?,
+    release_id: string?, checks: CheckStamp?, check_due_seq: integer?,
 }
 type Lineage = { [integer]: Product }
 type Resolution = {
@@ -197,6 +240,9 @@ type CheckProduct = { product_id: string, sku: string, family: string, level: in
 type CheckInput = { config: JsonObject, view: { [string]: ContextValues }, product: CheckProduct,
     previous_status: string?, proposed_status: string? }
 type CheckResult = { findings: { Finding } }
+type CheckFindings = { [string]: { Finding } }
+type CheckStamp = { generation: integer, findings: CheckFindings }
+type CheckedBody = CheckStamp & { product_id: string, version: integer }
 
 -- Event bodies, one record per event family (spec 5.2). The writer adds actor,
 -- at and the receipt of an idempotent command. Receipts that need projected
@@ -207,7 +253,7 @@ type SchemaBody = {
     plugin_configs: { [string]: JsonObject }?, actor: string?, at: string?, receipt: Receipt?,
 }
 type ProductBody = {
-    product_id: string, sku: string?, family: string?, parent_id: string?, level: integer?, is_item: boolean?,
+    product_id: string, sku: string?, family: string?, parent_id: string?, level: integer?, is_item: boolean?, checks: CheckStamp?,
     axis_key: string?, status: string?, previous_status: string?, source: string?, source_seq: integer?, patch: { PatchStep }?,
     origin: Origin?, provenance: JsonObject?, approval_item_id: string?, audit: boolean?, actor: string?, at: string?, receipt: Receipt?,
 }
@@ -224,7 +270,8 @@ type WithdrawBody = { product_id: string, channels: { string }?, actor: string?,
 type ModelReleaseBody = { request_id: string, product_id: string, version: integer, root: boolean, identity: JsonObject,
     channels: { string }?, actor: string?, at: string?, receipt: Receipt? }
 type PluginConfiguredBody = { plugin: string, config: JsonObject, actor: string?, at: string?, receipt: Receipt? }
-type PluginRebuildBody = { plugin: string, actor: string?, at: string?, receipt: Receipt? }
+type PluginRebuildBody = { plugin: string, checks: boolean?, checks_only: boolean?, check_revisions: { [string]: integer }?,
+    actor: string?, at: string?, receipt: Receipt? }
 type ProposalReceipt = { request_hash: string, result: ProposeResult, event_count: integer, marker: string, noop: boolean }
 type ProposalSubmittedBody = { proposal_id: string, generation: integer, base: { [string]: integer }, items: { CapturedProposalItem },
     source: string?, origin: Origin?, provenance: JsonObject?, actor: string?, at: string?, receipt: ProposalReceipt? }
@@ -234,7 +281,7 @@ type ProposalDecidedBody = { proposal_id: string, decision: "accept" | "reject",
     actor: string?, at: string? }
 type AssetReserveBody = { asset_id: string, lease_until: string, actor: string?, at: string?, receipt: Receipt? }
 type AssetReapBody = { ids: {string}, actor: string?, at: string?, receipt: Receipt? }
-type EventBody = AssetReserveBody | AssetReapBody | PluginRebuildBody | PluginConfiguredBody | SchemaBody | ProductBody | TermBody | ReleaseBody | WithdrawBody | ModelReleaseBody
+type EventBody = AssetReserveBody | AssetReapBody | PluginRebuildBody | PluginConfiguredBody | SchemaBody | ProductBody | CheckedBody | TermBody | ReleaseBody | WithdrawBody | ModelReleaseBody
     | ProposalSubmittedBody | ProposalDecidedBody
 -- External identity makes a retried command idempotent.
 type External = { external_source: string, external_id: string }
@@ -271,18 +318,6 @@ type Outcome = {
     request_id: string?, job_id: string?, release_id: string?, hash: string?, channels: { string }?, rewritten: integer?, deferred: integer?,
 }
 type ColumnValue = string | integer | boolean
--- ItemRow is one item's generated row: system values, index values by column,
--- set keys by column, searchable text and flags by column.
-type ItemRow = {
-    id: string, system: { [string]: ColumnValue }, values: { [string]: ColumnValue }, sets: { [string]: { string } },
-    text: string?, flags: { [string]: integer },
-}
-type Names = { base: string, item: string, set: string, fts: string }
--- System columns every generated item row keeps (kind text or int).
-type SystemColumn = { name: string, kind: string }
--- Table is one catalog's generated table set at a layout.
-type Table = { names: Names, layout: Layout }
-
 type ProductRef = { id: string?, sku: string? }
 type ValueEntry = { attr: string, ctx: Ctx?, value: unknown, source: string? }
 type CreateSpec = { family: string?, parent: ProductRef? }
@@ -293,8 +328,6 @@ type TermMerge = { vocabulary: string, from: string, into: string }
 -- until no value references the retired term.
 type Merge = { catalog_id: string, vocabulary: string, from: string, into: string, identity: JsonObject, source: string?,
     requested_by: string, created_at: string,trace_context: TraceContext? }
--- TermRefRow locates one term reference inside a product's document.
-type TermRefRow = { product_id: string, attribute_id: integer, ctx: string, path: string }
 type ExpectVersion = integer | "any"
 type ApplyItem = {
     product: ProductRef?, create: CreateSpec?, upsert: boolean?, expect_version: ExpectVersion?, seq: integer?,
@@ -359,17 +392,13 @@ type ItemQuery = { where: Where?, text: string?, sort: Sort?, after: Cursor?, co
 -- canonical form first.
 type Target = { column: string, kind: string, set: boolean, shape: ValueShape, coerce: ((unknown) -> unknown)? }
 type Resolver = (string, { [string]: string }?) -> (Target?, error?)
--- Condition is a clause over alias i (generated row) and r (product row).
-type Condition = { sql: string, args: { unknown } }
 type ReadyFilter = { set: string, value: boolean }
 type PublishedFilter = { channel: string }
--- Scopes (spec 3.5): declarative filters over plugin tables in PIM's database.
-type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
-type Scope = { id: string, table: string, catalog_column: string, product_column: string, filters: { [string]: ScopeFilter },
-    access: string }
-type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
--- AdmittedScope is a scope query whose scope the reader's access allows.
-type AdmittedScope = { scope: Scope, where: { [string]: { [string]: unknown } } }
+type ScopeParams = { [string]: { [string]: unknown } }
+type ScopeQuery = { id: string, where: ScopeParams? }
+type ScopeMatchRequest = { catalog_id: string, stamp: { as_of: integer, generation: integer }, params: ScopeParams, after: string?, limit: integer }
+type ScopeMatchResult = { ids: { string }, after: string? }
+type ScopeBinding = { match: (ScopeBinding, ScopeMatchRequest) -> (unknown, error?) }
 type QueryRequest = {
     where: Where?, text: string?, family: string?, status: string?, sort: Sort?, limit: integer?, after: QueryToken?, count: boolean?,
     ready: ReadyFilter?, published: PublishedFilter?, parent: ProductRef?, root: ProductRef?, scopes: { ScopeQuery }?,
@@ -385,10 +414,12 @@ type AttributeView = {
     width: string,
 }
 type CatalogAccess = { read: boolean, write: boolean, admin: boolean }
+type SchemaFamily = { code: string, levels: { Level }, item_level: integer, requirements: { Requirement } }
+type SchemaDimension = { name: string, members: { string }, fallback: { [string]: { string } } }
 type SchemaView = ReadStamp & {
     access: CatalogAccess,
-    schema_generation: integer, declaration: Declaration, attributes: { [string]: AttributeView }, families: { [string]: Family },
-    channels: { [string]: Channel }, dimensions: { Dimension }, vocabularies: { [string]: Vocabulary }, sources: { [string]: Source },
+    schema_generation: integer, declaration: Declaration, attributes: { [string]: AttributeView }, families: { [string]: SchemaFamily },
+    channels: { [string]: Channel }, dimensions: { SchemaDimension }, vocabularies: { [string]: Vocabulary }, sources: { [string]: Source },
     scopes: { [string]: boolean }, plugins: { PluginView },
 }
 type HistoryRequest = { product: ProductRef?, before: string?, limit: integer?, min_seq: integer? }
@@ -453,15 +484,13 @@ type ListTermsResult = ReadStamp & { terms: { TermView }, next: string? }
 type ReleasesRequest = { product: ProductRef, before: integer?, limit: integer? }
 type ReleasesResult = ReadStamp & { releases: { ReleaseRecord }, next: integer? }
 type GetSchemaRequest = { generation: integer? }
--- schema_options answers the registry declarations a catalog may use in its
--- schema: attribute types, product scopes, plugins and bound link kinds.
+-- schema_options lists the declarations a catalog can use.
 type SchemaOptionsRequest = {}
 type TypeOption = { id: string, title: string?, form: string, indexes: { string }, target: string?, config_schema: JsonObject?, problem: string? }
-type ScopeFilterOption = { type: string, ops: { string } }
-type ScopeOption = { id: string, title: string?, access: string, filters: { [string]: ScopeFilterOption }, problem: string? }
+type CheckOption = { id: string, title: string, plugin: string }
 type PluginOption = PluginView & { config_schema: JsonObject }
-type LinkKindOption = { kind: string, binding: string, title: string? }
-type SchemaOptions = { types: { TypeOption }, scopes: { ScopeOption }, plugins: { PluginOption }, link_kinds: { LinkKindOption } }
+type SchemaOptions = { types: { TypeOption }, checks: { CheckOption }, scopes: { ScopeOption }, plugins: { PluginOption },
+    link_kinds: { LinkKindOption }, ui_apps: { UIApp }, packs: { Pack } }
 type ExplainRequest = { product: ProductRef, attr: string, context: Ctx? }
 type ExplainResult = ReadStamp & {
     attribute: string, candidates: { string }, resolution: ResolvedValue, findings: { [string]: { Finding } }?,
@@ -474,9 +503,48 @@ type CreateRequest = { idempotency_key: string, title: string?, parent_id: strin
 type CreateResult = { catalog_id: string, title: string, generation: integer, replayed: boolean }
 type UpdateRequest = { catalog_id: string?, ui_app: string }
 type UpdateResult = { catalog_id: string, ui_app: string? }
-type CatalogSummary = { access: CatalogAccess, catalog_id: string, title: string, ui_app: string?, product_count: integer?, item_count: integer?, generation: integer?, status: string? }
+type CatalogSummary = { access: CatalogAccess, catalog_id: string, title: string, ui_app: string?, product_count: integer?, item_count: integer?, generation: integer?, status: string?, last_event_seq: integer? }
 type ListRequest = { limit: integer?, after: integer?, text: string?, admin_only: boolean?, ui_app: string? }
 type ListResult = { catalogs: { CatalogSummary },after:integer? }
+
+type CatalogRequest<T> = T & { catalog_id: string? }
+type CatalogRef = { catalog_id: string }
+type CatalogMethod<Request, Result> = (Catalog, Request) -> (Result?, error?)
+type Catalog = {
+    adopt_asset: CatalogMethod<CatalogRequest<{ upload_id: string }>, { asset: Ref }>,
+    create: CatalogMethod<CreateRequest, CreateResult>,
+    list: CatalogMethod<ListRequest, ListResult>,
+    update: CatalogMethod<UpdateRequest, UpdateResult>,
+    get_catalog: CatalogMethod<CatalogRef, CatalogSummary>,
+    get_schema: CatalogMethod<CatalogRequest<GetSchemaRequest>, SchemaView>,
+    policy_defaults: CatalogMethod<CatalogRequest<{}>, Policy>,
+    plan_schema: CatalogMethod<CatalogRequest<SchemaRequest>, SchemaPlanResult>,
+    apply_schema: CatalogMethod<CatalogRequest<SchemaRequest>, SchemaResult>,
+    configure_plugin: CatalogMethod<CatalogRequest<PluginConfigRequest>, { seq: integer?, as_of: integer? }>,
+    plugin_context: CatalogMethod<CatalogRequest<{ plugin: string }>, PluginContext>,
+    plugin_feed: CatalogMethod<PluginFeedRequest, PluginFeed>,
+    get: CatalogMethod<CatalogRequest<GetRequest>, GetResult>,
+    query: CatalogMethod<CatalogRequest<QueryRequest>, QueryResult>,
+    list_history: CatalogMethod<CatalogRequest<HistoryRequest>, HistoryResult>,
+    apply: CatalogMethod<CatalogRequest<ApplyRequest>, ApplyResult>,
+    propose: CatalogMethod<CatalogRequest<ProposeRequest>, ProposeResult>,
+    decide: CatalogMethod<CatalogRequest<DecideRequest>, DecideResult>,
+    list_proposals: CatalogMethod<CatalogRequest<ProposalsRequest>, ProposalsResult>,
+    release: CatalogMethod<CatalogRequest<ReleaseRequest>, ApplyResult>,
+    withdraw: CatalogMethod<CatalogRequest<ReleaseRequest>, ApplyResult>,
+    rebuild: CatalogMethod<CatalogRequest<{}>, RebuildResult>,
+    list_links: CatalogMethod<CatalogRequest<LinksRequest>, LinksResult>,
+    explain: CatalogMethod<CatalogRequest<ExplainRequest>, ExplainResult>,
+    list_changes: CatalogMethod<CatalogRequest<ChangesRequest>, ChangesResult>,
+    list_publications: CatalogMethod<CatalogRequest<PublicationsRequest>, PublicationsResult>,
+    get_release: CatalogMethod<CatalogRequest<GetReleaseRequest>, GetReleaseResult>,
+    get_model_release: CatalogMethod<CatalogRequest<ModelReleaseRequest>, ModelReleaseResult>,
+    wait_for_product: CatalogMethod<CatalogRequest<WaitProductRequest>, WaitProductResult>,
+    list_terms: CatalogMethod<CatalogRequest<ListTermsRequest>, ListTermsResult>,
+    schema_options: CatalogMethod<CatalogRequest<SchemaOptionsRequest>, SchemaOptions>,
+    list_releases: CatalogMethod<CatalogRequest<ReleasesRequest>, ReleasesResult>,
+}
+
 -- ComponentRow is the part of a component query row PIM reads.
 type ComponentMeta = { title: string?, pim_ui_app: string?, product_count: number?, item_count: number?, generation: number?, status: string? }
 type ComponentRow = { access_level: unknown, component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, deleting_at: string? }
@@ -493,16 +561,102 @@ type IdMap = { rows: { [string]: { [string]: string } }? }
 type PortableManifest = { impl_id: string, slots: { string }, files: { string }, counts: { [string]: integer } }
 type PortableResult = { success: boolean, error: string?, kind: string?, message: string?, retryable: boolean?, details: JsonObject?, manifest: PortableManifest?, id_map: IdMap?, warnings: { string }? }
 
+type ImportPosition = { phase: string, file: integer, offset: integer, after: string }
+type ImportMapping = { old_id: string, sku: string, refs: { ExportedValue } }
+type ImportCheckpoint = { mappings: { ImportMapping }, next: ImportPosition }
+type SchemaImport = ImportCheckpoint & { method: "schema", request: SchemaRequest }
+type ItemsImport = ImportCheckpoint & { method: "items", request: ApplyRequest }
+type AdvanceImport = ImportCheckpoint & { method: "advance", request: {} | ApplyRequest }
+type FrozenImport = SchemaImport | ItemsImport | AdvanceImport
+type ImportWork = {
+    catalog_id: string, request_id: string, storage_id: string, path: string,
+    identity: JsonObject, position: ImportPosition, batch: FrozenImport?, job_id: string, done: integer,
+}
+
+type Job = { id: string, lease_token: string, execution_seq: integer, deadline: string? }
+type Lease = { token: string, execution_seq: integer }
+type Completion = {
+    status: "completed" | "parked" | "rearmed",
+    job_id: string,
+    execution_seq: integer,
+    scheduled_at: string?,
+    run_history_settled: boolean,
+    owner_locator: { kind: string, id: string },
+}
+type SelfCompleted = { self_completed: boolean, completion: Completion? }
+type JobInput<Payload> = { job: Job?, payload: Payload? }
+type JobBatchResult = { done: boolean }
+
+type SettingsClient = {
+    get_namespace: (SettingsClient, { namespace: string }) -> ({ success: boolean, values: unknown, error: unknown }?, error?),
+}
+type ContentInfo = {
+    filename: string, content_type: string, size: integer, checksum: string?,
+    source_ref: { component_id: string?, upload_id: string },
+}
+type ContentProvider = { get_info: (ContentProvider, { format: string }) -> (ContentInfo?, error?) }
+
+type FoldStep = { seq: integer, type: string, body: unknown, trace_context: TraceContext? }
+type Counters = { products: integer, items: integer, trashed: integer }
+type IdSet = { [string]: boolean }
+type ReceiptPosition = { catalog_seq: integer, as_of: integer }
+type FoldChange = { kind: string, attribute_id: integer?, ctx: string?, before: unknown, after: unknown, source: string? }
+type HistoryStamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
+type JobCatalogInput = { catalog_id: string, deadline: string? }
+type Deadline = { at: string, ns: integer }
+
 -- Projection runtime input.
 type ProjectionRange = { to_seq: integer }
 type ProjectionBody = { body: unknown }
 type ProjectionInput = { thread_id: string, range: ProjectionRange, events: { RawEvent }?, projection: ProjectionBody? }
 
--- TypeFunctions are the pure functions a type declares: normalize refines a
--- valid form value, validate answers findings over it.
-type TypeFunctions = { normalize: string?, validate: string? }
--- Type metadata a kickside.pim.type registry entry declares.
-type TypeMeta = { type: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: TypeFunctions? }
+type ThreadHead = { event_count: integer }
+type ThreadExpect = { head: integer } | { subject: string, version: integer, head: integer? }
+type ThreadCatchUp = { done: boolean, last_seq: integer? }
+type ProjectionAddress = { thread_id: string, kind: string, projection_key: string?, cursor_key: string? }
+type ProjectionCursor = {
+    projection: { id: string, body: string | JsonObject },
+    cursor: { id: string, last_seq: integer, status: string, last_error: string? },
+}
+type ProjectionPage = {
+    projections: { { id: string, kind: string, projection_key: string } },
+    projections_has_more: boolean,
+    projections_cursor: string?,
+}
+type ProjectionRegistration = {
+    thread_id: string, kind: string, projection_key: string, worker_ref: string, worker_input_mode: string,
+    events: { input: { { type: string } } }, start_seq: integer, reset: boolean, worker_config: JsonObject,
+}
+type ThreadsClient = {
+    find: (ThreadsClient, { thread_id: string }) -> (ThreadHead?, error?),
+    get_projection_cursor: (ThreadsClient, ProjectionAddress) -> (ProjectionCursor?, error?),
+    list_projections: (ThreadsClient, { thread_id: string, limit: integer, projections_cursor: string? }) -> (ProjectionPage?, error?),
+    prune_boundary: (ThreadsClient, { thread_id: string }) -> ({ max_pruned_seq: integer }?, error?),
+    create: (ThreadsClient, { [string]: unknown }) -> ({ thread_id: string }?, error?),
+    ensure_thread: (ThreadsClient, { [string]: unknown }) -> ({ thread_id: string }?, error?),
+    catch_up_projection: (ThreadsClient, { thread_id: string, kind: string, projection_key: string, cursor_key: string,
+        max_ticks: integer, deadline: string, target_seq: integer? }) -> (ThreadCatchUp?, error?),
+    append_events: (ThreadsClient, { thread_id: string, events: { Event }, expect: ThreadExpect? }) -> ({ max_seq: integer }?, error?),
+    register_projection: (ThreadsClient, ProjectionRegistration) -> ({ projection_id: string }?, error?),
+    remove_projection: (ThreadsClient, { thread_id: string, projection_id: string }) -> ({ projection_id: string }?, error?),
+    retire_subjects: (ThreadsClient, { thread_id: string, subjects: { string } }) -> ({ thread_id: string, retired: integer }?, error?),
+}
+
+type TypeMeta = { form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
+type TypeBinding = {
+    normalize: (TypeBinding, TypeFunctionRequest) -> (unknown, error?),
+    validate: (TypeBinding, TypeFunctionRequest) -> (unknown, error?),
+}
+type CheckRevisionLookup = (string) -> (integer?, error?)
+type ScopeLookup = (string) -> (boolean, error?)
+type PluginLookup = (string) -> error?
+type Lookups = {
+    type_of: (string) -> (TypeMeta?, error?),
+    check_revision: CheckRevisionLookup?,
+    scope: ScopeLookup?,
+    plugin: PluginLookup?,
+    link_kind: ((string) -> (boolean, error?))?,
+}
 -- Normalized is one answer of a normalize function: the refined value or why the
 -- value is refused.
 type Normalized = { value: unknown?, error: string? }
@@ -515,7 +669,11 @@ type CommandResult = ApplyResult | SchemaResult | ProposeResult | DecideResult |
 type Plan = { result: CommandResult, events: { Event }, receipt_after_fold: boolean? }
 
 return {
-    Json = Json, JsonObject = JsonObject, SqlParams = SqlParams, Row = Row, Dec = Dec, Quantity = Quantity, Ref = Ref, Record = Record,
+    LIMITS = LIMITS,
+    FoldStep = FoldStep, Counters = Counters, IdSet = IdSet, ReceiptPosition = ReceiptPosition, Deadline = Deadline,
+    FoldChange = FoldChange, HistoryStamp = HistoryStamp, JobCatalogInput = JobCatalogInput,
+    PluginConfiguredBody = PluginConfiguredBody, PluginRebuildBody = PluginRebuildBody, AssetReserveBody = AssetReserveBody, AssetReapBody = AssetReapBody,
+    Json = Json, JsonObject = JsonObject, Dec = Dec, Quantity = Quantity, Ref = Ref, Record = Record,
     Scalar = Scalar, Value = Value, Ctx = Ctx, Cell = Cell, Coordinates = Coordinates, Document = Document,
     AttributeUsage = AttributeUsage,
     AttributeConfig = AttributeConfig, MemberSpec = MemberSpec, ValueShape = ValueShape,
@@ -526,7 +684,7 @@ return {
     PolicyDecl = PolicyDecl, Declaration = Declaration, Attribute = Attribute, Dimension = Dimension,
     Level = Level, Requirement = Requirement, Check = Check, Family = Family, Channel = Channel,
     Aspect = Aspect, Source = Source, Vocabulary = Vocabulary, Column = Column, Layout = Layout, RebuildStorage = RebuildStorage,
-    SchemaOwners = SchemaOwners, Compiled = Compiled, Catalog = Catalog, Product = Product, Lineage = Lineage, Resolution = Resolution,
+    SchemaOwners = SchemaOwners, Compiled = Compiled, CatalogState = CatalogState, Product = Product, Lineage = Lineage, Resolution = Resolution,
     PatchStep = PatchStep, Receipt = Receipt, SchemaBody = SchemaBody, ProductBody = ProductBody, ProductPatchBody = ProductPatchBody,
     ModelReleaseBody = ModelReleaseBody, ModelReleaseEvent = ModelReleaseEvent, TermBody = TermBody, ReleaseBody = ReleaseBody, WithdrawBody = WithdrawBody, EventBody = EventBody,
     External = External, Event = Event, SchemaEvent = SchemaEvent, ProductCreatedBody = ProductCreatedBody, CreatedEvent = CreatedEvent,
@@ -534,9 +692,11 @@ return {
     ReleaseEvent = ReleaseEvent, WithdrawEvent = WithdrawEvent, FoldEvent = FoldEvent, RawEvent = RawEvent,
     ProposalSubmittedBody = ProposalSubmittedBody, ProposalDecidedBody = ProposalDecidedBody,
         SchemaChange = SchemaChange, ContextValues = ContextValues, Snapshot = Snapshot,
-    CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult, FindingDetail = FindingDetail, Finding = Finding,
+    CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult,
+    CheckStamp = CheckStamp, CheckFindings = CheckFindings, CheckedBody = CheckedBody, FindingDetail = FindingDetail, Finding = Finding,
     CodedFinding = CodedFinding, ExtensionFinding = ExtensionFinding,
-    Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ItemRow = ItemRow, Names = Names, ProductRef = ProductRef,
+    Lookups = Lookups, CheckRevisionLookup = CheckRevisionLookup, ScopeLookup = ScopeLookup, PluginLookup = PluginLookup,
+    Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ProductRef = ProductRef,
     ValueEntry = ValueEntry, CreateSpec = CreateSpec, TermRef = TermRef, ExpectVersion = ExpectVersion,
     ApplyItem = ApplyItem, Idempotency = Idempotency, ApplyRequest = ApplyRequest, ApplyResult = ApplyResult,
     SchemaRequest = SchemaRequest, SchemaResult = SchemaResult, SchemaPlanResult = SchemaPlanResult,
@@ -545,14 +705,15 @@ return {
     ProposeResult = ProposeResult, DecideRequest = DecideRequest, DecideResult = DecideResult, RebuildResult = RebuildResult,
     ProposalStatus = ProposalStatus, DecisionStatus = DecisionStatus,
         TypeMeta = TypeMeta, ReadStamp = ReadStamp, ResolvedValue = ResolvedValue, ProductView = ProductView,
-    GetRequest = GetRequest, GetResult = GetResult, Where = Where, Executor = Executor, Origin = Origin, TraceContext = TraceContext, Sort = Sort,
+    GetRequest = GetRequest, GetResult = GetResult, Where = Where, Origin = Origin, TraceContext = TraceContext, Sort = Sort,
     Cursor = Cursor, SortValue = SortValue, QueryToken = QueryToken, QueryPosition = QueryPosition, ReadyFilter = ReadyFilter,
     QueryRequest = QueryRequest, QueryItem = QueryItem, QueryResult = QueryResult, AttributeView = AttributeView,
-    SchemaView = SchemaView, HistoryRequest = HistoryRequest, HistoryEntry = HistoryEntry, HistoryResult = HistoryResult,
+    SchemaView = SchemaView, SchemaFamily = SchemaFamily, SchemaDimension = SchemaDimension,
+    HistoryRequest = HistoryRequest, HistoryEntry = HistoryEntry, HistoryResult = HistoryResult,
     ProposalCursor = ProposalCursor, ProposalsRequest = ProposalsRequest, ProposalsResult = ProposalsResult, PublicationState = PublicationState,
     PublishedFilter = PublishedFilter, ScopeQuery = ScopeQuery, PluginEntry = PluginEntry,
         PluginView = PluginView, PluginSchema = PluginSchema, Fragment = Fragment, LinkTarget = LinkTarget, Refined = Refined,
-        TermMerge = TermMerge, Merge = Merge, TermRefRow = TermRefRow, AdmittedScope = AdmittedScope, FeedGap = FeedGap,
+        TermMerge = TermMerge, Merge = Merge, FeedGap = FeedGap,
         FeedPosition = FeedPosition, ChangesCursor = ChangesCursor,
         ChangesRequest = ChangesRequest,
     ChangeTerm = ChangeTerm, ChangeItem = ChangeItem, ChangesResult = ChangesResult, PublicationsRequest = PublicationsRequest,
@@ -562,19 +723,28 @@ return {
     TermView = TermView, ListTermsRequest = ListTermsRequest, ListTermsResult = ListTermsResult,
     GetReleaseRequest = GetReleaseRequest, GetReleaseResult = GetReleaseResult, ReleasesRequest = ReleasesRequest,
     ModelReleaseRequest = ModelReleaseRequest, ModelReleaseStatus = ModelReleaseStatus, ModelReleaseResult = ModelReleaseResult,
-    ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, ScopeFilterOption = ScopeFilterOption,
+    ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, CheckOption = CheckOption,
     ScopeOption = ScopeOption, PluginOption = PluginOption, LinkKindOption = LinkKindOption, SchemaOptions = SchemaOptions, ExplainRequest = ExplainRequest,
+    UIApp = UIApp, Pack = Pack, Placement = Placement,
     ExplainResult = ExplainResult, CreateRequest = CreateRequest, CreateResult = CreateResult,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, ListRequest = ListRequest,
+    Catalog = Catalog, CatalogMethod = CatalogMethod, CatalogRef = CatalogRef, CatalogRequest = CatalogRequest,
     CatalogAccess = CatalogAccess, CatalogSummary = CatalogSummary, ListResult = ListResult, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
         ExportedValue = ExportedValue, ExportedTerm = ExportedTerm,
     ExportedProduct = ExportedProduct, PortableArgs = PortableArgs, IdMap = IdMap, PortableManifest = PortableManifest,
     PortableResult = PortableResult, ProjectionRange = ProjectionRange,
+    ImportPosition = ImportPosition, ImportMapping = ImportMapping, FrozenImport = FrozenImport, ImportWork = ImportWork,
+    Job = Job, Lease = Lease, Completion = Completion, SelfCompleted = SelfCompleted, JobInput = JobInput, JobBatchResult = JobBatchResult,
+    SettingsClient = SettingsClient, ContentInfo = ContentInfo, ContentProvider = ContentProvider,
     ProjectionBody = ProjectionBody, ProjectionInput = ProjectionInput, CommandResult = CommandResult, Plan = Plan,
-    SystemColumn = SystemColumn, Table = Table, Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
-    Condition = Condition, ScopeFilter = ScopeFilter, Scope = Scope, TypeFunctions = TypeFunctions, Normalized = Normalized,
-    TypeFinding = TypeFinding, Plugin = Plugin, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
+    ThreadsClient = ThreadsClient, ThreadExpect = ThreadExpect, ThreadHead = ThreadHead, ThreadCatchUp = ThreadCatchUp,
+    ProjectionAddress = ProjectionAddress, ProjectionCursor = ProjectionCursor, ProjectionPage = ProjectionPage,
+    ProjectionRegistration = ProjectionRegistration,
+    Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
+    ScopeParams = ScopeParams, ScopeMatchRequest = ScopeMatchRequest, ScopeMatchResult = ScopeMatchResult, ScopeBinding = ScopeBinding,
+    ScopeFilter = ScopeFilter, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
+    TypeFinding = TypeFinding, Described = Described, ToolDirectory = ToolDirectory, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
-    PluginManifest = PluginManifest, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,
+    ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,
     PluginConfigRequest = PluginConfigRequest, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, PluginContext = PluginContext, PluginIntent = PluginIntent, PluginLifecycle = PluginLifecycle, PluginSchemaSource = PluginSchemaSource, ResolveContext = ResolveContext,
 }

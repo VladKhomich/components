@@ -54,189 +54,162 @@ entries:
       includes:
         - kickside.pim.security:module_runtime
         - kickside.pim.security:job_declarations
-        - kickside.pim.security:pim_endpoint_access
+        - kickside.pim.security:member_endpoints
+        - kickside.pim.security:component_runtime
+        - kickside.pim.security:integration_runtime
+        - kickside.pim.security:block_runtime
+        - kickside.pim.security:port_schemas
     groups: []
     policy:
       resources:
         - kickside.pim:catalog
-        - kickside.pim:family_check
-        - kickside.pim.binding:catalog
-        - kickside.pim.events:plugin.rebuild
-        - kickside.pim.events:plugin.configured
-        - kickside.pim.events:schema.applied
-        - kickside.pim.events:product.created
-        - kickside.pim.events:product.changed
-        - kickside.pim.events:product.moved
-        - kickside.pim.events:product.deleted
-        - kickside.pim.events:product.restored
-        - kickside.pim.events:product.purged
-        - kickside.pim.events:asset.reserved
-        - kickside.pim.events:assets.reaping
-        - kickside.pim.events:term.changed
-        - kickside.pim.events:model.release_requested
-        - kickside.pim.events:product.released
-        - kickside.pim.events:product.withdrawn
-        - kickside.pim.events:proposal.submitted
-        - kickside.pim.events:proposal.decided
-        - kickside.pim.ports:plugin_configured
-        - kickside.pim.ports:plugin_rebuild
-        - kickside.pim.ports:schema_applied
-        - kickside.pim.ports:product_created
-        - kickside.pim.ports:product_changed
-        - kickside.pim.ports:product_moved
-        - kickside.pim.ports:product_deleted
-        - kickside.pim.ports:product_restored
-        - kickside.pim.ports:product_purged
-        - kickside.pim.ports:term_changed
-        - kickside.pim.ports:model_release_requested
-        - kickside.pim.ports:product_released
-        - kickside.pim.ports:product_withdrawn
-        - kickside.pim.ports:proposal_submitted
-        - kickside.pim.ports:proposal_decided
-        - kickside.pim.source:publications_port
-        - kickside.pim.source:products_port
-        - kickside.pim.source:proposals_port
+        - kickside.pim.binding:catalog_service
+        - kickside.pim.events:plugin_configured_port
+        - kickside.pim.events:plugin_rebuild_port
+        - kickside.pim.events:schema_applied_port
+        - kickside.pim.events:product_created_port
+        - kickside.pim.events:product_changed_port
+        - kickside.pim.events:product_moved_port
+        - kickside.pim.events:product_deleted_port
+        - kickside.pim.events:product_restored_port
+        - kickside.pim.events:product_purged_port
+        - kickside.pim.events:term_changed_port
+        - kickside.pim.events:model_release_requested_port
+        - kickside.pim.events:product_released_port
+        - kickside.pim.events:product_withdrawn_port
+        - kickside.pim.events:proposal_submitted_port
+        - kickside.pim.events:proposal_decided_port
+        - kickside.pim.sink:publications
+        - kickside.pim.sink:publications_port
+        - kickside.pim.sink:products_feed
+        - kickside.pim.sink:products_feed_port
+        - kickside.pim.sink:proposals
+        - kickside.pim.sink:proposals_port
+        - kickside.pim.sink:products
         - kickside.pim.sink:products_port
         - kickside.pim.blocks:get_product
         - kickside.pim.blocks:query_products
         - kickside.pim.blocks:apply
         - kickside.pim.blocks:release
         - kickside.pim.blocks:wait_for_product
+        - kickside.pim.traits:pim_readonly
+        - kickside.pim.traits:pim_trait
+        - kickside.pim.traits:pim_admin
+        - kickside.pim.traits:list_catalogs
+        - kickside.pim.traits:get_schema
+        - kickside.pim.traits:schema_options
+        - kickside.pim.traits:list_terms
+        - kickside.pim.traits:query
+        - kickside.pim.traits:get
+        - kickside.pim.traits:explain
+        - kickside.pim.traits:list_history
+        - kickside.pim.traits:list_links
+        - kickside.pim.traits:list_proposals
+        - kickside.pim.traits:list_releases
+        - kickside.pim.traits:get_release
+        - kickside.pim.traits:get_model_release
+        - kickside.pim.traits:wait_for_product
+        - kickside.pim.traits:list_publications
+        - kickside.pim.traits:list_changes
+        - kickside.pim.traits:adopt_asset
+        - kickside.pim.traits:apply
+        - kickside.pim.traits:propose
+        - kickside.pim.traits:decide
+        - kickside.pim.traits:release
+        - kickside.pim.traits:withdraw
+        - kickside.pim.traits:create_catalog
+        - kickside.pim.traits:update
+        - kickside.pim.traits:plan_schema
+        - kickside.pim.traits:apply_schema
+        - kickside.pim.traits:configure_plugin
+        - kickside.pim.traits:policy_defaults
+        - kickside.pim.traits:rebuild
       actions:
         - registry.get
         - registry.find
       effect: allow
 
-  # kickside.pim.security:module_runtime
   - name: module_runtime
     kind: security.policy
-    meta:
-      private: true
+    meta: { private: true }
     groups: []
     policy:
       resources:
-        - kickside.pim:definition
-        - kickside.pim:dep.kickside.component
-        - kickside.pim:dep.kickside.core
-        - kickside.pim:dep.kickside.jobs
-        - kickside.pim:dep.kickside.contract
-        - kickside.pim:dep.kickside.execution
-        - kickside.pim:dep.kickside.settings
-        - kickside.pim:dep.wippy.migration
-        - kickside.pim:target_db
-        - kickside.pim:api_router
-        - kickside.pim:catalog_event_retention_days
-        - kickside.pim:requests
-        - kickside.pim:types
-        - kickside.pim:consts
-        - kickside.pim:data_error
-        - kickside.pim:client
-        - kickside.pim:failure
-        - kickside.pim:clock
-        - kickside.pim:narrow
-        - kickside.pim:shape
-        - kickside.pim:schema_provider
-        - kickside.pim:family_check
         - kickside.pim:catalog
-        - kickside.pim:link_target
-        - kickside.pim.extensions:asset_target
-        - kickside.pim.extensions:asset_resolve
-        - kickside.pim.extensions:asset_describe
-        - kickside.pim.persist:asset_rows
-        - kickside.pim.retention:assets
-        - kickside.pim:dep.kickside.uploads
-        - kickside.contract:content_provider
-        - kickside.uploads:content_provider
-        - kickside.uploads.binding:get_info_func
-        - kickside.pim.api:access
-        - kickside.pim.api:list
-        - kickside.pim.api:get_catalog
-        - kickside.pim.api:list.endpoint
-        - kickside.pim.api:get_catalog.endpoint
-        - kickside.pim.api:create
-        - kickside.pim.api:update
-        - kickside.pim.api:create.endpoint
-        - kickside.pim.api:update.endpoint
-        - kickside.pim.api:get_schema
-        - kickside.pim.api:get_schema.endpoint
-        - kickside.pim.api:apply_schema
-        - kickside.pim.api:apply_schema.endpoint
-        - kickside.pim.api:plan_schema
-        - kickside.pim.api:plan_schema.endpoint
-        - kickside.pim.api:get
-        - kickside.pim.api:get.endpoint
-        - kickside.pim.api:query
-        - kickside.pim.api:query.endpoint
-        - kickside.pim.api:list_history
-        - kickside.pim.api:list_history.endpoint
-        - kickside.pim.api:apply
-        - kickside.pim.api:apply.endpoint
-        - kickside.pim.api:propose
-        - kickside.pim.api:propose.endpoint
-        - kickside.pim.api:list_proposals
-        - kickside.pim.api:list_proposals.endpoint
-        - kickside.pim.api:decide
-        - kickside.pim.api:decide.endpoint
-        - kickside.pim.api:release
-        - kickside.pim.api:release.endpoint
-        - kickside.pim.api:list_terms
-        - kickside.pim.api:list_terms.endpoint
-        - kickside.pim.api:schema_options
-        - kickside.pim.api:schema_options.endpoint
-        - kickside.pim.api:list_releases
-        - kickside.pim.api:list_releases.endpoint
-        - kickside.pim.api:get_release
-        - kickside.pim.api:get_model_release
-        - kickside.pim.api:get_release.endpoint
-        - kickside.pim.api:get_model_release.endpoint
-        - kickside.pim.api:withdraw
-        - kickside.pim.api:withdraw.endpoint
-        - kickside.pim.api:rebuild
-        - kickside.pim.api:rebuild.endpoint
-        - kickside.pim.api:list_links
-        - kickside.pim.api:list_links.endpoint
-        - kickside.pim.api:explain
-        - kickside.pim.api:explain.endpoint
-        - kickside.pim.api:list_changes
-        - kickside.pim.api:list_changes.endpoint
-        - kickside.pim.api:list_publications
-        - kickside.pim.api:list_publications.endpoint
-        - kickside.pim.api:configure_plugin
-        - kickside.pim.api:configure_plugin.endpoint
-        - kickside.pim.binding:catalog
         - kickside.pim.binding:catalog_service
-        - kickside.pim.binding:access
-        - kickside.pim.blocks:get_product
-        - kickside.pim.blocks:query_products
-        - kickside.pim.blocks:apply
-        - kickside.pim.blocks:release
-        - kickside.pim.blocks:wait_for_product
+        - create
+        - list
+        - get_catalog
+        - get_schema
+        - policy_defaults
+        - update
+        - configure_plugin
+        - plugin_feed
+        - plugin_context
+        - plan_schema
+        - apply_schema
+        - get
+        - query
+        - list_history
+        - adopt_asset
+        - apply
+        - propose
+        - decide
+        - list_proposals
+        - release
+        - withdraw
+        - rebuild
+        - list_links
+        - explain
+        - list_changes
+        - list_publications
+        - get_release
+        - get_model_release
+        - wait_for_product
+        - list_releases
+        - list_terms
+        - schema_options
+      actions: [contract.get, contract.open, contract.call]
+      effect: allow
+
+  - name: component_runtime
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources: [kickside.pim.binding:catalog, kickside.pim.binding:ui_app_key]
+      actions: [registry.get, registry.find, contract.open]
+      effect: allow
+
+  - name: integration_runtime
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources: [kickside.pim.sink:products, kickside.pim.sink:publications, kickside.pim.sink:products_feed, kickside.pim.sink:proposals, write, pull]
+      actions: [contract.open, contract.call]
+      effect: allow
+
+  - name: block_runtime
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources:
         - kickside.pim.blocks:get_product.run
         - kickside.pim.blocks:query_products.run
         - kickside.pim.blocks:apply.run
         - kickside.pim.blocks:release.run
         - kickside.pim.blocks:wait_for_product.run
-        - kickside.pim.command:threads
-        - kickside.pim.command:pipeline
-        - kickside.pim.command:items
-        - kickside.pim.command:item_state
-        - kickside.pim.command:item_patch
-        - kickside.pim.command:writer
-        - kickside.pim.command:releases
-        - kickside.pim.command:proposals
-        - kickside.pim.command:create
-        - kickside.pim.command:ui_app
-        - kickside.pim.command:ui_app_key
-        - kickside.pim.command:authorize_ui_app
-        - kickside.pim.command:terms
-        - kickside.pim.domain:values
-        - kickside.pim.domain:policy
-        - kickside.pim.domain:resolve
-        - kickside.pim.domain:evaluate
-        - kickside.pim.domain:snapshot
-        - kickside.pim.domain:document
-        - kickside.pim.domain:search
-        - kickside.pim.domain:references
+      actions: [funcs.call]
+      effect: allow
+
+  - name: port_schemas
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources:
         - kickside.pim.events:schema.applied
         - kickside.pim.events:product.created
         - kickside.pim.events:product.changed
@@ -244,8 +217,6 @@ entries:
         - kickside.pim.events:product.deleted
         - kickside.pim.events:product.restored
         - kickside.pim.events:product.purged
-        - kickside.pim.events:asset.reserved
-        - kickside.pim.events:assets.reaping
         - kickside.pim.events:term.changed
         - kickside.pim.events:product.released
         - kickside.pim.events:product.withdrawn
@@ -254,161 +225,15 @@ entries:
         - kickside.pim.events:plugin.rebuild
         - kickside.pim.events:proposal.submitted
         - kickside.pim.events:proposal.decided
-        - kickside.pim.persist:config
-        - kickside.pim.persist:creations
-        - kickside.pim.persist:receipts
-        - kickside.pim.persist:store
-        - kickside.pim.persist:bulk
-        - kickside.pim.persist:layout
-        - kickside.pim.persist:history
-        - kickside.pim.persist:fold_driver
-        - kickside.pim.persist:operands
-        - kickside.pim.persist:tree
-        - kickside.pim.persist:select
-        - kickside.pim.persist:materializer
-        - kickside.pim.persist:publish_meta
-        - kickside.pim.persist:proposal_rows
-        - kickside.pim.persist:read_model
-        - kickside.pim.persist:retention_rows
-        - kickside.pim.persist:derived
-        - kickside.pim.persist:item_index
-        - kickside.pim.persist:rebuild_rows
-        - kickside.pim.persist:merge_rows
-        - kickside.pim.persist:cleanup_rows
-        - kickside.pim.persist:schema_cleanup
-        - kickside.pim.persist:release_jobs
-        - kickside.pim.schema:compile
-        - kickside.pim.schema:merge
-        - kickside.pim.schema:declaration_shape
-        - kickside.pim.schema:classify
-        - kickside.pim.schema:sections
-        - kickside.pim.schema:contexts
-        - kickside.pim.jobs:budget
-        - kickside.pim.extensions:plugin_attachments
-        - kickside.pim.extensions:plugin_projections
-        - kickside.pim.extensions:plugin_projection_state
-        - kickside.pim.extensions:checks
-        - kickside.pim.extensions:plugins
-        - kickside.pim.extensions:seams
-        - kickside.pim.extensions:type_functions
-        - kickside.pim.extensions:scopes
-        - kickside.pim.extensions:links
-        - kickside.pim.extensions:component_target
-        - kickside.pim.extensions:component_resolve
-        - kickside.pim.extensions:component_describe
-        - kickside.pim.extensions:plugin_feed
-        - kickside.pim.types:text
-        - kickside.pim.types:rich_text
-        - kickside.pim.types:identifier
-        - kickside.pim.types:integer
-        - kickside.pim.types:number
-        - kickside.pim.types:boolean
-        - kickside.pim.types:date
-        - kickside.pim.types:datetime
-        - kickside.pim.types:select
-        - kickside.pim.types:reference
-        - kickside.pim.types:link
-        - kickside.pim.types:asset
-        - kickside.pim.types:quantity
-        - kickside.pim.types:money
-        - kickside.pim.types:record
-        - kickside.pim.ports:schema_applied
-        - kickside.pim.ports:product_created
-        - kickside.pim.ports:product_changed
-        - kickside.pim.ports:product_moved
-        - kickside.pim.ports:product_deleted
-        - kickside.pim.ports:product_restored
-        - kickside.pim.ports:product_purged
-        - kickside.pim.ports:term_changed
-        - kickside.pim.ports:product_released
-        - kickside.pim.ports:product_withdrawn
-        - kickside.pim.ports:model_release_requested
-        - kickside.pim.ports:plugin_configured
-        - kickside.pim.ports:plugin_rebuild
-        - kickside.pim.portability:export
-        - kickside.pim.portability:import_into
-        - kickside.pim.portability:import_work
-        - kickside.pim.portability:result
-        - kickside.pim.read:access
-        - kickside.pim.read:reader
-        - kickside.pim.read:wait
-        - kickside.pim.read:feeds
-        - kickside.pim.read:releases
-        - kickside.pim.read:locate
-        - kickside.pim.retention:cleanup
-        - kickside.pim.security:module_access
-        - kickside.pim.security:pim_endpoint_access
-        - kickside.pim.security:user_security_scope
-        - kickside.pim.security:tool_access
-        - kickside.pim.security:plugin_defer
-        - kickside.pim.service:create
-        - kickside.pim.service:update
-        - kickside.pim.service:list
-        - kickside.pim.service:get_catalog
-        - kickside.pim.service:get_schema
-        - kickside.pim.service:policy_defaults
-        - kickside.pim.service:plan_schema
-        - kickside.pim.service:apply_schema
-        - kickside.pim.service:get
-        - kickside.pim.service:query
-        - kickside.pim.service:list_history
-        - kickside.pim.service:apply
-        - kickside.pim.service:propose
-        - kickside.pim.service:decide
-        - kickside.pim.service:list_proposals
-        - kickside.pim.service:release
-        - kickside.pim.service:withdraw
-        - kickside.pim.service:rebuild
-        - kickside.pim.service:list_links
-        - kickside.pim.service:explain
-        - kickside.pim.service:list_changes
-        - kickside.pim.service:list_publications
-        - kickside.pim.service:get_release
-        - kickside.pim.service:get_model_release
-        - kickside.pim.service:wait_for_product
-        - kickside.pim.service:list_terms
-        - kickside.pim.service:schema_options
-        - kickside.pim.service:list_releases
-        - kickside.pim.service:configure_plugin
-        - kickside.pim.service:plugin_context
-        - kickside.pim.service:plugin_feed
-        - kickside.pim.service:adopt_asset
-        - kickside.pim.settings:block
-        - kickside.pim.settings:audit
-        - kickside.pim.settings:audit_days
-        - kickside.pim.settings:trash_days
-        - kickside.pim.settings:tombstone_days
-        - kickside.pim.settings:validate
-        - kickside.pim.settings:defaults
-        - kickside.pim.sink:write
-        - kickside.pim.sink:products
-        - kickside.pim.sink:products_port
-        - kickside.pim.source:pull
-        - kickside.pim.source:publications
-        - kickside.pim.source:publications_port
-        - kickside.pim.source:pull_products
-        - kickside.pim.source:products
-        - kickside.pim.source:products_port
-        - kickside.pim.source:pull_proposals
-        - kickside.pim.source:proposals
-        - kickside.pim.source:proposals_port
-      actions:
-        - registry.get
-        - registry.find
-        - contract.get
-        - contract.open
-        - contract.call
-        - contract.implementations
-        - contract.security
-        - funcs.call
-        - funcs.security
+      actions: [registry.get]
       effect: allow
 
-  # kickside.pim.security:pim_endpoint_access
-  - name: pim_endpoint_access
+  # kickside.pim.security:member_endpoints
+  - name: member_endpoints
     kind: security.policy
     meta:
-      comment: Members load the PIM view and bundle and call the catalog endpoints; the catalog ACL decides each call.
+      private: true
+      comment: Members can call the authenticated endpoints.
     groups: []
     policy:
       resources:
@@ -456,8 +281,66 @@ entries:
         path: ".groups +="
       - entry: kickside.pim.security:job_declarations
         path: ".groups +="
-      - entry: kickside.pim.security:pim_endpoint_access
+      - entry: kickside.pim.security:member_endpoints
         path: ".groups +="
+      - entry: kickside.pim.security:component_runtime
+        path: ".groups +="
+      - entry: kickside.pim.security:integration_runtime
+        path: ".groups +="
+      - entry: kickside.pim.security:block_runtime
+        path: ".groups +="
+      - entry: kickside.pim.security:port_schemas
+        path: ".groups +="
+
+  - name: catalog_registry
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.persist:config, kickside.pim.binding:catalog]
+      actions: [registry.get]
+      effect: allow
+
+  - name: projection_events
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources:
+        - kickside.pim.events:plugin.rebuild
+        - kickside.pim.events:plugin.configured
+        - kickside.pim.events:schema.applied
+        - kickside.pim.events:product.created
+        - kickside.pim.events:product.changed
+        - kickside.pim.events:product.checked
+        - kickside.pim.events:product.moved
+        - kickside.pim.events:product.deleted
+        - kickside.pim.events:product.restored
+        - kickside.pim.events:product.purged
+        - kickside.pim.events:asset.reserved
+        - kickside.pim.events:assets.reaping
+        - kickside.pim.events:term.changed
+        - kickside.pim.events:model.release_requested
+        - kickside.pim.events:product.released
+        - kickside.pim.events:product.withdrawn
+        - kickside.pim.events:proposal.submitted
+        - kickside.pim.events:proposal.decided
+      actions: [registry.get]
+      effect: allow
+
+  - name: publish_meta_call
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.binding:publish_meta]
+      actions: [funcs.call]
+      effect: allow
+
+  - name: validate_ui_app_call
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.binding:authorize_ui_app]
+      actions: [funcs.call]
+      effect: allow
 
   # kickside.pim.security:catalog_public_meta
   - name: catalog_public_meta
@@ -485,6 +368,22 @@ entries:
     policy:
       resources: kickside.core.lifecycle:report
       actions: lifecycle.report.publish
+      effect: allow
+
+  - name: checks_defer
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.jobs:checks]
+      actions: [kickside.execution.defer]
+      effect: allow
+
+  - name: checks_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.events:product.checked]
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   # kickside.pim.security:rebuild_defer
@@ -518,7 +417,7 @@ entries:
     meta:
       private: true
       service_only: true
-      comment: Lets the PIM retention owner open the PIM database.
+      comment: Lets PIM maintenance frames open the PIM database.
     groups: []
     policy:
       resources: []
@@ -538,12 +437,12 @@ entries:
     meta: {title: PIM tools, surface: kickside.pim, intent: tool_access}
     groups: []
     policy:
-      resources: &tool_ids
+      resources:
       - kickside.pim.traits:pim_readonly
       - kickside.pim.traits:pim_trait
       - kickside.pim.traits:pim_admin
-      - kickside.pim.traits:build
-      - kickside.pim.traits:build_reads
+      - kickside.pim.binding:trait_build
+      - kickside.pim.binding:trait_build_reads
       - kickside.pim.traits:list_catalogs
       - kickside.pim.traits:get_schema
       - kickside.pim.traits:schema_options
@@ -576,59 +475,94 @@ entries:
       actions: [registry.get, registry.find, funcs.call]
       effect: allow
 
-  - name: platform_callbacks
-    kind: security.policy
-    meta: { private: true }
-    groups: [wippy.security:process]
-    policy:
-      resources:
-        - kickside.pim.persist:projection
-        - kickside.pim.persist:projection_committed
-        - kickside.pim.binding:delete_func
-        - kickside.pim.migrations:01_catalog
-        - kickside.pim.jobs:rebuild
-        - kickside.pim.jobs:import
-        - kickside.pim.jobs:import_batch
-        - kickside.pim.jobs:plugins
-        - kickside.pim.jobs:release_model
-        - kickside.pim.jobs:term_merge
-        - kickside.pim.extensions:plugin_batch
-        - kickside.pim.jobs:rebuild_batch
-        - kickside.pim.jobs:term_merge_batch
-        - kickside.pim.jobs:release_model_batch
-        - kickside.pim.retention:owner
-      actions: [registry.get, funcs.call]
-      effect: allow
-
   - name: job_declarations
     kind: security.policy
     meta: { private: true }
     groups: []
     policy:
-      resources: [kickside.pim.jobs:import, kickside.pim.jobs:plugins, kickside.pim.jobs:rebuild, kickside.pim.jobs:term_merge, kickside.pim.jobs:release_model]
+      resources:
+        - kickside.pim.jobs:rebuild
+        - kickside.pim.jobs:term_merge
+        - kickside.pim.jobs:release_model
+        - kickside.pim.jobs:plugins
+        - kickside.pim.jobs:plugins_reconcile
+        - kickside.pim.jobs:checks
+        - kickside.pim.jobs:import
       actions: [registry.get]
       effect: allow
 
-  - name: manifest_reader
-    kind: security.scope
-    meta:
-      private: true
-      comment: Function-local lookup of tool declarations during plugin validation.
-    policies: []
-
-  - name: manifest_metadata
+  - name: plugins_base
     kind: security.policy
     meta: { private: true }
-    groups: [kickside.pim.security:manifest_reader]
+    groups: [kickside.pim.security:plugins]
     policy:
-      resources: *tool_ids
+      resources: [kickside.pim:plugin, kickside.pim:schema_provider, kickside.pim:attribute_type, kickside.pim:family_check, kickside.pim:scope, kickside.pim:link_target, kickside.contract:deletable]
+      actions: [contract.get, contract.implementations]
+      effect: allow
+
+  - name: attachment_custody_base
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
+    policy:
+      resources: [kickside.pim.binding:catalog]
+      actions: [registry.get]
+      effect: allow
+
+  - name: types_catalog
+    kind: security.policy
+    meta: { private: true, comment: Reads the built-in attribute type declarations. }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources:
+        - kickside.pim.types:text
+        - kickside.pim.types:rich_text
+        - kickside.pim.types:identifier
+        - kickside.pim.types:integer
+        - kickside.pim.types:number
+        - kickside.pim.types:boolean
+        - kickside.pim.types:date
+        - kickside.pim.types:datetime
+        - kickside.pim.types:select
+        - kickside.pim.types:reference
+        - kickside.pim.types:link
+        - kickside.pim.types:asset
+        - kickside.pim.types:quantity
+        - kickside.pim.types:money
+        - kickside.pim.types:record
       actions: [registry.get, registry.find]
+      effect: allow
+
+  - name: host_link_targets
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources: [kickside.pim.binding:asset_target, kickside.pim.binding:component_target]
+      actions: [contract.open]
+      effect: allow
+
+  - name: plugin_calls
+    kind: security.policy
+    meta: { private: true }
+    policy:
+      resources: [kickside.pim:plugin, kickside.pim:schema_provider, kickside.pim:attribute_type, kickside.pim:family_check, kickside.pim:scope, kickside.pim:link_target, describe, validate_config, attached, detached, resolve, normalize, validate, run, match]
+      actions: [contract.get, contract.implementations, contract.call]
+      effect: allow
+
+  - name: plugin_description_cache
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.plugins:descriptions]
+      actions: [store.get, store.key.get, store.key.set]
       effect: allow
 
   - name: plugin_defer
     kind: security.policy
+    meta: { private: true, service_only: true }
     policy:
-      resources: [kickside.pim.jobs:plugins]
+      resources: [kickside.pim.jobs:plugins, kickside.pim.jobs:plugins_reconcile]
       actions: [kickside.execution.defer]
       effect: allow
 
@@ -643,10 +577,17 @@ entries:
   - name: tools_catalog
     kind: security.policy
     meta: {private: true}
-    groups: [kickside.pim.security:manifest_reader]
     policy:
-      resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, kickside.agents.registry:t_find]
-      actions: [registry.get, registry.find, contract.get, contract.open, contract.call, contract.implementations, contract.security, funcs.call, funcs.security]
+      resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, find]
+      actions: [contract.get, contract.open, contract.call]
+      effect: allow
+
+  - name: uploads_content
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.contract:content_provider, kickside.uploads:content_provider, get_info]
+      actions: [contract.get, contract.open, contract.call]
       effect: allow
 
   - name: subject_retirement
@@ -658,4 +599,90 @@ entries:
     policy:
       resources: pim.catalog
       actions: threads.subjects.retire
+      effect: allow
+
+  - name: schema_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true, comment: Catalog creation and schema apply publish schema generations. }
+    policy:
+      resources: [kickside.pim.events:schema.applied, kickside.pim.events:plugin.configured, kickside.pim.events:plugin.rebuild]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: item_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true, comment: "Apply, proposal decisions and import publish product and term changes." }
+    policy:
+      resources:
+        - kickside.pim.events:product.created
+        - kickside.pim.events:product.changed
+        - kickside.pim.events:product.moved
+        - kickside.pim.events:product.deleted
+        - kickside.pim.events:product.restored
+        - kickside.pim.events:term.changed
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: release_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true, comment: The release command publishes releases. }
+    policy:
+      resources: [kickside.pim.events:product.released, kickside.pim.events:model.release_requested]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: proposal_submit_publish
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.events:proposal.submitted]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: proposal_decide_publish
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.events:proposal.decided]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: withdraw_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true, comment: The withdraw command publishes withdrawals. }
+    policy:
+      resources: [kickside.pim.events:product.withdrawn]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: asset_reserve_publish
+    kind: security.policy
+    meta: {private: true, service_only: true}
+    policy:
+      resources: kickside.pim.events:asset.reserved
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: purge_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true, comment: The retention owner publishes purges. }
+    policy:
+      resources: [kickside.pim.events:product.purged, kickside.pim.events:assets.reaping]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: lifecycle_output_publish
+    kind: security.policy
+    meta: {private: true, service_only: true}
+    policy:
+      resources: [kickside.pim.events:plugin.rebuild]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+
+  - name: lifecycle_prune_boundary
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [pim.catalog]
+      actions: threads.prune_boundary.read
       effect: allow

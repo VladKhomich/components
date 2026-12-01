@@ -39,6 +39,7 @@ local POSTGRES = {
         item_table text NOT NULL,
         applied_seq bigint NOT NULL,
         rebuild_after text,
+        checks_rescan_after text,
         rebuild_seq bigint,
         rebuild_job text,
         rebuild_storage text,
@@ -49,6 +50,8 @@ local POSTGRES = {
         tombstone_floor_seq bigint NOT NULL,
         created_at text NOT NULL,
         updated_at text NOT NULL)]],
+    [[CREATE INDEX kickside_pim_catalog_plugins ON kickside_pim_catalog(catalog_id)
+        WHERE plugin_state NOT IN ('{}', '[]')]],
     [[CREATE TABLE kickside_pim_generation (
         catalog_id text NOT NULL,
         generation integer NOT NULL,
@@ -90,11 +93,15 @@ local POSTGRES = {
         document text NOT NULL,
         source_seq text NOT NULL,
         release_id text,
+        checks text,
+        check_due_seq bigint,
         created_seq bigint NOT NULL,
         updated_seq bigint NOT NULL,
         PRIMARY KEY (catalog_id, product_id))]],
     [[CREATE INDEX kickside_pim_product_export ON kickside_pim_product(catalog_id,level,product_id) WHERE state='live']],
     [[CREATE INDEX kickside_pim_product_live_family ON kickside_pim_product (catalog_id, family) WHERE state = 'live']],
+    [[CREATE INDEX kickside_pim_product_check_due ON kickside_pim_product (catalog_id, check_due_seq, product_id) WHERE check_due_seq IS NOT NULL]],
+    [[CREATE INDEX kickside_pim_product_check_family ON kickside_pim_product (catalog_id, family, product_id) WHERE state = 'live' AND is_item = 1]],
     [[CREATE INDEX kickside_pim_product_release ON kickside_pim_product(catalog_id,release_id) WHERE release_id IS NOT NULL]],
     [[CREATE UNIQUE INDEX kickside_pim_product_sku ON kickside_pim_product (catalog_id, sku) WHERE state = 'live']],
     [[CREATE UNIQUE INDEX kickside_pim_product_axis ON kickside_pim_product (catalog_id, parent_id, axis_key) WHERE state = 'live' AND axis_key IS NOT NULL]],
@@ -224,12 +231,12 @@ local POSTGRES = {
     [[CREATE TABLE kickside_pim_retention (
         owner_id text NOT NULL PRIMARY KEY, catalog_id text NOT NULL, inclusive integer NOT NULL, product_after text NOT NULL,
         deadline_ms bigint, pending integer NOT NULL DEFAULT 0, cleanup_turn integer NOT NULL DEFAULT 0)]],
-    [[INSERT INTO kickside_pim_retention (owner_id, catalog_id, inclusive, product_after) VALUES ('pim', '', 0, '')]],
     [[CREATE TABLE kickside_pim_release_job (
-        catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL,
+        catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL, version integer NOT NULL,
         root integer NOT NULL, identity text NOT NULL, channels text, job_id text NOT NULL, trace_context text, completed_at text, created_at text,
         after_product text NOT NULL, batch text, done integer NOT NULL,
         PRIMARY KEY (catalog_id, request_id))]],
+    [[CREATE INDEX kickside_pim_release_job_model ON kickside_pim_release_job(catalog_id,model_id,version) WHERE done=0]],
     [[CREATE INDEX kickside_pim_release_job_abandoned ON kickside_pim_release_job(catalog_id,created_at,request_id) WHERE done=0]],
     [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE done=1]],
     [[CREATE TABLE kickside_pim_schema_work (
@@ -245,6 +252,9 @@ for _, statement in ipairs(POSTGRES) do
     if s:find("^CREATE TABLE") then s = s .. " STRICT" end
     SQLITE[#SQLITE + 1] = s
 end
+
+-- SQLite's primary key already indexes catalog IDs in byte order.
+POSTGRES[#POSTGRES + 1] = [[CREATE INDEX kickside_pim_catalog_page ON kickside_pim_catalog(catalog_id COLLATE "C")]]
 
 local DROP = {
     "DROP TABLE kickside_pim_import_map",

@@ -16,7 +16,7 @@ const css = ['../.wippy/npm/@kickside/ui-kit/kx-head.css', '../.wippy/npm/@kicks
   .join('\n')
 const options: SchemaOptions = {
   types: [{ id: attribute.type, title: 'Text', form: 'text', indexes: ['none', 'key'] }],
-  scopes: [], plugins: [], link_kinds: [],
+  scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [],
 }
 let browser: Browser
 

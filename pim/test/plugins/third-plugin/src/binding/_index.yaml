@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.binding
+entries:
+  - name: manifest
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, attachment: 'example.third.binding:attachment', binding: 'example.third.binding:plugin' }
+
+  - name: plugin
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: example.third.binding:describe
+          validate_config: example.third.binding:validate_config
+          attached: example.third.binding:attached
+          detached: example.third.binding:detached
+
+  - name: attachment
+    kind: contract.binding
+    meta:
+      class: [example_inspection]
+      thread_class: example_inspection
+      placement: { parents: [root], fixed: true }
+      retention: { event_days: 30 }
+      events:
+        output: [{ type: 'example.third.events:sample.recorded', system_only: true }]
+      projections:
+        - kind: example.third.binding:samples
+          projection_key: example.third.binding:samples
+          worker_ref: func://example.third.binding:sample_worker
+          input_mode: prefetch_events
+          events:
+            input: [{ type: 'example.third.events:sample.recorded' }]
+    contracts:
+      - contract: kickside.contract:component
+        methods: { get_status: 'kickside.core.threads:thread_status' }
+      - contract: kickside.contract:deletable
+        context_required: [component_id]
+        methods: { delete: 'example.third.binding:delete' }
+
+  - name: schema
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:schema_provider
+        methods: { resolve: 'example.third.binding:resolve_schema' }
+
+  - name: code_type
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: 'example.third.domain:normalize', validate: 'example.third.domain:validate' }
+
+  - name: code_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: 'example.third.domain:check' }
+
+  - name: sampled
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'example.third.binding:match' }
+
+  - name: site
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:link_target
+        methods: { resolve: 'example.third.binding:resolve_site', describe: 'example.third.binding:describe_site' }
+
+  - name: describe
+    kind: function.lua
+    source: file://plugin.lua
+    method: describe
+    imports: &types { types: 'kickside.pim:types' }
+
+  - name: validate_config
+    kind: function.lua
+    source: file://plugin.lua
+    method: validate_config
+    imports: *types
+
+  - name: resolve_schema
+    kind: function.lua
+    source: file://plugin.lua
+    method: resolve_schema
+    imports: *types
+
+  - name: resolve_site
+    kind: function.lua
+    source: file://plugin.lua
+    method: resolve_site
+    imports: *types
+
+  - name: describe_site
+    kind: function.lua
+    source: file://plugin.lua
+    method: describe_site
+    imports: *types
+
+  - name: attached
+    kind: function.lua
+    source: file://attach.lua
+    method: run
+    modules: [contract]
+    imports: { store: 'example.third.persist:store' }
+    security:
+      policies: [example.third.security:storage, example.third.security:storage_config, example.third.security:thread_init]
+
+  - name: detached
+    kind: function.lua
+    source: file://attachment.lua
+    method: detached
+    modules: [ctx]
+    imports: { store: 'example.third.persist:store' }
+    security: &storage
+      policies: [example.third.security:storage, example.third.security:storage_config]
+
+  - name: delete
+    kind: function.lua
+    source: file://attachment.lua
+    method: delete
+    modules: [ctx]
+    imports: { store: 'example.third.persist:store' }
+    security: *storage
+
+  - name: match
+    kind: function.lua
+    source: file://samples.lua
+    method: match
+    imports: &samples { client: 'kickside.pim:client', store: 'example.third.persist:store', types: 'kickside.pim:types' }
+    security: *storage
+
+  - name: sample_worker
+    kind: function.lua
+    meta: { type: projection.worker }
+    source: file://samples.lua
+    method: project
+    imports: *samples
+    security: *storage
+
+  - name: feed_worker
+    kind: function.lua
+    meta: { type: projection.worker }
+    source: file://samples.lua
+    method: feed
+    imports: *samples

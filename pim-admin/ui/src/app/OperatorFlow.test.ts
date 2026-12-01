@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.mocked(pim.listCatalogs).mockResolvedValue({ catalogs: [row('First'), row('Second')] })
   vi.mocked(pim.catalogSummary).mockResolvedValue(row('cat'))
   vi.mocked(pim.schema).mockResolvedValue(createSchema())
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], link_kinds: [] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] })
 })
 it('opens the existing catalog share widget only for ADMIN', async () => {
   const w = mount(SettingsApp); await flushPromises()
@@ -185,7 +185,7 @@ it('announces terms loading and separates loading, failure, and a successful emp
 })
 it('labels value counts for operators while preserving wire values', async () => {
   const s = createSchema()
-  const w = mount(BuilderFields, { props: { draft: s.declaration, schema: s, options: { types: [], scopes: [], plugins: [], link_kinds: [] } } })
+  const w = mount(BuilderFields, { props: { draft: s.declaration, schema: s, options: { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] } } })
   await w.get('.field-toggle').trigger('click')
   const values = w.findAllComponents(Select).find(c => c.props('modelValue') === 'one')!
   expect(values.props('options')).toEqual([{ value: 'one', label: 'Single value' }, { value: 'list', label: 'Ordered list' }, { value: 'set', label: 'Unique set' }])
@@ -203,5 +203,5 @@ it('documents shipped types and configuration route and labels the System tab Ca
   expect(spec).not.toContain('/plugins/{plugin}/config')
   expect(spec).not.toContain('`asset`, `record`')
   const { entries } = parse(readFileSync('../src/_index.yaml', 'utf8'))
-  expect(entries.find((e: {name: string}) => e.name === 'settings_tab')).toMatchObject({ label: 'Catalogs', access: 'kickside.pim.api:apply_schema.endpoint' })
+  expect(entries.find((e: {name: string}) => e.name === 'settings_tab')).toMatchObject({ label: 'Catalogs', access: 'kickside.pim.admin.api:defaults.endpoint' })
 })

@@ -52,7 +52,7 @@ it('keeps a term available to restore after retirement and offers only active pa
 
 it('keeps the review and its apply action together in a modal and focuses the review', async () => {
   const schema = createSchema()
-  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], link_kinds: [] } : schema))
+  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] } : schema))
   vi.mocked(api.post).mockResolvedValue(response<SchemaPlan>({ generation: 2, class: 'cosmetic', changes: [{ code: '', class: 'cosmetic', what: 'field order changed' }], refused: [] }))
   const w = mount(SchemaBuilder, { props: { catalogId: 'layout-review', embedded: true }, attachTo: document.body })
   wrappers.push(w)
@@ -69,7 +69,7 @@ it('keeps the review and its apply action together in a modal and focuses the re
 })
 
 it('focuses review failures and displays the typed error code at the top of the editor', async () => {
-  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], link_kinds: [] } : createSchema()))
+  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] } : createSchema()))
   const data: AdminFailure = { success: false, error: 'Every variation level needs axes.', details: { code: 'invalid_schema' } }
   vi.mocked(api.post).mockRejectedValue({ response: { status: 400, data } })
   const w = mount(SchemaBuilder, { props: { catalogId: 'review-error' }, attachTo: document.body })
@@ -110,7 +110,7 @@ it('only offers eligible family fields as axes while keeping other fields availa
     { id: 'identifier', form: 'text', indexes: ['none', 'key'] },
     { id: 'record', form: 'record', indexes: ['none'] },
     { id: 'integer', form: 'int', indexes: ['none'] },
-  ], scopes: [], plugins: [], link_kinds: [] }
+  ], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
   vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? options : schema))
   const w = mount(SchemaBuilder, { props: { catalogId: 'family-axis' } })
   wrappers.push(w)
@@ -125,7 +125,7 @@ it('only offers eligible family fields as axes while keeping other fields availa
 })
 
 it('shows each blocked change once and keeps it ahead of other review details', async () => {
-  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], link_kinds: [] } : createSchema()))
+  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] } : createSchema()))
   const blocked = { code: 'core.name', class: 'refused', what: 'type' }
   const width = { code: 'core.name', class: 'cosmetic', what: 'width' }
   vi.mocked(api.post).mockResolvedValue(response<SchemaPlan>({ generation: 2, class: 'refused', changes: [width, blocked], refused: [blocked] }))
@@ -143,7 +143,7 @@ it('shows each blocked change once and keeps it ahead of other review details', 
 it('holds Apply until a stored field removal is acknowledged', async () => {
   const schema = createSchema()
   schema.declaration.aspects![0].attributes![0].id = 1
-  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], link_kinds: [] } : schema))
+  vi.mocked(api.get).mockImplementation(async (path: string) => response(path.endsWith('/options') ? { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] } : schema))
   vi.mocked(api.post)
     .mockResolvedValueOnce(response<SchemaPlan>({ generation: 1, class: 'semantic', changes: [{ code: 'core.name', what: 'removed', class: 'semantic' }], refused: [] }))
     .mockResolvedValueOnce(response({ generation: 2, class: 'semantic' }))

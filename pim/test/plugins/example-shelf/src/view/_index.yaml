@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf.view
+entries:
+  - name: ui_fs
+    kind: fs.directory
+    directory: ./src/view
+    auto_init: true
+
+  - name: ui_static
+    kind: http.static
+    path: /example-shelf
+    fs: example.shelf.view:ui_fs
+    options: { mime_types: { .js: application/javascript } }
+
+  - name: panel
+    kind: registry.entry
+    meta:
+      type: view.component
+      title: Shelf location
+      announced: true
+      auto_register: true
+      tag_name: example-shelf-panel
+      base_path: example-shelf
+      entry_point: panel.js
+    props:
+      type: object
+      properties:
+        catalog-id: { type: string }
+        product-id: { type: string }
+        family: { type: string }
