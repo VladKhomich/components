@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local receipt = require("receipt_probe")
+local authorization = require("authorization")
 local schema_guard = require("schema_guard_probe")
 local delivery = require("delivery_probe")
 local binding = require("binding_probe")
@@ -42,6 +43,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     local bulk_progress: domain.Event? = nil
     local bulk_chunk = false
     local pack_schema = false
+    local migration = false
     local move_phase: string? = nil
     for _, write in ipairs(writes) do
         local first = write.events[1]
@@ -55,6 +57,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
                     move_phase = event.type
                 end
                 if event.type == "kickside.work.events:schema.applied" then schema = true end
+                if event.type == "kickside.work.events:item.migrated" then migration = true end
             end
         end
     end
@@ -88,6 +91,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     local out, append_err = observed:append_events(input)
     if held and append_err then assert(not receipt.cover(client :: receipt.ProjectionControl, board_id, nil)) end
     if not append_err and out then
+        if migration then authorization.arm_migration_failure(board_id) end
         local top = 0
         for _, result in ipairs((out :: {writes: {{thread_id: string, max_seq: integer}}}).writes) do
             if result.thread_id == board_id then top = math.max(top, result.max_seq) end

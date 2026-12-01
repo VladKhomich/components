@@ -272,6 +272,7 @@ local function define()
             create_many(h, total)
             local admin, admin_id = fixture.user(h)
             assert(h.call("grant", { subject_id = admin_id, mask = READ + WRITE + ADMIN }))
+            authorization_probe.fail(h.id, ADMIN, errors.PERMISSION_DENIED, true)
             local applied = assert(h.call("apply_schema", { declaration = renamed(h.prefix, { todo = "backlog" }) }))
             steps.wait_for_meta(h.id, "the first migration event", function()
                 for _, event in ipairs(steps.events(h, applied.seq + 1)) do
@@ -279,11 +280,10 @@ local function define()
                 end
                 return false
             end, "30s")
-            -- Deny this Work batch without also invalidating Core's projection identity.
-            authorization_probe.fail(h.id, ADMIN, errors.PERMISSION_DENIED)
             steps.wait_for("the parked job", function() return steps.call(h, "get_schema", {}).migration_error ~= nil end)
             test.not_nil(rows.job(h.id).error)
-            test.is_true(rows.stale(h.id) > 0, "the migration finished before authorization was denied")
+            local remaining = rows.stale(h.id)
+            test.is_true(remaining > 0 and remaining < total, "the migration parks after committing its first batch")
             local view = assert(admin("get_schema", {}))
             test.not_nil(view.migration_error)
             authorization_probe.clear(h.id)
