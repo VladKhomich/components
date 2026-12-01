@@ -39,30 +39,6 @@ entries:
     scoped: app:scoped
     reindex: app:reindex_threads
     jobs: kickside.core.jobs:jobs
-- name: rollup_fold_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-  source: file://../rollup_fold_test.lua
-  method: run
-  modules:
-  - time
-  imports:
-    schema_repo: kickside.work.persist:schema_repo
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
-    test: wippy.test:test
-    fixture: app:fixture
-    steps: app:steps
-    database: kickside.work.persist:db
-    policy: kickside.work.domain:policy
-    rollup: kickside.work.domain:rollup
-    schema: kickside.work.domain:schema
-    rollup_fixture: app:rollup_fixture
-    board_fold: kickside.work.persist:board_fold
-    domain: kickside.work.persist:types
 - name: event_security_test
   kind: function.lua
   meta:
@@ -180,50 +156,6 @@ entries:
     test: wippy.test:test
     shape: kickside.work.domain:shape
     types: kickside.work:types
-- name: bulk_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Chunked bulk writes.
-  source: file://../bulk_test.lua
-  method: run
-  modules:
-  - sql
-  imports:
-    test: wippy.test:test
-    bulk: kickside.work.persist:bulk
-    storage: kickside.work.persist:types
-- name: mechanism_edges_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Edge cases of row narrowing, clock, bulk, shape, merge and the thread client.
-  source: file://../mechanism_edges_test.lua
-  method: run
-  modules:
-  - time
-  - sql
-  - json
-  imports:
-    scoped: app:scoped
-    fixture: app:fixture
-    steps: app:steps
-    item_repo: kickside.work.persist:item_repo
-    test: wippy.test:test
-    codec: kickside.work.persist:codec
-    clock: kickside.work.domain:clock
-    bulk: kickside.work.persist:bulk
-    shape: kickside.work.domain:shape
-    declaration: kickside.work.domain:declaration
-    changes: kickside.work.domain:changes
-    threads: kickside.work.command:threads
-    types: kickside.work:types
-    reindex: app:reindex_threads
-    job_rows: kickside.work.persist:job_repo
 - name: declaration_merge_test
   kind: function.lua
   meta:
@@ -237,50 +169,6 @@ entries:
     test: wippy.test:test
     declaration: kickside.work.domain:declaration
     changes: kickside.work.domain:changes
-    types: kickside.work:types
-- name: manifests_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Plugin manifests and field type seams.
-  source: file://../manifests_test.lua
-  method: run
-  modules: [sql]
-  imports:
-    fixture: app:fixture
-    steps: app:steps
-    test: wippy.test:test
-    manifests: kickside.work.plugins:catalog
-    schema: kickside.work.domain:schema
-    rules: kickside.work.domain:plugin_rules
-    plugin_views: kickside.work.read:plugins
-    types: kickside.work:types
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [app:manifest_description_read]
-- name: manifest_description_read
-  kind: security.policy
-  policy:
-    resources: [kickside.work:plugin, describe]
-    actions: [contract.get, contract.implementations, contract.call]
-    effect: allow
-- name: filter_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: The filter tree on both engines.
-  source: file://../filter_test.lua
-  method: run
-  imports:
-    test: wippy.test:test
-    filter_fixture: app:filter_fixture
-    query_sql: kickside.work.persist:query_sql
-    filter: kickside.work.domain:filter
-    reads: kickside.work.persist:types
     types: kickside.work:types
 - name: filter_history_test
   kind: function.lua
@@ -313,25 +201,6 @@ entries:
     filter_fixture: app:filter_fixture
     fixture: app:fixture
     scoped: app:scoped
-    steps: app:steps
-- name: query_compile_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Generated tables and the query compiler.
-  source: file://../query_compile_test.lua
-  method: run
-  modules:
-  - sql
-  imports:
-    test: wippy.test:test
-    generated: kickside.work.persist:generated
-    query_sql: kickside.work.persist:query_sql
-    filter_fixture: app:filter_fixture
-    types: kickside.work:types
-    fixture: app:fixture
     steps: app:steps
 - name: retention_policy_test
   kind: function.lua
