@@ -12,7 +12,7 @@ registry:
 disable:
   entries:
   - app:work_time_combined_integration_test
-  - app:work_time_combined_stress_test
+  - app:work_time_combined_reporting_retention_test
   - app:work_time_estimate_failure_test
   - app:work_time_estimate_malformed_test
   - app:work_time_without_provider_policies_test
@@ -67,7 +67,7 @@ profiles:
       entries:
       - app:work_time_sprint_reference_test
       - app:work_time_combined_integration_test
-      - app:work_time_combined_stress_test
+      - app:work_time_combined_reporting_retention_test
       - app:work_time_estimate_failure_test
       - app:work_time_estimate_malformed_test
       - app.work_time_planning:time_test_sprint_reference_binding
@@ -80,7 +80,7 @@ profiles:
       entries:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_combined_integration_test'
-      - 'app:work_time_combined_stress_test'
+      - 'app:work_time_combined_reporting_retention_test'
       - 'app:work_time_estimate_malformed_test'
       - 'app:work_time_without_provider_policies_test'
       - 'app.work_time_planning:time_test_sprint_reference_binding'
@@ -96,7 +96,7 @@ profiles:
       entries:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_combined_integration_test'
-      - 'app:work_time_combined_stress_test'
+      - 'app:work_time_combined_reporting_retention_test'
       - 'app:work_time_estimate_failure_test'
       - 'app:work_time_without_provider_policies_test'
       - 'app.work_time_planning:time_test_sprint_reference_binding'
