@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: plugin_lifecycle_unit_test
+  kind: function.lua
+  meta: { type: test, suite: kickside_work, timeout: 120s }
+  source: file://plugin_lifecycle_test.lua
+  method: run
+  modules: [funcs]
+  imports:
+    scoped: app:scoped
+    steps: app:steps
+    test: wippy.test:test
+- name: plugin_lifecycle_job_call
+  kind: security.policy
+  policy: {resources: ['kickside.work.jobs:plugins_batch'], actions: [funcs.call], effect: allow}
