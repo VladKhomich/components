@@ -2,6 +2,16 @@
 version: '1.0'
 namespace: app
 entries:
+- name: capacity_board
+  kind: library.lua
+  meta:
+    comment: Planning-enabled capacity boards, capacity rows and the capacity projection catch-up.
+  source: file://capacity_board.lua
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
 - name: capacity_reads
   kind: function.lua
   meta: {type: test, suite: kickside_work_planning_capacity, timeout: 120s}
@@ -12,5 +22,4 @@ entries:
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
-    capacity_repo: kickside.work.planning.persist:capacity_repo
-    planning_db: kickside.work.planning.persist:db
+    capacity_board: app:capacity_board

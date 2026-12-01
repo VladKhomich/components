@@ -42,11 +42,20 @@ local function define()
             report_fact(ids[3], "reported", nil, "passed")
             report_fact(ids[4], "reported", { step = 4 }, "passed")
 
-            local updates = 0
+            local writes: {[string]: {[string]: number}} = {}
+            local statement_forms = { update = "UPDATE%s+([%w_]+)", insert = "INSERT%s+INTO%s+([%w_]+)", delete = "DELETE%s+FROM%s+([%w_]+)" }
             local probe = {
                 query = function(_, statement, args) return tx:query(statement, args) end,
                 execute = function(_, statement, args)
-                    if statement:find("UPDATE kickside_work_stage_run", 1, true) then updates = updates + 1 end
+                    local operation, target, earliest = "", "", math.huge
+                    for verb, form in pairs(statement_forms) do
+                        local at, _, name = statement:find(form)
+                        if at and at < earliest then operation, target, earliest = verb, name, at end
+                    end
+                    if operation == "" then operation = (statement:match("^%s*(%a+)") or ""):lower() end
+                    local per_table = writes[operation] or {}
+                    per_table[target] = (per_table[target] or 0) + 1
+                    writes[operation] = per_table
                     return tx:execute(statement, args)
                 end,
             }
@@ -69,7 +78,7 @@ local function define()
                 test.eq(codec.text(attempt.outcome), i >= 3 and "passed" or nil)
                 test.eq(items[i].version, versions[i] + (i >= 3 and 4 or 3))
             end
-            test.eq(updates, 1, "open attempts share one set-based checkpoint write")
+            test.eq((writes.update or {}).kickside_work_stage_run, 1, "open attempts share one set-based checkpoint write")
         end)
     end)
     test.describe("stage timeout", function()
