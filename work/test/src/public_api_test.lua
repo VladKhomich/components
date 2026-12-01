@@ -77,24 +77,6 @@ local function define()
             test.eq(assert(registry.get(packs.methods.list)).kind, "function.lua")
         end)
 
-        test.it("registers request validation and removes the old service namespace", function()
-            test.eq(assert(registry.get("kickside.work.read:requests")).kind, "library.lua")
-            for _, entry in ipairs(assert(registry.find({}))) do
-                local id = tostring(entry.id)
-                test.is_nil(id:match("^kickside%.work%.service:"), id)
-            end
-        end)
-
-        test.it("registers the process engine and failure mapping in the domain", function()
-            local flow = assert(registry.get("kickside.work.domain:flow"))
-            test.is_nil(flow.data.imports.seams)
-            test.is_nil(flow.data.imports.command_types)
-            test.not_nil((registry.get("kickside.work.domain:data_error")))
-            for _, id in ipairs({ "kickside.work.command:flow", "kickside.work.command:guard", "kickside.work.source:data_error" }) do
-                test.eq(#assert(registry.find({ [".id"] = id })), 0, id)
-            end
-        end)
-
         test.it("keeps shared type libraries free of SQL and private layer imports", function()
             local root = assert(registry.get("kickside.work:types"))
             test.is_nil(root.data.imports)

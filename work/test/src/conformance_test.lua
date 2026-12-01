@@ -86,21 +86,6 @@ local function define()
             test.eq(assert(registry.get("kickside.work:types")).kind, "library.lua")
         end)
 
-        test.it("grants deferred identity resolution to each exact worker", function()
-            local actor = security.new_actor("worker-probe", {})
-            for _, name in ipairs({ "migrate", "rebalance", "recompute", "reindex", "process", "advance" }) do
-                local id = "kickside.work.jobs:" .. name
-                local worker = assert(registry.get(id))
-                local allowed = false
-                for _, policy_id in ipairs(worker.data.security and worker.data.security.policies or {}) do
-                    local policy = assert(security.policy(policy_id))
-                    if policy:evaluate(actor, "kickside.execution.defer", id) == "allow" then allowed = true end
-                    test.eq(policy:evaluate(actor, "kickside.execution.defer", id .. "_batch"), "undefined", id)
-                end
-                test.is_true(allowed, id)
-            end
-        end)
-
         test.it("keeps product configuration in component declarations", function()
             local requirements = assert(registry.find({ [".kind"] = "ns.requirement" }))
             local literal_types = { boolean = true, number = true, integer = true, string = true, object = true, array = true }

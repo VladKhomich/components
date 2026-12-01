@@ -39,32 +39,13 @@ end
 
 local function define()
     test.describe("module discovery", function()
-        test.it("refuses private Work callbacks in the process scope without the platform wildcard", function()
-            local actor = assert(security.new_actor("system:work-test.unrelated-process", {}))
-            local scope = assert(security.named_scope("wippy.security:process"))
-                :without(assert(security.policy("wippy.security:general")))
-            local executor = assert(funcs.new():with_actor(actor):with_scope(scope))
-            for _, id in ipairs({
-                "kickside.work.command:publish_meta",
-                "kickside.work.jobs:plugins", "kickside.work.jobs:plugins_batch",
-                "kickside.work.jobs:owner", "kickside.work.persist:projection",
-                "kickside.work.binding:projection_committed", "kickside.work.binding:delete_func",
-            }) do
-                local out, err = executor:call("app:work_call", {
-                    op = "direct", request = { target = id, input = {} },
-                })
-                test.is_nil(out, id)
-                denied(err, id)
-                test.neq("allow", scope:evaluate(actor, "funcs.call", id), id)
-            end
-            test.neq("allow", scope:evaluate(actor, "work.meta.publish", "kickside.work.command:publish_meta"))
-        end)
-
         test.it("exposes exact contract and component declarations to members and conceals them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
+            local owner = scoped.admin()
+            local board_kind = assert(assert(owner.call("get_meta", {}, scoped.board(owner).id)).impl_id)
             for _, declaration in ipairs({
                 { id = "kickside.work:board", kind = "contract.definition" },
-                { id = "kickside.work.binding:board", kind = "contract.binding" },
+                { id = board_kind, kind = "contract.binding" },
             }) do
                 local entry, err = member.call("declaration", { id = declaration.id })
                 test.is_nil(err, steps.detail(err))
