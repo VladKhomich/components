@@ -21,7 +21,8 @@ function M.run(input: Projection): (Result?, error?)
     local config = body.worker_config
     if config.board_id ~= input.thread_id or config.plugin ~= "kickside.work.planning:plugin"
         or input.projection.kind ~= "kickside.work.planning:capacity_lifecycle" then
-        return nil, errors.new({ kind = errors.INVALID, message = "Invalid Planning capacity projection." })
+        return nil, errors.new({ kind = errors.INVALID, message = "Invalid Planning capacity projection.",
+            details = { code = "planning_capacity_projection_invalid" } })
     end
     local handle, open_err = client.board()
     if not handle then return nil, open_err end
@@ -31,7 +32,8 @@ function M.run(input: Projection): (Result?, error?)
     })
     if not page then return nil, err end
     if page.attachment_id ~= config.attachment_id then
-        return nil, errors.new({ kind = errors.CONFLICT, message = "Planning attachment changed during the projection." })
+        return nil, errors.new({ kind = errors.CONFLICT, message = "Planning attachment changed during the projection.",
+            details = { code = "planning_attachment_unavailable" } })
     end
     local after = (page.reset or not body.token) and "" or body.capacity_after or nil
     local retired: { string } = {}

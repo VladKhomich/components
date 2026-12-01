@@ -9,7 +9,7 @@ local work = require("work")
 local M = {}
 
 local OPEN = { "triage", "backlog", "unstarted", "started" }
-type Request = { board_id: string, sprint_id: string?, budget: work.ReadBudget? }
+type Request = { board_id: string, sprint_id: string? }
 M.Request = Request
 
 local function eligible_types(schema: work.Compiled, sprint: string?): { string }
@@ -82,7 +82,7 @@ local function read(request: Request, workload: boolean): (types.CapacityReport?
     if where and unit then
         local complete, page_err = board.pages({
             board_id = request.board_id, where = where, order = { field = order :: string },
-            min_seq = schema.as_of, budget = request.budget,
+            min_seq = schema.as_of,
         }, function(items: { work.ItemView })
             for _, item in ipairs(items) do
                 local id = fields.assignee and report.assignee(item.values[fields.assignee]) or nil

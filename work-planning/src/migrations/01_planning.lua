@@ -28,16 +28,12 @@ local function install(db, sqlite: boolean)
     execute([[CREATE TABLE kickside_work_planning_attachment (
         attachment_id TEXT PRIMARY KEY NOT NULL,
         board_id TEXT NOT NULL,
-        retired_at_ms ]] .. version .. [[,
-        drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1))
+        retired_at_ms ]] .. version .. [[
     )]] .. strict)
     execute([[CREATE INDEX kickside_work_planning_sprint_item
         ON kickside_work_planning_capacity_sprint (board_id, sprint_id)]])
     execute([[CREATE INDEX kickside_work_planning_capacity_person
         ON kickside_work_planning_capacity (attachment_id, person, sprint_id)]])
-    execute([[CREATE INDEX kickside_work_planning_attachment_retired
-        ON kickside_work_planning_attachment (retired_at_ms, attachment_id)
-        WHERE retired_at_ms IS NOT NULL AND drained = 0]])
 end
 
 local function drop(db)
