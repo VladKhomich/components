@@ -43,7 +43,7 @@ function M.run(input)
         return true, nil
     end
     if input.op == "frozen" then
-        local request = { board_id=input.board_id, declaration=input.declaration, expected_generation=0 }
+        local request = { board_id=input.board_id, declaration=input.declaration, expected_generation=1 }
         local plan, err = schema_commands.prepare_schema(request)
         if err then return nil,err end
         local service = assert(component.get_service())
