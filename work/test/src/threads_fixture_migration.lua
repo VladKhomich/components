@@ -15,7 +15,7 @@ local statements = {
     [[CREATE TABLE work_test_reindex_gate (board_id TEXT PRIMARY KEY, refuse INTEGER NOT NULL)]],
     [[CREATE TABLE work_receipt_probe (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE app_work_authorization_fault (board_id TEXT NOT NULL, mask INTEGER NOT NULL,
-        kind TEXT NOT NULL, PRIMARY KEY (board_id, mask))]],
+        kind TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (board_id, mask))]],
     [[CREATE TABLE work_deferred_gate (board_id TEXT PRIMARY KEY, principal_id TEXT NOT NULL,
         released INTEGER NOT NULL, arrived INTEGER NOT NULL, stop_after INTEGER NOT NULL DEFAULT 0,
         mode TEXT NOT NULL)]],

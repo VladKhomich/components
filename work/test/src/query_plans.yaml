@@ -28,6 +28,7 @@ entries:
     process_repo: kickside.work.persist:process_repo
     item_index: kickside.work.persist:item_index
     operation_steps: app:operation_steps
+    authorization: app:authorization_probe
     scoped: app:scoped
 - name: query_text_search_plugin
   kind: contract.binding
