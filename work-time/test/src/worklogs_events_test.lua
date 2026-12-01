@@ -107,6 +107,31 @@ local function define()
             test.eq(policy.body.policy.event_hot_retention_days, 400)
         end)
 
+        test.it("writes to an enrolled ledger without converging its declaration again", function()
+            local _, board = activate()
+            local item = steps.create(board, "task")
+            log(board, item, "first")
+
+            local binding = "kickside.core:threads_binding"
+            local original = assert(registry.get(binding))
+            local replacement = assert(registry.get(binding))
+            replacement.data.contracts[1].methods.ensure_thread = "app:refuse_repeated_time_thread_ensure"
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(replacement)
+            assert(changes:apply())
+            local created, err = board.call("time.create", {
+                item = item, key = "second", minutes = 30, work_date = time.now():utc():format("2006-01-02"),
+            })
+            changes = assert(registry.snapshot()):changes()
+            changes:update(original)
+            assert(changes:apply())
+
+            assert(created, steps.detail(err))
+            local totals = steps.call(board, "time.totals", { item = item })
+            test.eq(totals.entry_count, 2)
+            test.eq(totals.direct_minutes, 60)
+        end)
+
         test.it("keeps independent item ledgers foldable when creates run concurrently", function()
             local admin, board = activate()
             local one, two = steps.create(board, "task"), steps.create(board, "task")
