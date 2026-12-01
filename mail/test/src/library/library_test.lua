@@ -80,7 +80,15 @@ return {run = test.run_cases(function()
             assert(changes:apply())
             state.publication_fault = nil
         end
+        local function restore_originals()
+            if #state.originals == 0 then return end
+            local changes = assert(registry.snapshot()):changes()
+            for _, original in ipairs(state.originals) do assert(changes:update(original)) end
+            assert(changes:apply())
+            state.originals = {}
+        end
         test.after_each(function()
+            restore_originals()
             if state.stop_retention then
                 state.stop_retention()
                 state.stop_retention = nil
@@ -92,11 +100,6 @@ return {run = test.run_cases(function()
                 state.capture_configured = false
             end
             fixtures.remove(owned)
-            if #state.originals > 0 then
-                local changes = assert(registry.snapshot()):changes()
-                for _, original in ipairs(state.originals) do assert(changes:update(original)) end
-                assert(changes:apply())
-            end
         end)
         local function publication_fault(entry, owner)
             local snapshot = assert(owner and registry.overlay(owner) or registry.snapshot())
@@ -114,6 +117,7 @@ return {run = test.run_cases(function()
             own = own,
             publication_fault = publication_fault,
             clear_publication_fault = clear_publication_fault,
+            restore_originals = restore_originals,
             review = review,
             call = call,
             candidate = candidate,

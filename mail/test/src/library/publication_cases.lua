@@ -81,18 +81,14 @@ local function register(support)
         })
         test.is_nil(sent)
         test.eq("mail_library_publishing", assert(send_err):details().code)
-        fixtures.await(function()
-            local job = fixtures.sync_job(result.seq)
-            return job and job.status == "dead" and job.attempts == 3
-        end, "Library sync did not exhaust three failed publications")
-        local exhausted = assert(fixtures.sync_job(result.seq))
-        local restore = assert(registry.snapshot()):changes()
-        assert(restore:update(original))
-        assert(restore:apply())
-        state.originals = {}
+        local exhausted = fixtures.await_sync_exhaustion(result.seq)
+        support.restore_originals()
         fixtures.await_live(result.seq)
         local next_job = assert(fixtures.sync_job(result.seq, exhausted.id))
         test.is_true(next_job.execution_seq > 0)
+        local failed = assert(fixtures.sync_job(result.seq, nil, "dead"))
+        test.eq("dead", failed.status, "A newer publication job must not hide an exhausted job")
+        test.eq(3, failed.attempts)
         test.not_nil(assert(fixtures.render(nil, {template = item.name, vars = {}})).html:find("New HTML", 1, true))
         test.not_nil(assert(fixtures.mailer(sender, "send", {
             template = item.name, vars = {}, to = {"reader@example.org"},
