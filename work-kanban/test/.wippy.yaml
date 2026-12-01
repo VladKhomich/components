@@ -9,10 +9,6 @@ registry:
   - security.scope
   enable_history: true
   history_type: memory
-override:
-  kickside.work.settings:read_deadline_ms:default: 10000
-  kickside.work.settings:command_deadline_ms:default: 10000
-  kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
     kickside/work-kanban: ..
