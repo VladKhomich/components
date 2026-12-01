@@ -24,7 +24,9 @@ type FoldResult = { plugin_job: string?, last_seq: integer, reindex_job: string?
 type StageCheckpoint = { item_id: string, visit: integer, attempt: integer, progress: unknown }
 type FoldBatch = { per: integer, trace_context: domain.TraceContext?,
     checkpoints: { [string]: StageCheckpoint }?,
-    intervals: { SqlParams }?, interval_ends: { SqlParams }?, at: string?, times: { [integer]: string }?, cache: { [string]: domain.Item }, dirty: { [string]: boolean }, history: { SqlParams }, rows: integer,
+    intervals: { SqlParams }?, interval_ends: { SqlParams }?, interval_shifts: { SqlParams }?,
+    interval_keys: { [string]: { [string]: boolean } }?,
+    at: string?, times: { [integer]: string }?, cache: { [string]: domain.Item }, dirty: { [string]: boolean }, history: { SqlParams }, rows: integer,
     observed: { [string]: integer }?, affected: { [string]: integer }?, stamped: { [string]: integer }?, rank_end: string?, written: { [integer]: integer }, board_id: string, usage: { [integer]: integer },
 }
 type ProjectionRange = { from_seq: integer?, to_seq: integer? }

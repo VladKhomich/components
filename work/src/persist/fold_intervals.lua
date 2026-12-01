@@ -24,8 +24,10 @@ function M.value_key(value: types.Value): string
 end
 
 local function flush_opens(tx: storage.Executor, batch: storage.FoldBatch): error?
-    local _, err = repository.insert_opens(tx, batch.intervals or {}, batch.per)
-    if not err then batch.intervals = {} end
+    local _, err = repository.close_many(tx, batch.board_id, batch.interval_shifts or {}, batch.per, true)
+    if err then return err end
+    _, err = repository.insert_opens(tx, batch.intervals or {}, batch.per)
+    if not err then batch.intervals, batch.interval_shifts, batch.interval_keys = {}, {}, {} end
     return err
 end
 
@@ -49,26 +51,32 @@ function M.open(tx: storage.Executor, batch: storage.FoldBatch, board_id: string
     batch.intervals = batch.intervals or {}
     batch.intervals[#batch.intervals + 1] = { board_id, item_id, interval, seq, value_key, at, actor,
         change and 1 or 0, change and change.before or sql.NULL }
+    batch.interval_keys = batch.interval_keys or {}
+    local keys = batch.interval_keys[item_id] or {}
+    keys[interval], batch.interval_keys[item_id] = true, keys
     return nil
 end
 
 -- close ends the open interval of an item, when it has one.
-function M.close(tx: storage.Executor, batch: storage.FoldBatch, board_id: string, item_id: string, interval: string, at: string, change: { seq: integer, actor: string }?): error?
+function M.close(tx: storage.Executor, batch: storage.FoldBatch, board_id: string, item_id: string, interval: string, at: string, change: { seq: integer, actor: string }): error?
     local err = M.flush(tx, batch)
     if err then return err end
-    if change then
-        local _, close_err = repository.close_change(tx, board_id, item_id, interval, at, change.seq, change.actor)
-        return close_err
-    end
-    local _, close_err = repository.close(tx, board_id, item_id, interval, at)
+    local _, close_err = repository.close_change(tx, board_id, item_id, interval, at, change.seq, change.actor)
     return close_err
 end
 
 -- shift ends the open interval and starts the next one.
 function M.shift(tx: storage.Executor, batch: storage.FoldBatch, board_id: string, item_id: string, interval: string, seq: integer, value_key: string, at: string, actor: string, before: string): error?
-    local err = M.close(tx, batch, board_id, item_id, interval, at)
+    local keys = batch.interval_keys and batch.interval_keys[item_id]
+    if keys and keys[interval] then
+        local err = flush_opens(tx, batch)
+        if err then return err end
+    end
+    local err = M.open(tx, batch, board_id, item_id, interval, seq, value_key, at, actor, { before = before })
     if err then return err end
-    return M.open(tx, batch, board_id, item_id, interval, seq, value_key, at, actor, { before = before })
+    batch.interval_shifts = batch.interval_shifts or {}
+    batch.interval_shifts[#batch.interval_shifts + 1] = { item_id, at, interval }
+    return nil
 end
 
 -- close_item ends every open interval of the item's lifecycle event.

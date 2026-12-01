@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
+local bulk = require("bulk")
 local codec = require("codec")
 local storage = require("storage")
 
@@ -75,22 +76,36 @@ function M.insert_opens(tx: storage.Executor, rows: { storage.SqlParams }, per: 
     return bulk.insert(tx, "kickside_work_interval", COLUMNS, rows, per)
 end
 
-function M.close_many(tx: storage.Executor, board_id: string, rows: { storage.SqlParams }, per: integer): (boolean?, error?)
+function M.close_many(tx: storage.Executor, board_id: string, rows: { storage.SqlParams }, per: integer,
+    by_field: boolean?): (boolean?, error?)
+    local columns = by_field and "item_id, ended_at, field_id" or "item_id, ended_at"
     for first = 1, #rows, per do
         local params: storage.SqlParams = {}
         local tuples: { string } = {}
         for i = first, math.min(first + per - 1, #rows) do
-            params[#params + 1] = rows[i][1]
-            local id = "$" .. #params
-            params[#params + 1] = rows[i][2]
-            tuples[#tuples + 1] = "(" .. id .. ", $" .. #params .. ")"
+            local row, n = rows[i], #params
+            params[n + 1], params[n + 2] = row[1], row[2]
+            local tuple = "($" .. (n + 1) .. ", $" .. (n + 2)
+            if by_field then
+                params[n + 3] = row[3]
+                tuple = tuple .. ", $" .. (n + 3)
+            end
+            tuples[#tuples + 1] = tuple .. ")"
         end
         params[#params + 1] = board_id
-        local owner = "$" .. #params
-        local err = exec(tx, "WITH closing(item_id, ended_at) AS (VALUES " .. table.concat(tuples, ", ") .. [[)
-            UPDATE kickside_work_interval SET ended_at =
-                (SELECT c.ended_at FROM closing c WHERE c.item_id = kickside_work_interval.item_id)
-            WHERE board_id = ]] .. owner .. [[ AND ended_at IS NULL AND item_id IN (SELECT item_id FROM closing)]], params)
+        local statement = "WITH closing(" .. columns .. ") AS (VALUES " .. table.concat(tuples, ", ") .. ")"
+        if by_field then
+            statement = statement .. [[
+                UPDATE kickside_work_interval AS spans SET ended_at = closing.ended_at FROM closing
+                WHERE spans.ended_at IS NULL AND spans.item_id = closing.item_id AND spans.field_id = closing.field_id
+                    AND spans.board_id = $]] .. #params
+        else
+            statement = statement .. [[
+                UPDATE kickside_work_interval SET ended_at =
+                    (SELECT c.ended_at FROM closing c WHERE c.item_id = kickside_work_interval.item_id)
+                WHERE ended_at IS NULL AND item_id IN (SELECT item_id FROM closing) AND board_id = $]] .. #params
+        end
+        local err = exec(tx, statement, params)
         if err then return nil, err end
     end
     return true, nil
@@ -101,11 +116,6 @@ function M.close_change(tx: storage.Executor, board_id: string, item_id: string,
     return tx:execute([[UPDATE kickside_work_interval SET end_seq=$1, ended_by=$2, end_value='null', ended_at=$3
             WHERE board_id=$4 AND item_id=$5 AND field_id=$6 AND ended_at IS NULL]],
             { seq, actor, at, board_id, item_id, interval })
-end
-
-function M.close(tx: storage.Executor, board_id: string, item_id: string, interval: string, at: string): (unknown?, error?)
-    return tx:execute("UPDATE kickside_work_interval SET ended_at = $1 WHERE board_id = $2 AND item_id = $3 AND field_id = $4 AND ended_at IS NULL",
-        { at, board_id, item_id, interval })
 end
 
 return M
