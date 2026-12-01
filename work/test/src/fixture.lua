@@ -150,15 +150,19 @@ end
 -- create runs Work's public create as the actor; a work administrator group is lent for the call
 -- when the actor holds none, so a member may own a board it could not create today.
 local function create(actor: security.Actor, policy: string?, declaration: unknown): { [string]: unknown }
-    local groups = actor:meta().security_groups :: { string }
+    local meta = actor:meta()
+    local groups = meta.security_groups :: { string }
     local member = true
     for _, group in ipairs(groups) do if group == actors.ADMIN then member = false end end
+    local creator = actor
     if member then
         local lent = { actors.ADMIN }
         for _, group in ipairs(groups) do lent[#lent + 1] = group end
         actors.set_groups(actor:id(), lent)
+        meta.security_groups = lent
+        creator = assert(security.new_actor(actor:id(), meta))
     end
-    local executor = actors.executor(actor, actors.scope(actor, policy))
+    local executor = actors.executor(creator, actors.scope(creator, policy))
     local created, err = executor:call("app:work_call", { op = "create",
         request = { idempotency_key = "fixture", title = "Fixture board", declaration = declaration } })
     if member then actors.set_groups(actor:id(), groups) end

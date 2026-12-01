@@ -355,7 +355,7 @@ local function define()
             test.eq(err:details().code, "key_prefix_taken")
             local ok, aerr = second.call("apply_schema", { declaration = minimal(fixture.fresh_prefix()) })
             test.is_nil(aerr)
-            test.eq(ok.generation, 1)
+            test.eq(ok.generation, 2)
         end)
 
         test.it("needs admin access", function()

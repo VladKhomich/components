@@ -120,11 +120,12 @@ local function define()
             end
             local _, err = h.call("apply_schema", { declaration = { remove = { fields = { "title" } } } })
             test.eq(err:kind(), errors.INVALID)
-            local bare = fixture.board({ bare = true })
-            _, err = bare.call("plan_schema", { declaration = { key_prefix = bare.prefix, remove = { fields = {} } } })
-            test.eq(err:kind(), errors.INVALID)
-            _, err = bare.call("apply_schema", { declaration = { key_prefix = bare.prefix, remove = {} } })
-            test.eq(err:kind(), errors.INVALID)
+            for i, remove in ipairs({ { fields = {} }, {} }) do
+                _, err = h.call("create", { idempotency_key = "first-remove-" .. i,
+                    declaration = { key_prefix = fixture.fresh_prefix(), remove = remove } })
+                test.eq(err:kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_schema")
+            end
         end)
 
         test.it("refuses a stable field form change before and after its values disappear", function()

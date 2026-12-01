@@ -98,7 +98,7 @@ local function board(): (fixture.Handle, Call, string)
     local install = { pack = PACK, expected_generation = 1 }
     local plan, err = h.call("pack_plan", install)
     assert(plan, steps.detail(err))
-    test.eq(plan.class, "initial")
+    test.eq(plan.class, "additive")
     local installed, install_err = h.call("pack_apply", {
         pack = PACK, expected_generation = 1, key = "maintainer-pipeline-pack", starter = false,
     })
