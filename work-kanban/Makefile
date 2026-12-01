@@ -6,7 +6,7 @@ VERSION ?= $(shell node -p "require('../.release-please-manifest.json')['work-ka
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup ui-kit ui-setup build typecheck ui-test lint test test-pg structure pack pack-public check verify
+.PHONY: setup ui-kit ui-setup build typecheck ui-test test-browser lint test test-pg structure pack pack-public check verify
 setup: ui-setup
 	cd test && $(WIPPY) install
 
@@ -27,6 +27,12 @@ typecheck:
 
 ui-test:
 	npm --prefix ui test
+
+test-browser:
+	@test -r "$$KANBAN_BROWSER_VISUAL" && test -r "$$KANBAN_BROWSER_FIXTURE" || \
+		{ echo 'Set KANBAN_BROWSER_VISUAL and KANBAN_BROWSER_FIXTURE to the seeded shell fixture files.' >&2; exit 2; }
+	@test -d "$$KANBAN_BROWSER_EVIDENCE" || { echo 'Set KANBAN_BROWSER_EVIDENCE to an existing output directory.' >&2; exit 2; }
+	npm --prefix ui test -- --dir ../browser --maxWorkers 1
 
 lint:
 	cd test && $(WIPPY) lint --ns kickside.work.kanban $(WIPPY_ARGS)

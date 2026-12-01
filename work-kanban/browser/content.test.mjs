@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
-const { fleet: [small] } = JSON.parse(await readFile(process.env.KANBAN_FIRE_FIXTURE, 'utf8'))
-const artifacts = process.env.KANBAN_FIRE_EVIDENCE
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
+const { fleet: [small] } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_FIXTURE, 'utf8'))
+const artifacts = process.env.KANBAN_BROWSER_EVIDENCE
 let browser
 
 beforeAll(async () => {
-  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
-  browser = await chromium.connect(process.env.KANBAN_FIRE_WS)
+  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
+  browser = await chromium.connect(process.env.KANBAN_BROWSER_WS)
 }, 20_000)
 afterAll(async () => { await browser?.close() })
 
@@ -25,7 +25,7 @@ async function open(width, colorScheme) {
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(marker => {
     if (window.top === window && location.pathname === '/login') localStorage.setItem('@wippy_token_info', JSON.stringify({ token: marker }))
-  }, process.env.KANBAN_FIRE_OWNER)
+  }, process.env.KANBAN_BROWSER_OWNER)
   await page.goto(origin + '/login', { waitUntil: 'domcontentloaded' })
   await page.goto(origin + '/work-kanban/board/' + small, { waitUntil: 'domcontentloaded' })
   const shell = page.frameLocator('iframe').first()

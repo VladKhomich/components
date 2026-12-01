@@ -56,3 +56,16 @@ The `ui/src/app` page controller owns the directory, selected schema, URL, and
 navigation. Its board-scoped content receives the selected board, schema, route,
 Work client and issue navigation intents. The Board and Backlog presentations
 and the drawer, create-issue, Planning and Search panels plug into that context.
+
+## Browser tests
+
+On the browser test VM, run `make test-browser` against a seeded KickSide
+shell. Set `KANBAN_BROWSER_PORT` to the forwarded shell port and
+`KANBAN_BROWSER_HTTP_PORT` if direct API calls use a different port. Give the
+runner the fixture JSON paths via `KANBAN_BROWSER_VISUAL` and
+`KANBAN_BROWSER_FIXTURE`, and an existing output directory via
+`KANBAN_BROWSER_EVIDENCE`. The browser worker uses
+`KANBAN_BROWSER_PLAYWRIGHT` to load the VM's Playwright package and
+`KANBAN_BROWSER_WS` to connect to Chromium. The seeded fixture provides
+short-lived owner, writer and reader sessions through the browser test
+environment.

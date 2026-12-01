@@ -4,15 +4,15 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
-const apiOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_FIRE_HTTP_PORT ?? process.env.KANBAN_FIRE_PORT)
-const { board, fleet: [small], child, story, epic, extreme, off } = JSON.parse(await readFile(process.env.KANBAN_FIRE_FIXTURE, 'utf8'))
-const artifacts = process.env.KANBAN_FIRE_EVIDENCE
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
+const apiOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_BROWSER_HTTP_PORT ?? process.env.KANBAN_BROWSER_PORT)
+const { board, fleet: [small], child, story, epic, extreme, off } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_FIXTURE, 'utf8'))
+const artifacts = process.env.KANBAN_BROWSER_EVIDENCE
 let browser
 
 beforeAll(async () => {
-  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
-  browser = await chromium.connect(process.env.KANBAN_FIRE_WS)
+  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
+  browser = await chromium.connect(process.env.KANBAN_BROWSER_WS)
 }, 20_000)
 afterAll(async () => { await browser?.close() })
 
@@ -27,7 +27,7 @@ async function open({ width = 1440, colorScheme = 'light', reader = false, path 
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(marker => {
     if (window.top === window && location.pathname === '/login') localStorage.setItem('@wippy_token_info', JSON.stringify({ token: marker }))
-  }, reader ? process.env.KANBAN_FIRE_READER : process.env.KANBAN_FIRE_OWNER)
+  }, reader ? process.env.KANBAN_BROWSER_READER : process.env.KANBAN_BROWSER_OWNER)
   await page.goto(origin + '/login', { waitUntil: 'domcontentloaded' })
   await page.goto(origin + path, { waitUntil: 'domcontentloaded' })
   const shell = page.frameLocator('iframe').first()
@@ -80,7 +80,7 @@ test('keeps the neighbor rank in the atomic move when the drawer collects Resolu
   try {
     const idempotencyKey = crypto.randomUUID()
     const suffix = idempotencyKey.slice(0, 8)
-    const headers = { authorization: 'Bearer ' + process.env.KANBAN_FIRE_OWNER }
+    const headers = { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_OWNER }
     const created = await page.request.post(apiOrigin + '/api/v1/work/boards', {
       headers,
       data: {
@@ -205,7 +205,7 @@ test('a reader can trace an issue while Work rejects a direct write', async () =
     expect(await issue.getByRole('textbox', { name: 'Add a comment' }).count()).toBe(0)
     await issue.getByRole('tab', { name: 'Relationships' }).click()
     const denied = await page.request.post(apiOrigin + '/api/v1/work/boards/' + board + '/apply', {
-      headers: { authorization: 'Bearer ' + process.env.KANBAN_FIRE_READER },
+      headers: { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_READER },
       data: { key: crypto.randomUUID(), mode: 'atomic', ops: [{ op: 'set', item: child, values: { title: 'Unauthorized' } }] },
     })
     expect(denied.status()).toBe(403)
@@ -218,7 +218,7 @@ test('a reader can trace an issue while Work rejects a direct write', async () =
 test('previews and commits the same Planning snapshot and rolls unfinished work forward', async () => {
   const { app, page, context, errors } = await open({ path: route(small) })
   try {
-    const headers = { authorization: 'Bearer ' + process.env.KANBAN_FIRE_OWNER }
+    const headers = { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_OWNER }
     const key = crypto.randomUUID()
     const create = await page.request.post(apiOrigin + '/api/v1/work/boards', {
       headers,

@@ -4,14 +4,14 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
-const fixtureOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_FIRE_HTTP_PORT ?? process.env.KANBAN_FIRE_PORT)
-const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
-const stress = JSON.parse(await readFile(process.env.KANBAN_FIRE_FIXTURE, 'utf8'))
-const { after: release } = JSON.parse(await readFile(new URL('../.run/visual.json', import.meta.url), 'utf8'))
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
+const fixtureOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_BROWSER_HTTP_PORT ?? process.env.KANBAN_BROWSER_PORT)
+const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
+const stress = JSON.parse(await readFile(process.env.KANBAN_BROWSER_FIXTURE, 'utf8'))
+const { after: release } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_VISUAL, 'utf8'))
 const phase = process.env.KANBAN_BENCH_BASELINE ? 'before' : 'after'
 let browser
-beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_FIRE_WS) })
+beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_BROWSER_WS) })
 afterAll(async () => { await browser?.close() })
 
 const cases = [['stress', stress.board], ['release', release.main]]
@@ -23,7 +23,7 @@ async function open(board) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce',
     storageState: { cookies: [], origins: [{ origin, localStorage: [
-      { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_FIRE_OWNER }) },
+      { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_BROWSER_OWNER }) },
     ] }] },
   })
   await context.addInitScript(() => {
@@ -74,7 +74,7 @@ async function open(board) {
 }
 
 function writeEvidence(name, metrics) {
-  return writeFile(join(process.env.KANBAN_FIRE_EVIDENCE, `perf-${phase}-${name}.json`), JSON.stringify(metrics, null, 2) + '\n')
+  return writeFile(join(process.env.KANBAN_BROWSER_EVIDENCE, `perf-${phase}-${name}.json`), JSON.stringify(metrics, null, 2) + '\n')
 }
 
 function cls(shifts) {
@@ -234,7 +234,7 @@ test.each(cases)('%s heap stays flat over ten minutes of live updates', async (n
   const update = async (item, title, key, restoring = false) => {
     const response = await fetch(fixtureOrigin + '/api/v1/work/boards/' + board + '/apply', {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + process.env.KANBAN_FIRE_WRITER, 'content-type': 'application/json' },
+      headers: { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_WRITER, 'content-type': 'application/json' },
       body: JSON.stringify({ key, mode: 'atomic', ops: [{ op: 'set', item, values: { title } }] }),
     })
     const reply = await response.json()
