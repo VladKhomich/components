@@ -23,38 +23,13 @@ entries:
     timeout: 600s
   source: file://../query_index_test.lua
   method: run
-  modules: [sql]
   imports:
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    tables: kickside.work.persist:generated
-    board_fold: kickside.work.persist:board_fold
     rollup_fixture: app:rollup_fixture
-    lifecycle: kickside.work.persist:retention_repo
     reindex: app:reindex_threads
     scoped: app:scoped
-- name: query_benchmark_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 1800s
-  source: file://../query_benchmark_test.lua
-  method: run
-  modules:
-  - time
-  - uuid
-  - sql
-  imports:
-    board_repo: kickside.work.persist:board_repo
-    storage_types: kickside.work.persist:types
-    test: wippy.test:test
-    fixture: app:fixture
-    scoped: app:scoped
-    board_fold: kickside.work.persist:board_fold
-    domain: kickside.work:types
 - name: relation_filter_test
   kind: function.lua
   meta:
@@ -88,16 +63,11 @@ entries:
     timeout: 600s
   source: file://../rollup_where_test.lua
   method: run
-  modules: [sql]
   imports:
-    schema_repo: kickside.work.persist:schema_repo
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    board_fold: kickside.work.persist:board_fold
-    domain: kickside.work.persist:types
+    rollup_fixture: app:rollup_fixture
 - name: visibility_test
   kind: function.lua
   meta:

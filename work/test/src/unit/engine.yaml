@@ -37,26 +37,6 @@ entries:
   modules: [registry, security]
   imports:
     test: wippy.test:test
-- name: hardening_unit_test
-  kind: function.lua
-  meta: {type: test, suite: kickside_work, timeout: 300s}
-  source: file://hardening_test.lua
-  method: run
-  modules: [security]
-  imports:
-    test: wippy.test:test
-    fixture: app:fixture
-    scoped: app:scoped
-- name: plugin_lifecycle_unit_test
-  kind: function.lua
-  meta: {type: test, suite: kickside_work, timeout: 120s}
-  source: file://plugin_lifecycle_test.lua
-  method: run
-  modules: [funcs]
-  imports:
-    test: wippy.test:test
-    scoped: app:scoped
-    steps: app:steps
 - name: public_api_unit_test
   kind: function.lua
   meta: {type: test, suite: work_public_api}

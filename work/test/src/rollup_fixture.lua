@@ -32,4 +32,19 @@ local function declaration(): Map
     }
 end
 
-return { declaration = declaration }
+local function predicate_declaration()
+    return { key_prefix = fixture.fresh_prefix(), fields = {
+        { code = "points", form = "int", index = "number" },
+        { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "category", op = "eq", value = "completed" } },
+        { code = "some", type = "rollup", form = "bool", of = "children", fn = "any", where = { field = "points", op = "gt", value = 5 } },
+        { code = "every", type = "rollup", form = "bool", of = "children", fn = "all", where = { field = "points", op = "gt", value = 5 } },
+        { code = "related", type = "rollup", form = "int", of = "blocks", fn = "count", where = { field = "points", op = "gt", value = 5 } },
+    }, item_types = {
+        { id = "parent", process = "work", fields = { "total", "some", "every", "related" } },
+        { id = "child", process = "work", parent_types = { false, "parent" }, fields = { "points" } },
+    }, relation_types = { { id = "blocks" } }, processes = { { id = "work", initial = "todo",
+        states = { { id = "todo", category = "started" }, { id = "done", category = "completed" } },
+        transitions = { { id = "finish", from = { "todo" }, to = "done" } } } } }
+end
+
+return { declaration = declaration, predicate_declaration = predicate_declaration }

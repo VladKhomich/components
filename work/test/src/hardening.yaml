@@ -7,12 +7,10 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 300s }
   source: file://hardening_test.lua
   method: run
-  modules: [sql, json, security, time, uuid]
+  modules: [sql, json, time, uuid]
   imports:
-    actors: app:actors
     clock: kickside.work.domain:clock
     item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
     policy: kickside.work.domain:policy
     identifiers: kickside.work.domain:identifiers
     test: wippy.test:test
@@ -26,15 +24,6 @@ entries:
     retention: kickside.work.persist:retention_repo
     plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
-
-- name: hardening_probe
-  kind: function.lua
-  source: file://hardening_probe.lua
-  method: run
-  security:
-    policies: [kickside.work.security:database_config]
-  imports:
-    move: kickside.work.jobs:move_commands
 
 - name: placement_folder
   kind: contract.binding

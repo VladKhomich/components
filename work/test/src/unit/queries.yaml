@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: query_benchmark_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 1800s
+  source: file://query_benchmark_test.lua
+  method: run
+  modules:
+  - time
+  - uuid
+  - sql
+  imports:
+    board_repo: kickside.work.persist:board_repo
+    storage_types: kickside.work.persist:types
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    board_fold: kickside.work.persist:board_fold
+    domain: kickside.work:types
+- name: query_plans_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 300s}
+  source: file://query_plans_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    alias_repo: kickside.work.persist:alias_repo
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    tables: kickside.work.persist:generated
+    process_repo: kickside.work.persist:process_repo
+    item_index: kickside.work.persist:item_index
+    operation_steps: app:operation_steps
+    authorization: app:authorization_probe
+    scoped: app:scoped
+- name: query_plan_read_page
+  kind: function.lua
+  security:
+    policies: [kickside.work.security:database_config]
+  source: |
+    local query = require("query")
+    return { run = function(request) return query.page(request) end }
+  method: run
+  imports:
+    query: kickside.work.read:query
+- name: query_index_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+  source: file://query_index_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    scoped: app:scoped
+    tables: kickside.work.persist:generated
+    board_repo: kickside.work.persist:board_repo
+    board_fold: kickside.work.persist:board_fold
+    lifecycle: kickside.work.persist:retention_repo
+- name: rollup_where_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+  source: file://rollup_where_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    rollup_fixture: app:rollup_fixture
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    board_fold: kickside.work.persist:board_fold
+    domain: kickside.work.persist:types
