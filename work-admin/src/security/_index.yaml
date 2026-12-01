@@ -6,6 +6,7 @@ entries:
   kind: security.policy
   meta:
     title: KickSide Work administration
+    intent: module_access
     surface: kickside.work.admin
     includes:
     - kickside.work.admin.security:member_endpoints
