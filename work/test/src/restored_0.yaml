@@ -23,5 +23,5 @@ entries:
   imports:
     test: wippy.test:test
     fixture: app:fixture
-    retention: kickside.work.persist:retention_repo
+    comments: kickside.work.persist:comment_repo
     steps: app:steps
