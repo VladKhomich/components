@@ -264,7 +264,7 @@ local function assert_ports(h: fixture.Handle)
             board_events[kind] = bodies
         end
     end
-    test.eq(#board_events["schema.applied"], 1)
+    test.eq(#board_events["schema.applied"], 2)
     for kind, bodies in pairs(board_events) do
         local name = "kickside.work.events:" .. kind:gsub("%.", "_") .. "_port"
         local port = assert(registry.get(name))
