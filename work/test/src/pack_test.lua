@@ -288,9 +288,11 @@ local function define()
             for _, event in ipairs(events) do
                 if event.type == "kickside.work.events:schema.applied" then schema_events[#schema_events + 1] = event end
             end
-            test.eq(#schema_events, 1)
-            local event = schema_events[1]
-            local body = type(event.body) == "string" and json.decode(event.body) or event.body
+            test.eq(#schema_events, 2)
+            local function decoded(e) return type(e.body) == "string" and json.decode(e.body) or e.body end
+            test.is_nil(decoded(schema_events[1]).pack)
+            local event = schema_events[2]
+            local body = decoded(event)
             test.eq(body.pack.id, "app.pack_catalog:kanban_pack"); test.not_nil(body.pack.base.schema)
             local entry = assert(registry.get(event.type))
             test.eq(entry.meta.output_kind, assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1].id)

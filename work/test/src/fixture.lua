@@ -164,7 +164,7 @@ local function create(actor: security.Actor, policy: string?, declaration: unkno
     end
     local executor = actors.executor(creator, actors.scope(creator, policy))
     local created, err = executor:call("app:work_call", { op = "create",
-        request = { idempotency_key = "fixture", title = "Fixture board", declaration = declaration } })
+        request = { idempotency_key = uuid.v4(), title = "Fixture board", declaration = declaration } })
     if member then actors.set_groups(actor:id(), groups) end
     assert(created, tostring(err))
     assert(created.generation == 1, "schema generation")
