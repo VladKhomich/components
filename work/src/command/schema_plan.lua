@@ -205,7 +205,7 @@ function M.plan(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: 
     local digest = schema.digest(compiled)
     if board and board.digest == digest and request.pack == nil and #config_changes == 0 and not next(request.resolutions or {}) then
         return { generation = generation, class = "unchanged", changes = {}, refused = {}, declaration = effective,
-            compiled = compiled, digest = digest, unchanged = true, claim = false, migrates = false, maps = {} }, nil
+            compiled = compiled, digest = digest, unchanged = true, claim = false, migrates = false, maps = table.create(0, 1) }, nil
     end
     local usage: domain.Usage = { fields = {}, items = 0, types = {}, links = {}, states = {} }
     local next_model = schema.model(compiled)
@@ -221,7 +221,7 @@ function M.plan(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: 
         if review_err or not findings then return nil, review_err end
         if keep then
             return { generation = generation, class = "unchanged", changes = {}, refused = {}, declaration = previous or effective,
-                compiled = board.compiled, digest = board.digest, unchanged = true, claim = false, migrates = false, maps = {} }, nil
+                compiled = board.compiled, digest = board.digest, unchanged = true, claim = false, migrates = false, maps = table.create(0, 1) }, nil
         end
         removals, drops = findings, patches
     elseif next(request.resolutions or {}) then
@@ -236,8 +236,8 @@ function M.plan(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: 
             if prefix == compiled.key_prefix then claim = false end
         end
     end
-    local maps: { [string]: { [string]: string } } = {}
-    for _, p in ipairs(request.declaration.processes or {}) do maps[p.id] = p.map or {} end
+    local maps: domain.StateMaps = table.create(0, 1)
+    for _, p in ipairs(request.declaration.processes or {}) do maps[p.id] = p.map or table.create(0, 1) end
     local delta, delta_err = changes.changes(board and board.compiled or nil, compiled, usage, maps)
     if delta_err or not delta then return nil, delta_err end
     local removed_definitions: { [string]: domain.SchemaChange } = {}

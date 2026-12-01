@@ -300,6 +300,23 @@ local function define()
             local valid, verr = json.validate(entry.data.schema, body)
             test.is_nil(verr, steps.detail(verr)); test.is_true(valid)
         end)
+        test.it("emits schema events that validate for an empty first schema and a pack installed without maps", function()
+            local admin = scoped.admin()
+            local id = empty(admin)
+            assert(install(admin, id, nil, false))
+            local events = steps.events({ id = id, prefix = "", actor = admin.actor, executor = admin, call = function(op, request) return admin.call(op, request, id) end })
+            local schema = assert(registry.get("kickside.work.events:schema.applied")).data.schema
+            local applied = 0
+            for _, event in ipairs(events) do
+                if event.type == "kickside.work.events:schema.applied" then
+                    applied = applied + 1
+                    local body = type(event.body) == "string" and json.decode(event.body) or event.body
+                    local valid, verr = json.validate(schema, body)
+                    test.is_nil(verr, steps.detail(verr)); test.is_true(valid, "generation " .. tostring(body.generation))
+                end
+            end
+            test.eq(applied, 2)
+        end)
         test.it("requires ADMIN generation agreement empty unprovenanced boards and installed plugins", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
