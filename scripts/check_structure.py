@@ -1411,7 +1411,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="KickSide module structure checker")
     ap.add_argument("module_dir")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--report-only", action="store_true", help="print findings without failing")
     ap.add_argument("--greenfield", action="append", default=[],
                     help="greenfield module name or root namespace (repeatable, comma separated)")
     ap.add_argument("--peer", action="append", default=[],
@@ -1433,7 +1432,7 @@ def main(argv=None):
             counts[f.rule] += 1
         summary = ", ".join(f"{r}={counts[r]}" for r in RULES if counts[r]) or "clean"
         print(f"{m.name} ({m.root_ns}): {len(m.findings)} findings: {summary}")
-    return 1 if m.findings and not args.report_only else 0
+    return 1 if m.findings else 0
 
 
 if __name__ == "__main__":
