@@ -174,7 +174,7 @@ local function define()
             local child = steps.create(board, "task", nil, root)
             local anchor = assert(board.call("list_changes", {})).next
             local moved = assert(steps.apply(board, { { op = "parent", item = root, parent = target } }))
-            local moved_seq = assert(codec.int(moved.seq))
+            local moved_seq = assert(math.tointeger(tonumber(moved.seq)))
             local first = assert(board.call("list_changes", { cursor = anchor, limit = 1 }))
             test.eq(first.next.seq, moved_seq)
             test.is_true(first.has_more)

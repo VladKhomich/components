@@ -65,12 +65,10 @@ entries:
   - json
   - registry
   imports:
-    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
-    database: kickside.work.persist:db
 - name: process_test
   kind: function.lua
   meta:
@@ -136,6 +134,7 @@ entries:
   method: run
   modules:
   - json
+  - sql
   imports:
     scoped: app:scoped
     authorization_probe: app:authorization_probe
@@ -143,7 +142,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    database: kickside.work.persist:db
     process_changes: kickside.work.domain:process_changes
     domain: kickside.work:types
 - name: concurrency_test
@@ -250,13 +248,13 @@ entries:
   method: run
   modules:
   - funcs
+  - sql
   imports:
     component: kickside.component:component
     boards: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
     retention: kickside.work.persist:retention_repo
 - name: registry_test
   kind: function.lua
@@ -292,7 +290,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
 - name: retention_test
   kind: function.lua
   meta:
@@ -415,7 +412,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
 - name: process_engine_test
   kind: function.lua
   meta:
@@ -472,11 +468,9 @@ entries:
   imports:
     clock: kickside.work.domain:clock
     policy: kickside.work.domain:policy
-    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
 - name: model_flow_test
   kind: function.lua
   meta:
@@ -505,11 +499,9 @@ entries:
   - registry
   imports:
     revision: app:plugin_revision
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
-    database: kickside.work.persist:db
     steps: app:steps
     component: kickside.component:component
     provider: app:plugin_provider
