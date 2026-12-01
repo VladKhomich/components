@@ -14,6 +14,15 @@ test('the host supplies the Kanban static server', async () => {
   assert.doesNotMatch(requirement, /^\s+default:/m)
 })
 
+test('member discovery keeps registry and page access separate', async () => {
+  const entries = await read('src/security/_index.yaml')
+  const discovery = entries.split('- name: module_access\n')[1]?.split('\n- name: ')[0]
+  assert.match(discovery, /actions: \[registry.get, registry.find\]/)
+  const pageAccess = entries.split('- name: page_access\n')[1]?.split('\n- name: ')[0]
+  assert.match(pageAccess, /resources: \['kickside.work.kanban:page'\]/)
+  assert.match(pageAccess, /actions: \[access\]/)
+})
+
 test('the built portable component agrees with the registry entry and the pinned import map', async () => {
   const [entries, manifest, bundle, importMap] = await Promise.all([
     read('src/_index.yaml'), read('static/wippy-meta.json').then(JSON.parse),
