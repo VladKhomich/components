@@ -10,9 +10,7 @@ type Map = { [string]: unknown }
 
 local definition = fixture.regional_workflow
 
-local function view(h: fixture.Handle, id: string): Map
-    return assert(steps.get(h, id)).item :: Map
-end
+local view = steps.item
 
 local function define()
     test.describe("regional follow migration", function()

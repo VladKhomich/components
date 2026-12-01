@@ -12,15 +12,12 @@ local sql=require("sql")
 local clock=require("clock")
 local function define()
     test.describe("retired items, protected reads and projection budgets",function()
-        local held: fixture.Handle?
-        test.after_each(function()
-            if held then
-                for key in pairs(limits.DEFINITIONS) do assert(held.call("unset_setting",{namespace="kickside.work",key=key})) end
-                held=nil
-            end
-        end)
+        local limit_keys: { string } = {}
+        for key in pairs(limits.DEFINITIONS) do limit_keys[#limit_keys + 1] = key end
+        local hold_settings, reset_settings = steps.held_settings(limit_keys)
+        test.after_each(reset_settings)
         test.it("migrates past a retained retired tombstone and rebuild skips purged identities",function()
-            local h=fixture.board();held=h
+            local h=fixture.board();hold_settings(h)
             for key,value in pairs({rebuild_batch=1,rebuild_batches_per_run=1,migration_batch=1,migration_batches_per_run=1}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
@@ -134,7 +131,7 @@ local function define()
             test.not_nil(err);test.eq(err:kind(),errors.TIMEOUT)
         end)
         test.it("bounds internal storage chunks with committed settings",function()
-            local h=fixture.board();held=h
+            local h=fixture.board();hold_settings(h)
             assert(h.call("set_setting",{namespace="kickside.work",key="storage_batch",value=1}).success)
             local calls=0
             local db={query=function(_self: unknown,_statement: string,params: {unknown})

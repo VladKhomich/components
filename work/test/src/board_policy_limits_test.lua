@@ -6,18 +6,11 @@ local durations = require("durations")
 local operations = require("operations")
 local function define()
     test.describe("retention, board policy and operation limits", function()
-        local setting_owner: fixture.Handle?
-        test.after_each(function()
-            if setting_owner then
-                for _,key in ipairs({"comments_per_item","bulk_batch_items","bulk_batch_ops"}) do
-                    assert(setting_owner.call("unset_setting",{namespace="kickside.work",key=key}))
-                end
-                setting_owner=nil
-            end
-        end)
+        local hold_settings, reset_settings = steps.held_settings({"comments_per_item","bulk_batch_items","bulk_batch_ops"})
+        test.after_each(reset_settings)
         test.it("rejects unrepresentable retention windows in settings and declarations", function()
             local h=fixture.board()
-            setting_owner=h
+            hold_settings(h)
             for _,key in ipairs({"audit_days","trash_days","tombstone_days","interval_days"}) do
                 for _,value in ipairs({106752,1152921504606846976}) do
                     local out,err=h.call("plan_schema",{declaration={policy={[key]=value}}})
@@ -38,7 +31,7 @@ local function define()
         end)
         test.it("rejects unknown WIP states including removal of a referenced state", function()
             local h=fixture.board({declaration=fixture.workflow(fixture.fresh_prefix())})
-            setting_owner=h
+            hold_settings(h)
             local out,err=h.call("plan_schema",{declaration={policy={wip={reveiw={limit=1,hard=true}}}}})
             test.is_nil(out);test.not_nil(err);test.eq(err:kind(),errors.INVALID);test.eq(err:details().code,"wip_state_unknown")
             assert(h.call("apply_schema",{declaration={policy={wip={review={limit=1,hard=true}}}}}))
@@ -63,7 +56,7 @@ local function define()
         end)
         test.it("uses the configured live comment admission and permits a board override", function()
             local h=fixture.board()
-            setting_owner=h
+            hold_settings(h)
             assert(h.call("set_setting",{namespace="kickside.work",key="comments_per_item",value=1}).success)
             local id=steps.create(h,"task")
             local first=steps.one(h,{op="comment",item=id,body="first"})
@@ -75,7 +68,7 @@ local function define()
         end)
         test.it("uses configured bulk item and apply chunks", function()
             local h=fixture.board()
-            setting_owner=h
+            hold_settings(h)
             operations.gate(h)
             for i=1,7 do steps.create(h,"task",{estimate=1}) end
             for key,value in pairs({bulk_batch_items=3,bulk_batch_ops=2}) do
@@ -102,7 +95,7 @@ local function define()
         end)
         test.it("refuses templates larger than the configured bulk apply chunk", function()
             local h=fixture.board()
-            setting_owner=h
+            hold_settings(h)
             assert(h.call("set_setting",{namespace="kickside.work",key="bulk_batch_ops",value=1}).success)
             local out,err=h.call("bulk",{key="large-template",query={},ops_template={
                 {op="set",values={estimate=2}},{op="set",values={title="updated"}}}})
@@ -110,7 +103,7 @@ local function define()
         end)
         test.it("validates operational controls and their safe ceilings", function()
             local h=fixture.board()
-            setting_owner=h
+            hold_settings(h)
             local bounds={comments_per_item={1,100000},command_deadline_ms={1,60000},read_deadline_ms={1,60000},
                 retention_batch={205,5000},bulk_batch_items={1,2000},bulk_batch_ops={1,200}}
             for key,range in pairs(bounds) do

@@ -320,6 +320,39 @@ function M.get(h: fixture.Handle, id: string, include: { string }?): (Map?, erro
     return out :: Map?, err
 end
 
+-- item reads an item by id, failing the test on a read error.
+function M.item(h: fixture.Handle, id: string): Map
+    return assert(M.get(h, id)).item :: Map
+end
+
+-- values reads the field values of an item by id.
+function M.values(h: fixture.Handle, id: string): Map
+    return M.item(h, id).values :: Map
+end
+
+-- transition applies a named transition to an item and returns its applied outcome.
+function M.transition(h: fixture.Handle, id: string, transition: string): Map
+    local o = M.one(h, { op = "transition", item = id, transition = transition })
+    assert(o.status == "applied", json.encode(o))
+    return o
+end
+
+-- held_settings returns hold, which records the board a test changes Work settings on, and reset,
+-- which unsets the given keys on that board; reset suits test.after_each.
+function M.held_settings(keys: { string }): ((fixture.Handle) -> (), () -> ())
+    local held: fixture.Handle? = nil
+    local function hold(h: fixture.Handle) held = h end
+    local function reset()
+        if held then
+            for _, key in ipairs(keys) do
+                assert(held.call("unset_setting", { namespace = "kickside.work", key = key }))
+            end
+            held = nil
+        end
+    end
+    return hold, reset
+end
+
 -- version is the item's current version.
 function M.version(h: fixture.Handle, id: string): integer
     local out, err = M.get(h, id)

@@ -182,6 +182,16 @@ function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boo
     return h
 end
 
+-- workflow_board creates a board with the workflow declaration under a fresh prefix.
+function M.workflow_board(): Handle
+    return M.board({ declaration = M.workflow(M.fresh_prefix()) })
+end
+
+-- person is a user principal value.
+function M.person(id: string): { [string]: string }
+    return { kind = "user", id = id }
+end
+
 -- user returns a call against the given board and the persisted caller id.
 function M.user(h: Handle?, role: string?, extra_policy: string?): (Call, string)
     local actor = role == "outsider" and actors.outsider() or actors.user(role ~= "member")

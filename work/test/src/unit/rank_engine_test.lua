@@ -13,9 +13,7 @@ local domain = require("domain")
 
 type Map = { [string]: unknown }
 
-local function item(h: fixture.Handle, id: string): Map
-    return assert(steps.get(h, id)).item :: Map
-end
+local item = steps.item
 
 local function define()
     test.describe("rank", function()

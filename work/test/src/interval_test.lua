@@ -9,23 +9,14 @@ local steps = require("steps")
 
 type Map = { [string]: unknown }
 
-local function board(): fixture.Handle
-    return fixture.board({ declaration = fixture.workflow(fixture.fresh_prefix()) })
-end
-
-local function person(id: string): Map
-    return { kind = "user", id = id }
-end
+local board = fixture.workflow_board
+local person = fixture.person
 
 local function task(h: fixture.Handle): string
     return steps.create(h, "task", { title = "T", estimate = 3, assignee = person("u1") })
 end
 
-local function move(h: fixture.Handle, id: string, transition: string): Map
-    local o = steps.one(h, { op = "transition", item = id, transition = transition })
-    assert(o.status == "applied", json.encode(o))
-    return o
-end
+local move = steps.transition
 
 -- periods lists the intervals of one field of an item as "value:open" or "value:closed".
 local function periods(h: fixture.Handle, id: string, field: string): { string }

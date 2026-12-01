@@ -9,9 +9,7 @@ type Map = { [string]: unknown }
 
 local declaration = require("rollup_fixture").declaration
 
-local function values(h: fixture.Handle, id: string): Map
-    return (assert(steps.get(h, id)).item :: Map).values :: Map
-end
+local values = steps.values
 
 local function define()
     test.describe("rollups", function()

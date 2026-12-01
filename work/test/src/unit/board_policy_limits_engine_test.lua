@@ -12,15 +12,8 @@ local job_deadline = require("job_deadline")
 local clock = require("clock")
 local function define()
     test.describe("retention, board policy and operation limits", function()
-        local setting_owner: fixture.Handle?
-        test.after_each(function()
-            if setting_owner then
-                for _,key in ipairs({"command_deadline_ms","read_deadline_ms"}) do
-                    assert(setting_owner.call("unset_setting",{namespace="kickside.work",key=key}))
-                end
-                setting_owner=nil
-            end
-        end)
+        local hold_settings, reset_settings = steps.held_settings({"command_deadline_ms","read_deadline_ms"})
+        test.after_each(reset_settings)
         test.it("deletes incoming links in bounded complete-key pages without touching surviving targets", function()
             local admin = scoped.admin()
             local target, a, b = scoped.board(admin), scoped.board(admin), scoped.board(admin)
@@ -60,7 +53,7 @@ local function define()
         end)
         test.it("raises command and read deadlines through validated settings", function()
             local h=fixture.board()
-            setting_owner=h
+            hold_settings(h)
             for _,key in ipairs({"command_deadline_ms","read_deadline_ms"}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=10000}).success)
             end

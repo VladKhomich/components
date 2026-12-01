@@ -11,6 +11,11 @@ function M.scalar(statement: string, params: { unknown }): integer
     return math.tointeger(tonumber(rows[1].n)) :: integer
 end
 
+-- field_usage is the number of items carrying a field on a board.
+function M.field_usage(board_id: string, field_id: integer): integer
+    return M.scalar("SELECT COALESCE(SUM(items), 0) AS n FROM kickside_work_field_usage WHERE board_id = $1 AND field_id = $2", { board_id, field_id })
+end
+
 -- stale counts the items of a board that still run an older definition of their process.
 function M.stale(board_id: string): integer
     return M.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND process_generation < (SELECT generation FROM kickside_work_board WHERE board_id = $1)",

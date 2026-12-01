@@ -9,17 +9,9 @@ local board_fold = require("board_fold")
 local fold_intervals = require("fold_intervals")
 local storage = require("storage")
 
-local function board(): fixture.Handle
-    return fixture.board({ declaration = fixture.workflow(fixture.fresh_prefix()) })
-end
-
-local function person(id: string): { [string]: string }
-    return { kind = "user", id = id }
-end
-
-local function move(h: fixture.Handle, id: string, transition: string)
-    test.eq(steps.one(h, { op = "transition", item = id, transition = transition }).status, "applied")
-end
+local board = fixture.workflow_board
+local person = fixture.person
+local move = steps.transition
 
 local function define()
     test.describe("intervals", function()
