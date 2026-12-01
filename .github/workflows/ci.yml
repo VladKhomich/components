@@ -50,6 +50,10 @@ jobs:
       run: make -C work-admin ui-kit
     - name: Materialize locked Work Kanban UI Kit for license provenance
       run: make -C work-kanban ui-kit
+    - name: Materialize locked Work Planning UI Kit for license provenance
+      run: make -C work-planning ui-kit
+    - name: Materialize locked Work Search UI Kit for license provenance
+      run: make -C work-search ui-kit
     - name: Materialize locked Mail admin UI Kit for license provenance
       run: make -C mail-admin ui-kit
     - uses: kicksideai/.github/actions/legal-check@e1186b6a3f9aac84125b7d5300077b7b23a70804
