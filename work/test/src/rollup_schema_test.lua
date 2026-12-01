@@ -148,8 +148,8 @@ local function define()
                     { id = "p0", order = 4 }, { id = "p4", order = 9 },
                 }, index = "number", track = true } },
             } })
-            local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id },
-                { job_type = "kickside.work.jobs:recompute" })
+            local recompute = assert(jobs.get_job(steps.board_job(h.id, "kickside.work.jobs:recompute")))
+            local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = recompute.job_type })
             reindex.release()
             assert(found, steps.detail(err))
             test.eq(#found, 1)

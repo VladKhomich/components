@@ -294,7 +294,7 @@ local function define()
             local body = type(event.body) == "string" and json.decode(event.body) or event.body
             test.eq(body.pack.id, "app.pack_catalog:kanban_pack"); test.not_nil(body.pack.base.schema)
             local entry = assert(registry.get(event.type))
-            test.eq(entry.meta.output_kind, "kickside.work.binding:board")
+            test.eq(entry.meta.output_kind, assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1].id)
             test.eq(entry.data.schema.additionalProperties, false)
             local valid, verr = json.validate(entry.data.schema, body)
             test.is_nil(verr, steps.detail(verr)); test.is_true(valid)

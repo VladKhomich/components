@@ -180,11 +180,10 @@ local function define()
             d.processes[1].transitions[2].id = "approved"
             assert(h.call("apply_schema", { declaration = { processes = d.processes } }))
             local transitions = assert(steps.get(h, id, { "transitions" })).transitions
+            local listed: { [string]: boolean } = {}
+            for _, transition in ipairs(transitions) do listed[transition.region .. "/" .. transition.id] = true end
             test.eq(#transitions, 4)
-            for _, transition in ipairs(transitions) do
-                test.is_true(transition.region == "qa" or transition.region == "security")
-                test.is_true(transition.id == "pass" or transition.id == "cancel")
-            end
+            for _, key in ipairs({ "qa/pass", "qa/cancel", "security/pass", "security/cancel" }) do test.is_true(listed[key], key) end
             steps.one(h, { op = "transition", item = id, transition = "pass", region = "qa" })
             transitions = assert(steps.get(h, id, { "transitions" })).transitions
             test.eq(#transitions, 2)

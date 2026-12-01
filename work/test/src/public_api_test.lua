@@ -37,34 +37,43 @@ local function define()
             test.eq(prefix, board.prefix)
         end)
 
+        -- default_binding discovers the one default implementation of a public contract and its namespace.
+        local function default_binding(contract_id: string)
+            local found = {}
+            local namespace = ""
+            for _, entry in ipairs(assert(registry.find({ [".kind"] = "contract.binding" }))) do
+                for _, implementation in ipairs(entry.data.contracts or {}) do
+                    if implementation.contract == contract_id and implementation.default then
+                        found[#found + 1] = implementation
+                        namespace = tostring(entry.id):match("^[^:]+")
+                    end
+                end
+            end
+            test.eq(#found, 1, contract_id)
+            return assert(found[1], contract_id), namespace
+        end
+
         test.it("binds all board methods to Work binding functions", function()
             local declaration = assert(registry.get("kickside.work:board"))
-            local binding = assert(registry.get("kickside.work.binding:board_service"))
-            local implementation = binding.data.contracts[1]
-            test.eq(implementation.contract, declaration.id)
-            test.is_true(implementation.default)
+            local implementation, namespace = default_binding(declaration.id)
             test.eq(#declaration.data.methods, 34)
             for _, method in ipairs(declaration.data.methods) do
-                local id = "kickside.work.binding:" .. method.name
+                local id = namespace .. ":" .. method.name
                 test.eq(implementation.methods[method.name], id, method.name)
                 test.eq(assert(registry.get(id)).kind, "function.lua")
             end
         end)
 
         test.it("binds saved views and pack fleet separately from component kinds", function()
-            local view = assert(registry.get("kickside.work.binding:view_service")).data.contracts[1]
-            test.eq(view.contract, "kickside.work:view")
-            test.is_true(view.default)
+            local view, namespace = default_binding("kickside.work:view")
             for _, method in ipairs({ "create", "save", "rename", "delete", "run", "get", "list" }) do
-                local id = "kickside.work.binding:" .. (method == "list" and "list_views" or method .. "_view")
+                local id = namespace .. ":" .. (method == "list" and "list_views" or method .. "_view")
                 test.eq(view.methods[method], id, method)
                 test.eq(assert(registry.get(id)).kind, "function.lua")
             end
 
-            local packs = assert(registry.get("kickside.work.binding:packs_service")).data.contracts[1]
-            test.eq(packs.contract, "kickside.work:packs")
-            test.is_true(packs.default)
-            test.eq(packs.methods.list, "kickside.work.binding:pack_fleet")
+            local packs, packs_namespace = default_binding("kickside.work:packs")
+            test.eq(packs.methods.list, packs_namespace .. ":pack_fleet")
             test.eq(assert(registry.get(packs.methods.list)).kind, "function.lua")
         end)
 

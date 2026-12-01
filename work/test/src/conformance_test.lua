@@ -52,21 +52,28 @@ local function define()
             local methods = {}
             for _, method in ipairs(definition.data.methods) do methods[method.name] = true end
             local router = assert(registry.get("kickside.work:api_router"))
-            local targets = {}
-            for _, target in ipairs(router.data.targets) do targets[target.entry] = target.path end
-            local shared_source = assert(registry.get("kickside.work.api:list_packs")).data.source
+            local routed = {}
+            for _, target in ipairs(router.data.targets) do
+                local endpoint = registry.get(target.entry)
+                if endpoint and endpoint.kind == "http.endpoint" then
+                    test.eq(target.path, ".meta.router", target.entry)
+                    routed[endpoint.data.func] = endpoint
+                end
+            end
+            local function handler_of(endpoint)
+                return assert(registry.get(tostring(endpoint.id):match("^[^:]+") .. ":" .. endpoint.data.func))
+            end
+            local shared_source = handler_of(assert(routed.list_packs, "list_packs endpoint")).data.source
             test.not_nil(shared_source)
             for _, method in ipairs(expected) do
                 test.is_true(methods[method] == true, method)
-                local id = "kickside.work.api:" .. method
-                local handler = assert(registry.get(id))
-                local endpoint = assert(registry.get(id .. ".endpoint"))
-                test.eq(handler.kind, "function.lua", id)
-                test.eq(handler.data.method, method, id)
-                test.eq(handler.data.source, shared_source, id)
-                test.eq(endpoint.kind, "http.endpoint", id)
-                test.eq(endpoint.data.func, method, id)
-                test.eq(targets[id .. ".endpoint"], ".meta.router", id)
+                local endpoint = assert(routed[method], method)
+                local handler = handler_of(endpoint)
+                test.eq(endpoint.kind, "http.endpoint", method)
+                test.eq(tostring(endpoint.id), tostring(handler.id) .. ".endpoint", method)
+                test.eq(handler.kind, "function.lua", method)
+                test.eq(handler.data.method, method, method)
+                test.eq(handler.data.source, shared_source, method)
             end
             test.is_true(methods.schema_options == true)
             test.eq(assert(registry.get("kickside.work.traits:schema_options")).data.method, "schema_options")
@@ -115,14 +122,18 @@ local function define()
                 local endpoint = registry.get("kickside.work.api.sprints:" .. method .. ".endpoint")
                 test.is_nil(endpoint)
             end
-            local binding = assert(registry.get("kickside.work.binding:board"))
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             test.is_nil(binding.meta.component)
             test.eq(binding.meta.retention.event_days, 17)
             local requirement = assert(registry.get("kickside.work:board_event_retention_days"))
             test.eq(requirement.data.default, 90)
             test.eq(requirement.meta.value_type, "integer")
             test.eq(assert(registry.get("kickside.work:registry_admin_grant")).meta.value_type, "object")
-            test.eq(assert(registry.get("kickside.work.binding:delete_func")).data.method, "handle")
+            local delete_func = nil
+            for _, c in ipairs(binding.data.contracts) do
+                if c.contract == "kickside.contract:deletable" then delete_func = c.methods.delete end
+            end
+            test.eq(assert(registry.get(assert(delete_func))).data.method, "handle")
         end)
     end)
 end

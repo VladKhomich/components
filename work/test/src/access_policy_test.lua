@@ -78,7 +78,7 @@ local function exact(policy_id: string, expected: { [string]: boolean })
         end
     end
     test.eq(seen, 38)
-    test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted"), "undefined")
+    test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted.endpoint"), "undefined")
 end
 
 local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work.binding:projection_committed", "kickside.work.command:sync", "kickside.work.command:sync_position",
@@ -282,7 +282,9 @@ local function define()
             end
             local count = 0
             for _, name in ipairs({ "board", "registry" }) do
-                local binding = assert(registry.get("kickside.work.binding:" .. name))
+                local bindings = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work." .. name }))
+                test.eq(#bindings, 1, name)
+                local binding = bindings[1]
                 test.eq(#binding.meta.events.input, 0, name)
                 for _, event in ipairs(binding.meta.events.output) do
                     count = count + 1
@@ -332,7 +334,7 @@ local function define()
         end)
 
         test.it("declares the board retention, projection and cleanup", function()
-            local binding = assert(registry.get("kickside.work.binding:board"))
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             test.eq(binding.meta.retention.event_days, 17)
             test.eq(binding.meta.thread_class, "work.board")
             test.eq(binding.meta.projections[1].kind, "kickside.work:board_model")
