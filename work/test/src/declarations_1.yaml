@@ -390,20 +390,3 @@ entries:
     resources: [app:fields_provider, app:failing_provider, app:malformed_provider]
     actions: [contract.open]
     effect: allow
-- name: filter_fixture
-  kind: library.lua
-  meta:
-    comment: Committed filter data and compiler inputs.
-  source: file://filter_fixture.lua
-  modules: [sql, time]
-  imports:
-    clock: kickside.work.domain:clock
-    generated: kickside.work.persist:generated
-    query_sql: kickside.work.persist:query_sql
-    filter: kickside.work.domain:filter
-    storage: kickside.work.persist:types
-    fixture: app:fixture
-    steps: app:steps
-    layout: kickside.work.domain:layout
-    predicates: kickside.work.domain:predicates
-    types: kickside.work:types

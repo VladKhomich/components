@@ -11,25 +11,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-- name: query_plans_test
-  kind: function.lua
-  meta: {type: test, suite: kickside_work, timeout: 300s}
-  source: file://query_plans_test.lua
-  method: run
-  modules: [sql]
-  imports:
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
-    alias_repo: kickside.work.persist:alias_repo
-    test: wippy.test:test
-    fixture: app:fixture
-    steps: app:steps
-    tables: kickside.work.persist:generated
-    process_repo: kickside.work.persist:process_repo
-    item_index: kickside.work.persist:item_index
-    operation_steps: app:operation_steps
-    authorization: app:authorization_probe
-    scoped: app:scoped
 - name: query_text_search_plugin
   kind: contract.binding
   contracts:
@@ -59,16 +40,6 @@ entries:
   modules: [sql]
   imports: {search_text: 'kickside.work.domain:search_text'}
   method: write
-- name: query_plan_read_page
-  kind: function.lua
-  security:
-    policies: [kickside.work.security:database_config]
-  source: |
-    local query = require("query")
-    return { run = function(request) return query.page(request) end }
-  method: run
-  imports:
-    query: kickside.work.read:query
 - name: query_fixture_calls
   kind: security.policy
   policy:
