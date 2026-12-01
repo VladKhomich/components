@@ -255,6 +255,14 @@ M.empty_export = test.run_cases(function()
         test.it("exports only the header row for a board window with no logged time", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)
+            local active = admin.http("POST", "/" .. board.id .. "/apply_schema", {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { item_types = { "task" } } },
+            })
+            test.eq(active.status, 200, active.raw)
+            steps.wait_for(board.id, "Time attachment ready", function()
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
+            end)
             local today = time.now():utc():format("2006-01-02")
             local reply = admin.http("GET", "/" .. board.id .. "/time/export.csv?group_by=board&from=" .. today .. "&to=" .. today)
             test.eq(reply.status, 200, reply.raw)
