@@ -252,13 +252,22 @@ end)
 
 M.empty_export = test.run_cases(function()
     test.describe("Time CSV export", function()
-        test.it("returns a classified HTTP error when the Time contract returns no report", function()
+        test.it("exports a zero board row for a window with no logged time", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)
-            local reply = admin.http("GET", "/" .. board.id .. "/time/export.csv?item=missing-report")
-            test.eq(reply.status, 500, reply.raw)
-            test.is_false(reply.body.success)
-            test.eq((reply.body.details or {}).code, "time_export_missing_report", reply.raw)
+            local active = admin.http("POST", "/" .. board.id .. "/apply_schema", {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { item_types = { "task" } } },
+            })
+            test.eq(active.status, 200, active.raw)
+            steps.wait_for(board.id, "Time attachment ready", function()
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
+            end)
+            local today = time.now():utc():format("2006-01-02")
+            local reply = admin.http("GET", "/" .. board.id .. "/time/export.csv?group_by=board&from=" .. today .. "&to=" .. today)
+            test.eq(reply.status, 200, reply.raw)
+            test.eq(reply.raw, '"board_id","sprint","person","person_name","week","entry_count","minutes","original_minutes","points"\r\n'
+                .. '"' .. board.id .. '","","","","","0","0","",""\r\n')
         end)
     end)
 end)

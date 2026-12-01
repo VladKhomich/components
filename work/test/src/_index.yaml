@@ -384,10 +384,16 @@ entries:
     resources: ['*']
     actions: [process.send]
     effect: allow
+- name: fixture_gate_signals
+  kind: security.policy
+  policy:
+    resources: [work.fixture.operation]
+    actions: [events.subscribe]
+    effect: allow
 - name: fixture_gate_registry
   kind: security.policy
   policy:
-    resources: ['work.fixture.operation.*', 'work.fixture.reindex.*']
+    resources: ['work.fixture.reindex.*']
     actions: [process.registry.register, process.registry.unregister]
     effect: allow
 - name: realtime_binding
