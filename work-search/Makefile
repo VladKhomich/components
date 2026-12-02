@@ -4,7 +4,7 @@ WORK_SEARCH_PG_PORT ?= 5434
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup ui-kit ui-setup ui-lock ui-test test-ui typecheck build check lint test test-pg structure
+.PHONY: setup ui-kit ui-setup ui-lock ui-test test-ui typecheck build check lint test test-pg structure verify
 setup:
 	cd test && $(WIPPY) install
 ui-kit:
@@ -33,3 +33,6 @@ test-pg:
 
 structure:
 	$(MAKE) -C ../work structure STRUCTURE_MODULE=work-search
+
+verify: setup
+	$(MAKE) lint test structure
