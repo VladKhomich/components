@@ -144,7 +144,9 @@ function M.run(input: jobs_types.CatalogJobInput): (jobs_types.RebuildRunResult 
     end
     if err then
         if err:retryable() == false then
-            return { park = true, record = { status = "failed", error = err:message() } }, nil
+            local cause = (err:details() or {}).cause
+            local message = type(cause) == "table" and type(cause.message) == "string" and cause.message or err:message()
+            return { park = true, record = { status = "failed", error = message } }, nil
         end
         return nil, err
     end
