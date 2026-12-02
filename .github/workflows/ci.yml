@@ -283,6 +283,17 @@ jobs:
             wippy publish --config work --version "$version" --dry-run --create --module-visibility public --module-type plugin
         - module: work
           wippy_version: 0.3.70a
+          engine: bare
+          timeout_minutes: 45
+          commands: |
+            set -euo pipefail
+            source_root="$PWD"
+            export TMPDIR="$source_root/work/.wippy/tmp"
+            mkdir -p "$TMPDIR"
+            make -C work setup
+            make -C work test-bare
+        - module: work
+          wippy_version: 0.3.70a
           engine: postgres
           timeout_minutes: 45
           commands: |
@@ -670,9 +681,6 @@ jobs:
         else
           bash -eo pipefail -c "$MODULE_COMMANDS"
         fi
-    - name: Test Work without installed plugins
-      if: ${{ matrix.module == 'work' && matrix.engine == 'sqlite' }}
-      run: make -C work test-bare
     - name: Enforce Work family structure
       if: ${{ !cancelled() && matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin","work-templates","work-agent-queue"]'), matrix.module) }}
       env:
