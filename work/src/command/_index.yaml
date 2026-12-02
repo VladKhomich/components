@@ -560,6 +560,8 @@ entries:
   source: file://stages.lua
   modules: &stage_modules [contract, funcs, hash, security, uuid]
   imports: &stage_command_imports
+    job_types: kickside.core.jobs:types
+    threads: kickside.work.command:threads
     board_repo: kickside.work.persist:board_repo
     values: kickside.work.domain:values
     identifiers: kickside.work.domain:identifiers

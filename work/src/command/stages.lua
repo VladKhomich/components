@@ -16,6 +16,8 @@ local receipts = require("receipts")
 local failure = require("failure")
 local writer = require("writer")
 local outcomes = require("outcomes")
+local job_types = require("job_types")
+local threads = require("threads")
 local data_error = require("data_error")
 local types = require("types")
 local apply_ops = require("apply_ops")
@@ -63,11 +65,17 @@ function M.finish(token: types.Token, outcome: string, run_id: string?, rejectio
         trace_context = run_id and { trace_id = "workflow:" .. run_id, run_id = run_id } or nil,
         ops = { { op = "report", completion = true, item = token.item, visit = token.visit, attempt = token.attempt,
             outcome = outcome, outputs = rejection and { error = "flow_launch_rejected" } or nil } } })
-    if err or not result then return nil, err end
-    local one = result.outcomes[1]
-    if one.status ~= "applied" and one.status ~= "unchanged" then
-        return nil, outcomes.error(one.status, one.findings, one.error)
+    if err then
+        if err:kind() == errors.CONFLICT and (err:details() or {}).code == "head_changed" then
+            return nil, job_types.error_with_retryable(err, true)
+        end
+        return nil, err
     end
+    if not result then return nil, nil end
+    local one = result.outcomes[1]
+    local refusal = outcomes.error(one.status, one.findings, one.error)
+    if refusal and threads.mismatch(refusal) then return nil, job_types.error_with_retryable(refusal, true) end
+    if refusal then return nil, refusal end
     return { success = true, result = one.status == "applied" and "updated" or "noop" }, nil
 end
 
