@@ -47,8 +47,12 @@ function M.check(h: Handle, inactive: Handle, plugin_id: string, read_ids: { str
         local reworded, rerr = h.executor:call(trait.data.build_func_id, "an agent-specific prompt", { catalog_id = h.id })
         assert(not rerr, tostring(rerr))
         for _, id in ipairs(write_ids) do test.eq(contains(reworded.tools, id), name == "pim_trait", id) end
-        local denied = build(inactive, { catalog_id = h.id })
-        test.eq(#denied.tools, 0)
+        for _, catalog_id in ipairs({ h.id, "missing-" .. h.id }) do
+            local result, denied = inactive.executor:call(trait.data.build_func_id, trait.data.prompt, { catalog_id = catalog_id })
+            test.is_nil(result)
+            test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            test.eq(denied:details().code, "catalog_access_denied")
+        end
     end
     local compiled, err = h.executor:call("app:compile_agent", { id = "app:catalog_agent", traits = {
         { id = PREFIX .. "pim_trait", context = { catalog_id = h.id } },

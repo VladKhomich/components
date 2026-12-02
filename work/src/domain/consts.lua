@@ -130,7 +130,6 @@ M.LIMITS = {
     -- Reserve space in the Threads row for its event envelope.
     event_body_bytes = 3 * 1024 * 1024,
     fold_rows = 5000,
-    prepare_retries = 3,
 }
 
 return M

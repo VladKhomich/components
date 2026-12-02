@@ -65,7 +65,7 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
         local event: domain.Event = { trace_context = trace_context, type = consts.EVENTS.PLUGIN_CONFIGURED, subject = "plugin:" .. request.plugin,
             body = { plugin = request.plugin, config = config, attachment = selected.attachment_id,
                 actor = writer.actor_id(), at = writer.stamp_now(), source = "api" } }
-        seq, err = threads.append(client, request.board_id, { { group = event.subject, events = { event }, ops = {}, expect_subject = "schema", expect_version = snapshot.schema_version, caller_expect = true } })
+        seq, err = threads.append(client, request.board_id, { { group = event.subject, events = { event }, ops = {}, expect_subject = "schema", expect_version = snapshot.schema_version } })
     end
     if err then return nil, err end
     local as_of, perr = receipts.covered(request.board_id, deadline, seq)

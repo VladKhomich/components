@@ -32,26 +32,10 @@ entries:
     meta: {private: true, type: kickside.core.jobs.worker}
     source: file://library_sync.lua
     method: run
-    modules: [funcs]
-    imports:
-      notify: kickside.mail.command:notify
-      error_envelope: kickside.contract:error_envelope
-    security:
-      actor: {id: "system:kickside.mail.library"}
-      policies:
-        - kickside.mail.security:local_publish_call
-        - kickside.core.retention:notify_access
-        - kickside.mail.security:realtime_calls
-        - kickside.mail.security:realtime_binding_open
-        - kickside.mail.security:realtime_topics
-  - name: publish_local
-    kind: function.lua
-    meta: {private: true}
-    source: file://publish_local.lua
-    method: run
-    pool: {type: static, size: 1, workers: 1, buffer: 16}
     imports:
       live: kickside.mail.command:live
+      notify: kickside.mail.command:notify
+      error_envelope: kickside.contract:error_envelope
     security:
       actor: {id: "system:kickside.mail.library"}
       groups: [kickside.mail.security:local_publisher]
@@ -62,6 +46,10 @@ entries:
         - kickside.mail.security:live_entries
         - kickside.mail.security:live_marker_write
         - kickside.mail.security:overlay_originals
+        - kickside.mail.security:realtime_calls
+        - kickside.mail.security:realtime_binding_open
+        - kickside.mail.security:realtime_topics
+        - kickside.core.retention:notify_access
   - name: reconcile
     kind: function.lua
     meta:

@@ -7,7 +7,7 @@ entries:
   meta: { type: test, suite: kickside_work_delivery, timeout: 600s }
   source: file://stage_delivery_test.lua
   method: run
-  modules: [uuid, json, channel, time]
+  modules: [uuid, json, channel, time, registry]
   imports:
     test: wippy.test:test
     fixture: app:fixture

@@ -6,6 +6,7 @@ local schema_repo = require("schema_repo")
 local item_index = require("item_index")
 local link_repo = require("link_repo")
 local attachment_identity = require("attachment_identity")
+local component = require("component")
 local funcs = require("funcs")
 local storage = require("storage")
 local consts = require("consts")
@@ -96,8 +97,16 @@ local function compile_schema(db: storage.Database, board_id: string, generation
         if row.active then
             configs[row.plugin] = row.config
         elseif listed[row.plugin] and row.revision > row.applied_revision then
-            return nil, errors.new({ kind = errors.CONFLICT, retryable = true, message = "The previous plugin attachment is being removed.",
-                details = { code = "cleanup_pending", plugin = row.plugin } })
+            local cleanup_pending = true
+            if row.phase == "detached" then
+                local previous, read_err = component.list_system({ component_ids = { row.attachment_id }, include = { meta = false }, limit = 1 })
+                if read_err then return nil, read_err :: error end
+                cleanup_pending = previous == nil or previous[1] ~= nil
+            end
+            if cleanup_pending then
+                return nil, errors.new({ kind = errors.CONFLICT, retryable = true, message = "The previous plugin attachment is being removed.",
+                    details = { code = "cleanup_pending", plugin = row.plugin } })
+            end
         end
     end
     for id, config in pairs(request.plugin_configs or {}) do

@@ -6,6 +6,7 @@ local test = require("test")
 local time = require("time")
 local fixture = require("fixture")
 local steps = require("steps")
+local probe = require("probe")
 local database = require("database")
 local rollup = require("rollup")
 local schema = require("schema")
@@ -154,17 +155,13 @@ local function define()
                 end
             end
             test.eq(((assert(steps.get(h, p)).item :: Map).values :: Map).total, 1999)
-            local concurrent = steps.parallel(h, {
-                { ops = { { op = "create", type = "child", parent = p, values = { points = 1 } } } },
-                { ops = { { op = "create", type = "child", parent = p, values = { points = 1 } } } },
-            })
-            local accepted = 0
-            for _, result in ipairs(concurrent) do
-                local o = (result.outcomes :: { Map })[1]
-                if o.status == "applied" then accepted = accepted + 1; ids[#ids + 1] = o.item :: string
-                else test.eq(o.status, "invalid"); test.eq((o.findings :: { Map })[1].code, "children_limit") end
-            end
-            test.eq(accepted, 1)
+            local child = { op = "create", type = "child", parent = p, values = { points = 1 } }
+            probe.arm(h.id, { method = "apply", request = { ops = { child } } })
+            local result, err = steps.apply(h, { child })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(err:details().code, "head_changed")
+            test.eq(#probe.calls(h.id), 2)
             test.eq(((assert(steps.get(h, p)).item :: Map).values :: Map).total, 2000)
             local q = steps.create(h, "parent")
             local moved = assert(steps.apply(h, { { op = "parent", item = ids[1], parent = q }, { op = "parent", item = ids[2], parent = q } }))

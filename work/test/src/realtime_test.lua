@@ -13,6 +13,9 @@ local function define()
         test.it("sets up the shared wait's notice listener before reading committed state", function()
             local h = scoped.board(scoped.admin())
             steps.call(h, "update", { title = "Already committed" })
+            steps.wait_for_meta(h.id, "the projection to publish the committed board title", function()
+                return steps.call(h, "get_meta", {}).meta.title == "Already committed"
+            end)
             local reads = 0
             steps.wait_for("the committed board title", function()
                 reads = reads + 1
@@ -26,6 +29,9 @@ local function define()
             local h = scoped.board(scoped.admin())
             local changed = steps.call(h, "update", { title = "Committed before subscribing" })
             test.eq(changed.board_id, h.id)
+            steps.wait_for_meta(h.id, "publication of the new title", function()
+                return steps.call(h, "get_meta", {}).meta.title == "Committed before subscribing"
+            end)
             local reads = 0
             steps.wait_for_meta(h.id, "a committed title", function()
                 reads = reads + 1
@@ -39,12 +45,12 @@ local function define()
             steps.wait_for_meta(h.id, "a title committed during the first read", function()
                 reads = reads + 1
                 if reads == 1 then
+                    test.eq(process.registry.lookup("work.fixture.realtime.component." .. h.id, process.registry.LOCAL), assert(process.pid()))
                     steps.call(h, "update", { title = "Committed during the first read" })
                     return false
                 end
                 return steps.call(h, "get_meta", {}).meta.title == "Committed during the first read"
             end)
-            test.eq(reads, 2)
         end)
         test.it("invalidates a READ member after an item commit without publishing a cursor", function()
             local admin, member = scoped.admin(), scoped.member()

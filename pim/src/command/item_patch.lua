@@ -5,6 +5,7 @@ local json = require("json")
 local documents = require("document")
 local item_state = require("item_state")
 local domain_items = require("domain_items")
+local error_envelope = require("error_envelope")
 local schema = require("schema")
 local derived_repo = require("derived_repo")
 local values = require("values")
@@ -81,8 +82,7 @@ function M.refine(st: command_types.State): error?
                 else
                     local value, verr = values.normalize(attr, a.value)
                     if verr then
-                        return errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "contract_unavailable" },
-                            message = "type function " .. binding .. " answered a value the form refuses: " .. tostring(verr) })
+                        return error_envelope.wrap(verr, "type function " .. binding .. " answered a value the form refuses", {})
                     end
                     kept_keys[#kept_keys + 1] = key
                     kept[#kept + 1] = value

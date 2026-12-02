@@ -444,7 +444,8 @@ local function define()
             local active = view(h)
             test.eq((active.lifecycle :: Map).error.code, "plugin_config_invalid")
 
-            settle_lifecycle(h, function() activate(h, false) end)
+            activate(h, false)
+            steps.plugins_settled(h)
             local inactive = view(h)
             test.eq(inactive.active, false)
             test.eq((inactive.lifecycle :: Map).state, "ready", json.encode(inactive.lifecycle))
@@ -664,6 +665,22 @@ local function define()
             ready(h, false)
             test.eq(#rows(h), 2)
             test.eq(#attachments(h), 1)
+        end)
+
+        extension_case("reactivates a plugin once Component deletes the previous attachment", function()
+            local h = fixture.board()
+            activate(h, true)
+            ready(h, false)
+            local previous = view(h).attachment_id :: string
+
+            activate(h, false)
+            steps.wait_for_job(steps.board_job(h.id, "kickside.work.jobs:plugins"), function(job): boolean
+                return type(job.last_error) == "string" and job.last_error:find("component deletion is in progress", 1, true) ~= nil
+            end)
+            steps.deleted(previous)
+            activate(h, true)
+            ready(h, false)
+            test.is_true(view(h).attachment_id ~= previous)
         end)
 
         extension_case("converges a credential-bearing root attachment under board custody", function()

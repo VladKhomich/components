@@ -4,6 +4,10 @@ local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
 local time = require("time")
+local jobs = require("jobs")
+local probe = require("probe")
+local operations = require("operations")
+local probe = require("probe")
 
 type Map = { [string]: unknown }
 
@@ -234,10 +238,24 @@ local function define()
 
         test.it("re-arms repeating timers from their exact deadline and leaves stale visits unchanged", function()
             local d = definition()
-            d.processes[1].states[2].timers = { { id = "sla", after = "PT0.05S", ["repeat"] = "PT0.05S", interrupting = false, ["then"] = { emit = "sla.breached" } } }
+            d.processes[1].states[2].timers = { { id = "sla", after = "PT2S", ["repeat"] = "PT3S", interrupting = false, ["then"] = { emit = "sla.breached" } } }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
-            steps.one(h, { op = "transition", item = id, transition = "start" })
+            test.eq(steps.one(h, { op = "transition", item = id, transition = "start" }).status, "applied")
+            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
+            local enrolled = assert(jobs.get_job(slot))
+            probe.arm(h.id, { wait = true })
+            steps.wait_for("the timer append after preparation", function()
+                return rows.scalar("SELECT arrived AS n FROM work_schema_guard_probe WHERE board_id=$1", { h.id }) == 1
+            end)
+            local edit = steps.one(h, { op = "set", item = id, values = { points = 7 } })
+            operations.release(h, "work_schema_guard_probe")
+            test.eq(edit.status, "applied")
+            steps.wait_for_job(slot, function(job): boolean
+                return job.status == "pending" and type(job.last_error) == "string"
+                    and job.last_error:find("subject version mismatch", 1, true) ~= nil
+            end)
+            test.eq(view(h, id).values.points, 7)
             steps.wait_for("repeated escalation", function() return event_count(h, "timer.fired") >= 2 end)
             test.eq(steps.one(h, { op = "transition", item = id, transition = "finish" }).status, "applied")
             local fired: { Map } = {}
@@ -246,9 +264,11 @@ local function define()
             end
             local first = assert(time.parse(time.RFC3339, fired[1].scheduled_at :: string))
             local next_at = assert(time.parse(time.RFC3339, fired[2].scheduled_at :: string))
-            test.eq(next_at:unix_nano() - first:unix_nano(), 50 * time.MILLISECOND)
-            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
+            test.eq(next_at:unix_nano() - first:unix_nano(), 3 * time.SECOND)
             await_timer_completion(slot)
+            local completed = assert(jobs.get_job(slot))
+            test.eq(completed.status, "done")
+            test.is_true(completed.execution_seq >= enrolled.execution_seq + 3)
             test.eq(view(h, id).state, "done")
             test.eq(event_count(h, "timer.fired"), #fired)
         end)
@@ -692,27 +712,28 @@ local function define()
     end)
 
     test.describe("WIP acceptance", function()
-        test.it("admits only one concurrent entrant at a hard WIP limit", function()
-            local d = definition()
-            d.policy = { wip = { doing = { limit = 1, hard = true } } }
-            local h = fixture.board({ declaration = d })
-            local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local results = steps.parallel(h, {
-                { ops = { { op = "transition", item = a, transition = "start" } } },
-                { ops = { { op = "transition", item = b, transition = "start" } } },
-            })
-            local applied, refused = 0, 0
-            for _, result in ipairs(results) do
-                local outcome = result.outcomes[1]
-                if outcome.status == "applied" then applied = applied + 1
+        test.it("returns a head conflict for a concurrent entrant at a hard WIP limit", function()
+            for _, mode in ipairs({ "atomic", "independent" }) do
+                local d = definition()
+                d.policy = { wip = { doing = { limit = 1, hard = true } } }
+                local h = fixture.board({ declaration = d })
+                local a, b = steps.create(h, "task"), steps.create(h, "task")
+                probe.arm(h.id, { method = "apply", request = { ops = { { op = "transition", item = a, transition = "start" } } } })
+                local result, err = steps.apply(h, { { op = "transition", item = b, transition = "start" } }, { mode = mode })
+                if mode == "atomic" then
+                    test.is_nil(result)
+                    test.eq(err:kind(), errors.CONFLICT)
+                    test.eq(err:details().code, "head_changed")
                 else
-                    test.eq(outcome.status, "invalid")
-                    test.eq(outcome.findings[1].code, "wip_limit")
-                    refused = refused + 1
+                    test.is_nil(err, steps.detail(err))
+                    test.is_false(result.applied)
+                    test.eq(result.outcomes[1].status, "conflict")
+                    test.eq(result.outcomes[1].findings[1].code, "head_changed")
                 end
+                test.eq(#probe.calls(h.id), 2)
+                test.eq(view(h, a).state, "doing")
+                test.eq(view(h, b).state, "todo")
             end
-            test.eq(applied, 1)
-            test.eq(refused, 1)
         end)
 
         test.it("enforces hard limits and reports soft limits without rejecting the command", function()

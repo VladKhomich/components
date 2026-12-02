@@ -52,7 +52,7 @@ local function register(support)
         item.preview_id = review({message = item.name, resources = {item}})
         -- An overlay ownership conflict is permanent. Exercise exhausted transient
         -- publication with a retryable worker error and the real Jobs scheduler.
-        local worker = "kickside.mail.jobs:publish_local"
+        local worker = "kickside.mail.jobs:library_sync"
         local snapshot = assert(registry.snapshot())
         local original = assert(snapshot:get(worker))
         state.originals = {original}
@@ -68,6 +68,7 @@ local function register(support)
         assert(changes:apply())
         local result, err = fixtures.call(nil, "update", item)
         assert(result, tostring(err))
+        test.eq(worker, assert(fixtures.sync_job(result.seq)).job_type)
         test.eq(result.revision, assert(call("get", item)).revision)
         test.eq(2, #assert(call("read_history", item)).items)
         local rendered, fenced = fixtures.mailer(nil, "preview", {template = item.name, vars = {}})

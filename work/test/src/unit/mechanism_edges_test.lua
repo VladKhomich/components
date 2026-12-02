@@ -259,9 +259,9 @@ local function define()
                 } }, nil
             end })
             local seq, err = threads.append(c, "board", {
-                { thread_id = "registry", group = "registry", events = { { subject = "prefix", type = "claim", body = {} } }, ops = {}, caller_expect = false },
-                { group = "first", events = { { subject = "item:1", type = "edit", body = {} } }, ops = {}, caller_expect = false },
-                { group = "second", events = { { subject = "item:2", type = "edit", body = {} } }, ops = {}, caller_expect = false },
+                { thread_id = "registry", group = "registry", events = { { subject = "prefix", type = "claim", body = {} } }, ops = {} },
+                { group = "first", events = { { subject = "item:1", type = "edit", body = {} } }, ops = {} },
+                { group = "second", events = { { subject = "item:2", type = "edit", body = {} } }, ops = {} },
             })
             test.is_nil(err)
             test.eq(seq, 4)

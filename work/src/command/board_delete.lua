@@ -19,10 +19,9 @@ function M.delete(board_id: string): (unknown, error?)
     if ferr then return nil, ferr :: error end
     local child = found and found[1]
     if child then
-        local context, cerr = component.get_context(id, component.ACCESS.DELETE)
-        if cerr then return nil, cerr :: error end
-        child.private_context = context
-        if not ownership.matches(child, board_id) then
+        local matches, match_err = ownership.matches(child, board_id, component.ACCESS.DELETE)
+        if match_err then return nil, match_err end
+        if not matches then
             return nil, failure.invalid("launcher ownership differs", { code = "stage_launcher_mismatch" })
         end
         local receipt, rerr = component.get_identity_receipt(id)

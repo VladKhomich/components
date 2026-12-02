@@ -53,9 +53,6 @@ entries:
   contracts:
   - contract: kickside.contract:component
     methods: {get_status: 'kickside.core.threads:thread_status'}
-  - contract: kickside.contract:deletable
-    context_required: [component_id]
-    methods: {delete: 'example.dispatch.binding:release'}
 - name: schema
   kind: contract.binding
   contracts:

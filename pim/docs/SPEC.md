@@ -263,6 +263,8 @@ existence, media type and size at assignment, including nested record members.
 Media fields accept exact MIME types or major-type wildcards in `media_types`
 and a `max_bytes` ceiling of at most 25 MiB. Asset references require authored
 values. A catalog import can reattach only versions its destination owns.
+After retention appends the reap fence, it returns a deadline for Core to
+revisit collection after the projection can fold the fence.
 
 `component` targets must be readable by the principal. PIM resolves components through the Component read
 contract and embeds their title (or ID when there is no title) in releases.
@@ -1121,13 +1123,11 @@ backfill commits.
   request fact and returns `applied: false` when the batch appends no other facts.
   A terminal job leaves that model version free for another release request.
   The worker releases
-  ready active item descendants as the captured requesting actor. Each page
-  freezes its exact version-checked command before execution and advances its
-  durable position from the frozen command's final product id after that command
-  completes, so an interruption replays the same receipt. The pending page has
-  no separate cursor column. The batch entry point requires catalog WRITE before preparing
-  or completing its durable page, including direct calls by module members.
-  `released`, `unchanged` and `not_ready` all advance the frozen page. A fresh
+  ready active item descendants as the captured requesting actor. Each batch
+  reads current item versions from the stored product cursor and advances that
+  cursor to the final product ID after the release command completes. The batch
+  entry point requires catalog WRITE, including direct calls by module members.
+  `released`, `unchanged` and `not_ready` all advance the cursor. A fresh
   request over already-published items reaches `done`. A refused item surfaces a
   native error on the Jobs row. Completed tasks expire 180 days after completion;
   abandoned unfinished tasks expire 180 days after request creation.
@@ -1479,7 +1479,8 @@ against its captured sequence, attachment, configuration and revision; inconsist
 registrations fail closed. Schema reads retain the plugin intent from their schema
 snapshot and validate sampled projection registrations against it. Plugin tools
 resolve through `kickside.agents:tools`; incomplete MCP scope descriptors refuse
-with `plugin_tool_invalid` before trait compilation.
+with `plugin_tool_invalid` before trait compilation. A trait configured with a
+catalog ID returns the native lookup or access error if the actor cannot read it.
 
 DataError transport fields use only the shared contract's allowed codes; native
 kind, retryability and condition code live inside `details`. Retention reports
@@ -1488,7 +1489,7 @@ rotates cleanup attempts past blocked components. Trash pages use indexed
 `(catalog_id,state,state_at,product_id)` keysets with the limit in the selection.
 A bounded page of simultaneously failing cleanup owners is a known rare case.
 Projection callbacks publish catalog counts; proposal commands publish only proposal counts, so a delayed projection callback cannot overwrite a newer proposal count.
-Trace context survives event folding, Jobs admission and frozen child commands.
+Trace context survives event folding, Jobs admission and child commands.
 Imports freeze each command before execution and durably advance progress and ID
 mappings after its receipt, under one captured requesting identity and Jobs lease.
 

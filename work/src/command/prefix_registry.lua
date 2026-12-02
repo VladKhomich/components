@@ -46,7 +46,7 @@ function M.claim(c: types.ThreadClient, prefix: string, board_id: string, actor:
     local version, err = M.available_version(c, prefix)
     if not version then return nil, err end
     return {
-        group = "registry", thread_id = M.thread_id(), ops = {}, caller_expect = false, expect_subject = subject_of(prefix), expect_version = version,
+        group = "registry", thread_id = M.thread_id(), ops = {}, expect_subject = subject_of(prefix), expect_version = version,
         events = { { trace_context = trace_context, type = consts.EVENTS.PREFIX_CLAIMED, subject = subject_of(prefix),
             body = { prefix = prefix, board = board_id, actor = actor, at = at } } },
     }, nil
@@ -64,7 +64,7 @@ function M.release(c: types.ThreadClient, prefix: string, claim_version: integer
             .. " but the registry is at " .. version, details = { code = "prefix_claim_ahead", prefix = prefix } })
     end
     return {
-        group = "registry", thread_id = M.thread_id(), ops = {}, caller_expect = false, expect_subject = subject_of(prefix), expect_version = claim_version,
+        group = "registry", thread_id = M.thread_id(), ops = {}, expect_subject = subject_of(prefix), expect_version = claim_version,
         events = { { type = consts.EVENTS.PREFIX_RELEASED, subject = subject_of(prefix), body = { prefix = prefix, board = board_id, at = at } } },
     }, nil
 end

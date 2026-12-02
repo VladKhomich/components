@@ -16,9 +16,10 @@ local receipts = require("receipts")
 local failure = require("failure")
 local writer = require("writer")
 local outcomes = require("outcomes")
+local job_types = require("job_types")
+local threads = require("threads")
 local data_error = require("data_error")
 local types = require("types")
-local admission = require("admission")
 local apply_ops = require("apply_ops")
 local component = require("component")
 local contract = require("contract")
@@ -64,11 +65,17 @@ function M.finish(token: types.Token, outcome: string, run_id: string?, rejectio
         trace_context = run_id and { trace_id = "workflow:" .. run_id, run_id = run_id } or nil,
         ops = { { op = "report", completion = true, item = token.item, visit = token.visit, attempt = token.attempt,
             outcome = outcome, outputs = rejection and { error = "flow_launch_rejected" } or nil } } })
-    if err or not result then return nil, err end
-    local one = result.outcomes[1]
-    if one.status ~= "applied" and one.status ~= "unchanged" then
-        return nil, outcomes.error(one.status, one.findings, one.error)
+    if err then
+        if err:kind() == errors.CONFLICT and (err:details() or {}).code == "head_changed" then
+            return nil, job_types.error_with_retryable(err, true)
+        end
+        return nil, err
     end
+    if not result then return nil, nil end
+    local one = result.outcomes[1]
+    local refusal = outcomes.error(one.status, one.findings, one.error)
+    if refusal and threads.mismatch(refusal) then return nil, job_types.error_with_retryable(refusal, true) end
+    if refusal then return nil, refusal end
     return { success = true, result = one.status == "applied" and "updated" or "noop" }, nil
 end
 
@@ -105,7 +112,12 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     local deadline, deadline_err = limits.deadline("command_deadline_ms")
     if not deadline then return data_error.failure(deadline_err :: error) :: types.WorkflowResult end
     local covered, cover_err = receipts.covered(board_id, deadline)
-    if not covered then return pending(tostring(cover_err)) end
+    if cover_err then
+        -- A paused cursor can catch up after it resumes.
+        if cover_err:kind() == errors.CONFLICT then cover_err = job_types.error_with_retryable(cover_err, true) end
+        return data_error.failure(cover_err) :: types.WorkflowResult
+    end
+    if not covered then return pending("the board projection returned no position") end
     local entry = req.input or {}
     if entry.board_id ~= nil and entry.board_id ~= board_id then
         return data_error.failure(failure.invalid("stage entry targets another board")) :: types.WorkflowResult
@@ -133,24 +145,22 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     if target.item.life == "trashed" then return pending("stage visit is in trash") end
     local ref = delivery.flow_ref
     local key, kerr = hash.sha256(values.canonical({ board_id, token.item, token.visit, token.attempt }))
-    if kerr then return pending(tostring(kerr)) end
+    if kerr then return data_error.failure(kerr) :: types.WorkflowResult end
+    if not key then return pending("stage admission key is unavailable") end
     local definition, definition_err = contract.get("kickside.data:writable")
-    if definition_err or not definition then return pending(tostring(definition_err)) end
+    if definition_err or not definition then return data_error.failure(definition_err :: error) :: types.WorkflowResult end
     local sink, open_err = definition:open("kickside.workflows:run")
-    if open_err or not sink then return pending(tostring(open_err)) end
+    if open_err or not sink then return data_error.failure(open_err :: error) :: types.WorkflowResult end
     local written, err = sink:write({ config = { flow_ref = ref,
         completion = { component_id = board_id, token_fields = { "board_id", "item", "visit", "attempt" } } },
         input = { board_id = board_id, item = token.item, state = delivery.state, visit = token.visit, attempt = token.attempt },
         sink_op = "create", origin = origin, automation_ref = automation,
-        identity_key = tostring(key), idempotency_key = tostring(key), trace_context = req.trace_context })
+        identity_key = key, idempotency_key = key, trace_context = req.trace_context })
     local result = written :: types.WorkflowResult?
-    if err or not result then return pending(tostring(err or "run admission returned no acknowledgement")) end
+    if err then return data_error.failure(err) :: types.WorkflowResult end
+    if not result then return pending("run admission returned no acknowledgement") end
     if result.success or (result.error and result.error.retriable) then return result :: types.WorkflowResult end
     if not result.error or result.error.retriable ~= false then return pending("run admission returned no definite refusal") end
-    -- An existing reservation can already have reached the engine after an
-    -- acknowledgement loss. Its eventual completion owns the outcome.
-    local reserved, rerr = admission.find(ref.id, launcher :: string, tostring(key))
-    if rerr or reserved then return pending(tostring(rerr or "reserved run awaits admission/completion")) end
     local closed, cerr = M.finish(token, "failed", nil, true)
     if cerr then return data_error.failure(cerr) :: types.WorkflowResult end
     return closed :: types.WorkflowResult

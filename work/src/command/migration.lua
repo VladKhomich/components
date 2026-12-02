@@ -26,6 +26,7 @@ local principals = require("principals")
 local receipts = require("receipts")
 local limits = require("limits")
 local writer = require("writer")
+local job_types = require("job_types")
 local M = {}
 
 local STAMP = "2006-01-02T15:04:05.000000000Z"
@@ -152,7 +153,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
             if p.migration == "follow" and room > 0 then
                 local found, serr = item_repo.stale(db, board, p, room, dialect, settings.storage_batch)
                 if serr or not found then
-                            return nil, serr
+                    return nil, serr
                 end
                 for _, item in ipairs(found) do
                     local state, rerr = route(db, board, item, p, generations)
@@ -160,7 +161,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
                     if state then
                         local events, eerr = migration_events(db, board, item, p, state, actor, at, trace_context)
                         if eerr or not events then return nil, eerr end
-                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {}, caller_expect = false,
+                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {},
                             expect_subject = "i:" .. item.item_id, expect_version = item.version }
                     else result.stranded = result.stranded + 1 end
                 end
@@ -171,21 +172,14 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     end)
     if not writes then return nil, plan_err end
     result.candidates = #writes
-    while #writes > 0 do
+    if #writes > 0 then
         local seq, _, aerr = writer.commit(c, board_id, writes, until_at)
-        if not aerr then
-            result.moved = #writes
-            break
+        if aerr then
+            if seq then return nil, aerr end
+            if threads.mismatch(aerr) then aerr = job_types.error_with_retryable(aerr, true) end
+            return nil, errors.wrap(aerr, "migration append failed")
         end
-        if seq then return nil, aerr end
-        local subject = threads.mismatch(aerr, "version_mismatch") and (aerr:details() or {}).subject or nil
-        if type(subject) ~= "string" then return nil, errors.wrap(aerr, "migration append failed") end
-        local kept: { domain.Write } = {}
-        for _, w in ipairs(writes) do
-            if w.expect_subject ~= subject then kept[#kept + 1] = w end
-        end
-        if #kept == #writes then return nil, errors.wrap(aerr, "migration append failed") end
-        writes = kept
+        result.moved = #writes
     end
     return result, nil
 end

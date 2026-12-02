@@ -132,8 +132,11 @@ entries:
   - json
   - sql
   imports:
+    jobs: kickside.core.jobs:jobs
     scoped: app:scoped
     authorization_probe: app:authorization_probe
+    probe: app:schema_guard_probe
+    operations: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
@@ -151,6 +154,7 @@ entries:
   source: file://../concurrency_test.lua
   method: run
   imports:
+    probe: app:schema_guard_probe
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
@@ -396,6 +400,9 @@ entries:
   method: run
   modules: [time]
   imports:
+    operations: app:operation_steps
+    jobs: kickside.core.jobs:jobs
+    probe: app:schema_guard_probe
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps

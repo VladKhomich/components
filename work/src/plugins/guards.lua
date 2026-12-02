@@ -25,15 +25,20 @@ function M.open(id: string): (local_types.GuardClient?, error?)
     return (client :: unknown) :: local_types.GuardClient, nil
 end
 
-local function declared(active: { types.PluginDecl }?, cache: local_types.GuardDeclarations, id: string): types.AuthoringChoice?
+local function declared(active: { types.PluginDecl }?, cache: local_types.GuardDeclarations, id: string): (types.AuthoringChoice?, error?)
     local namespace = id:match("^([^:]+):")
-    if not namespace then return nil end
+    if not namespace then return nil, nil end
     local by_id = cache[namespace]
     if not by_id then
         by_id = {}
         for _, activation in ipairs(active or {}) do
             if activation.use:match("^([^:]+):") == namespace then
-                local plugin = catalog.load(activation.use)
+                local plugin, err = catalog.load(activation.use)
+                if err then
+                    local kind, code = err:kind(), (err:details() or {}).code
+                    if kind ~= errors.NOT_FOUND and kind ~= errors.PERMISSION_DENIED and code ~= "unknown_plugin"
+                        and code ~= "plugin_not_admitted" then return nil, err end
+                end
                 if plugin then
                     for _, guard in ipairs(plugin.guards) do by_id[guard.id] = guard end
                 end
@@ -41,13 +46,14 @@ local function declared(active: { types.PluginDecl }?, cache: local_types.GuardD
         end
         cache[namespace] = by_id
     end
-    return by_id[id]
+    return by_id[id], nil
 end
 
 function M.validate(compiled: types.Compiled): error?
     local cache: local_types.GuardDeclarations = {}
     return plugin_rules.validate_guards(compiled, function(id: string): (types.AuthoringChoice?, error?)
-        local guard = declared(compiled.plugins, cache, id)
+        local guard, load_err = declared(compiled.plugins, cache, id)
+        if load_err then return nil, load_err end
         if not guard then return nil, failure.invalid("guard " .. id .. " requires its declared plugin", { code = "plugin_seam_unowned" }) end
         local _, err = M.open(id)
         return guard, err
@@ -61,7 +67,8 @@ function M.evaluate(board: types.Board, item: types.Item, transition: types.Tran
     local cache: local_types.GuardDeclarations = board.guard_declarations or {}
     board.guard_declarations = cache
     for _, id in ipairs(ids) do
-        local guard = declared(board.compiled.plugins, cache, id)
+        local guard, load_err = declared(board.compiled.plugins, cache, id)
+        if load_err then return false, nil, load_err end
         if not guard then return false, nil, unavailable(id) end
         local client, err = M.open(id)
         if err or not client then return false, nil, err end

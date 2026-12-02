@@ -44,7 +44,7 @@ Omit `parent_types` or use an empty list for a root-only item type. A nonempty l
 
 A state’s `require` list applies on entry and after ordinary edits settle. Work checks the item’s resulting state and each active parallel region in the item’s process generation. A missing value returns `required_field` on the corresponding field. An edit that leaves a state may clear a field that the resulting states no longer require.
 
-Work runs state invariants when planning an item write. The event records any findings, including guard outages, and replay restores those findings from the event. When a rollup changes another item, the advance job checks that item under the board execution identity. A changed finding list produces an internal `item.checked` event and preserves the item’s edit version.
+Work runs state invariants when planning an item write. A guard error refuses the write. The event records invariant findings and replay restores them. When a rollup changes another item, the advance job checks that item under the board execution identity. A changed finding list produces an internal `item.checked` event and preserves the item’s edit version.
 
 Comment bodies hold up to 64 KiB. Other text in a Work event holds up to 128 KiB per string. A serialized body holds up to 3 MiB, including attribution and receipts. Work rejects larger events with `event_too_large` before handing the write to Threads.
 

@@ -56,9 +56,9 @@ local function define()
     end)
 
     test.describe("actor effects", function()
-        test.it("preserves group and service principals in actor effects", function()
-            local schema = require("schema")
-            local flow = require("flow")
+        local schema = require("schema")
+        local flow = require("flow")
+        local function actor_board(): domain.Board
             local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1, {}, {
                 field_types = {},
                 inactive_type = function() error("unexpected plugin field") end,
@@ -67,7 +67,11 @@ local function define()
                 scope = function() error("unexpected plugin scope") end,
                 predicate = function() error("unexpected predicate") end,
             }, steps.policy_defaults()))
-            local board = { model = schema.model(compiled), compiled = compiled } :: domain.Board
+            return { model = schema.model(compiled), compiled = compiled } :: domain.Board
+        end
+
+        test.it("preserves group and service principals in actor effects", function()
+            local board = actor_board()
             local p = board.model.processes.delivery
             for _, kind in ipairs({ "group", "service" }) do
                 local item = { item_id = "task", type = "task", state = "doing", category = "started", visit = 1,
@@ -84,6 +88,28 @@ local function define()
                 test.eq(ref.ref[1], "principal")
                 test.eq(ref.ref[2], kind .. ":worker")
             end
+        end)
+
+        test.it("returns an actor lookup failure without applying the transition", function()
+            local board = actor_board()
+            local p = board.model.processes.delivery
+            local item = { item_id = "task", type = "task", state = "doing", category = "started", visit = 1,
+                version = 1, document = {}, process_generation = 1 } :: domain.Item
+            local outage = errors.new({ kind = errors.UNAVAILABLE, retryable = true,
+                message = "principal directory unavailable", details = { code = "directory_unavailable" } })
+            local run: domain.Run = { actor = "principal:user:worker", at = "2026-11-08T00:00:00.000000000Z",
+                principal_error = outage, budget = { steps = 0, chain = {} },
+                check = function() return true, nil end, guard = function() return true, nil, nil end }
+
+            local events, finding, err = flow.transition(board, item, p.transitions[3], {}, p, board.model, nil, run)
+            test.is_nil(events)
+            test.is_nil(finding)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "directory_unavailable")
+            test.is_true(err:retryable())
+            test.eq(item.state, "doing")
+            test.eq(item.version, 1)
+            test.is_nil(next(item.document))
         end)
     end)
 
@@ -384,19 +410,20 @@ local function define()
             test.eq(steps.version(h, id), 2)
         end)
 
-        test.it("re-prepares writers without a version and refuses the ones whose move is no longer open", function()
+        test.it("refuses competing transitions without a caller version", function()
             local h = board()
             local id = task(h)
             local requests: { Map } = {}
             for i = 1, 4 do requests[i] = { ops = { { op = "transition", item = id, transition = "start" } } } end
-            local applied, invalid = 0, 0
+            local applied, refused = 0, 0
             for _, r in ipairs(steps.parallel(h, requests)) do
                 local o = r.outcomes[1]
                 if o.status == "applied" then applied = applied + 1 end
-                if o.status == "invalid" then invalid = invalid + 1 end
+                if o.status == "invalid" or o.status == "conflict" then refused = refused + 1 end
+                if o.status == "conflict" then test.eq(o.findings[1].code, "version_mismatch") end
             end
             test.eq(applied, 1)
-            test.eq(invalid, 3)
+            test.eq(refused, 3)
             test.eq(view(h, id).state, "doing")
         end)
 
