@@ -40,6 +40,7 @@ entries:
       group: PIM
       class: kickside.pim
     binding: kickside.pim.sink:products
+    input_mode: transform_output
     operations:
       upsert: {}
     config_schema:
