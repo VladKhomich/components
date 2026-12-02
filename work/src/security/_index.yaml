@@ -126,7 +126,10 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: kickside.work.persist:config
+    resources:
+    - kickside.work.persist:config
+    - kickside.work.settings:audit_days
+    - kickside.work.settings:interval_days
     actions: registry.get
     effect: allow
 - name: projection_job_declarations
@@ -547,7 +550,7 @@ entries:
 
 - name: subject_retirement
   kind: security.policy
-  meta: {private: true, service_only: true, producers: [kickside.work.jobs:owner, kickside.work.jobs:retire_operation]}
+  meta: {private: true, service_only: true, producers: [kickside.work.jobs:owner]}
   policy:
     resources: [work.board]
     actions: threads.subjects.retire
@@ -595,13 +598,6 @@ entries:
   policy:
     resources: [work.board]
     actions: threads.prune_boundary.read
-    effect: allow
-- name: operation_retirement_call
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [kickside.work.binding:bulk, kickside.work.binding:move, kickside.work.binding:create, kickside.work.binding:pack_apply]}
-  policy:
-    resources: [kickside.work.jobs:retire_operation]
-    actions: [registry.get, funcs.call]
     effect: allow
 - name: module_access
   kind: security.policy

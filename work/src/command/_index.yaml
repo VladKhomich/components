@@ -546,7 +546,7 @@ entries:
 - name: operations
   kind: library.lua
   source: file://operations.lua
-  modules: [funcs, uuid, time]
+  modules: [uuid, time]
   imports:
     board_repo: kickside.work.persist:board_repo
     defaults: kickside.work.settings:defaults
