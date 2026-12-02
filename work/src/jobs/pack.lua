@@ -47,13 +47,13 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
             local existing, eerr = component.query({ component_ids = { id }, include = { meta = true }, limit = 1 })
             if eerr then return nil, eerr :: error end
             if existing and existing[1] then
-                local context, cerr = component.get_context(id, component.ACCESS.ADMIN)
-                if cerr then return nil, cerr :: error end
-                if not context then return nil, errors.new({ kind = errors.INTERNAL, message = "pack automation context is absent", details = { code = "row_corrupt" } }) end
                 if existing[1].impl_id ~= entry.type then
                     return nil, errors.new({ kind = errors.INVALID, message = "automation type change requires replacement", details = { code = "pack_automation_type_changed" } })
                 end
-                if not values.equal((context :: work_types.Row)._portable_input, entry.input) then
+                local config, read_err = automations.read_config(id)
+                if not config then return nil, read_err end
+                if type(config._portable_input) ~= "table" then return nil, errors.new({ kind = errors.INTERNAL, message = "pack automation has no stored declaration", details = { code = "row_corrupt" } }) end
+                if not values.equal(config._portable_input, entry.input) then
                     local _, aerr = automations.reconfigure(id, entry.input, {expected_revision=entry.revision})
                     err = aerr :: error?
                 end
