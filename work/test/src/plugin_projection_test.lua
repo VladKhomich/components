@@ -206,14 +206,22 @@ local function define()
             test.eq(after[1].wake_control_pending, enrolled[1].wake_control_pending)
         end)
 
-        extension_case("reconciles an existing attachment on the next board command", function()
+        extension_case("leaves an existing attachment stale on an item command until explicit configuration", function()
             local h = fixture.board()
             activate(h, true, { marker = "saved" })
             steps.create(h, "task")
             ready(h, false)
             local attachment = view(h).attachment_id
+            local before = attachment_rows(h)
+            local baseline = lifecycle_jobs(h)
             replace_projection()
-            updated_projection(h, "app:updated_fold", 1, function() steps.create(h, "task") end)
+            steps.create(h, "task")
+            test.eq(view(h).lifecycle.state, "stale")
+            unchanged_rows(h, before)
+            test.eq(lifecycle_jobs(h)[1].execution_seq, baseline[1].execution_seq)
+            updated_projection(h, "app:updated_fold", 1, function()
+                steps.call(h, "configure_plugin", { plugin = PLUGIN })
+            end)
             local _, body = projection(h, "app:updated_fold")
             test.eq(body.worker_config.attachment_id, attachment)
             test.eq(body.worker_config.config.marker, "saved")
@@ -222,10 +230,12 @@ local function define()
             end
         end)
 
-        extension_case("records a describe failure on a board command and reconciles when describe recovers", function()
+        extension_case("leaves lifecycle rows and jobs untouched by commands during a describe failure", function()
             local h = scoped.board(scoped.admin())
             activate(h, true)
             ready(h, false)
+            local before = attachment_rows(h)
+            local baseline = lifecycle_jobs(h)
             local id = "app:describe_folding_plugin"
             original = assert(registry.get(id))
             local broken = assert(registry.get(id))
@@ -238,23 +248,15 @@ local function define()
             assert(changes:apply())
 
             local item = steps.create(h, "task", { title = "Work continues" })
-            changes = assert(registry.snapshot()):changes()
-            changes:update(original)
-            assert(changes:apply())
-            original = nil
-            local lifecycle = view(h).lifecycle
-            test.eq(lifecycle.state, "failed", "the command records the failure after describe is available again")
-            test.eq(lifecycle.error.code, "fixture_describe_unavailable")
+            steps.call(h, "bulk", { key = "describe-unavailable",
+                query = { where = { field = "estimate", op = "eq", value = 999 } },
+                ops_template = { { op = "set", values = { title = "Bulk edit" } } } })
+            unchanged_rows(h, before)
+            test.eq(lifecycle_jobs(h)[1].execution_seq, baseline[1].execution_seq)
             test.eq(assert(steps.get(h, item)).item.values.title, "Work continues")
-
-            settle_lifecycle(h, function()
-                steps.call(h, "bulk", { key = "reconcile-empty-bulk",
-                    query = { where = { field = "estimate", op = "eq", value = 999 } },
-                    ops_template = { { op = "set", values = { title = "Reconciled" } } } })
-            end, function() return view(h).lifecycle.state == "ready" end)
         end)
 
-        extension_case("reconciles an updated description without modifying another board", function()
+        extension_case("applies an updated description through configuration on one board", function()
             local changed, unchanged = fixture.board(), fixture.board()
             if unchanged.id > changed.id then changed, unchanged = unchanged, changed end
             activate(changed, true)
@@ -266,7 +268,7 @@ local function define()
             local baseline = lifecycle_jobs(unchanged)
             replace_projection()
             updated_projection(changed, "app:updated_fold", 1, function()
-                steps.call(changed, "update", {})
+                steps.call(changed, "configure_plugin", { plugin = PLUGIN })
             end)
             unchanged_rows(unchanged, before)
             local after = lifecycle_jobs(unchanged)

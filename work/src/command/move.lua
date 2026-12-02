@@ -13,7 +13,6 @@ local failure = require("failure")
 local visibility = require("visibility")
 local storage = require("storage")
 local threads = require("threads")
-local plugin_lifecycle = require("plugin_lifecycle")
 local M = {}
 function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local plan, err = planner.plan(request)
@@ -50,9 +49,6 @@ end
 function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     local err = planner.access(request)
     if err then return nil, err end
-    local reconcile_err = plugin_lifecycle.reconcile(request.board_id)
-    if not reconcile_err then reconcile_err = plugin_lifecycle.reconcile(request.to_board) end
-    if reconcile_err then return nil, reconcile_err end
     request.key = request.key or uuid.v4()
     local hashed = receipts.request_hash(request)
     local owner, oerr = operation_commands.get(request.board_id, nil, "move", request.key)

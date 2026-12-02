@@ -7,7 +7,6 @@ local database = require("database")
 local defaults = require("defaults")
 local json = require("json")
 local jobs = require("jobs")
-local logger = require("logger")
 local local_types = require("local_types")
 local plugin_call = require("plugin_call")
 local plugin_rows = require("plugin_rows")
@@ -61,7 +60,7 @@ function M.reconcile(board_id: string): error?
     if refresh_err then return refresh_err end
     if job then
         local _, wake_err = jobs.nudge_workers()
-        if wake_err then logger:warn("Work plugin job wake failed", { board_id = board_id, error = tostring(wake_err) }) end
+        return wake_err
     end
     return nil
 end
