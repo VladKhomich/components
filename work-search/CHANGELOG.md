@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9](https://github.com/kicksideai/components/compare/work-search-v0.1.8...work-search-v0.1.9) (2026-12-02)
+
+
+### Bug Fixes
+
+* **work:** give every attachment kind a title and a class ([#481](https://github.com/kicksideai/components/issues/481)) ([dc4e603](https://github.com/kicksideai/components/commit/dc4e6035438382186eb13b58af6bbcb981c0149a))
+
 ## [0.1.8](https://github.com/kicksideai/components/compare/work-search-v0.1.7...work-search-v0.1.8) (2026-12-02)
 
 

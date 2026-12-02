@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.14](https://github.com/kicksideai/components/compare/work-planning-v0.1.13...work-planning-v0.1.14) (2026-12-02)
+
+
+### Bug Fixes
+
+* **work:** give every attachment kind a title and a class ([#481](https://github.com/kicksideai/components/issues/481)) ([dc4e603](https://github.com/kicksideai/components/commit/dc4e6035438382186eb13b58af6bbcb981c0149a))
+
 ## [0.1.13](https://github.com/kicksideai/components/compare/work-planning-v0.1.12...work-planning-v0.1.13) (2026-12-02)
 
 

@@ -9,12 +9,12 @@
   "pim": "0.1.28",
   "pim-admin": "0.1.27",
   "work-admin": "0.1.30",
-  "work-search": "0.1.8",
-  "work-planning": "0.1.13",
+  "work-search": "0.1.9",
+  "work-planning": "0.1.14",
   "work-kanban": "0.1.7",
   "work-time": "0.1.2",
   "mail": "0.1.1",
   "mail-admin": "0.1.1",
   "work-templates": "0.1.0",
-  "work-agent-queue": "0.1.0"
+  "work-agent-queue": "0.1.1"
 }
