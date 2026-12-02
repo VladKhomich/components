@@ -281,7 +281,8 @@ type ProposalDecidedBody = { proposal_id: string, decision: "accept" | "reject",
     actor: string?, at: string? }
 type AssetReserveBody = { asset_id: string, lease_until: string, actor: string?, at: string?, receipt: Receipt? }
 type AssetReapBody = { ids: {string}, actor: string?, at: string?, receipt: Receipt? }
-type EventBody = AssetReserveBody | AssetReapBody | PluginRebuildBody | PluginConfiguredBody | SchemaBody | ProductBody | CheckedBody | TermBody | ReleaseBody | WithdrawBody | ModelReleaseBody
+type RebuildCompletedBody = { rebuild_seq: integer }
+type EventBody = RebuildCompletedBody | AssetReserveBody | AssetReapBody | PluginRebuildBody | PluginConfiguredBody | SchemaBody | ProductBody | CheckedBody | TermBody | ReleaseBody | WithdrawBody | ModelReleaseBody
     | ProposalSubmittedBody | ProposalDecidedBody
 -- External identity makes a retried command idempotent.
 type External = { external_source: string, external_id: string }
@@ -473,7 +474,7 @@ type ReleaseRecord = {
 type GetReleaseRequest = { release_id: string }
 type GetReleaseResult = ReadStamp & { release: ReleaseRecord }
 type ModelReleaseRequest = { request_id: string }
-type ModelReleaseStatus = "queued" | "running" | "done" | "failed" | "cancelled" | "expired"
+type ModelReleaseStatus = "queued" | "running" | "done" | "failed" | "cancelled"
 type ModelReleaseResult = ReadStamp & {
     request_id: string, model_id: string, job_id: string, status: ModelReleaseStatus, after_product: string?,
 }
@@ -605,7 +606,7 @@ type JobCatalogInput = { catalog_id: string, deadline: string? }
 type Deadline = { at: string, ns: integer }
 
 -- Projection runtime input.
-type ProjectionRange = { to_seq: integer }
+type ProjectionRange = { from_seq: integer?, to_seq: integer }
 type ProjectionBody = { body: unknown }
 type ProjectionInput = { thread_id: string, range: ProjectionRange, events: { RawEvent }?, projection: ProjectionBody? }
 
@@ -685,6 +686,7 @@ return {
     Aspect = Aspect, Source = Source, Vocabulary = Vocabulary, Column = Column, Layout = Layout, RebuildStorage = RebuildStorage,
     SchemaOwners = SchemaOwners, Compiled = Compiled, CatalogState = CatalogState, Product = Product, Lineage = Lineage, Resolution = Resolution,
     PatchStep = PatchStep, Receipt = Receipt, SchemaBody = SchemaBody, ProductBody = ProductBody, ProductPatchBody = ProductPatchBody,
+    RebuildCompletedBody = RebuildCompletedBody,
     ModelReleaseBody = ModelReleaseBody, ModelReleaseEvent = ModelReleaseEvent, TermBody = TermBody, ReleaseBody = ReleaseBody, WithdrawBody = WithdrawBody, EventBody = EventBody,
     External = External, Event = Event, SchemaEvent = SchemaEvent, ProductCreatedBody = ProductCreatedBody, CreatedEvent = CreatedEvent,
     ProductEvent = ProductEvent, TermEvent = TermEvent,

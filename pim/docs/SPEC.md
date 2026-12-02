@@ -601,8 +601,9 @@ Jobs carry no identity. Jobs that append events (`release_model`,
 `term_merge`, `import`) store the requesting actor's captured identity
 (`execution_identity.capture()` → row) on a PIM job row; the worker resolves
 it with `kickside.execution.defer` on its exact worker entry and issues
-ordinary commands as that actor. `rebuild` appends nothing and runs as the
-catalog identity. The host plugin lifecycle job runs as the catalog's stored
+ordinary commands as that actor. `rebuild` runs as the catalog identity and appends a
+completion fact for the sequence that scheduled the build. The projection switches
+to the completed indexes and its post-commit hook publishes the catalog metadata. The host plugin lifecycle job runs as the catalog's stored
 execution identity; its revision-only `plugin.rebuild` appends use the host's
 producer capability. One-shot jobs use Jobs' `max_attempts` and end `dead`. The `rebuild` slot
 never dies: a run that fails with a retryable error is retried by Jobs; any
@@ -631,8 +632,11 @@ A complete idle sweep still returns that deadline. Partial pages persist the
 minimum with the discovery position. Each row class uses one indexed seek over
 rows that are not yet eligible; retired products use the partial index on
 `(catalog_id, state, state_at) WHERE state <> 'live'`. Thread activity wakes the
-platform retention service; user writes and projection commits send no retention
-notification. The service wakes at the deadline without another write.
+platform retention service. The projection's post-commit hook also notifies
+retention after a model release request so the service can arm its settlement deadline.
+
+A catalog fold that commits job demand nudges the Jobs pool and returns any
+notification error. A replay repeats the notification for committed demand.
 
 The retention owner runs as `system:kickside.pim.retention`; purge events
 record that actor.
@@ -651,8 +655,8 @@ The projection and post-commit entrypoints therefore require exact framework
 invocation grants, with no member invocation grant. Metadata validation of a
 plugin worker uses a separate read-only declaration capability.
 
-`kickside.pim.binding:publish_meta` admits catalog readers and republishes stored
-counts; The plugin lifecycle demand requires WRITE and enrolls
+The projection post-commit hook publishes the stored counts and rebuild state.
+The plugin lifecycle demand requires WRITE and enrolls
 the host lifecycle job to converge only toward stored desired plugin state. It does not
 perform convergence in the catalog projection or wait for attachment deletion.
 Neither accepts caller-provided counts or plugin choices as authority.
@@ -867,6 +871,7 @@ with a digest for longer encodings. PostgreSQL stores these lexemes in an indexe
 array so the search representation can hold every token across the lineage.
 An input with no tokens has no text matches. SKU prefix matching uses the entire
 input, including punctuation.
+Search encoding and continuation serialization failures return native errors to the caller.
 
 An item sort puts nulls last in both directions and breaks ties by ascending
 product ID. A filtered page admits candidates in that order before applying
@@ -1128,14 +1133,15 @@ backfill commits.
   entry point requires catalog WRITE, including direct calls by module members.
   `released`, `unchanged` and `not_ready` all advance the cursor. A fresh
   request over already-published items reaches `done`. A refused item surfaces a
-  native error on the Jobs row. Completed tasks expire 180 days after completion;
-  abandoned unfinished tasks expire 180 days after request creation.
+  native error on the Jobs row. Completed tasks expire 180 days after completion.
+  Failed and cancelled requests expire 180 days after request creation.
   With catalog READ, `get_model_release` takes the queued outcome's `request_id`.
   It returns the request, model and job ids, plus `after_product` once a page
-  completes. Its status is `queued`, `running`, `done`, `failed`, `cancelled`, or
-  `expired` when the Jobs row has been pruned before the PIM request records
-  completion. `done` means the scan finished and can include items skipped for
-  readiness. A request absent from the addressed catalog returns
+  completes. Its status is `queued`, `running`, `done`, `failed`, or `cancelled`.
+  The retention owner settles requests when Jobs releases a lease and checks
+  unsettled requests again at startup and at its deadline. It records `failed`
+  when the Jobs row is missing and the request has no recorded result.
+  `done` means the scan finished and can include items skipped for readiness. A request absent from the addressed catalog returns
   `model_release_absent`.
 - `withdraw`, trashing and channel removal append or imply withdrawals.
 - An item naming a channel the schema lacks is `invalid` in `release` and `withdraw`.

@@ -4,6 +4,7 @@
 -- catalog schema; get_schema reports what the plugin runs with.
 local test = require("test")
 local fixture = require("fixture")
+local steps = require("steps")
 local types = require("types")
 local sql = require("sql")
 
@@ -311,7 +312,8 @@ local function define()
             local set, serr = h.call("apply", { items = { { product = { sku = "RDG-moss-40" }, expect_version = "any", set = { { attr = "shelf.bin", value = "A-17" } } } } })
             test.is_nil(serr)
             test.eq((set :: types.ApplyResult).outcomes[1].outcome, "updated")
-            local found = h.call("query", { where = { field = "shelf.bin", op = "eq", value = "A-17" } }) :: { items: { Map } }
+            steps.rebuilt(h)
+            local found = steps.query(h, { where = { field = "shelf.bin", op = "eq", value = "A-17" } })
             test.eq(#found.items, 1)
             test.eq(found.items[1].sku, "RDG-moss-40")
             local removed, rerr = h.call("apply_schema", { declaration = { remove = { plugins = { SHELF } },

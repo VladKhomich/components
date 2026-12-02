@@ -38,29 +38,17 @@ function M.get_release(catalog_id: string, request: types.GetReleaseRequest): (t
     end)
 end
 
-local JOB_STATUS: { [string]: types.ModelReleaseStatus } = {
-    pending = "queued", running = "running", done = "done", dead = "failed", cancelled = "cancelled",
-}
-
 function M.get_model_release(catalog_id: string, request: types.ModelReleaseRequest): (types.ModelReleaseResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     return access.with_snapshot(caller, function(tx: persist_types.Executor, _: types.CatalogState, _dialect: string): (types.ModelReleaseResult?, error?)
         local task, err = release_job_repo.get(tx, catalog_id, request.request_id)
         if err or not task then return nil, err end
-        local status: types.ModelReleaseStatus = "done"
-        if task.done ~= 1 then
-            -- Release tasks and their Jobs rows are enqueued in the same database.
-            local states, jerr = jobs.get_job_statuses_tx(tx :: persist_types.Transaction, { task.job_id })
-            if jerr then return nil, jerr end
-            local job_status = states and states[task.job_id]
-            if not job_status then
-                status = "expired"
-            else
-                local current = JOB_STATUS[job_status :: string]
-                if not current then return nil, failure.corrupt("unknown model release job status") end
-                status = current
-            end
+        local status = task.status
+        if status == "queued" then
+            local states, status_err = jobs.get_job_statuses_tx(tx :: persist_types.Transaction, { task.job_id })
+            if status_err then return nil, status_err end
+            if states and states[task.job_id] == "running" then status = "running" end
         end
         return { request_id = task.request_id, model_id = task.model_id, job_id = task.job_id, status = status,
             after_product = task.after_product ~= "" and task.after_product or nil }, nil

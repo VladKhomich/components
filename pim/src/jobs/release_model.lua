@@ -18,7 +18,7 @@ local function prepare(catalog_id: string, request_id: string): (types.ReleaseRe
     return database.with_tx("model release page", function(tx): (types.ReleaseRequest?, error?)
         local task, err = release_job_repo.get(tx, catalog_id, request_id)
         if err or not task then return nil, err end
-        if task.done == 1 then return nil, nil end
+        if task.status ~= "queued" then return nil, nil end
         local products, page_err = product_repo.release_page(tx, catalog_id, task.model_id, task.root == 1,
             task.after_product, types.LIMITS.release_items)
         if page_err or not products then return nil, page_err end

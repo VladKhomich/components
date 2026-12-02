@@ -84,7 +84,12 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         if not key_arg then return nil, err end
         local position = dialect == sql.type.POSTGRES and "strpos" or "instr"
         local key_sql = position .. "(i.sku_fold, ?) = 1"
-        local tokens = #t.layout.search > 0 and search.tokens(q.text) or {}
+        local tokens: { string } = {}
+        if #t.layout.search > 0 then
+            local found, token_err = search.tokens(q.text)
+            if token_err or not found then return nil, token_err end
+            tokens = found
+        end
         if #tokens == 0 then
             clauses[#clauses + 1] = { sql = key_sql, args = { key_arg } }
         elseif dialect == sql.type.POSTGRES then

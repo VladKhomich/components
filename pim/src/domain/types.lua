@@ -18,7 +18,8 @@ type SubmittedEvent = { kind: "proposal_submitted", seq: integer, type: string, 
 type DecidedEvent = { kind: "proposal_decided", seq: integer, type: string, body: types.ProposalDecidedBody }
 type AssetEvent = { kind: "asset_reserved", seq: integer, type: string, body: types.AssetReserveBody }
 type ReapEvent = { kind: "assets_reaping", seq: integer, type: string, body: types.AssetReapBody }
-type Event = types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
+type RebuildCompletedEvent = { kind: "rebuild_completed", seq: integer, type: string, body: types.RebuildCompletedBody }
+type Event = RebuildCompletedEvent | types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
 type ItemRow = {
     id: string, system: { [string]: types.ColumnValue }, values: { [string]: types.ColumnValue }, sets: { [string]: { string } },
     text: string?, flags: { [string]: integer },

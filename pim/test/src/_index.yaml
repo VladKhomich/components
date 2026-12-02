@@ -754,7 +754,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Item-table filters, keyset paging, text search and the get, explain and links views." }
     source: file://query_test.lua
     method: run
-    modules: [json, base64]
+    modules: [json, base64, registry]
     imports:
       database: app:database
       test: wippy.test:test
@@ -1020,6 +1020,7 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
+      steps: app:steps
       types: kickside.pim:types
 
   - name: leaky_plugin_manifest
@@ -1651,7 +1652,7 @@ entries:
     meta: { type: test, suite: kickside_pim, comment: "Plugin descriptions and configuration validation." }
     source: file://plugin_describe_test.lua
     method: run
-    modules: [contract, sql, security, funcs]
+    modules: [contract, sql, security, funcs, registry]
     imports:
       plugin_schema: kickside.contract:plugin_schema
       fixture: app:fixture
@@ -2106,7 +2107,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://model_release_test.lua
     method: run
-    modules: [channel, process, time]
+    modules: [channel, process, time, funcs, uuid]
     imports:
       database: app:database
       maintenance_repo: kickside.pim.persist:maintenance_repo

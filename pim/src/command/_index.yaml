@@ -130,6 +130,7 @@ entries:
       defaults: kickside.pim.read:settings
       domain_items: kickside.pim.domain:items
       pipeline: kickside.pim.command:pipeline
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
       policy: kickside.pim.domain:policy
       receipt_repo: kickside.pim.persist:receipt_repo
       threads: kickside.pim.command:threads
@@ -274,6 +275,7 @@ entries:
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
+      writer: kickside.pim.command:writer
 
   - name: create
     kind: library.lua

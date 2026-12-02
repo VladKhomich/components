@@ -18,11 +18,13 @@ entries:
       failure: kickside.pim.domain:failure
       catalog_repo: kickside.pim.persist:catalog_repo
       component: kickside.component:component
+      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
       narrow: kickside.pim.domain:narrow
       persist_types: kickside.pim.persist:types
       proposal_repo: kickside.pim.persist:proposal_repo
+      retention_notifier: kickside.core.retention:notifier
       types: kickside.pim:types
 
   - name: publish_meta
@@ -34,7 +36,7 @@ entries:
     method: publish
     modules: [funcs]
     security:
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:catalog_public_meta]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:catalog_public_meta, kickside.core.retention:notify_access]
     imports: *public_meta_imports
 
   - name: delete_func
@@ -81,6 +83,7 @@ entries:
           - { type: kickside.pim.events:plugin.rebuild, system_only: true }
           - { type: kickside.pim.events:plugin.configured, system_only: true }
           - { type: kickside.pim.events:schema.applied, system_only: true }
+          - { type: kickside.pim.events:rebuild.completed, system_only: true }
           - { type: kickside.pim.events:product.created, system_only: true }
           - { type: kickside.pim.events:product.changed, system_only: true }
           - { type: kickside.pim.events:product.checked, system_only: true }
@@ -105,6 +108,7 @@ entries:
               - { type: kickside.pim.events:plugin.rebuild }
               - { type: kickside.pim.events:plugin.configured }
               - { type: kickside.pim.events:schema.applied }
+              - { type: kickside.pim.events:rebuild.completed }
               - { type: kickside.pim.events:product.created }
               - { type: kickside.pim.events:product.changed }
               - { type: kickside.pim.events:product.checked }
