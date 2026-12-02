@@ -302,14 +302,17 @@ local function define()
                 test.eq(assert(h.call("list_stage_runs",{item={id=e.item}})).stage_runs[1].outputs.answer,42)
             end
         end)
-        test.it("retries the existing item CAS when a concurrent report commits first",function()
+        test.it("returns an item conflict when a concurrent report commits first",function()
             local h,e,ref=setup()
             assert(actor(h,{op="probe",mode="cas_report"}))
-            assert(actor(h,{op="complete",envelope=envelope(e,ref)}))
+            local result, err = actor(h,{op="complete",envelope=envelope(e,ref)})
+            test.is_nil(result)
+            test.eq(err:kind(), errors.CONFLICT)
+            test.eq(err:details().code, "version_mismatch")
             local runs=assert(h.call("list_stage_runs",{item={id=e.item}})).stage_runs
             test.eq(#runs,1);test.eq(runs[1].outcome,"passed");test.eq(runs[1].outputs.answer,42)
         end)
-        test.it("acknowledges two competing terminal callbacks and commits only the winning route", function()
+        test.it("commits only the winning route for two competing terminal callbacks", function()
             local h, entry, ref = setup()
             local pending = {}
             for i, status in ipairs({ "completed", "failed" }) do
@@ -317,14 +320,21 @@ local function define()
                     request = { target = "app:stage_delivery_actor",
                         input = { op = "complete", board_id = h.id, envelope = envelope(entry, ref, status) } } }))
             end
+            local acknowledged = 0
             for _, callback in ipairs(pending) do
                 local deadline = time.after("120s")
                 local selected = channel.select({ callback:response():case_receive(), deadline:case_receive() })
                 assert(selected.channel ~= deadline, "terminal callback timed out")
                 local payload, err = callback:result()
-                assert(payload, steps.detail(err))
-                test.is_true(assert(payload:data()).acknowledged)
+                if err then
+                    test.eq(err:kind(), errors.CONFLICT)
+                    test.eq(err:details().code, "version_mismatch")
+                else
+                    test.is_true(assert(payload:data()).acknowledged)
+                    acknowledged = acknowledged + 1
+                end
             end
+            test.is_true(acknowledged > 0)
             local stage = assert(h.call("list_stage_runs", { item = { id = entry.item } })).stage_runs[1]
             local routed = ({ passed = "done", failed = "failed" })[stage.outcome]
             test.not_nil(routed, stage.outcome)

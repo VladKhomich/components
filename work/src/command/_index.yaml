@@ -66,7 +66,6 @@ entries:
     principals: kickside.work.read:principals
     identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules
-    consts: kickside.work.domain:consts
     plan_rules: kickside.work.domain:plans
     plugin_lifecycle: kickside.work.command:plugin_lifecycle
 - name: sync

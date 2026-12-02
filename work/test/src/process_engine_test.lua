@@ -4,6 +4,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
 local time = require("time")
+local probe = require("probe")
 
 type Map = { [string]: unknown }
 
@@ -692,27 +693,28 @@ local function define()
     end)
 
     test.describe("WIP acceptance", function()
-        test.it("admits only one concurrent entrant at a hard WIP limit", function()
-            local d = definition()
-            d.policy = { wip = { doing = { limit = 1, hard = true } } }
-            local h = fixture.board({ declaration = d })
-            local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local results = steps.parallel(h, {
-                { ops = { { op = "transition", item = a, transition = "start" } } },
-                { ops = { { op = "transition", item = b, transition = "start" } } },
-            })
-            local applied, refused = 0, 0
-            for _, result in ipairs(results) do
-                local outcome = result.outcomes[1]
-                if outcome.status == "applied" then applied = applied + 1
+        test.it("returns a head conflict for a concurrent entrant at a hard WIP limit", function()
+            for _, mode in ipairs({ "atomic", "independent" }) do
+                local d = definition()
+                d.policy = { wip = { doing = { limit = 1, hard = true } } }
+                local h = fixture.board({ declaration = d })
+                local a, b = steps.create(h, "task"), steps.create(h, "task")
+                probe.arm(h.id, { method = "apply", request = { ops = { { op = "transition", item = a, transition = "start" } } } })
+                local result, err = steps.apply(h, { { op = "transition", item = b, transition = "start" } }, { mode = mode })
+                if mode == "atomic" then
+                    test.is_nil(result)
+                    test.eq(err:kind(), errors.CONFLICT)
+                    test.eq(err:details().code, "head_changed")
                 else
-                    test.eq(outcome.status, "invalid")
-                    test.eq(outcome.findings[1].code, "wip_limit")
-                    refused = refused + 1
+                    test.is_nil(err, steps.detail(err))
+                    test.is_false(result.applied)
+                    test.eq(result.outcomes[1].status, "conflict")
+                    test.eq(result.outcomes[1].findings[1].code, "head_changed")
                 end
+                test.eq(#probe.calls(h.id), 2)
+                test.eq(view(h, a).state, "doing")
+                test.eq(view(h, b).state, "todo")
             end
-            test.eq(applied, 1)
-            test.eq(refused, 1)
         end)
 
         test.it("enforces hard limits and reports soft limits without rejecting the command", function()

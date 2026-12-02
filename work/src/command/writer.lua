@@ -19,7 +19,6 @@ local boards = require("boards")
 local principals = require("principals")
 local identifiers = require("identifiers")
 local rules = require("rules")
-local consts = require("consts")
 local plan_rules = require("plan_rules")
 local plugin_lifecycle = require("plugin_lifecycle")
 local types = require("types")
@@ -135,25 +134,18 @@ local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replaye
     return nil
 end
 
-local function mismatch_subject(err: error): string?
-    if not threads.mismatch(err, "version_mismatch") then return nil end
-    local subject = (err:details() or {}).subject
-    return type(subject) == "string" and subject or nil
-end
-
 -- roll_back marks an outcome as not applied because the command did not land.
 local function roll_back(outcome: domain.Outcome)
     outcome.status = "unchanged"
     outcome.rolled_back = true
 end
 
-local function conflict_outcomes(outcomes: { domain.Outcome }, write: domain.Write, selected: { domain.Outcome })
+local function conflict_outcomes(outcomes: { domain.Outcome }, write: domain.Write, selected: { domain.Outcome }, code: string, err: error)
     for _, i in ipairs(write.ops) do
         local o = selected[i]
         o.status = "conflict"
         o.version, o.rolled_back = nil, nil
-        local subject = o.comment and "comment" or "item"
-        o.findings = { { code = "version_mismatch", message = subject .. " changed since the command read it" } }
+        o.findings = { { code = code, message = err:message() } }
         outcomes[i] = o
     end
 end
@@ -187,68 +179,70 @@ end
 
 local function run_atomic(ctx: types.ApplyContext, plan: (types.PlanContext) -> (types.WritePlan?, error?)): (domain.ApplyResult?, error?)
     local expected_head = ctx.command.expected_head
-    for _ = 1, consts.LIMITS.prepare_retries + 1 do
-        if clock.passed(ctx.until_at, time.now()) then break end
-        local hit, ferr = receipts.atomic_apply(ctx)
-        if ferr then return nil, ferr end
-        if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
-        if ctx.command.replay_only then
-            return nil, errors.new({ kind = errors.CONFLICT, message = "the command has no retained receipt",
-                details = { code = "replay_unavailable" } })
+    if clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
+    local hit, ferr = receipts.atomic_apply(ctx)
+    if ferr then return nil, ferr end
+    if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
+    if ctx.command.replay_only then
+        return nil, errors.new({ kind = errors.CONFLICT, message = "the command has no retained receipt",
+            details = { code = "replay_unavailable" } })
+    end
+    local last_seq, cu_err = receipts.covered(ctx.board_id, ctx.until_at)
+    if cu_err or not last_seq then return nil, cu_err end
+    if expected_head ~= nil and last_seq ~= expected_head then
+        local replay, replay_err = receipts.atomic_apply(ctx)
+        if replay_err then return nil, replay_err end
+        if replay then return finish(ctx, receipts.apply_outcomes(replay), true, replay.seq, true) end
+        return nil, failure.head_changed()
+    end
+    local selected, plan_err = plan({ board_id = ctx.board_id, deadline = ctx.until_at, head = last_seq, keyed = ctx.base ~= nil, actor = ctx.actor, at = ctx.at })
+    if plan_err or not selected then return nil, plan_err end
+    local outcomes = selected.outcomes
+    local hit, recovery_err = receipts.atomic_apply(ctx)
+    if recovery_err then return nil, recovery_err end
+    if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
+    if expected_head ~= nil and selected.as_of > expected_head then return nil, failure.head_changed() end
+    if clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
+    local writes: { domain.Write } = selected.writes
+    if selected.refused then
+        for _, outcome in ipairs(outcomes) do
+            if outcome.status == "applied" or outcome.status == "unchanged" then roll_back(outcome) end
         end
-        local last_seq, cu_err = receipts.covered(ctx.board_id, ctx.until_at)
-        if cu_err or not last_seq then return nil, cu_err end
-        if expected_head ~= nil and last_seq ~= expected_head then
-            local replay, replay_err = receipts.atomic_apply(ctx)
-            if replay_err then return nil, replay_err end
-            if replay then return finish(ctx, receipts.apply_outcomes(replay), true, replay.seq, true) end
-            return nil, failure.head_changed()
+        return finish(ctx, outcomes, false, nil, nil)
+    end
+    if #writes == 0 then return finish(ctx, outcomes, false, nil, nil) end
+    for _, write in ipairs(writes) do
+        local w = write :: domain.Write
+        -- The covered cursor includes sibling outputs the item projection skips.
+        if not w.thread_id or w.thread_id == ctx.board_id then
+            -- A provider's admission describes this prepared board snapshot.
+            local head = selected.fence_head and selected.as_of or w.expect_head
+            w.expect_head = expected_head or (head and math.max(head, last_seq))
         end
-        local selected, plan_err = plan({ board_id = ctx.board_id, deadline = ctx.until_at, head = last_seq, keyed = ctx.base ~= nil, actor = ctx.actor, at = ctx.at })
-        if plan_err or not selected then return nil, plan_err end
-        local outcomes = selected.outcomes
-        local hit, recovery_err = receipts.atomic_apply(ctx)
-        if recovery_err then return nil, recovery_err end
-        if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
-        if expected_head ~= nil and selected.as_of > expected_head then return nil, failure.head_changed() end
-        if clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
-        local writes: { domain.Write } = selected.writes
-        if selected.refused then
-            for _, outcome in ipairs(outcomes) do
-                if outcome.status == "applied" or outcome.status == "unchanged" then roll_back(outcome) end
-            end
-            return finish(ctx, outcomes, false, nil, nil)
-        end
-        if #writes == 0 then return finish(ctx, outcomes, false, nil, nil) end
-        for _, write in ipairs(writes) do
-            local w = write :: domain.Write
-            -- The covered cursor includes sibling outputs the item projection skips.
-            if not w.thread_id or w.thread_id == ctx.board_id then
-                -- A provider's admission describes this prepared board snapshot.
-                local head = selected.fence_head and selected.as_of or w.expect_head
-                w.expect_head = expected_head or (head and math.max(head, last_seq))
-            end
-            stamp(w, ctx, selected.audit)
-        end
-        receipts.seal_atomic(ctx, writes, outcomes)
-        local max_seq, aerr = threads.append(ctx.c, ctx.board_id, writes)
-        if not aerr then return finish(ctx, outcomes, true, max_seq, nil) end
-        local hit, ferr = receipts.atomic_apply(ctx)
-        if ferr then return nil, ferr end
-        if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
-        local subject = mismatch_subject(aerr)
-        local stale_head = threads.mismatch(aerr, "head_mismatch")
-        if stale_head and expected_head ~= nil then return nil, failure.head_changed() end
-        if not subject and not stale_head then return nil, errors.wrap(aerr, "board append failed") end
-        for _, w in ipairs(writes) do
-            if w.expect_subject == subject and w.caller_expect then
-                for _, outcome in ipairs(outcomes) do roll_back(outcome) end
-                conflict_outcomes(outcomes, w, selected.outcomes)
-                return finish(ctx, outcomes, false, nil, nil)
-            end
+        stamp(w, ctx, selected.audit)
+    end
+    receipts.seal_atomic(ctx, writes, outcomes)
+    local max_seq, aerr = threads.append(ctx.c, ctx.board_id, writes)
+    if not aerr then return finish(ctx, outcomes, true, max_seq, nil) end
+    local hit, ferr = receipts.atomic_apply(ctx)
+    if ferr then return nil, ferr end
+    if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
+    if threads.mismatch(aerr, "head_mismatch") then return nil, failure.head_changed() end
+    if not threads.mismatch(aerr, "version_mismatch") then return nil, errors.wrap(aerr, "board append failed") end
+    local subject = (aerr:details() or {}).subject
+    for _, outcome in ipairs(outcomes) do roll_back(outcome) end
+    local matched = false
+    for _, w in ipairs(writes) do
+        if type(subject) == "string" and #w.ops > 0 and (w.expect_subject == subject or (w.guards and w.guards[subject])
+            or (subject == "schema" and w.expect_schema_version ~= nil)) then
+            conflict_outcomes(outcomes, w, selected.outcomes, "version_mismatch", aerr)
+            matched = true
         end
     end
-    return nil, failure.busy()
+    if not matched then
+        for _, w in ipairs(writes) do conflict_outcomes(outcomes, w, selected.outcomes, "version_mismatch", aerr) end
+    end
+    return finish(ctx, outcomes, false, nil, nil)
 end
 
 local function run_independent(ctx: types.ApplyContext, plan: (types.PlanContext) -> (types.WritePlan?, error?), keys: { string }): (domain.ApplyResult?, error?)
@@ -277,74 +271,65 @@ local function run_independent(ctx: types.ApplyContext, plan: (types.PlanContext
         pending = remaining
         return nil
     end
-    for _ = 1, consts.LIMITS.prepare_retries + 1 do
-        if #pending == 0 or clock.passed(ctx.until_at, time.now()) then break end
-        local recovery_err = recover()
-        if recovery_err then return nil, recovery_err end
-        if #pending == 0 then break end
-        local last_seq, cu_err = receipts.covered(ctx.board_id, ctx.until_at)
-        if cu_err or not last_seq then return nil, cu_err end
-        local selected, plan_err = plan({ board_id = ctx.board_id, deadline = ctx.until_at, head = last_seq, keyed = ctx.base ~= nil, actor = ctx.actor, at = ctx.at, indices = pending })
-        if plan_err or not selected then return nil, plan_err end
-        local recovery_err = recover()
-        if recovery_err then return nil, recovery_err end
-        if #pending == 0 then break end
-        local remaining: { [integer]: boolean } = {}
-        for _, i in ipairs(pending) do remaining[i] = true end
-        local writes: { domain.Write } = {}
-        local in_write: { [integer]: boolean } = {}
-        for _, w in ipairs(selected.writes) do
-            if #w.ops == 0 or remaining[w.ops[1]] then
-                writes[#writes + 1] = w
-                for _, i in ipairs(w.ops) do in_write[i] = true end
-            end
+    if clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
+    local recovery_err = recover()
+    if recovery_err then return nil, recovery_err end
+    if #pending == 0 then return finish(ctx, outcomes, replayed, last_append, replayed and true or nil) end
+    local last_seq, cu_err = receipts.covered(ctx.board_id, ctx.until_at)
+    if cu_err or not last_seq then return nil, cu_err end
+    local selected, plan_err = plan({ board_id = ctx.board_id, deadline = ctx.until_at, head = last_seq, keyed = ctx.base ~= nil, actor = ctx.actor, at = ctx.at, indices = pending })
+    if plan_err or not selected then return nil, plan_err end
+    local recovery_err = recover()
+    if recovery_err then return nil, recovery_err end
+    if #pending == 0 then return finish(ctx, outcomes, replayed, last_append, replayed and true or nil) end
+    local remaining: { [integer]: boolean } = {}
+    for _, i in ipairs(pending) do remaining[i] = true end
+    local writes: { domain.Write } = {}
+    local in_write: { [integer]: boolean } = {}
+    for _, w in ipairs(selected.writes) do
+        if #w.ops == 0 or remaining[w.ops[1]] then
+            writes[#writes + 1] = w
+            for _, i in ipairs(w.ops) do in_write[i] = true end
         end
-        local retry: { integer } = {}
-        for _, i in ipairs(pending) do
-            if not in_write[i] then outcomes[i] = selected.outcomes[i] end
-        end
-        for _, w in ipairs(writes) do
-            local w_outcomes: { domain.Outcome } = {}
-            for _, i in ipairs(w.ops) do w_outcomes[#w_outcomes + 1] = selected.outcomes[i] end
-            stamp(w, ctx, selected.audit)
-            local batch, claimed = receipts.seal_group(ctx, w, w_outcomes, w.group == plan_rules.FREE)
-            local max_seq, aerr = threads.append(ctx.c, ctx.board_id, batch)
-            local committed = not aerr
-            if claimed and not aerr then ctx.claim_version = (ctx.claim_version :: integer) + 1 end
-            if aerr and ctx.base then
-                local order = groups_of(keys, w.ops)
-                local found, ferr = receipts.group_receipts(ctx, order)
-                if ferr then return nil, ferr end
-                if found and found[w.group] then
-                    local hit = found[w.group]
-                    w_outcomes = receipts.apply_outcomes(hit)
-                    max_seq, aerr = hit.seq, nil
-                end
-            end
-            if not aerr then
-                if ctx.base then ctx.claimed = true end
-                for _, o in ipairs(w_outcomes) do outcomes[o.op] = o end
-                if committed then wrote = true else replayed = true end
-                if not last_append or (max_seq :: integer) > last_append then last_append = max_seq end
-            elseif threads.mismatch(aerr, "head_mismatch") or (mismatch_subject(aerr) and (not w.caller_expect or mismatch_subject(aerr) ~= w.expect_subject)) then
-                for _, i in ipairs(w.ops) do retry[#retry + 1] = i end
-            elseif mismatch_subject(aerr) then
-                conflict_outcomes(outcomes, w, selected.outcomes)
-            else
-                local status = status_of(aerr)
-                local details = aerr:details()
-                local code = details and details.code == "event_too_large" and "event_too_large" or status
-                for _, i in ipairs(w.ops) do
-                    outcomes[i] = { op = i, status = status, error = { kind = aerr:kind(), message = aerr:message(), retryable = aerr:retryable(), details = details }, findings = { { code = code, message = aerr:message() } } }
-                end
-            end
-        end
-        table.sort(retry)
-        pending = retry
     end
-    if #pending > 0 and not next(outcomes) and clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
     for _, i in ipairs(pending) do
-        outcomes[i] = { op = i, status = "conflict", findings = { { code = "busy", message = "item kept changing while the command ran" } } }
+        if not in_write[i] then outcomes[i] = selected.outcomes[i] end
+    end
+    for _, w in ipairs(writes) do
+        local w_outcomes: { domain.Outcome } = {}
+        for _, i in ipairs(w.ops) do w_outcomes[#w_outcomes + 1] = selected.outcomes[i] end
+        stamp(w, ctx, selected.audit)
+        local batch, claimed = receipts.seal_group(ctx, w, w_outcomes, w.group == plan_rules.FREE)
+        local max_seq, aerr = threads.append(ctx.c, ctx.board_id, batch)
+        local committed = not aerr
+        if claimed and not aerr then ctx.claim_version = (ctx.claim_version :: integer) + 1 end
+        if aerr and ctx.base then
+            local order = groups_of(keys, w.ops)
+            local found, ferr = receipts.group_receipts(ctx, order)
+            if ferr then return nil, ferr end
+            if found and found[w.group] then
+                local hit = found[w.group]
+                w_outcomes = receipts.apply_outcomes(hit)
+                max_seq, aerr = hit.seq, nil
+            end
+        end
+        if not aerr then
+            if ctx.base then ctx.claimed = true end
+            for _, o in ipairs(w_outcomes) do outcomes[o.op] = o end
+            if committed then wrote = true else replayed = true end
+            if not last_append or (max_seq :: integer) > last_append then last_append = max_seq end
+        elseif threads.mismatch(aerr, "head_mismatch") then
+            conflict_outcomes(outcomes, w, selected.outcomes, "head_changed", failure.head_changed())
+        elseif threads.mismatch(aerr, "version_mismatch") then
+            conflict_outcomes(outcomes, w, selected.outcomes, "version_mismatch", aerr)
+        else
+            local status = status_of(aerr)
+            local details = aerr:details()
+            local code = details and details.code == "event_too_large" and "event_too_large" or status
+            for _, i in ipairs(w.ops) do
+                outcomes[i] = { op = i, status = status, error = { kind = aerr:kind(), message = aerr:message(), retryable = aerr:retryable(), details = details }, findings = { { code = code, message = aerr:message() } } }
+            end
+        end
     end
     return finish(ctx, outcomes, wrote or replayed, last_append, (replayed and not wrote) and true or nil)
 end

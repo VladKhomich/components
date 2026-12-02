@@ -4,6 +4,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
+local probe = require("probe")
 
 type Map = { [string]: unknown }
 
@@ -106,12 +107,19 @@ local function define()
             test.eq(steps.version(h, id), 2)
         end)
 
-        test.it("retries a command that read a version a concurrent writer moved", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task", { title = "T" })
-            local results = parallel(h, { set(id, "title", "One"), set(id, "title", "Two"), set(id, "estimate", 4) })
-            for i, r in ipairs(results) do test.eq(r.outcomes[1].status, "applied", "writer " .. i) end
-            test.eq(steps.version(h, id), 4)
+        test.it("refuses an unversioned edit after a concurrent writer moves its version", function()
+            for _, mode in ipairs({ "atomic", "independent" }) do
+                local h = fixture.board()
+                local id = steps.create(h, "task", { title = "T" })
+                probe.arm(h.id, { method = "apply", request = set(id, "title", "Winner") })
+                local result = assert(steps.apply(h, { { op = "set", item = id, values = { title = "Loser" } } }, { mode = mode }))
+                test.is_false(result.applied)
+                test.eq(result.outcomes[1].status, "conflict")
+                test.eq(result.outcomes[1].findings[1].code, "version_mismatch")
+                test.eq(#probe.calls(h.id), 2)
+                test.eq(steps.version(h, id), 2)
+                test.eq(assert(steps.get(h, id)).item.values.title, "Winner")
+            end
         end)
 
         test.it("reports a conflict on a stale caller version without retrying it", function()
