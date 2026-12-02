@@ -154,6 +154,9 @@ local function define()
             local _, race_err = admission.finish(h.id, pending)
             test.eq(assert(race_err):kind(), errors.PERMISSION_DENIED)
             test.eq(bulk(h, "owner-race").job_id, competing.job_id)
+            steps.wait_for_job(competing.job_id, function(job): boolean
+                return job.status == "running" and assert(jobs.get_job(started.job_id)).status == "running"
+            end)
             gate(h, true)
             test.eq(finished(h, started.bulk_id).status, "done")
             test.eq(finished(h, competing.bulk_id).status, "done")

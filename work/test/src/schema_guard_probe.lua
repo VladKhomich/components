@@ -27,7 +27,7 @@ end
 
 -- Run the competing command after Work has released its prepare snapshot and
 -- before it takes Core's append lock. Record the actual Core write requests.
-function M.interleave(client: domain.ThreadClient, board_id: string, record: boolean?): domain.ThreadClient
+function M.interleave(client: domain.ThreadClient, board_id: string, record: boolean?): (domain.ThreadClient?, error?)
     local db = open()
     local rows = assert(db:query("SELECT action FROM work_schema_guard_probe WHERE board_id=$1", { board_id }))
     local row = rows[1]
@@ -43,7 +43,11 @@ function M.interleave(client: domain.ThreadClient, board_id: string, record: boo
             assert(db:execute("UPDATE work_schema_guard_probe SET arrived=1 WHERE board_id=$1", { board_id }))
             db:release()
             gates.arrived()
-            assert(gates.wait_for_release(board_id, "work_schema_guard_probe"))
+            local released, err = gates.wait_for_release(board_id, "work_schema_guard_probe")
+            if err then return nil, err end
+            if not released then
+                return nil, errors.new({ kind = errors.TIMEOUT, message = "schema guard waits for its test release" })
+            end
         else
             local result, err = funcs.call("app:work_call", { board_id = board_id, op = action.method, request = action.request })
             assert(result, tostring(err))
