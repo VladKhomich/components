@@ -388,8 +388,6 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       product_commands: kickside.pim.command:product_commands
       schema_commands: kickside.pim.command:schema_commands
-      jobs: kickside.core.jobs:jobs
-      execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
       references: kickside.pim.domain:references
       types: kickside.pim:types

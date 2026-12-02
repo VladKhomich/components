@@ -1548,15 +1548,13 @@ fixed size. Deletions reopen scans whose protections may have changed. A stable
 protected-only installation eventually stops requesting continuation. Unchanged cursor values are not rewritten. Durable scan positions
 may advance while traversing a multi-page installation; they have fixed size.
 
-Durable term import seeks the next byte from its existing checkpoint, reads in
+Term import seeks the next byte from its checkpoint, reads in
 16 KiB pieces, examines at most 200 lines and consumes at most 3 MB per
 batch, including whitespace-only lines, and freezes at most 200 terms or 3 MB
 per command. Reads are bounded by the same byte budget. A term line is
 bounded by the same 3 MB limit. Only consumed bytes enter the durable cursor;
 read-ahead is discarded and reread after a retry. No batch decodes the whole
-term file. The caller keeps the exported files immutable while an import is
-active; changing them mid-import is an unsupported operator race. The
-superseded non-durable importer is removed.
+term file. The caller keeps the exported files immutable during import.
 
 The snapshot regressions deterministically commit configuration and product
 changes at the read snapshot's return boundary and before schema plugin
@@ -1628,8 +1626,10 @@ identity. Concurrent catalog insertion or removal may shift the offset.
 counts, generation and rebuild status from committed catalog state.
 
 The component service exports and registers the catalog shell. The catalog's
-portable contract handles its schema and data. Portable export requires ADMIN
-and READ. Its schema, terms and products come
+portable contract restores the schema and data in bounded batches within the
+import call. The call returns a completed row map or an error that lets
+Transfer roll back the registered shell and remove its staged files. Portable
+export requires ADMIN and READ. Its schema, terms and products come
 from one committed catalog snapshot. Portable schema and plugin configuration
 files are bounded to 4 MiB during reading, before JSON decoding. Product chunks
 additionally allow at most 1,000 lines, 1 MiB per line, depth 24 and 65,536

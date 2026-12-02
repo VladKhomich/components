@@ -129,13 +129,13 @@ function M.system(catalog_id: string, events: { types.Event }, expect: types.Thr
 end
 
 -- Only the registration winner can append the prepared first schema.
-function M.commit_initial_schema(client: types.ThreadsClient, catalog_id: string, plan: types.Plan): error?
+function M.commit_initial_schema(client: types.ThreadsClient, catalog_id: string, plan: types.Plan, deadline: types.Deadline?): error?
     local access_err = M.require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return access_err end
     local operating, err = defaults.read()
     if err or not operating then return err end
     local _, commit_err = pipeline.run({
-        client = client, actor = M.actor_id(), deadline_ms = operating.command_deadline_ms,
+        client = client, actor = M.actor_id(), deadline_ms = operating.command_deadline_ms, deadline = deadline,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
         build = function(head: integer): (command_types.Attempt?, error?)
             if head ~= 0 then return nil, failure.catalog_not_initialized() end
