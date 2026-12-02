@@ -370,7 +370,7 @@ entries:
 - name: fixture_gate_registry
   kind: security.policy
   policy:
-    resources: ['work.fixture.reindex.*']
+    resources: ['work.fixture.reindex.*', 'work.fixture.lifecycle.release.*']
     actions: [process.registry.register, process.registry.unregister]
     effect: allow
 - name: realtime_binding

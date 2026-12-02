@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local events = require("events")
+local process = require("process")
 local channel = require("channel")
 local time = require("time")
 local fixture = require("fixture")
@@ -38,13 +38,15 @@ local function callbacks(h: fixture.Handle, attachment: string): { Map }
     return out :: { Map }
 end
 local function drained(h: fixture.Handle, attachment: string)
-    local notice = assert(events.subscribe("work.fixture.lifecycle", "teardown." .. attachment))
+    local notice = "work.fixture.lifecycle.teardown." .. attachment
+    local inbox = assert(process.listen(notice))
+    assert(process.registry.register(notice))
     if #rows(h) > 0 then
-        local inbox = notice:channel()
         local deadline = assert(time.after("8s"))
         channel.select({ inbox:case_receive(), deadline:case_receive() })
     end
-    notice:close()
+    assert(process.registry.unregister(notice))
+    assert(process.unlisten(inbox))
     test.eq(#rows(h), 0, "attachment teardown drains the plugin fold")
 end
 
