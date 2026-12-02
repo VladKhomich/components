@@ -102,6 +102,7 @@ entries:
     imports:
       command_types: kickside.pim.command:types
       domain_items: kickside.pim.domain:items
+      error_envelope: kickside.contract:error_envelope
       derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references

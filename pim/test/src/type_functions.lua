@@ -28,7 +28,8 @@ function M.validate(batch: Batch): unknown
     return common.validate(batch)
 end
 
-function M.broken(_batch: Batch): unknown
+function M.broken(batch: Batch): unknown
+    if batch.values[1] == "out-of-form" then return { results = { { value = 42 } } } end
     return { results = {} }
 end
 
