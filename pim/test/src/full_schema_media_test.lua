@@ -225,6 +225,26 @@ local function media_cases()
         outcome(create(h, "MEDIA-MISSING", {media_value("missing")}), "invalid", "invalid_reference")
     end)
 
+    test.it("schedules collection at a retention deadline after appending the reap fence", function()
+        local h = catalog(scoped.member())
+        refused(h, "adopt_asset", { upload_id = uuid.v4() }, errors.NOT_FOUND, "upload_not_found")
+        local reservation
+        for _, event in ipairs(fixture.events(h)) do
+            if event.type == "kickside.pim.events:asset.reserved" then reservation = event.body end
+        end
+        local lease = assert(time.parse(time.RFC3339, assert(reservation).lease_until)):unix()
+        local page = assert(funcs.call("app:retention_pass", { asset_catalog = h.id, now = lease }))
+        test.eq(page.spent, 1)
+        test.eq(page.deleted, 0)
+        test.is_false(page.more)
+        test.is_true(assert(page.deadline_ms) > lease * 1000)
+        local reaping = false
+        for _, event in ipairs(fixture.events(h)) do
+            if event.type == "kickside.pim.events:assets.reaping" and event.body.ids[1] == reservation.asset_id then reaping = true end
+        end
+        test.is_true(reaping)
+    end)
+
     test.it("defers cleanup through an adoption lease without blocking healthy retention", function()
         local owner = scoped.member()
         local blocked = catalog(owner)

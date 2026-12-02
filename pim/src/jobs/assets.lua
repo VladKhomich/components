@@ -60,12 +60,17 @@ function M.retain(db: persist_types.Database, catalog: string, limit: integer, n
     if #candidates.ids > 0 then
         local _, reap_err = maintenance.reap_assets(catalog, candidates.ids, candidates.head :: integer)
         if reap_err then return nil, reap_err end
-        collected.more = true
         collected.spent = collected.spent + #candidates.ids
+        -- Collection needs the reap fence to fold before it can remove bytes.
+        local at, parse_err = time.parse(time.RFC3339, now)
+        if parse_err or not at then return nil, parse_err end
+        collected.deadline_ms = at:add(2 * time.SECOND):unix_nano() // time.MILLISECOND
     end
     local deadline, deadline_err = asset_repo.deadline(db, catalog, now)
     if deadline_err then return nil, deadline_err end
-    collected.deadline_ms = deadline
+    if deadline then
+        collected.deadline_ms = collected.deadline_ms and math.min(collected.deadline_ms, deadline) or deadline
+    end
     return collected, nil
 end
 

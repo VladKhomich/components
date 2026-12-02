@@ -4,6 +4,7 @@ local contract = require("contract")
 local time = require("time")
 local owner = require("owner")
 local policy = require("policy")
+local assets = require("assets")
 
 -- Observe catalog writes and reject access to the owner's singleton checkpoint.
 local function observe(executor, observation, catalog_id)
@@ -29,6 +30,12 @@ local function observe(executor, observation, catalog_id)
 end
 
 local function run(input)
+    if input.asset_catalog then
+        return database.with_db(function(db)
+            local now = time.unix(input.now, 0):utc():format(time.RFC3339)
+            return assets.retain(db, input.asset_catalog, 10, now)
+        end)
+    end
     local settings = assert(assert(contract.get("kickside.settings:settings")):open())
     local configured = assert(settings:get_namespace({ namespace = "kickside.pim" }))
     assert(configured.success, tostring(configured.error))

@@ -54,6 +54,7 @@ entries:
         - kickside.pim.security:upload_reap_call
         - kickside.pim.security:upload_reap
     imports:
+      assets: kickside.pim.jobs:assets
       database: app:database
       owner: kickside.pim.jobs:retention
       policy: kickside.pim.domain:policy
