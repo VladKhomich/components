@@ -80,6 +80,15 @@ local function define()
             test.is_nil(plain.groups)
         end)
 
+        test.it("lets deferred term merges validate tool descriptions during the plugin check", function()
+            local frame = assert(registry.get("kickside.pim.jobs:term_merge_batch")).data.security
+            local can_find_tools = false
+            for _, id in ipairs(frame.policies) do
+                if id == "kickside.pim.security:tools_catalog" then can_find_tools = true end
+            end
+            test.is_true(can_find_tools)
+        end)
+
         test.it("grants catalog metadata authority through an exact platform entry", function()
             local entry = assert(registry.get("kickside.pim.security:catalog_public_meta"))
             test.is_true(entry.meta.service_only)
