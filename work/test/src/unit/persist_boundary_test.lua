@@ -80,6 +80,23 @@ end
 
 local function publication()
     test.describe("Work metadata publication", function()
+        test.it("returns the metadata service outcome from the post-commit hook", function()
+            local funcs = require("funcs")
+            local board = fixture.board({bare = true})
+            assert(board.call("update", {title = "Committed title"}))
+            local service = assert(registry.get("kickside.component.binding:component_service_impl"))
+            local refuses_metadata = service.data.contracts[1].methods.set_meta == "app:reject_work_metadata"
+            local result, err = funcs.call("kickside.work.binding:projection_committed", {thread_id = board.id})
+            if refuses_metadata then
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "fixture_metadata_unavailable")
+            else
+                test.is_nil(err)
+                test.is_true(assert(result).published)
+            end
+        end)
+
         test.it("returns an error when a committed relation hint cannot be decoded", function()
             local funcs = require("funcs")
             local board = fixture.board({bare = true})
