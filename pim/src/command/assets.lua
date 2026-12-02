@@ -6,7 +6,6 @@ local writer = require("writer")
 local component = require("component")
 local consts = require("consts")
 local failure = require("failure")
-local maintenance_repo = require("maintenance_repo")
 local types = require("types")
 local asset_repo = require("asset_repo")
 local database = require("database")
@@ -17,10 +16,7 @@ local M = {}
 function M.reserve(catalog_id: string, version_id: string, lease: string): (types.CommandResult?, error?)
     local access_err = writer.require_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
-    return writer.run(catalog_id, nil, {asset_id = version_id}, nil, function(db: persist_types.Executor): (types.Plan?, error?)
-        local deleting, err = maintenance_repo.cleanup_pending(db, catalog_id)
-        if err then return nil, err end
-        if deleting then return nil, failure.catalog_not_initialized() end
+    return writer.run(catalog_id, nil, {asset_id = version_id}, nil, function(): (types.Plan?, error?)
         local event: types.Event = {type = consts.EVENTS.ASSET_RESERVED, subject = "assets", body = {asset_id = version_id, lease_until = lease}}
         return {result = {}, events = {event}}, nil
     end)

@@ -17,9 +17,7 @@ local function observe(executor, observation, catalog_id)
             if err then return result, err end
             if method == "begin" then return observe(result, observation, catalog_id), nil end
             if method == "execute" then
-                if statement:find("^UPDATE kickside_pim_cleanup SET attempted_at=") and args[2] == catalog_id then
-                    observation.attempted_at = args[1]
-                elseif statement:find("^UPDATE kickside_pim_catalog SET retention_after") and args[2] == catalog_id then
+                if statement:find("^UPDATE kickside_pim_catalog SET retention_after") and args[2] == catalog_id then
                     observation.retention_after = args[1]
                 end
             end

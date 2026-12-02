@@ -28,10 +28,10 @@ type RetentionWindows = {
     audit_days: integer, trash_days: integer, tombstone_days: integer, proposal_days: integer,
     completed_work_days: integer, abandoned_work_days: integer, import_days: integer, pending_creation_days: integer,
 }
-type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
+type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer? }
 type SweepProgress = {
     last_catalog_id: string?, scan_more: boolean, backlog: boolean, deferred: boolean,
-    cycle: string, deadline_ms: integer?, now_ms: integer, cleanup_turn: integer,
+    cycle: string, deadline_ms: integer?, now_ms: integer,
 }
 type Capture = { items: { types.CapturedProposalItem }, base: { [string]: integer } }
 type Shape = types.ValueShape & { vocabulary: string? }

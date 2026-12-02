@@ -107,14 +107,16 @@ Plugin lifecycle jobs retry transient failures and periodically reconcile
 registered projection revisions. Saving unchanged configuration appends nothing.
 Release commands compare the requested channels’ published snapshot hashes and reuse matching releases; superseded snapshots,
 publication tombstones and unreferenced schema generations and retired terms
-expire after the audit window. Retention shares bounded work across teardown,
-catalogs and row classes and continues while eligible pages remain.
+expire after the audit window. Retention shares bounded work across active
+catalogs and row classes and continues while eligible pages remain. Core's
+delete job keeps a catalog pending while PIM removes its rows, generated tables
+and adopted uploads in bounded pages.
 
 Catalog creation reservations expire after 90 idle days by default while unregistered.
 Matching retries renew that lifetime; registered partial creations keep their
 instance provenance and can finish convergence. Retention reconciles aged pending
 reservations against registered components in bounded global pages. Receipt
-admission is fenced against catalog teardown, and global indexed expiry also
+writes share the catalog lock with teardown, and global indexed expiry also
 reclaims receipts with absent catalogs. Initial schema reservation requires
 confirmed creation provenance at sequence zero. Release comparison seeks each
 product's publications; removed-channel cleanup seeks only published rows.

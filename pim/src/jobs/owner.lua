@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- One callback budget covers global work, catalog teardown and active retention.
+-- One callback budget covers global work and active retention.
 local time = require("time")
 local history = require("history")
 local database = require("database")
@@ -14,7 +14,6 @@ local policy = require("policy")
 local types = require("types")
 local persist_types = require("persist_types")
 
-local cleanup = require("cleanup")
 local assets = require("assets")
 local component = require("component")
 local creation_repo = require("creation_repo")
@@ -219,46 +218,38 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time,
     local page, scan_err = maintenance_repo.catalogs(db, db:type(), position, catalogs + 1)
     if scan_err or not page then return nil, false, nil, { success = false, error = scan_err } end
     local spent = reclaimed.examined + expired
-    local cleanup_limit = batch - spent
-    local cleanup_catalogs = catalogs
-    if #page > 0 then
-        if catalogs == 1 then
-            cleanup_catalogs = position.cleanup_turn or 0
-        else
-            cleanup_catalogs = math.max(catalogs // 2, catalogs - #page)
-            cleanup_limit = math.min(batch // 2, cleanup_limit - MIN_RETENTION_ROWS)
-        end
+    local deleted = reclaimed.removed + expired
+    local visited = 0
+    local blocked: { jobs_types.BlockedCatalog } = {}
+    local ids: { string } = {}
+    local live: { [string]: boolean } = {}
+    for i = 1, math.min(#page, catalogs) do
+        local id, id_err = codec.need(page[i], "catalog_id")
+        if id_err or not id then return nil, false, nil, { success = false, error = id_err } end
+        ids[i] = id
     end
-    local cleaned, cerr = cleanup.run(db, cleanup_limit, cleanup_catalogs, now_at)
-    if cerr or not cleaned then return nil, false, nil, { success = false, error = cerr } end
-    local blocked = cleaned.blocked
-    local deleted = reclaimed.removed + expired + cleaned.deleted
-    spent = spent + cleaned.spent
-    local visited = cleaned.catalogs
-    local scan_limit = catalogs - visited
+    if #ids > 0 then
+        local components, lookup_err = component.list_system({ component_ids = ids, limit = #ids })
+        if lookup_err then return nil, false, nil, { success = false, error = lookup_err } end
+        for _, row in ipairs(components or {}) do live[row.component_id] = row.deleting_at == nil end
+    end
     -- Keep one archive scan cycle across installation pages and repeat sweeps.
     -- The singleton's former product cursor is unused by per-catalog trash scans.
     local cycle = position.product_after ~= "" and position.product_after or tostring(instant)
     local last_catalog_id: string? = nil
     local deadline = position.deadline_ms
     if global_deadline then deadline = deadline and math.min(deadline, global_deadline) or global_deadline end
-    if cleaned.deadline_ms then deadline = deadline and math.min(deadline, cleaned.deadline_ms) or cleaned.deadline_ms end
-    local scan_more = #page > scan_limit
+    local scan_more = #page > catalogs
     local backlog, deferred = position.pending == 1 or reclaimed.more or expire_more, false
-    for i = 1, math.min(#page, scan_limit) do
+    for i, catalog_id in ipairs(ids) do
         if batch - spent < MIN_RETENTION_ROWS then
             scan_more = true
             break
         end
-        local row = page[i]
-        local catalog_id, iderr = codec.need(row, "catalog_id")
-        if iderr or not catalog_id then return nil, false, nil, { success = false, error = iderr } end
-        local teardown, qerr = codec.need_int(row, "teardown")
-        if qerr then return nil, false, nil, { success = false, error = qerr } end
         last_catalog_id = catalog_id
-        if teardown == 0 then
+        if live[catalog_id] then
             local limit = math.min(50, batch - spent)
-            local retained, rerr = retain(db, base, catalog_id, row, limit, cycle, seconds, now_at)
+            local retained, rerr = retain(db, base, catalog_id, page[i], limit, cycle, seconds, now_at)
             visited = visited + 1
             if rerr then
                 blocked[#blocked + 1] = { component_id = catalog_id, error = rerr }
@@ -276,8 +267,7 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time,
     end
     local next_position, more, next_deadline = policy.sweep_position(position, {
         last_catalog_id = last_catalog_id, scan_more = scan_more, backlog = backlog,
-        deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = instant // 1000000,
-        cleanup_turn = catalogs == 1 and last_catalog_id ~= nil and cleaned.needs_continue and 1 or 0,
+        deferred = deferred, cycle = cycle, deadline_ms = deadline, now_ms = instant // 1000000,
     })
     return next_position, more, next_deadline, { success = true, blocked = blocked, deleted = deleted, catalogs = visited }
 end

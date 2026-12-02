@@ -246,16 +246,42 @@ local function media_cases()
         assert(healthy.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
         assert(healthy.call("apply", { items = { { product = { sku = "keep-going" }, create = {} } } }))
         local id = trash_fixture.trash(healthy, "keep-going")
-        catalog_fixture.delete(blocked)
-        local now = time.now():unix()
-        retention.drain(now)
-        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_cleanup WHERE catalog_id=$1", { blocked.id }), 1)
+        local partial, pending = blocked.call("deletable", {})
+        if partial then test.is_false(partial.success) end
+        local problem = assert(pending or (partial and partial.error))
+        test.is_true(problem:retryable())
+        test.is_true(problem:details().cleanup_pending)
+        test.eq(problem:details().wait_for, "asset_adoption")
+        test.is_true(problem:details().retry_after_ms > 0)
         test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { blocked.id }), 1)
-        retention.drain(now + 2 * retention.DAY)
+
+        local source = upload(owner, "catalog-delete.png", "image/png", PNG)
+        local version = attach(blocked, source)
+        test.eq(send_media(owner, "GET", "/uploads/" .. version .. "/raw").body, PNG)
+
+        -- The fixture uses a short lease so the delete job can wait within the test.
+        local deadline = time.now():unix() + 8
+        assert(database.with_tx("shorten fixture adoption lease", function(tx)
+            return tx:execute("UPDATE kickside_pim_asset SET due_at=$1 WHERE catalog_id=$2 AND asset_id=$3",
+                { retention.at(deadline), blocked.id, reservation.asset_id })
+        end))
+        local deletion = call(blocked, "delete_component", {})
+        test.is_true(deletion.cleanup_pending)
+        test.is_false(deletion.deleted)
+        test.eq(#assert(blocked.call("catalog_registrations", {})), 1)
+        retention.drain(time.now():unix() + 2 * retention.DAY)
         test.is_true(assert(healthy.call("settle", {})).done)
         test.eq(assert(trash_fixture.product(healthy, id)).state, "purged")
-        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_cleanup WHERE catalog_id=$1", { blocked.id }), 0)
+        test.eq(catalog_fixture.count_rows([[SELECT COUNT(*) AS n FROM kickside_pim_asset
+            WHERE catalog_id=$1 AND asset_id=$2]], { blocked.id, reservation.asset_id }), 1)
+
+        local job = job_wait.settled(assert(deletion.job_id), 30)
+        test.eq(job.status, "done", tostring(job.last_error))
+        test.is_true(time.now():unix() >= deadline, "deletion waits for the adoption lease")
         test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { blocked.id }), 0)
+        test.eq(#assert(blocked.call("catalog_registrations", {})), 0)
+        test.eq(send_media(owner, "GET", "/uploads/" .. version .. "/raw").status_code, 404)
+        test.eq(send_media(owner, "GET", "/uploads/" .. source .. "/raw").body, PNG)
     end)
 
     test.it("collects replaced and deleted media after immutable releases lose their protection", function()

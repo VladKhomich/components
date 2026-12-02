@@ -130,7 +130,6 @@ class QueryPlans(unittest.TestCase):
     def test_catalog_maintenance_page_work_is_bounded(self):
         self.db.executemany("INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at) VALUES(?,1,'{}','','','',1,0,0,0,0,'','')",
                             [(f"{n:06}",) for n in range(100001)])
-        self.db.execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned) SELECT catalog_id,0 FROM kickside_pim_catalog WHERE catalog_id < '100000'")
         source = (ROOT / "src/persist/maintenance_repo.lua").read_text()
         query = re.search(r"local CATALOGS_POSTGRES = \[\[(.*?)\]\]", source, re.S).group(1).replace(' COLLATE "C"', '')
         costs = []

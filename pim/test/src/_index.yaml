@@ -2077,12 +2077,11 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://catalog_cleanup_test.lua
     method: run
-    modules: [contract, security, json, time, uuid]
+    modules: [contract, security, json, time]
     imports:
-      receipt_repo: kickside.pim.persist:receipt_repo
       trash_fixture: app:trash_fixture
       retention: app:retention_fixture
-      maintenance_repo: kickside.pim.persist:maintenance_repo
+      job_wait: app:job_wait
       component: kickside.component:component
       types: kickside.pim:types
       catalog_fixture: app:catalog_fixture
