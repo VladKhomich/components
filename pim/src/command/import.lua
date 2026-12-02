@@ -26,6 +26,7 @@ local import_repo=require("import_repo")
 local component=require("component")
 local failure=require("failure")
 local error_envelope=require("error_envelope")
+local writer = require("writer")
 local M={}
 
 function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): (types.IdMap?, error?)
@@ -283,8 +284,21 @@ function M.batch(catalog_id:string): (boolean?,error?)
         local request: types.SchemaRequest = frozen.request
         local command, decode_err = copy_request(request)
         if decode_err or not command then return nil, decode_err end
-        local _,err=schema_commands.apply_schema(catalog_id,command)
-        if err then return nil,err :: error? end
+        local initialized, read_err = database.with_db(function(db)
+            return catalog_repo.exists(db, catalog_id)
+        end)
+        if read_err then return nil, read_err end
+        if initialized then
+            local _, err = schema_commands.apply_schema(catalog_id, command)
+            if err then return nil, err end
+        else
+            local plan, plan_err = schema_commands.prepare_initial_schema(catalog_id, command)
+            if plan_err or not plan then return nil, plan_err end
+            local client, open_err = threads.open()
+            if open_err or not client then return nil, open_err end
+            local commit_err = writer.commit_initial_schema(client, catalog_id, plan)
+            if commit_err then return nil, errors.wrap(commit_err, "commit imported catalog schema") end
+        end
     elseif frozen.method=="items" then
         local request: types.ApplyRequest = frozen.request
         local command, decode_err = copy_request(request)

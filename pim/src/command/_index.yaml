@@ -395,6 +395,7 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       import_repo: kickside.pim.persist:import_repo
+      writer: kickside.pim.command:writer
 
   - name: portable_files
     kind: library.lua
