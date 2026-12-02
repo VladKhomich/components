@@ -45,7 +45,7 @@ function M.stale(catalog: types.CatalogState): error?
             end
         elseif intent.active and intent.lifecycle.state ~= "pending" then
             local described, err = plugins.load(id)
-            if err and err:kind() ~= errors.INVALID then return err end
+            if err then return err end
             stale = described ~= nil and plugin_shape.stale(intent, described)
         end
         if stale then

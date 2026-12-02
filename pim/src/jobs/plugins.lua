@@ -77,7 +77,7 @@ function M.reconcile(input: types.JobInput<jobs_types.SweepInput>): (types.JobBa
         if identity and not err then
             local _, run_err = execution_identity.run_as(identity, BATCH, { catalog_id = id, reconcile = true },
                 { deferred_owner = RECONCILE, execution_root = id })
-            err = run_err :: error?
+            if run_err then return nil, run_err :: error end
         end
         if err and err:kind() ~= errors.PERMISSION_DENIED and err:kind() ~= errors.NOT_FOUND then return nil, err end
         if err or not identity then
