@@ -18,7 +18,6 @@ local writer = require("writer")
 local outcomes = require("outcomes")
 local data_error = require("data_error")
 local types = require("types")
-local admission = require("admission")
 local apply_ops = require("apply_ops")
 local component = require("component")
 local contract = require("contract")
@@ -147,10 +146,6 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     if err or not result then return pending(tostring(err or "run admission returned no acknowledgement")) end
     if result.success or (result.error and result.error.retriable) then return result :: types.WorkflowResult end
     if not result.error or result.error.retriable ~= false then return pending("run admission returned no definite refusal") end
-    -- An existing reservation can already have reached the engine after an
-    -- acknowledgement loss. Its eventual completion owns the outcome.
-    local reserved, rerr = admission.find(ref.id, launcher :: string, tostring(key))
-    if rerr or reserved then return pending(tostring(rerr or "reserved run awaits admission/completion")) end
     local closed, cerr = M.finish(token, "failed", nil, true)
     if cerr then return data_error.failure(cerr) :: types.WorkflowResult end
     return closed :: types.WorkflowResult

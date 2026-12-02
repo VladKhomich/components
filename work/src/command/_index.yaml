@@ -580,7 +580,6 @@ entries:
     outcomes: kickside.work.domain:outcomes
     data_error: kickside.work.domain:data_error
     types: kickside.work.command:types
-    admission: kickside.workflows.runs:admission
     apply_ops: kickside.work.command:apply_ops
     component: kickside.component:component
     domain: kickside.work:types
