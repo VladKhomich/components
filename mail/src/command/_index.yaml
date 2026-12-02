@@ -167,8 +167,6 @@ entries:
       upload_ref_repo: kickside.mail.persist:upload_ref_repo
       history_repo: kickside.mail.persist:history_repo
       live: kickside.mail.command:live
-      thread_commands: kickside.mail.command:threads
-      events: kickside.mail.domain:events
       jobs: kickside.core.jobs:jobs
       policy: kickside.mail.domain:policy
       outbox: kickside.mail.command:outbox

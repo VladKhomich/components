@@ -16,7 +16,7 @@ local access_paths = {
         "sender,status,created_at desc,id desc", "status,created_at desc,id desc", "next_check_at,id",
         "finished_at,id", "template,created_at desc,id desc", "finished_at,sender"},
     kickside_mail_library = {"state,kind,name", "base,name"},
-    kickside_mail_asset_file = {"due_at,upload_id", "restore_check_at,upload_id"},
+    kickside_mail_asset_file = {"due_at,upload_id"},
     kickside_mail_library_asset = {"upload_id"},
     kickside_mail_message_asset = {"upload_id"},
     kickside_mail_automation_receipt = {"message_id"},
@@ -95,6 +95,7 @@ return {run = test.run_cases(function()
                         "missing access path " .. name .. "(" .. columns .. ")")
                 end
             end
+            test.is_nil(indexes["kickside_mail_asset_file:restore_check_at,upload_id"])
             for _, object in ipairs(objects) do
                 if object.name:sub(1, #prefix) == prefix then
                     test.eq(object.object_name:sub(1, #prefix), prefix,

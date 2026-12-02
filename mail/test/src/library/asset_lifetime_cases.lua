@@ -123,76 +123,65 @@ local function register(support, race_only)
     end)
 
 
-    local function reserve_restore(name, strand)
-        local source, first, _, restore = restore_history(name)
-        local executor = strand and fixture_threads() or state.editor
-        local writer = strand and assert(executor:with_context({mail_fixture_threads = {append = "lost"}})) or executor
-        local restored, err = fixtures.call(writer, "restore", restore)
-        if strand then
-            test.is_nil(restored)
-            test.eq(errors.UNAVAILABLE, assert(err):kind())
-            test.eq("fixture_lost_append", err:details().code)
-            return source, first.seq
-        end
-        return source, first.seq, restored, err
+    local function strand_restore(name)
+        local source, first, latest, restore = restore_history(name)
+        local writer = fixture_threads()
+        local faulted = assert(writer:with_context({mail_fixture_threads = {append = "lost"}}))
+        local restored, err = fixtures.call(faulted, "restore", restore)
+        test.is_nil(restored)
+        test.eq(errors.UNAVAILABLE, assert(err):kind())
+        test.eq("fixture_lost_append", err:details().code)
+        return source, first.seq, latest, writer
     end
 
     local function hold(id)
         local db = assert(sql.get("app:db"))
-        local rows = assert(db:query("SELECT hold_id,restore_check_at,restore_reserved_at FROM kickside_mail_asset_file WHERE upload_id=$1", {id}))
+        local rows = assert(db:query("SELECT hold_seq FROM kickside_mail_asset_file WHERE upload_id=$1", {id}))
         assert(db:release())
-        local row = rows[1]
-        return row and row.hold_id, row and row.restore_check_at, row and row.restore_reserved_at
+        return rows[1] and rows[1].hold_seq
     end
 
     local grace = 15 * 60 * 1000
 
-    local function expire_hold(id)
-        local db = assert(sql.get("app:db"))
-        local due = time.now():unix_nano() // 1000000 - 1000
-        assert(db:execute("UPDATE kickside_mail_asset_file SET restore_reserved_at=$1,restore_check_at=$2 WHERE upload_id=$3",
-            {due - grace, due, id}))
-        assert(db:release())
+    local function project_next(latest, writer)
+        local saved = assert(fixtures.call(writer, "add_asset", {kind = "asset", name = latest.name,
+            expected_revision = latest.revision, upload_id = upload("image/gif", gif() .. "another")}))
+        test.is_true(saved.projected)
+        return saved.seq
     end
 
-    test.it("releases a stranded restore reservation after its grace period and reaps the upload", function()
-        local source, original_seq = reserve_restore("stranded-restore", true)
-        local reserved, due, reserved_at = hold(source.uuid)
-        test.not_nil(reserved)
-        test.eq(grace, due - reserved_at)
+    test.it("reaps an unreferenced upload when projection reaches a stranded restore hold", function()
+        local source, original_seq, latest, writer = strand_restore("stranded-restore")
+        test.eq(latest.seq + 1, hold(source.uuid))
         prune_through(original_seq)
         sweep()
-        test.eq(reserved, hold(source.uuid))
         test.is_true(state.storage:exists(source.storage_path))
-        expire_hold(source.uuid)
+        test.eq(latest.seq + 1, project_next(latest, writer))
         sweep()
         test.is_nil(hold(source.uuid))
         test.is_false(state.storage:exists(source.storage_path))
     end)
 
-    test.it("releases a stranded restore reservation while History retains the upload", function()
-        local source = reserve_restore("restore-with-unpruned-source", true)
-        test.not_nil(hold(source.uuid))
+    test.it("keeps a historical upload after projection reaches a stranded restore hold", function()
+        local source, original_seq, latest, writer = strand_restore("restore-with-unpruned-source")
+        test.eq(hold(source.uuid), project_next(latest, writer))
         local owner_id = support.retention_owner()
-        expire_hold(source.uuid)
         local owner = fixture_retention({missing_boundary = true})
         local report = assert(owner:call(owner_id, {}))
         test.is_true(report.success, tostring(report.error))
-        test.is_nil(hold(source.uuid))
         test.is_true(state.storage:exists(source.storage_path))
+        local revision = assert(fixtures.call(writer, "read_revision", {kind = "asset", name = latest.name, seq = original_seq}))
+        test.eq(source.uuid, revision.content.asset.upload_id)
     end)
 
-    test.it("keeps an expired restore reservation whose event exists", function()
-        local source, _, restored, err = reserve_restore("appended-restore", false)
-        assert(restored, tostring(err))
-        local reserved, deadline, reserved_at = hold(source.uuid)
-        test.not_nil(reserved)
-        test.eq(grace, deadline - reserved_at)
-        expire_hold(source.uuid)
+    test.it("keeps the restored upload through its live reference once projected", function()
+        local source, first, _, restore = restore_history("appended-restore")
+        local restored = call("restore", restore)
+        test.is_true(restored.projected)
+        test.eq(restored.seq, hold(source.uuid))
+        prune_through(first.seq)
         sweep()
-        local kept, next_check = hold(source.uuid)
-        test.eq(reserved, kept)
-        test.is_nil(next_check)
+        test.is_true(state.storage:exists(source.storage_path))
         test.eq(gif(), call("asset_content", {kind = "asset", name = restored.name}).bytes)
     end)
 

@@ -198,7 +198,7 @@ Use the `assets` map in any HTML message, base, or part. Use brackets for names 
 <img src='{{ assets["event-banner"] }}' alt="Event banner">
 ```
 
-The shipped Header uses `logo`. Replace the image to change every email that uses Header. Reset restores the logo in the currently installed package. An original revision and a queued reference to an original resolve the package's current file. Adopted versions remain available for retained revisions, queued delivery and the existing failed-message resend window.
+The shipped Header uses `logo`. Replace the image to change every email that uses Header. Reset restores the logo in the currently installed package. An original revision and a queued reference to an original resolve the package's current file. Adopted versions remain available for retained revisions, queued delivery and the existing failed-message resend window. An image restore holds its upload through the sequence targeted by the append. After projection reaches that sequence, the usual History and delivery references govern retention.
 
 Mail attaches each library image referenced in rendered HTML once. It counts the image and transfer encoding toward the driver’s size limit. Message and draft previews expose a content-ID-to-data-URI map in `inline_assets`. Pass optional inline `attachments` to also preview caller-owned uploads referenced by the HTML. The plain-text face has no library image map.
 
