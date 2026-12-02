@@ -98,7 +98,7 @@ local function define()
             test.eq(cutoffs.release_abandoned, now - 5 * 86400)
             test.eq(cutoffs.import_work, now - 6 * 86400)
             test.eq(cutoffs.import_map, cutoffs.import_work)
-            test.eq(cutoffs.pending_creation, now - 7 * 86400)
+            test.is_nil(cutoffs.pending_creation)
         end)
         test.it("makes a scheduled asset eligible at its lease boundary", function()
             local due = "2030-05-01T12:15:00Z"

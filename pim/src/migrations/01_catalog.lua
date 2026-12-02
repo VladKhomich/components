@@ -10,10 +10,6 @@ local function run(db, statements)
 end
 
 local POSTGRES = {
-    [[CREATE TABLE kickside_pim_creation (
-        catalog_id text NOT NULL, component_id text NOT NULL PRIMARY KEY, request text NOT NULL, token text NOT NULL, reserved_at text)]],
-    [[CREATE INDEX kickside_pim_creation_expiry ON kickside_pim_creation(reserved_at,component_id) WHERE reserved_at IS NOT NULL]],
-    [[CREATE INDEX kickside_pim_creation_catalog ON kickside_pim_creation(catalog_id,component_id)]],
     [[CREATE TABLE kickside_pim_receipt (
         catalog_id text NOT NULL, marker text NOT NULL, request_hash text NOT NULL,
         result text NOT NULL, first_seq bigint NOT NULL, event_count integer NOT NULL,
@@ -259,7 +255,6 @@ POSTGRES[#POSTGRES + 1] = [[CREATE INDEX kickside_pim_catalog_page ON kickside_p
 local DROP = {
     "DROP TABLE kickside_pim_import_map",
     "DROP TABLE kickside_pim_import_work",
-    "DROP TABLE kickside_pim_creation",
     "DROP TABLE kickside_pim_receipt",
     "DROP TABLE kickside_pim_cleanup",
     "DROP TABLE kickside_pim_schema_work",

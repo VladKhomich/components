@@ -50,7 +50,7 @@ entries (editors, link views, panels).
 
 1. **One log.** Every catalog change is an event on the catalog's Core
    thread. Catalog tables are written only by the projection and its jobs,
-   with owner-held exceptions: creation provenance, frozen import work and replay admission; `proposal`, review state written by the
+   with owner-held exceptions: frozen import work and replay admission; `proposal`, review state written by the
    `propose`/`decide` commands (§11), and retention pruning of expired
    change rows and tombstones (§5.8), which removes rows and never adds
    state.
@@ -686,7 +686,7 @@ the settings UI):
 | `completed_work_days` | int, 1–3650 | 180 | Completed release work retention (days) |
 | `abandoned_work_days` | int, 1–3650 | 180 | Abandoned release work retention (days) |
 | `import_days` | int, 1–3650 | 180 | Completed import retention (days) |
-| `pending_creation_days` | int, 1–3650 | 90 | Pending creation expiry (days) |
+| `pending_creation_days` | int, 1–3650 | 90 | Field returned by `policy_defaults`; Component registration has no pending creation window |
 | `proposal_count` | int, 1–1000 | 1000 | Proposal quota |
 | `proposal_bytes` | int, 1024–262144 | 262144 | Proposal size (bytes) |
 | `command_deadline_ms` | int, 100–5000 | 5000 | Command execution budget (ms) |
@@ -1496,13 +1496,13 @@ mappings after its receipt, under one captured requesting identity and Jobs leas
 
 ### Storage and read guarantees
 
-PIM creation provenance identifies a component creation instance, using a random
-token reserved durably in PIM before registration and placed atomically in
-private context at registration. The catalog reservation includes the initial
-schema request hash. Reuse requires the matching token and request. A replacement
-component at a previously owned predictable ID is refused. Intentional PIM
-attachment removal retires that instance's creation record; external repair
-deletion preserves the record so a replacement still fails comparison.
+Component registration records a catalog's canonical creation request fingerprint
+in private context in the same transaction as the catalog ID. A retry reuses the
+catalog when the fingerprint matches. A different request at the same ID returns
+`CONFLICT / idempotency_conflict`. A failed registration leaves the key available.
+Plugin attachment reuse checks the catalog root in Component's execution identity
+receipt, along with the attachment binding, plugin and activation generation.
+Component deletion removes the attachment registration.
 
 Restore computes the axis key from the current compiled schema, checks that
 current slot, and carries the replacement key in its restore event. Text-form
@@ -1571,20 +1571,10 @@ generated-set cleanup seeks and orders `(col,value_key,product_id)`.
 
 ### Lifecycle and bounded work
 
-Unregistered creation reservations expire after 90 days without another matching
-attempt. Preparing a matching retry renews the pending age while preserving its
-token; registration confirmation clears that age permanently. Before expiry,
-the retention owner checks the exact component IDs through the component contract.
-Registered instances retain their provenance even if registration was interrupted
-before confirmation. A single
-registration call still running after its renewed 90-day lifetime is a known
-operator repair race. Provenance for registered instances remains until accepted
-PIM removal or catalog teardown; it is not an abandonment candidate.
-
 Receipt admission shares the catalog fold/teardown lock, requires a live
 catalog, and refuses pending catalog cleanup. Global expiry seeks reclaim receipts
-including absent catalogs; their future eligibility and pending creation ages
-contribute indexed deadline seeks. These bounded pages share the existing 500-row
+including absent catalogs; their future eligibility contributes an indexed deadline
+seek. These bounded pages share the existing 500-row
 owner budget. No write-path retention notification is introduced.
 
 Release publication comparison seeks `(catalog_id, product_id)`; removing a channel

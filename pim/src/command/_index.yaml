@@ -278,15 +278,14 @@ entries:
   - name: create
     kind: library.lua
     meta:
-      comment: Actor-scoped, idempotent catalog creation through the threads contract, with an optional initial schema.
+      comment: Actor-scoped, idempotent catalog registration and initial schema.
     source: file://create.lua
-    modules: [hash, security, json, uuid]
+    modules: [hash, security, json]
     imports:
       identity: kickside.pim.domain:identity
       catalog_repo: kickside.pim.persist:catalog_repo
       component_types: kickside.component:types
       envelope: kickside.component:envelope
-      creation_repo: kickside.pim.persist:creation_repo
       ui_app: kickside.pim.command:ui_app
       schema_commands: kickside.pim.command:schema_commands
       failure: kickside.pim.domain:failure
@@ -409,14 +408,12 @@ entries:
   - name: attachments
     kind: library.lua
     source: file://attachments.lua
-    modules: [contract, uuid]
+    modules: [contract]
     imports:
       identity: kickside.pim.domain:identity
-      database: kickside.pim.persist:db
       values: kickside.pim.domain:values
       component_types: kickside.component:types
       registration: kickside.component.binding:child_registration
-      creation_repo: kickside.pim.persist:creation_repo
       component: kickside.component:component
       envelope: kickside.component:envelope
       types: kickside.pim:types

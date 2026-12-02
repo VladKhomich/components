@@ -42,20 +42,14 @@ function M.prune_tombstones(tx: persist_types.Executor, catalog_id: string, tomb
     return #tombs, nil
 end
 
-function M.global_deadline(db: persist_types.Executor, pending_days: integer, creation_before: string, now: string): (integer?, error?)
-    local earliest:integer? = nil
-    for _, class in ipairs({ { name = "kickside_pim_creation", column = "reserved_at", days = pending_days, before = creation_before },
-        { name = "kickside_pim_receipt", column = "expires_at", days = 0, before = now }}) do
-        local rows, err = db:query("SELECT " .. class.column .. " AS at FROM " .. class.name .. " WHERE " .. class.column .. ">=$1 ORDER BY " .. class.column .. " LIMIT 1", { class.before })
-        if err then return nil, failure.coded(err, "internal") end
-        if rows and rows[1] then
-            local instant, perr = time.parse(time.RFC3339, rows[1].at :: string)
-            if perr or not instant then return nil, perr and failure.coded(perr, "internal") or nil end
-            local deadline = math.floor(instant:unix_nano()/1000000)+class.days*86400000 + 1000
-            earliest = earliest and math.min(earliest, deadline) or deadline
-        end
-    end
-    return earliest, nil
+function M.global_deadline(db: persist_types.Executor, now: string): (integer?, error?)
+    local rows, err = db:query("SELECT expires_at FROM kickside_pim_receipt WHERE expires_at >= $1 ORDER BY expires_at LIMIT 1", { now })
+    if err then return nil, failure.coded(err, "internal") end
+    if not rows or not rows[1] then return nil, nil end
+    local instant, perr = time.parse(time.RFC3339, rows[1].expires_at :: string)
+    if perr then return nil, failure.coded(perr, "internal") end
+    if not instant then return nil, failure.corrupt("receipt expiry has no timestamp") end
+    return instant:unix_nano() // 1000000 + 1000, nil
 end
 
 
@@ -262,7 +256,6 @@ local TABLES: { persist_types.CleanupTable } = {
     { name = "kickside_pim_import_map", keys = "old_id"},
     { name = "kickside_pim_import_work", keys = "catalog_id"},
     { name = "kickside_pim_receipt", keys = "marker"},
-    { name = "kickside_pim_creation", keys = "component_id"},
     { name = "kickside_pim_schema_work", keys = "seq" },
     { name = "kickside_pim_release_job", keys = "request_id" },
     { name = "kickside_pim_change", keys = "seq, n" },

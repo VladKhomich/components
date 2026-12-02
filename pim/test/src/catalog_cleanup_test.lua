@@ -17,7 +17,7 @@ local time = require("time")
 local uuid = require("uuid")
 local trash_fixture = require("trash_fixture")
 
-local TABLES = { "cleanup", "asset", "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
+local TABLES = { "cleanup", "asset", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
 local function counts(catalog_id: string, item_table: string?): integer
     local db = assert(database.open())

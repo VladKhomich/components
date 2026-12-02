@@ -26,7 +26,7 @@ type ItemRow = {
 type Resolver = (string, types.PluginEntry, types.PluginEntry?) -> (types.PluginSchema?, error?)
 type RetentionWindows = {
     audit_days: integer, trash_days: integer, tombstone_days: integer, proposal_days: integer,
-    completed_work_days: integer, abandoned_work_days: integer, import_days: integer, pending_creation_days: integer,
+    completed_work_days: integer, abandoned_work_days: integer, import_days: integer,
 }
 type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
 type SweepProgress = {

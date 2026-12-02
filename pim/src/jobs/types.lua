@@ -13,7 +13,6 @@ type Pruned = { removed: integer, spent: integer, more: boolean, tombstones: {pe
 type Cursor = { trash: string?, next: integer?, archives: { [string]: persist_types.Cursor },
     cycle: string?, complete: { [string]: boolean }? }
 type OwnerResult = { success: boolean, deleted: integer?, catalogs: integer?, needs_continue: boolean?, sweep_complete: boolean?, deadline_ms: integer?, error: error?, blocked: { BlockedCatalog }? }
-type Reclaimed = { removed: integer, examined: integer, more: boolean }
 type Retained = { removed: integer, spent: integer, more: boolean, skipped: boolean?, deadline_ms: integer?, asset_error: error? }
 type CatalogInput = { catalog_id: string, reconcile: boolean? }
 type SweepInput = { sweep: string, after: string }
@@ -39,7 +38,6 @@ return {
     Pruned = Pruned,
     Cursor = Cursor,
     OwnerResult = OwnerResult,
-    Reclaimed = Reclaimed,
     Retained = Retained,
     CatalogInput = CatalogInput,
     SweepInput = SweepInput,
