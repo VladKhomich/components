@@ -14,3 +14,30 @@ entries:
     capacity_board: app:capacity_board
     capacity_repo: kickside.work.planning.persist:capacity_repo
     planning_db: kickside.work.planning.persist:db
+- name: close_token_test
+  kind: function.lua
+  meta: {type: test, suite: work_planning_close_token}
+  source: file://close_token_test.lua
+  method: run
+  modules: [http_client, json]
+  imports:
+    gateway: app:gateway_url
+    test: wippy.test:test
+- name: close_token_router
+  kind: http.router
+  meta: {server: gateway}
+  prefix: /test
+- name: close_token_check.endpoint
+  kind: http.endpoint
+  meta: {router: close_token_router}
+  method: GET
+  path: /close-token
+  func: close_token_check
+- name: close_token_check
+  kind: function.lua
+  source: file://close_token_check.lua
+  method: check
+  modules: [http, security]
+  imports:
+    http_errors: kickside.contract:http_errors
+    preview: kickside.work.planning.read:close

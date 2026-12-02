@@ -11,3 +11,15 @@ entries:
   imports:
     database: kickside.work.templates.persist:db
     test: wippy.test:test
+- name: action_errors_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates_action_errors}
+  source: file://action_errors_test.lua
+  method: run
+  modules: [uuid]
+  imports:
+    test: wippy.test:test
+    action: kickside.work.templates.binding:write
+    catalog_writer: kickside.work.templates.command:catalog
+    canonical: kickside.contract:canonical_json
+    delivery_identity: kickside.automation:delivery_identity

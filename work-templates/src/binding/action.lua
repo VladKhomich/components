@@ -14,9 +14,14 @@ local function invalid(code: string, message: string): error
 end
 
 local function failed(err: error): types.WriteResult
-    local details = assert(err:details())
+    local details = err:details() or {}
+    if type(details.code) ~= "string" then details.code = "template_action_failed" end
     return { success = false, error = { code = details.code :: string, message = err:message(), retriable = err:retryable() == true,
         scope = "item", kind = err:kind(), details = details } }
+end
+
+local function internal(code: string, message: string): types.WriteResult
+    return failed(errors.new({ kind = errors.INTERNAL, message = message, details = { code = code } }))
 end
 
 function M.write(input: unknown): types.WriteResult
@@ -44,12 +49,15 @@ function M.write(input: unknown): types.WriteResult
     local config = req.config :: types.Pinned
     local key, key_err = canonical.hash({ origin, identity })
     if key_err then return failed(envelope.wrap(key_err, "Hash template delivery identity", { code = "template_delivery_invalid" })) end
+    if not key then return internal("template_delivery_invalid", "Delivery hashing returned no key") end
     local result, err = catalog.instantiate({ board_id = config.board_id, template_id = config.template_id,
-        version = config.version, key = assert(key), overrides = action.overrides },
+        version = config.version, key = key, overrides = action.overrides },
         "occurrence", generation > 0, req.trace_context)
     if err then return failed(err) end
-    local applied = assert(result)
-    return { success = true, result = applied.replayed and "updated" or "created", dest_ref = { id = assert(applied.outcomes[1].item) } }
+    local outcome = result and result.outcomes and result.outcomes[1]
+    local item = outcome and outcome.item
+    if not result or not item then return internal("template_apply_missing", "Work returned no item id for the template request") end
+    return { success = true, result = result.replayed and "updated" or "created", dest_ref = { id = item } }
 end
 
 return M

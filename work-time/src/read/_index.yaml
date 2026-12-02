@@ -27,6 +27,7 @@ entries:
   imports:
     canonical_json: kickside.contract:canonical_json
     board: kickside.work.time.read:board
+    dates: kickside.work.time.domain:dates
     types: kickside.work.time:types
 - name: context
   kind: library.lua

@@ -5,6 +5,7 @@ local crypto = require("crypto")
 local env = require("env")
 local json = require("json")
 local board = require("board")
+local dates = require("dates")
 local types = require("types")
 local M = {}
 
@@ -46,6 +47,7 @@ function M.open(position: string?, context: string): (types.Row?, error?)
     if decrypt_err or not value then return nil, invalid() end
     local decoded, json_err = json.decode(value)
     if json_err or type(decoded) ~= "table" then return nil, invalid() end
+    if decoded.day ~= nil and dates.calendar_date(decoded.day) then return nil, invalid() end
     return decoded :: types.Row, nil
 end
 
