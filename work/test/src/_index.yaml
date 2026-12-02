@@ -361,17 +361,14 @@ entries:
     resources: ['*']
     actions: [process.send]
     effect: allow
-- name: fixture_gate_signals
-  kind: security.policy
-  policy:
-    resources: [work.fixture.operation]
-    actions: [events.subscribe]
-    effect: allow
+- name: fixture_gate_scope
+  kind: pg.scope
+  lifecycle: {auto_start: true}
 - name: fixture_gate_registry
   kind: security.policy
   policy:
-    resources: ['work.fixture.reindex.*']
-    actions: [process.registry.register, process.registry.unregister]
+    resources: ['work.fixture.reindex.*', 'work.fixture.lifecycle.release.*', 'work.fixture.operation.*', 'app:fixture_gate_scope']
+    actions: [process.registry.register, process.registry.unregister, pg.open, pg.join, pg.leave, pg.get_local_members]
     effect: allow
 - name: realtime_binding
   kind: contract.binding
