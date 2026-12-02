@@ -135,6 +135,7 @@ entries:
     scoped: app:scoped
     authorization_probe: app:authorization_probe
     probe: app:schema_guard_probe
+    operations: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps

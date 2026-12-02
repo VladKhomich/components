@@ -11,6 +11,7 @@ local process_changes = require("process_changes")
 local domain = require("domain")
 local authorization_probe = require("authorization_probe")
 local probe = require("probe")
+local operations = require("operations")
 
 type Map = { [string]: unknown }
 
@@ -174,8 +175,14 @@ local function define()
                 return steps.call(h, "get_schema", {}).migration_error ~= nil
             end)
             authorization_probe.clear(h.id)
-            probe.arm(h.id, { method = "apply", request = { ops = { { op = "set", item = changed, values = { title = "Concurrent edit" } } } } })
+            probe.arm(h.id, { wait = true })
             assert(admin("resume_migration", {}))
+            steps.wait_for("the migration append after preparation", function()
+                return rows.scalar("SELECT arrived AS n FROM work_schema_guard_probe WHERE board_id=$1", { h.id }) == 1
+            end)
+            local edit = steps.one(h, { op = "set", item = changed, values = { title = "Concurrent edit" } })
+            operations.release(h, "work_schema_guard_probe")
+            test.eq(edit.status, "applied")
             steps.wait_for("migration append conflict", function()
                 local err = steps.call(h, "get_schema", {}).migration_error
                 return err ~= nil and err:find("migration append failed", 1, true) ~= nil
