@@ -185,6 +185,28 @@ local function register(support, race_only)
         test.eq(gif(), call("asset_content", {kind = "asset", name = restored.name}).bytes)
     end)
 
+    test.it("returns the planning conflict for a restore overtaken by the same command", function()
+        local _, _, _, restore = restore_history("overtaken-restore")
+        local writer = fixture_threads()
+        local gate = uuid.v4()
+        local paused = threads_fixture.observe_pause(gate)
+        local delayed = assert(writer:with_context({mail_fixture_threads = {
+            subject = "asset/" .. restore.name, gate = gate,
+        }}))
+        local pending = assert(fixtures.async(delayed, "restore", restore))
+        paused()
+        local saved, save_err = fixtures.call(writer, "restore", restore)
+        threads_fixture.resume(gate)
+        pending:response():receive()
+        assert(saved, tostring(save_err))
+        test.is_true(saved.projected)
+        local value, err = pending:result()
+        test.is_nil(value)
+        test.eq(errors.CONFLICT, assert(err):kind())
+        test.eq("mail_library_catching_up", err:details().code)
+        test.eq(saved.seq, assert(fixtures.call(writer, "restore", restore)).seq)
+    end)
+
     test.it("keeps an old upload through History and pending delivery, then reaps it", function()
         local image = {kind = "asset", name = "retained-image", upload_id = upload("image/gif", gif())}
         state.owned[1] = image

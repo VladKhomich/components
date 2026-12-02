@@ -228,14 +228,7 @@ function M.apply(operation: string, edits: {types.LibraryEdit}, opts: types.Libr
         if lock_err then return nil, lock_err end
         return edit_ops.plan(tx, operation, edits, opts, author, signature :: string, cursor.event_count, source, versions :: {[string]: integer})
     end)
-    if plan_err then
-        if opts.command_id then
-            local seq, replay_err = replay()
-            if replay_err then return nil, replay_err end
-            if seq then return result(api, operation, edits, seq, deadline) end
-        end
-        return nil, plan_err
-    end
+    if plan_err then return nil, plan_err end
     local expect: types.ThreadExpect = {head = cursor.event_count}
     if #batch == 1 then expect.subject, expect.version = batch[1].subject, batch[1].body.revision - 1 end
     local receipt, err = threads.append(api, author, identity_op, command_id :: string, expect, batch)
