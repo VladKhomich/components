@@ -52,10 +52,11 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
                 if existing[1].impl_id ~= entry.type then
                     return nil, errors.new({ kind = errors.INVALID, message = "automation type change requires replacement", details = { code = "pack_automation_type_changed" } })
                 end
-                local config, read_err = automations.read_config(id)
-                if not config then return nil, read_err end
-                if type(config._portable_input) ~= "table" then return nil, errors.new({ kind = errors.INTERNAL, message = "pack automation has no stored declaration", details = { code = "row_corrupt" } }) end
-                if not values.equal(config._portable_input, entry.input) then
+                local artifact, read_err = automations.export_artifact(id)
+                if not artifact then return nil, read_err end
+                local input = artifact.spec.input
+                if type(input) ~= "table" then return nil, errors.new({ kind = errors.INTERNAL, message = "pack automation has no stored declaration", details = { code = "row_corrupt" } }) end
+                if not values.equal(input, entry.input) then
                     local _, aerr = automations.reconfigure(id, entry.input, {expected_revision=entry.revision})
                     err = aerr :: error?
                 end

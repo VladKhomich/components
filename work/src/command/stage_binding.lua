@@ -19,9 +19,9 @@ local SINK = "kickside.work.sink:stage_launch_port"
 
 function M.matches(child: component_types.ComponentRow, board_id: string): (boolean?, error?)
     if child.parent_id ~= board_id or child.impl_id ~= SYNC then return false, nil end
-    local config, err = automations.read_config(child.component_id)
-    if not config then return nil, err end
-    local input = config._portable_input
+    local artifact, err = automations.export_artifact(child.component_id)
+    if not artifact then return nil, err end
+    local input = artifact.spec.input
     return type(input) == "table" and input.sink_port == SINK
         and type(input.sink_config) == "table" and input.sink_config.board_id == board_id
         and type(input.trigger) == "table" and input.trigger.source == SOURCE
