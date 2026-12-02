@@ -80,7 +80,7 @@ local function register(support)
         assert(owner.success, tostring(owner.error))
         db = assert(sql.get("app:db"))
         local rows = assert(db:query(
-            "SELECT seq FROM mail_library_history WHERE kind=$1 AND name=$2 ORDER BY seq",
+            "SELECT seq FROM kickside_mail_library_history WHERE kind=$1 AND name=$2 ORDER BY seq",
             {first.kind, first.name}))
         assert(db:release())
         test.eq(1, #rows)

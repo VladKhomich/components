@@ -2,7 +2,7 @@
 local sql = require("sql")
 
 local tables: {string} = {
-    [[CREATE TABLE mail_message (
+    [[CREATE TABLE kickside_mail_message (
         id TEXT PRIMARY KEY NOT NULL,
         created_at BIGINT NOT NULL,
         status TEXT NOT NULL CHECK (status IN ('queued', 'sent', 'failed')),
@@ -47,14 +47,14 @@ local tables: {string} = {
         CHECK ((status = 'sent') = (sent_at IS NOT NULL)),
         CHECK (status = 'sent' OR provider_message_id IS NULL)
     )]],
-    [[CREATE TABLE mail_automation_receipt (
+    [[CREATE TABLE kickside_mail_automation_receipt (
         scope TEXT NOT NULL,
         delivery_key TEXT NOT NULL,
-        message_id TEXT NOT NULL REFERENCES mail_message(id) ON DELETE CASCADE,
+        message_id TEXT NOT NULL REFERENCES kickside_mail_message(id) ON DELETE CASCADE,
         content_hash TEXT NOT NULL,
         PRIMARY KEY (scope, delivery_key)
     )]],
-    [[CREATE TABLE mail_library (
+    [[CREATE TABLE kickside_mail_library (
         revision BIGINT NOT NULL DEFAULT 0,
         kind TEXT NOT NULL CHECK (kind IN ('base', 'message', 'part')),
         name TEXT NOT NULL,
@@ -79,7 +79,7 @@ local tables: {string} = {
         CHECK ((subject IS NULL) = (base IS NULL)),
         CHECK ((state = 'customized') = (origin IS NOT NULL))
     )]],
-    [[CREATE TABLE mail_asset_file (
+    [[CREATE TABLE kickside_mail_asset_file (
         upload_id TEXT PRIMARY KEY NOT NULL,
         reserved_at BIGINT NOT NULL DEFAULT 0,
         due_at BIGINT,
@@ -96,7 +96,7 @@ local tables: {string} = {
         CHECK (restore_command_id IS NULL OR hold_id IS NOT NULL),
         CHECK (restore_check_at IS NULL OR restore_reserved_at IS NOT NULL)
     )]],
-    [[CREATE TABLE mail_library_asset (
+    [[CREATE TABLE kickside_mail_library_asset (
         revision BIGINT NOT NULL,
         name TEXT PRIMARY KEY NOT NULL,
         title TEXT NOT NULL,
@@ -112,7 +112,7 @@ local tables: {string} = {
         size_bytes BIGINT NOT NULL,
         last_seq BIGINT NOT NULL DEFAULT 0
     )]],
-    [[CREATE TABLE mail_library_history (
+    [[CREATE TABLE kickside_mail_library_history (
         seq BIGINT PRIMARY KEY NOT NULL,
         kind TEXT NOT NULL,
         name TEXT NOT NULL,
@@ -123,25 +123,25 @@ local tables: {string} = {
         restored_from BIGINT,
         at BIGINT NOT NULL
     )]],
-    [[CREATE TABLE mail_library_upload_ref (
+    [[CREATE TABLE kickside_mail_library_upload_ref (
         upload_id TEXT PRIMARY KEY NOT NULL,
         asset TEXT NOT NULL,
         live @boolean@ NOT NULL CHECK (live IN (FALSE, TRUE)),
         last_seq BIGINT NOT NULL
     )]],
-    [[CREATE TABLE mail_library_live (
+    [[CREATE TABLE kickside_mail_library_live (
         id BIGINT PRIMARY KEY NOT NULL CHECK (id = 1),
         projected_seq BIGINT NOT NULL,
         template_seq BIGINT NOT NULL
     )]],
-    [[CREATE TABLE mail_library_reference (
+    [[CREATE TABLE kickside_mail_library_reference (
         from_kind TEXT NOT NULL,
         from_name TEXT NOT NULL,
         to_kind TEXT NOT NULL,
         to_name TEXT NOT NULL,
         PRIMARY KEY (from_kind,from_name,to_kind,to_name)
     )]],
-    [[CREATE TABLE mail_library_preview (
+    [[CREATE TABLE kickside_mail_library_preview (
         id TEXT PRIMARY KEY NOT NULL,
         actor TEXT NOT NULL,
         operation TEXT NOT NULL,
@@ -149,42 +149,42 @@ local tables: {string} = {
         expected_json TEXT NOT NULL,
         expires_at BIGINT NOT NULL
     )]],
-    [[CREATE TABLE mail_message_asset (
-        message_id TEXT NOT NULL REFERENCES mail_message(id) ON DELETE CASCADE,
+    [[CREATE TABLE kickside_mail_message_asset (
+        message_id TEXT NOT NULL REFERENCES kickside_mail_message(id) ON DELETE CASCADE,
         name TEXT NOT NULL,
         content_id TEXT NOT NULL,
         original TEXT,
-        upload_id TEXT REFERENCES mail_asset_file(upload_id),
+        upload_id TEXT REFERENCES kickside_mail_asset_file(upload_id),
         PRIMARY KEY (message_id,name),
         CHECK ((original IS NULL) <> (upload_id IS NULL))
     )]],
 }
 
 local indexes: {string} = {
-    [[CREATE UNIQUE INDEX mail_message_idempotency ON mail_message(idempotency_scope, idempotency_key)
+    [[CREATE UNIQUE INDEX kickside_mail_message_idempotency ON kickside_mail_message(idempotency_scope, idempotency_key)
         WHERE idempotency_key IS NOT NULL]],
-    [[CREATE INDEX mail_automation_receipt_message ON mail_automation_receipt(message_id)]],
-    [[CREATE INDEX mail_message_sender_page ON mail_message(sender, created_at DESC, id DESC)]],
-    [[CREATE INDEX mail_message_page ON mail_message(created_at DESC, id DESC)]],
-    [[CREATE INDEX mail_message_sender_status_page ON mail_message(sender, status, created_at DESC, id DESC)]],
-    [[CREATE INDEX mail_message_status_page ON mail_message(status, created_at DESC, id DESC)]],
-    [[CREATE INDEX mail_message_check ON mail_message(next_check_at, id) WHERE status = 'queued']],
-    [[CREATE INDEX mail_message_expiry ON mail_message(finished_at, id) WHERE finished_at IS NOT NULL]],
-    [[CREATE INDEX mail_message_template_page ON mail_message(template, created_at DESC, id DESC)
+    [[CREATE INDEX kickside_mail_automation_receipt_message ON kickside_mail_automation_receipt(message_id)]],
+    [[CREATE INDEX kickside_mail_message_sender_page ON kickside_mail_message(sender, created_at DESC, id DESC)]],
+    [[CREATE INDEX kickside_mail_message_page ON kickside_mail_message(created_at DESC, id DESC)]],
+    [[CREATE INDEX kickside_mail_message_sender_status_page ON kickside_mail_message(sender, status, created_at DESC, id DESC)]],
+    [[CREATE INDEX kickside_mail_message_status_page ON kickside_mail_message(status, created_at DESC, id DESC)]],
+    [[CREATE INDEX kickside_mail_message_check ON kickside_mail_message(next_check_at, id) WHERE status = 'queued']],
+    [[CREATE INDEX kickside_mail_message_expiry ON kickside_mail_message(finished_at, id) WHERE finished_at IS NOT NULL]],
+    [[CREATE INDEX kickside_mail_message_template_page ON kickside_mail_message(template, created_at DESC, id DESC)
         WHERE template IS NOT NULL]],
-    [[CREATE INDEX mail_message_failed_at ON mail_message(finished_at, sender) WHERE status = 'failed']],
-    [[CREATE INDEX mail_library_state ON mail_library(state, kind, name)]],
-    [[CREATE INDEX mail_library_base ON mail_library(base, name) WHERE kind = 'message']],
-    [[CREATE INDEX mail_asset_file_due ON mail_asset_file(due_at, upload_id) WHERE due_at IS NOT NULL]],
-    [[CREATE INDEX mail_asset_restore_check ON mail_asset_file(restore_check_at, upload_id)
+    [[CREATE INDEX kickside_mail_message_failed_at ON kickside_mail_message(finished_at, sender) WHERE status = 'failed']],
+    [[CREATE INDEX kickside_mail_library_state ON kickside_mail_library(state, kind, name)]],
+    [[CREATE INDEX kickside_mail_library_base ON kickside_mail_library(base, name) WHERE kind = 'message']],
+    [[CREATE INDEX kickside_mail_asset_file_due ON kickside_mail_asset_file(due_at, upload_id) WHERE due_at IS NOT NULL]],
+    [[CREATE INDEX kickside_mail_asset_restore_check ON kickside_mail_asset_file(restore_check_at, upload_id)
         WHERE state='held' AND restore_check_at IS NOT NULL]],
-    [[CREATE INDEX mail_library_asset_upload ON mail_library_asset(upload_id)]],
-    [[CREATE INDEX mail_library_history_page ON mail_library_history(kind,name,seq DESC)]],
-    [[CREATE UNIQUE INDEX mail_library_history_version ON mail_library_history(kind,name,version)]],
-    [[CREATE INDEX mail_library_upload_ref_reap ON mail_library_upload_ref(live,last_seq)]],
-    [[CREATE INDEX mail_library_reference_to ON mail_library_reference(to_kind,to_name,from_kind,from_name)]],
-    [[CREATE INDEX mail_library_preview_expiry ON mail_library_preview(expires_at,id)]],
-    [[CREATE INDEX mail_message_asset_upload ON mail_message_asset(upload_id) WHERE upload_id IS NOT NULL]],
+    [[CREATE INDEX kickside_mail_library_asset_upload ON kickside_mail_library_asset(upload_id)]],
+    [[CREATE INDEX kickside_mail_library_history_page ON kickside_mail_library_history(kind,name,seq DESC)]],
+    [[CREATE UNIQUE INDEX kickside_mail_library_history_version ON kickside_mail_library_history(kind,name,version)]],
+    [[CREATE INDEX kickside_mail_library_upload_ref_reap ON kickside_mail_library_upload_ref(live,last_seq)]],
+    [[CREATE INDEX kickside_mail_library_reference_to ON kickside_mail_library_reference(to_kind,to_name,from_kind,from_name)]],
+    [[CREATE INDEX kickside_mail_library_preview_expiry ON kickside_mail_library_preview(expires_at,id)]],
+    [[CREATE INDEX kickside_mail_message_asset_upload ON kickside_mail_message_asset(upload_id) WHERE upload_id IS NOT NULL]],
 }
 
 local function execute(db: sql.DB | sql.Transaction, statement: string)
@@ -203,16 +203,16 @@ local function create(db: sql.DB | sql.Transaction, sqlite: boolean)
         execute(db, statement)
     end
     if not sqlite then
-        execute(db, [[CREATE INDEX mail_library_page ON mail_library(kind COLLATE "C", name COLLATE "C")]])
-        execute(db, [[CREATE INDEX mail_library_asset_page ON mail_library_asset(name COLLATE "C") WHERE upload_id IS NOT NULL]])
+        execute(db, [[CREATE INDEX kickside_mail_library_page ON kickside_mail_library(kind COLLATE "C", name COLLATE "C")]])
+        execute(db, [[CREATE INDEX kickside_mail_library_asset_page ON kickside_mail_library_asset(name COLLATE "C") WHERE upload_id IS NOT NULL]])
     end
 end
 
 local function drop(db: sql.DB | sql.Transaction)
     for _, name in ipairs({
-        "mail_library_live", "mail_library_upload_ref", "mail_library_history",
-        "mail_library_preview", "mail_library_reference", "mail_message_asset", "mail_library_asset",
-        "mail_asset_file", "mail_library", "mail_automation_receipt", "mail_message",
+        "kickside_mail_library_live", "kickside_mail_library_upload_ref", "kickside_mail_library_history",
+        "kickside_mail_library_preview", "kickside_mail_library_reference", "kickside_mail_message_asset", "kickside_mail_library_asset",
+        "kickside_mail_asset_file", "kickside_mail_library", "kickside_mail_automation_receipt", "kickside_mail_message",
     }) do
         execute(db, "DROP TABLE " .. name)
     end

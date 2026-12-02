@@ -41,8 +41,8 @@ vars:
 profiles:
   upload-race:
     override:
-      kickside.uploads:storage_adapter:default: app.mail_library:upload_storage
-      app.mail_library:asset_race_test:meta.type: test
+      kickside.uploads:storage_adapter:default: app.mail_library_harness:upload_storage
+      app.mail_library_harness:asset_race_test:meta.type: test
   postgres:
     override:
       app:db:kind: db.sql.postgres

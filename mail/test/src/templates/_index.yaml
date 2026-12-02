@@ -90,5 +90,5 @@ entries:
     modules: [funcs, security]
     imports:
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures

@@ -133,7 +133,7 @@ local function cases(race_only)
             local name = "expired-adoption-lease"
             local source = upload("image/gif", gif())
             state.restore_threads = threads_fixture.select()
-            local policy = assert(security.policy("app.mail_library:threads_fixture_dispatch"))
+            local policy = assert(security.policy("app.mail_library_harness:threads_fixture_dispatch"))
             local gate = uuid.v4()
             local paused = threads_fixture.observe_pause(gate)
             local writer = assert(state.editor:with_scope(assert(state.scope:with(policy))))
@@ -142,7 +142,7 @@ local function cases(race_only)
             local call = assert(fixtures.async(writer, "add_asset", {kind = "asset", name = name, upload_id = source}))
             paused()
             local db = assert(sql.get("app:db"))
-            local expired = assert(db:execute([[UPDATE mail_asset_file SET reserved_at=$1,due_at=$2
+            local expired = assert(db:execute([[UPDATE kickside_mail_asset_file SET reserved_at=$1,due_at=$2
                 WHERE reserved_at>=$3 AND due_at>$3 AND hold_seq IS NULL]],
                 {started - 16 * 60000, started - 60000, started}))
             assert(db:release())
@@ -210,11 +210,11 @@ local expiry = test.run_cases(function()
             local tx = assert(db:begin())
             -- Mail refuses malformed upload IDs at admission.
             for i = 1, batch do
-                assert(tx:execute([[INSERT INTO mail_asset_file
+                assert(tx:execute([[INSERT INTO kickside_mail_asset_file
                     (upload_id,due_at) VALUES ($1,$2)]],
                     {prefix .. "-" .. i, now - 2}))
             end
-            assert(tx:execute("UPDATE mail_message SET created_at=$1,finished_at=$1 WHERE id=$2",
+            assert(tx:execute("UPDATE kickside_mail_message SET created_at=$1,finished_at=$1 WHERE id=$2",
                 {now - 31 * day, expired.message_id}))
             assert(tx:commit())
 
@@ -227,11 +227,11 @@ local expiry = test.run_cases(function()
             test.is_true(storage:exists(version.storage_path), "The first page leaves the collectable upload")
             local second = sweep()
             local message, missing = fixtures.mailer(sender, "get_message", expired.message_id)
-            local assets = assert(db:query("SELECT upload_id, due_at FROM mail_asset_file WHERE upload_id LIKE $1 OR upload_id=$2",
+            local assets = assert(db:query("SELECT upload_id, due_at FROM kickside_mail_asset_file WHERE upload_id LIKE $1 OR upload_id=$2",
                 {prefix .. "%", version.uuid}))
-            assert(db:execute("UPDATE mail_asset_file SET due_at=$1 WHERE upload_id LIKE $2", {now - 1, prefix .. "%"}))
+            assert(db:execute("UPDATE kickside_mail_asset_file SET due_at=$1 WHERE upload_id LIKE $2", {now - 1, prefix .. "%"}))
             local at_deadline = sweep()
-            assert(db:execute("DELETE FROM mail_asset_file WHERE upload_id LIKE $1", {prefix .. "%"}))
+            assert(db:execute("DELETE FROM kickside_mail_asset_file WHERE upload_id LIKE $1", {prefix .. "%"}))
             assert(db:release())
 
             test.is_nil(message, "Asset failures cannot prevent delivery log expiry")
@@ -258,37 +258,37 @@ local expiry = test.run_cases(function()
             local cutoff = now - 30 * day - 60000
             local first, late, version = uuid.v4(), uuid.v4(), uuid.v4()
             local seed = assert(db:begin())
-            assert(seed:execute([[INSERT INTO mail_asset_file
+            assert(seed:execute([[INSERT INTO kickside_mail_asset_file
                 (upload_id) VALUES ($1)]], {version}))
-            assert(seed:execute([[INSERT INTO mail_library_upload_ref (upload_id,asset,live,last_seq)
+            assert(seed:execute([[INSERT INTO kickside_mail_library_upload_ref (upload_id,asset,live,last_seq)
                 VALUES ($1,'fixture',FALSE,0)]], {version}))
             for i, id in ipairs({first, late}) do
-                assert(seed:execute([[INSERT INTO mail_message
+                assert(seed:execute([[INSERT INTO kickside_mail_message
                     (id,created_at,finished_at,status,sender,recipients,subject,from_address,attachments)
                     VALUES ($1,$2,$2,'failed','fixture','{}','Expiry','mail@example.org','[]')]], {id, cutoff + i - 2}))
-                assert(seed:execute([[INSERT INTO mail_message_asset
+                assert(seed:execute([[INSERT INTO kickside_mail_message_asset
                     (message_id,name,content_id,upload_id) VALUES ($1,'fixture','fixture',$2)]], {id, version}))
             end
-            assert(seed:execute("UPDATE mail_message SET finished_at=$1 WHERE id=$2", {cutoff + 120000, late}))
+            assert(seed:execute("UPDATE kickside_mail_message SET finished_at=$1 WHERE id=$2", {cutoff + 120000, late}))
             assert(seed:commit())
             local exec = funcs.new()
             local report
             if postgres then
                 local lock = assert(db:begin())
                 local blocker = assert(lock:query("SELECT pg_backend_pid() AS pid"))[1].pid
-                assert(lock:query("SELECT message_id FROM mail_message_asset WHERE message_id=$1 FOR UPDATE", {first}))
+                assert(lock:query("SELECT message_id FROM kickside_mail_message_asset WHERE message_id=$1 FOR UPDATE", {first}))
                 local sweep = assert(exec:async(owner, {}))
                 local deadline = time.now():add(25 * time.SECOND):unix_nano()
                 local waiting = {}
                 repeat
                     waiting = assert(db:query([[SELECT pid FROM pg_stat_activity
                         WHERE $1 = ANY(pg_blocking_pids(pid))
-                          AND query LIKE 'DELETE FROM mail_message_asset%']], {blocker}))
+                          AND query LIKE 'DELETE FROM kickside_mail_message_asset%']], {blocker}))
                     if #waiting > 0 then break end
                     time.sleep("15ms")
                 until time.now():unix_nano() >= deadline
                 if #waiting > 0 then
-                    assert(db:execute("UPDATE mail_message SET finished_at=$1 WHERE id=$2", {cutoff, late}))
+                    assert(db:execute("UPDATE kickside_mail_message SET finished_at=$1 WHERE id=$2", {cutoff, late}))
                 end
                 assert(lock:commit())
                 sweep:response():receive()
@@ -296,10 +296,10 @@ local expiry = test.run_cases(function()
                 test.eq(1, #waiting, "The expiry unlink waits on the first message")
             else
                 report = assert(exec:call(owner, {}))
-                assert(db:execute("UPDATE mail_message SET finished_at=$1 WHERE id=$2", {cutoff, late}))
+                assert(db:execute("UPDATE kickside_mail_message SET finished_at=$1 WHERE id=$2", {cutoff, late}))
             end
-            local refs = assert(db:query("SELECT message_id FROM mail_message_asset WHERE upload_id=$1", {version}))
-            local held = assert(db:query("SELECT state FROM mail_asset_file WHERE upload_id=$1", {version}))
+            local refs = assert(db:query("SELECT message_id FROM kickside_mail_message_asset WHERE upload_id=$1", {version}))
+            local held = assert(db:query("SELECT state FROM kickside_mail_asset_file WHERE upload_id=$1", {version}))
             assert(db:release())
             test.is_true(report.success, tostring(report.error))
             test.eq(1, #refs, "The next expiry pass must still be able to release the late message reference")
@@ -309,7 +309,7 @@ local expiry = test.run_cases(function()
             local next_report = assert(exec:call(owner, {}))
             test.is_true(next_report.success, tostring(next_report.error))
             local check = assert(sql.get("app:db"))
-            local released = assert(check:query("SELECT state FROM mail_asset_file WHERE upload_id=$1", {version}))
+            local released = assert(check:query("SELECT state FROM kickside_mail_asset_file WHERE upload_id=$1", {version}))
             assert(check:release())
             test.eq(0, #released, "The owner did not reap the upload after its last delivery expired")
         end)

@@ -58,7 +58,7 @@ end
 
 local function await_current_live()
     local rows = assert(database.with_db(function(ex)
-        return ex:query("SELECT template_seq FROM mail_library_live WHERE id=1")
+        return ex:query("SELECT template_seq FROM kickside_mail_library_live WHERE id=1")
     end))
     await_live(rows[1] and rows[1].template_seq or 0)
 end
@@ -105,15 +105,15 @@ local function remove(keys)
     await_sync_idle()
     assert(database.with_tx(function(tx)
         for _, key in ipairs(keys) do
-            assert(tx:execute("DELETE FROM mail_library_history WHERE kind=$1 AND name=$2", {key.kind, key.name}))
+            assert(tx:execute("DELETE FROM kickside_mail_library_history WHERE kind=$1 AND name=$2", {key.kind, key.name}))
             if key.kind == "asset" then
                 local args = {key.name}
-                assert(tx:execute("DELETE FROM mail_library_asset WHERE name=$1", args))
-                assert(tx:execute("UPDATE mail_library_upload_ref SET live=FALSE WHERE asset=$1", args))
+                assert(tx:execute("DELETE FROM kickside_mail_library_asset WHERE name=$1", args))
+                assert(tx:execute("UPDATE kickside_mail_library_upload_ref SET live=FALSE WHERE asset=$1", args))
             else
                 local args = {key.kind, key.name}
-                assert(tx:execute("DELETE FROM mail_library_reference WHERE from_kind=$1 AND from_name=$2", args))
-                assert(tx:execute("DELETE FROM mail_library WHERE kind=$1 AND name=$2", args))
+                assert(tx:execute("DELETE FROM kickside_mail_library_reference WHERE from_kind=$1 AND from_name=$2", args))
+                assert(tx:execute("DELETE FROM kickside_mail_library WHERE kind=$1 AND name=$2", args))
             end
         end
         return true, nil
@@ -132,7 +132,7 @@ local function remove(keys)
     await_current_live()
 end
 
-local INVOKE = "app.mail_library:invoke"
+local INVOKE = "app.mail_library_harness:invoke"
 local editor_session
 
 local function editor()
@@ -164,7 +164,7 @@ end
 
 local function mailer(executor, method, args)
     if not executor and method == "preview" then executor = editor() end
-    return (executor or funcs.new()):call("app.mail_library:invoke_mailer", {method = method, args = args})
+    return (executor or funcs.new()):call("app.mail_library_harness:invoke_mailer", {method = method, args = args})
 end
 
 local function render(executor, input)

@@ -39,7 +39,7 @@ end
 local ASSET_SELECT = [[SELECT name,title,description,origin,origin_label,revision,author,created_at,updated_at,last_seq,
     'asset' AS kind, upload_id AS asset_upload_id,
     CASE WHEN origin IS NULL THEN 'created' ELSE 'customized' END AS state, filename,content_type,size_bytes
-    FROM mail_library_asset]]
+    FROM kickside_mail_library_asset]]
 
 function M.get(db: database.Executor, key: types.ResourceKey): (types.Resource?, error?)
     if key.kind == "asset" then
@@ -47,7 +47,7 @@ function M.get(db: database.Executor, key: types.ResourceKey): (types.Resource?,
         if err then return nil, err end
         return assets[1] and asset_resource(assets[1] :: types.LibraryRow), nil
     end
-    local rows, err = db:query("SELECT * FROM mail_library WHERE kind=$1 AND name=$2", {key.kind, key.name})
+    local rows, err = db:query("SELECT * FROM kickside_mail_library WHERE kind=$1 AND name=$2", {key.kind, key.name})
     if err then return nil, err end
     if not rows[1] then return nil, nil end
     return resource(rows[1] :: types.LibraryRow)
@@ -56,9 +56,9 @@ end
 function M.projected_state(ex: database.Executor, key: types.ResourceKey): (types.ProjectedState?, error?)
     local rows, err
     if key.kind == "asset" then
-        rows, err = ex:query("SELECT created_at,upload_id,last_seq FROM mail_library_asset WHERE name=$1", {key.name})
+        rows, err = ex:query("SELECT created_at,upload_id,last_seq FROM kickside_mail_library_asset WHERE name=$1", {key.name})
     else
-        rows, err = ex:query("SELECT created_at,archived,last_seq FROM mail_library WHERE kind=$1 AND name=$2",
+        rows, err = ex:query("SELECT created_at,archived,last_seq FROM kickside_mail_library WHERE kind=$1 AND name=$2",
             {key.kind, key.name})
     end
     if err then return nil, err end
@@ -66,14 +66,14 @@ function M.projected_state(ex: database.Executor, key: types.ResourceKey): (type
 end
 
 function M.subject_position(ex: database.Executor, key: types.ResourceKey): ({revision: integer, seq: integer?}?, error?)
-    local rows, err = ex:query([[SELECT version AS revision,seq FROM mail_library_history
+    local rows, err = ex:query([[SELECT version AS revision,seq FROM kickside_mail_library_history
         WHERE kind=$1 AND name=$2 ORDER BY seq DESC LIMIT 1]], {key.kind, key.name})
     if err then return nil, err end
     return rows[1] :: {revision: integer, seq: integer?}? or {revision = 0}, nil
 end
 
 function M.rows(db: database.Executor, filter: types.ResourceFilter, include_archived: boolean?): ({types.Resource}?, error?)
-    local result = sql.builder.select("*"):from("mail_library")
+    local result = sql.builder.select("*"):from("kickside_mail_library")
     if not include_archived then result = result:where(sql.builder.expr("archived=FALSE")) end
     if filter.kind then result = result:where(sql.builder.eq({kind = filter.kind})) end
     if filter.base then
@@ -154,18 +154,18 @@ function M.summary_page(db: database.Executor, dialect: string, declarations: {t
     local collate = postgres and ' COLLATE "C"' or ""
     if templates then
         sources[#sources + 1] = [[SELECT l.kind]] .. collate .. [[ AS kind,l.name]] .. collate .. [[ AS name,
-            l.title,l.description,l.base,l.state,l.origin,l.revision,l.author,l.updated_at FROM mail_library l WHERE l.archived=FALSE]]
+            l.title,l.description,l.base,l.state,l.origin,l.revision,l.author,l.updated_at FROM kickside_mail_library l WHERE l.archived=FALSE]]
             .. conditions(template_filters)
     end
     if assets then
         sources[#sources + 1] = [[SELECT 'asset' AS kind,a.name]] .. collate .. [[ AS name,
             a.title,a.description,NULL AS base,CASE WHEN a.origin IS NULL THEN 'created' ELSE 'customized' END AS state,
-            a.origin,a.revision,a.author,a.updated_at FROM mail_library_asset a WHERE a.upload_id IS NOT NULL]]
+            a.origin,a.revision,a.author,a.updated_at FROM kickside_mail_library_asset a WHERE a.upload_id IS NOT NULL]]
             .. conditions(asset_filters)
     end
-    local available = [[NOT EXISTS (SELECT 1 FROM mail_library l WHERE l.kind=d.kind AND l.name=d.name)
+    local available = [[NOT EXISTS (SELECT 1 FROM kickside_mail_library l WHERE l.kind=d.kind AND l.name=d.name)
         AND (d.kind<>'asset' OR NOT EXISTS
-            (SELECT 1 FROM mail_library_asset a WHERE a.name=d.name AND a.upload_id IS NOT NULL))]]
+            (SELECT 1 FROM kickside_mail_library_asset a WHERE a.name=d.name AND a.upload_id IS NOT NULL))]]
     if not filter.state or filter.state == "original" then
         sources[#sources + 1] = [[SELECT d.kind]] .. collate .. [[ AS kind,d.name]] .. collate .. [[ AS name,
             NULL AS title,NULL AS description,d.base,'original' AS state,NULL AS origin,CAST(NULL AS BIGINT) AS revision,
@@ -186,11 +186,11 @@ function M.summary_page(db: database.Executor, dialect: string, declarations: {t
         .. ") AS candidates ORDER BY kind,name LIMIT " .. page_limit .. ")"
         .. [[ SELECT page.*,summary.total,a.upload_id,a.filename,a.content_type,a.size_bytes,
         CASE WHEN page.state<>'original' THEN page.revision
-            ELSE COALESCE((SELECT version FROM mail_library_history h
+            ELSE COALESCE((SELECT version FROM kickside_mail_library_history h
                 WHERE h.kind=page.kind AND h.name=page.name ORDER BY seq DESC LIMIT 1),0)
         END AS effective_revision
         FROM summary LEFT JOIN page ON 1=1
-        LEFT JOIN mail_library_asset a ON page.kind='asset' AND page.name=a.name AND page.state<>'original'
+        LEFT JOIN kickside_mail_library_asset a ON page.kind='asset' AND page.name=a.name AND page.state<>'original'
         ORDER BY page.kind,page.name]]
     local found, read_err = db:query(query, args)
     if read_err then return nil, read_err end
@@ -216,7 +216,7 @@ function M.summary_page(db: database.Executor, dialect: string, declarations: {t
 end
 
 function M.live_rows(db: database.Executor): ({types.Resource}?, error?)
-    local rows, err = db:query("SELECT * FROM mail_library ORDER BY kind,name")
+    local rows, err = db:query("SELECT * FROM kickside_mail_library ORDER BY kind,name")
     if err then return nil, err end
     local items: {types.Resource} = {}
     for _, row in ipairs(rows) do

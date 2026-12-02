@@ -8,8 +8,8 @@ local time = require("time")
 
 local CONTRACT = "kickside.core:threads"
 local REAL = "kickside.core:threads_binding"
-local FIXTURE = "app.mail_library:threads_fault_binding"
-local METHODS = "app.mail_library:threads_fixture_"
+local FIXTURE = "app.mail_library_harness:threads_fault_binding"
+local METHODS = "app.mail_library_harness:threads_fixture_"
 local M = {}
 
 function M.select()

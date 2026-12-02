@@ -39,7 +39,7 @@ local function register(support)
         local input = body()
         input.cc = {"cc@example.org"}
         input.bcc = {"bcc@example.org"}
-        local count_sql = "SELECT COUNT(*) AS n FROM mail_message WHERE subject=$1"
+        local count_sql = "SELECT COUNT(*) AS n FROM kickside_mail_message WHERE subject=$1"
         input.subject = "Recipient limit test"
         local before = query(count_sql, {input.subject})[1].n
         local result, err = invoke(sender, "send", input)
@@ -141,7 +141,7 @@ local function register(support)
         assert(database.with_tx(function(tx)
             for index, id in ipairs({ids[1], ids[2], ids[3], ids[4], other_id}) do
                 local created_at = index == 4 and timestamp - 1 or timestamp
-                local _, err = tx:execute([[INSERT INTO mail_message
+                local _, err = tx:execute([[INSERT INTO kickside_mail_message
                     (id,created_at,status,finished_at,sent_at,sender,recipients,subject,from_address,attachments)
                     VALUES ($1,$2,'sent',$2,$2,$3,'{"to":["reader@example.org"]}',$4,'mail@example.org','[]')]],
                     {id, created_at, index == 5 and other_id or sender_id, subject})

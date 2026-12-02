@@ -160,7 +160,7 @@ local function query(statement, args)
 end
 
 local function persisted(id)
-    return assert(query("SELECT * FROM mail_message WHERE id=$1", {id})[1])
+    return assert(query("SELECT * FROM kickside_mail_message WHERE id=$1", {id})[1])
 end
 
 local function no_body(id)
@@ -261,7 +261,7 @@ return {
                 if #state.settlement_rows > 0 then
                     assert(database.with_tx(function(tx)
                         for _, row in ipairs(state.settlement_rows) do
-                            local _, mail_err = tx:execute("DELETE FROM mail_message WHERE id=$1", {row.id})
+                            local _, mail_err = tx:execute("DELETE FROM kickside_mail_message WHERE id=$1", {row.id})
                             if mail_err then return nil, mail_err end
                         end
                         return true, nil

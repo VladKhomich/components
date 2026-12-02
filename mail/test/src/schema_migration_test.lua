@@ -5,25 +5,25 @@ local test = require("test")
 
 local prefix = "kickside_mail_"
 local tables = {
-    "mail_message", "mail_automation_receipt", "mail_library", "mail_asset_file",
-    "mail_library_asset", "mail_message_asset",
-    "mail_library_reference", "mail_library_preview",
-    "mail_library_history", "mail_library_upload_ref", "mail_library_live",
+    "kickside_mail_message", "kickside_mail_automation_receipt", "kickside_mail_library", "kickside_mail_asset_file",
+    "kickside_mail_library_asset", "kickside_mail_message_asset",
+    "kickside_mail_library_reference", "kickside_mail_library_preview",
+    "kickside_mail_library_history", "kickside_mail_library_upload_ref", "kickside_mail_library_live",
 }
 
 local access_paths = {
-    mail_message = {"idempotency_scope,idempotency_key", "sender,created_at desc,id desc", "created_at desc,id desc",
+    kickside_mail_message = {"idempotency_scope,idempotency_key", "sender,created_at desc,id desc", "created_at desc,id desc",
         "sender,status,created_at desc,id desc", "status,created_at desc,id desc", "next_check_at,id",
         "finished_at,id", "template,created_at desc,id desc", "finished_at,sender"},
-    mail_library = {"state,kind,name", "base,name"},
-    mail_asset_file = {"due_at,upload_id", "restore_check_at,upload_id"},
-    mail_library_asset = {"upload_id"},
-    mail_message_asset = {"upload_id"},
-    mail_automation_receipt = {"message_id"},
-    mail_library_reference = {"to_kind,to_name,from_kind,from_name"},
-    mail_library_preview = {"expires_at,id"},
-    mail_library_history = {"kind,name,seq desc", "kind,name,version"},
-    mail_library_upload_ref = {"live,last_seq"},
+    kickside_mail_library = {"state,kind,name", "base,name"},
+    kickside_mail_asset_file = {"due_at,upload_id", "restore_check_at,upload_id"},
+    kickside_mail_library_asset = {"upload_id"},
+    kickside_mail_message_asset = {"upload_id"},
+    kickside_mail_automation_receipt = {"message_id"},
+    kickside_mail_library_reference = {"to_kind,to_name,from_kind,from_name"},
+    kickside_mail_library_preview = {"expires_at,id"},
+    kickside_mail_library_history = {"kind,name,seq desc", "kind,name,version"},
+    kickside_mail_library_upload_ref = {"live,last_seq"},
 }
 
 local function inspect_schema(db_id: string)
@@ -82,29 +82,28 @@ return {run = test.run_cases(function()
             test.eq(migrations[1].meta.target_db, config.meta.db_id)
         end)
 
-    test.it("creates the prefixed Mail tables, indexes and constraints in the bound database", function()
+        test.it("creates the prefixed Mail tables, indexes and constraints in the bound database", function()
             local config = assert(registry.get("kickside.mail:db_config"))
-        local names, indexes, postgres, objects = inspect_schema(config.meta.db_id)
+            local names, indexes, postgres, objects = inspect_schema(config.meta.db_id)
             for _, name in ipairs(tables) do
-            test.is_true(names["kickside_" .. name], "missing table kickside_" .. name)
-            test.is_nil(names[name], "legacy table " .. name)
+                test.is_true(names[name], "missing table " .. name)
+                test.is_nil(names[name:gsub("^kickside_", "")], "legacy form of " .. name)
             end
             for name, paths in pairs(access_paths) do
                 for _, columns in ipairs(paths) do
-                local table_name = "kickside_" .. name
-                test.is_true(indexes[table_name .. ":" .. columns],
-                    "missing access path " .. table_name .. "(" .. columns .. ")")
+                    test.is_true(indexes[name .. ":" .. columns],
+                        "missing access path " .. name .. "(" .. columns .. ")")
                 end
             end
-        for _, object in ipairs(objects) do
-            if object.name:sub(1, #prefix) == prefix then
-                test.eq(object.object_name:sub(1, #prefix), prefix,
-                    "unprefixed " .. object.kind .. " " .. object.object_name)
+            for _, object in ipairs(objects) do
+                if object.name:sub(1, #prefix) == prefix then
+                    test.eq(object.object_name:sub(1, #prefix), prefix,
+                        "unprefixed " .. object.kind .. " " .. object.object_name)
+                end
             end
-        end
             if postgres then
-            test.is_true(indexes['kickside_mail_library:kind collate "c",name collate "c"'])
-            test.is_true(indexes['kickside_mail_library_asset:name collate "c"'])
+                test.is_true(indexes['kickside_mail_library:kind collate "c",name collate "c"'])
+                test.is_true(indexes['kickside_mail_library_asset:name collate "c"'])
             end
         end)
 

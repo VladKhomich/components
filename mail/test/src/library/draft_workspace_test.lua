@@ -61,7 +61,7 @@ return {run = test.run_cases(function()
 
         local function cancel_at_threads(method, input, fault)
             restore_threads = threads_fixture.select()
-            local permission = assert(security.policy("app.mail_library:threads_fixture_dispatch"))
+            local permission = assert(security.policy("app.mail_library_harness:threads_fixture_dispatch"))
             local caller = assert(editor:with_scope(assert(scope:with(permission))))
             fault.gate = uuid.v4()
             caller = assert(caller:with_context({mail_fixture_threads = fault}))
@@ -168,7 +168,7 @@ return {run = test.run_cases(function()
             local receipt = assert(preview.preview_id)
             local function reserved()
                 local rows = assert(database.with_db(function(db)
-                    return db:query("SELECT expires_at FROM mail_library_preview WHERE id=$1", {receipt})
+                    return db:query("SELECT expires_at FROM kickside_mail_library_preview WHERE id=$1", {receipt})
                 end))
                 return rows[1] and rows[1].expires_at
             end
@@ -180,7 +180,7 @@ return {run = test.run_cases(function()
             sweep()
             test.eq(expires, reserved())
             assert(database.with_db(function(db)
-                return db:execute("UPDATE mail_library_preview SET expires_at=$1 WHERE id=$2",
+                return db:execute("UPDATE kickside_mail_library_preview SET expires_at=$1 WHERE id=$2",
                     {time.now():unix() - 1, receipt})
             end))
             sweep()

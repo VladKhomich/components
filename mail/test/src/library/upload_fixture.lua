@@ -54,7 +54,7 @@ end
 
 local function cleanup(actor)
     local executor = assert(funcs.new():with_actor(actor))
-    local result = assert(executor:call("app.mail_library:purge_fixture_uploads"))
+    local result = assert(executor:call("app.mail_library_harness:purge_fixture_uploads"))
     assert(result.success, tostring(result.error))
 end
 
@@ -62,7 +62,7 @@ local function use_empty_info()
     local id = "kickside.uploads:content_provider"
     local original = assert(registry.get(id))
     local fixture = assert(registry.get(id))
-    fixture.data.contracts[1].methods.get_info = "app.mail_library:empty_upload_info"
+    fixture.data.contracts[1].methods.get_info = "app.mail_library_harness:empty_upload_info"
     local changes = assert(registry.snapshot()):changes()
     assert(changes:update(fixture))
     assert(changes:apply())

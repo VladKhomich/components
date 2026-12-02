@@ -12,7 +12,7 @@ local function broadcast(input)
         local faults = assert(db:query("SELECT subject FROM mail_realtime_fixture WHERE topic=$1", {"fixture.refuse_library"}))
         if faults[1] then
             local name = faults[1].subject
-            local committed = assert(db:query("SELECT revision FROM mail_library WHERE kind=$1 AND name=$2", {"part", name}))
+            local committed = assert(db:query("SELECT revision FROM kickside_mail_library WHERE kind=$1 AND name=$2", {"part", name}))
             local observed = committed[1] and tostring(committed[1].revision) or "absent"
             assert(db:execute("UPDATE mail_realtime_fixture SET observed=$1 WHERE topic=$2 AND subject=$3",
                 {observed, "fixture.refuse_library", name}))
@@ -20,14 +20,14 @@ local function broadcast(input)
             signal.publish("library_refused")
             return {success = false, error = "Fixture refuses library broadcast"}
         end
-        rows = assert(db:query([[SELECT CAST(revision AS TEXT) AS observed FROM mail_library
+        rows = assert(db:query([[SELECT CAST(revision AS TEXT) AS observed FROM kickside_mail_library
             WHERE kind='base' AND name IN (SELECT subject FROM mail_realtime_fixture WHERE topic=$1)]],
             {"fixture.observe_library"}))
     else
         assert(input.topic == "mail.activity")
-        rows = assert(db:query([[SELECT status AS observed FROM mail_message
+        rows = assert(db:query([[SELECT status AS observed FROM kickside_mail_message
             WHERE subject IN (SELECT subject FROM mail_realtime_fixture WHERE topic=$1)]], {"fixture.observe_activity"}))
-        local messages = assert(db:query([[SELECT id,job_id,status,attempts FROM mail_message
+        local messages = assert(db:query([[SELECT id,job_id,status,attempts FROM kickside_mail_message
             WHERE subject IN (SELECT subject FROM mail_realtime_fixture WHERE topic=$1)
             ORDER BY created_at DESC LIMIT 1]], {"fixture.observe_retry"}))
         local message = messages[1]

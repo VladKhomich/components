@@ -103,7 +103,7 @@ return {run = test.run_cases(function()
             state.activity_rows[#state.activity_rows + 1] = id
             local now = at or time.now():unix_nano() // 1000000
             local db = assert(sql.get("app:db"))
-            assert(db:execute([[INSERT INTO mail_message
+            assert(db:execute([[INSERT INTO kickside_mail_message
                 (id,created_at,finished_at,sender,recipients,subject,from_address,attachments,driver_id,
                 error_kind,error_code,error_message,provider_detail,failed_html,failed_text,template,status,sent_at)
                 VALUES ($1,$2,$2,$3,$4,$5,'mail@example.org','[]','fixture',
@@ -118,10 +118,10 @@ return {run = test.run_cases(function()
             if #state.activity_rows > 0 or state.activity_sender then
                 local db = assert(sql.get("app:db"))
                 if state.activity_sender then
-                    assert(db:execute("DELETE FROM mail_message WHERE sender=$1", {state.activity_sender}))
+                    assert(db:execute("DELETE FROM kickside_mail_message WHERE sender=$1", {state.activity_sender}))
                 end
                 for _, id in ipairs(state.activity_rows) do
-                    assert(db:execute("DELETE FROM mail_message WHERE id=$1", {id}))
+                    assert(db:execute("DELETE FROM kickside_mail_message WHERE id=$1", {id}))
                 end
                 assert(db:release())
             end
