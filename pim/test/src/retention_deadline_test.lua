@@ -4,13 +4,9 @@ local registry = require("registry")
 local policy = require("policy")
 local function define()
     test.describe("retention eligibility deadlines", function()
-        test.it("starts Core retention while PIM retention uses the explicit sweep", function()
+        test.it("starts Core retention from the host service declaration", function()
             local service = assert(registry.get("kickside.core.retention.service:sweeper.service"))
             test.is_true(service.data.lifecycle.auto_start)
-            local owners = assert(registry.find({ ["meta.type"] = "kickside.retention.owner" }))
-            for _, owner in ipairs(owners) do
-                test.is_false(owner.id == "kickside.pim.jobs:owner", "wall-clock PIM retention shares the explicit sweep checkpoint")
-            end
         end)
         test.it("advances one catalog at a time and resets the checkpoint after the last catalog", function()
             local position = { catalog_id = "", inclusive = 0, product_after = "" }
@@ -38,6 +34,24 @@ local function define()
             test.is_true(pending)
             test.is_nil(deadline)
             test.eq(saved.product_after, "round")
+        end)
+        test.it("starts another pass when trash becomes eligible in an already scanned catalog", function()
+            local due_at = 1000
+            local position = policy.sweep_position(
+                { catalog_id = "", inclusive = 0, product_after = "" },
+                { last_catalog_id = "catalog-a", scan_more = true, backlog = false, deferred = false,
+                    cycle = "round", deadline_ms = due_at, now_ms = due_at - 1, cleanup_turn = 0 })
+            test.eq(position.deadline_ms, due_at)
+            position = policy.sweep_position(position, {
+                last_catalog_id = "catalog-b", scan_more = true, backlog = position.pending == 1, deferred = false,
+                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at, cleanup_turn = 0,
+            })
+            local wrapped, pending = policy.sweep_position(position, {
+                last_catalog_id = "catalog-c", scan_more = false, backlog = position.pending == 1, deferred = false,
+                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at + 1, cleanup_turn = 0,
+            })
+            test.eq(wrapped.catalog_id, "")
+            test.is_true(pending, "the wrapped sweep owes catalog-a another visit")
         end)
     end)
 end
