@@ -71,7 +71,7 @@ function M.run(input: unknown): (unknown, error?)
         if err then return nil, err end
         return context.context_revision, nil
     end
-    if op == "automation_config" then return automations.read_config(req.id) end
+    if op == "automation_artifact" then return automations.export_artifact(req.id) end
     if op == "automation_reconfigure" then return automations.reconfigure(req.id,req.input,{expected_revision=req.revision}) end
     if op == "component_update" then return component.update(id,req) end
     if op == "component_meta" then return component.set_meta(id,req) end
