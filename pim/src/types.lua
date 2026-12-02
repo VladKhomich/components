@@ -474,7 +474,7 @@ type ReleaseRecord = {
 type GetReleaseRequest = { release_id: string }
 type GetReleaseResult = ReadStamp & { release: ReleaseRecord }
 type ModelReleaseRequest = { request_id: string }
-type ModelReleaseStatus = "queued" | "running" | "done" | "failed" | "cancelled" | "expired"
+type ModelReleaseStatus = "queued" | "running" | "done" | "failed" | "cancelled"
 type ModelReleaseResult = ReadStamp & {
     request_id: string, model_id: string, job_id: string, status: ModelReleaseStatus, after_product: string?,
 }

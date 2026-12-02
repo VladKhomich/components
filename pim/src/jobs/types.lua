@@ -11,7 +11,7 @@ type Page = { catalog_id: string, cleaned: boolean, deleted: integer }
 type CleanupResult = { spent: integer, deadline_ms: integer?, deleted: integer, catalogs: integer, needs_continue: boolean, blocked: { BlockedCatalog } }
 type ImportInput = types.JobInput<{ catalog_id: string, request_id: string }>
 type Pruned = { removed: integer, spent: integer, more: boolean, tombstones: {persist_types.Tombstone}? }
-type Cursor = { trash: string?, next: integer?, archives: { [string]: persist_types.Cursor },
+type Cursor = { trash: string?, release_after: string?, next: integer?, archives: { [string]: persist_types.Cursor },
     cycle: string?, complete: { [string]: boolean }? }
 type OwnerResult = { success: boolean, deleted: integer?, catalogs: integer?, needs_continue: boolean?, sweep_complete: boolean?, deadline_ms: integer?, error: error?, blocked: { BlockedCatalog }? }
 type Reclaimed = { removed: integer, examined: integer, more: boolean }

@@ -299,11 +299,14 @@ entries:
     source: file://projection.lua
     method: run
     security:
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events, kickside.core.retention:notify_access]
     imports:
       catalog_fold: kickside.pim.persist:catalog_fold
+      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
+      narrow: kickside.pim.domain:narrow
+      retention_notifier: kickside.core.retention:notifier
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
 
@@ -416,6 +419,7 @@ entries:
     source: file://release_job_repo.lua
     modules: [sql]
     imports:
+      jobs: kickside.core.jobs:jobs
       clock: kickside.pim.persist:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure

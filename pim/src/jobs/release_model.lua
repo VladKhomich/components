@@ -18,14 +18,14 @@ local function prepare(catalog_id: string, request_id: string): (persist_types.T
     return database.with_tx("model release page", function(tx): (persist_types.Task?, error?)
         local task, err = release_job_repo.get(tx, catalog_id, request_id)
         if err or not task then return nil, err end
-        if task.done == 1 or task.batch then return task, nil end
+        if task.status ~= "queued" or task.batch then return task, nil end
         local products, page_err = product_repo.release_page(tx, catalog_id, task.model_id, task.root == 1,
             task.after_product, types.LIMITS.release_items)
         if page_err or not products then return nil, page_err end
         if #products == 0 then
             local _, finish_err = release_job_repo.finish(tx, catalog_id, request_id)
             if finish_err then return nil, finish_err end
-            task.done = 1
+            task.status = "done"
         else
             local items: { types.ReleaseItem } = {}
             for i, product in ipairs(products) do
@@ -48,7 +48,7 @@ function M.batch(input: jobs_types.ReleaseModelBatchInput): (types.JobBatchResul
     if derr or not deadline then return nil, derr end
     local task, terr = prepare(input.catalog_id, input.request_id)
     if terr or not task then return nil, terr end
-    if task.done == 1 then return { done = true }, nil end
+    if task.status ~= "queued" then return { done = true }, nil end
     local batch = task.batch :: types.ReleaseRequest
     local out, err = product_commands.release(input.catalog_id, batch, deadline)
     if err or not out then return nil, err :: error end

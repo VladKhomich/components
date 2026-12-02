@@ -234,11 +234,13 @@ local POSTGRES = {
     [[CREATE TABLE kickside_pim_release_job (
         catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL, version integer NOT NULL,
         root integer NOT NULL, identity text NOT NULL, channels text, job_id text NOT NULL, trace_context text, completed_at text, created_at text,
-        after_product text NOT NULL, batch text, done integer NOT NULL,
+        after_product text NOT NULL, batch text, status text NOT NULL,
         PRIMARY KEY (catalog_id, request_id))]],
-    [[CREATE INDEX kickside_pim_release_job_model ON kickside_pim_release_job(catalog_id,model_id,version) WHERE done=0]],
-    [[CREATE INDEX kickside_pim_release_job_abandoned ON kickside_pim_release_job(catalog_id,created_at,request_id) WHERE done=0]],
-    [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE done=1]],
+    [[CREATE INDEX kickside_pim_release_job_model ON kickside_pim_release_job(catalog_id,model_id,version) WHERE status = 'queued']],
+    [[CREATE INDEX kickside_pim_release_job_abandoned ON kickside_pim_release_job(catalog_id,created_at,request_id) WHERE status IN ('failed', 'cancelled')]],
+    [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE status = 'done']],
+    [[CREATE INDEX kickside_pim_release_job_unsettled ON kickside_pim_release_job(catalog_id,request_id) WHERE status = 'queued']],
+    [[CREATE INDEX kickside_pim_release_job_lookup ON kickside_pim_release_job(catalog_id,job_id) WHERE status = 'queued']],
     [[CREATE TABLE kickside_pim_schema_work (
         catalog_id text NOT NULL PRIMARY KEY, seq bigint NOT NULL)]],
     [[CREATE TABLE kickside_pim_cleanup (

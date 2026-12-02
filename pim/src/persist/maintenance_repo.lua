@@ -148,8 +148,8 @@ function M.deadline(db: persist_types.Executor, catalog_id: string, effective: t
     local classes = {
         { table = "kickside_pim_import_work", column = "completed_at", days = effective.import_days, before = cutoffs.import_work },
         { table = "kickside_pim_proposal", column = "created_at", days = effective.proposal_days, before = cutoffs.proposal },
-        { table = "kickside_pim_release_job", column = "completed_at", days = effective.completed_work_days, before = cutoffs.release_job, filter = " AND done=1" },
-        { table = "kickside_pim_release_job", column = "created_at", days = effective.abandoned_work_days, before = cutoffs.release_abandoned, filter = " AND done=0" },
+        { table = "kickside_pim_release_job", column = "completed_at", days = effective.completed_work_days, before = cutoffs.release_job, filter = " AND status = 'done'" },
+        { table = "kickside_pim_release_job", column = "created_at", days = effective.abandoned_work_days, before = cutoffs.release_abandoned, filter = " AND status IN ('failed', 'cancelled')" },
         { table = "kickside_pim_product", column = "state_at", state = "trashed", days = effective.trash_days, before = cutoffs.trash },
         { table = "kickside_pim_product", column = "state_at", state = "purged", days = effective.tombstone_days, before = cutoffs.tombstone },
         { table = "kickside_pim_change", column = "at", days = effective.audit_days, before = cutoffs.audit },
@@ -298,8 +298,8 @@ local function delete_page(tx: persist_types.Executor, name: string, keys: strin
 end
 
 local RETENTION_CLASSES: { [string]: { table: string, keys: string, where: string } } = {
-    release_job = { table = "kickside_pim_release_job", keys = "completed_at, request_id", where = "done = 1 AND completed_at < $2" },
-    release_abandoned = { table = "kickside_pim_release_job", keys = "created_at, request_id", where = "done = 0 AND created_at < $2" },
+    release_job = { table = "kickside_pim_release_job", keys = "completed_at, request_id", where = "status = 'done' AND completed_at < $2" },
+    release_abandoned = { table = "kickside_pim_release_job", keys = "created_at, request_id", where = "status IN ('failed', 'cancelled') AND created_at < $2" },
     proposal = { table = "kickside_pim_proposal", keys = "created_at, proposal_id", where = "created_at < $2" },
     import_map = { table = "kickside_pim_import_map", keys = "old_id",
         where = "EXISTS (SELECT 1 FROM kickside_pim_import_work w WHERE w.catalog_id = $1 AND w.done = 1 AND w.completed_at < $2)" },

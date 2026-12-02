@@ -69,11 +69,11 @@ class QueryPlans(unittest.TestCase):
         source = (ROOT / "src/persist/release_job_repo.lua").read_text()
         query = re.search(r"function M.active.*?ex:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         self.db.executemany("""INSERT INTO kickside_pim_release_job
-            (catalog_id,request_id,model_id,version,root,identity,job_id,after_product,done)
+            (catalog_id,request_id,model_id,version,root,identity,job_id,after_product,status)
             VALUES('catalog',?,'model',?,1,'{}','job','',?)""",
-            [(f"completed-{n:05}", 1, 1) for n in range(10000)] +
-            [(f"other-version-{n:05}", 2, 0) for n in range(10000)] +
-            [("active", 1, 0)])
+            [(f"completed-{n:05}", 1, "done") for n in range(10000)] +
+            [(f"other-version-{n:05}", 2, "queued") for n in range(10000)] +
+            [("active", 1, "queued")])
         params = ("catalog", "model", 1)
         rows, steps = self.measure(query, params)
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(params)).fetchall())

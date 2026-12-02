@@ -7,6 +7,7 @@ local codec = require("codec")
 local catalog_repo = require("catalog_repo")
 local receipt_repo = require("receipt_repo")
 local release_repo = require("release_repo")
+local release_job_repo = require("release_job_repo")
 local maintenance_repo = require("maintenance_repo")
 local product_repo = require("product_repo")
 local threads = require("threads")
@@ -28,6 +29,7 @@ local M = {}
 
 -- A half share for trash still leaves a full four-unit tombstone retirement.
 local MIN_RETENTION_ROWS = 8
+local RELEASE_RECHECK_MS = 60 * 1000
 
 local function reclaim_creations(db: persist_types.Database, limit: integer, before: string):
     (jobs_types.Reclaimed?, error?)
@@ -57,7 +59,7 @@ end
 -- protected. The catalog lock is shared with projection folding.
 local function prune(db: persist_types.Database, catalog_id: string, cutoffs: { [string]: string },
     limit: integer, cursor: jobs_types.Cursor, had_cursor: boolean): (jobs_types.Pruned?, error?)
-    return database.with_tx("retention", function(tx: persist_types.Executor, dialect: string): (jobs_types.Pruned?, error?)
+    return database.with_tx("retention", function(tx: persist_types.Transaction, dialect: string): (jobs_types.Pruned?, error?)
         local catalog, cerr = catalog_repo.get(tx, catalog_id, dialect)
         if cerr then return nil, cerr end
         if not catalog then return { removed = 0, spent = 0, more = false }, nil end
@@ -70,7 +72,7 @@ local function prune(db: persist_types.Database, catalog_id: string, cutoffs: { 
                 end
             end
         end
-        local classes: { string } = { "release_job", "release_abandoned", "proposal", "import_map", "import_work",
+        local classes: { string } = { "release_unsettled", "release_job", "release_abandoned", "proposal", "import_map", "import_work",
             "publication", "release", "generation", "term", "usage", "history", "tombstone" }
         local start = cursor.next or 1
         for offset = 0, #classes - 1 do
@@ -83,7 +85,15 @@ local function prune(db: persist_types.Database, catalog_id: string, cutoffs: { 
             end
             local removed, spent, more = 0, 0, false
             local err: error? = nil
-            if name == "release" or name == "generation" or name == "term" then
+            if name == "release_unsettled" then
+                if not (cursor.complete or {})[name] then
+                    local rows, settle_err = release_job_repo.settle_page(tx, catalog_id, cursor.release_after or "", quota)
+                    if settle_err or not rows then return nil, settle_err end
+                    spent, more = #rows, #rows == quota
+                    cursor.release_after = more and (rows[#rows].request_id :: string) or nil
+                    if not more then (cursor.complete :: { [string]: boolean })[name] = true end
+                end
+            elseif name == "release" or name == "generation" or name == "term" then
                 if cutoffs.audit and not (cursor.complete or {})[name] then
                     local page, page_err = maintenance_repo.archive_page(tx, catalog, name, cutoffs.audit,
                         quota, cursor.archives[name], defaults)
@@ -148,7 +158,7 @@ local function retain(db: persist_types.Database, base:types.Policy, catalog_id:
     if jerr or type(parsed) ~= "table" then return nil, failure.corrupt("retention cursor is malformed", "retention_after") end
     local cursor = parsed :: jobs_types.Cursor
     cursor.archives = cursor.archives or {}
-    local had_cursor = cursor.trash ~= nil or next(cursor.archives) ~= nil
+    local had_cursor = cursor.trash ~= nil or cursor.release_after ~= nil or next(cursor.archives) ~= nil
     if cursor.cycle ~= cycle then
         cursor.cycle = cycle
         cursor.complete = {}
@@ -170,6 +180,12 @@ local function retain(db: persist_types.Database, base:types.Policy, catalog_id:
     cursor.trash = spent == share and json.encode({ at = last.state_at, id = last.product_id }) or nil
     local pruned, prerr = prune(db, catalog_id, cutoffs, limit - spent, cursor, had_cursor)
     if prerr or not pruned then return nil, prerr end
+    local unsettled, release_err = release_job_repo.has_unsettled(db, catalog_id)
+    if release_err then return nil, release_err end
+    if unsettled then
+        local recheck = now * 1000 + RELEASE_RECHECK_MS
+        deadline = deadline and math.min(deadline, recheck) or recheck
+    end
     local tombs = pruned.tombstones or {}
     if #tombs > 0 then
         -- The final purge is projected. Product IDs cannot be restored/reused;

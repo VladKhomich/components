@@ -20,6 +20,7 @@ entries:
       database: kickside.pim.persist:db
       defaults: kickside.pim.read:settings
       maintenance_repo: kickside.pim.persist:maintenance_repo
+      release_job_repo: kickside.pim.persist:release_job_repo
       owner: kickside.pim.jobs:retention
 
   - name: retention
@@ -43,6 +44,7 @@ entries:
       release_repo: kickside.pim.persist:release_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       maintenance_repo: kickside.pim.persist:maintenance_repo
+      release_job_repo: kickside.pim.persist:release_job_repo
       product_repo: kickside.pim.persist:product_repo
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy

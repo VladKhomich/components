@@ -2108,7 +2108,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://model_release_test.lua
     method: run
-    modules: [channel, process, time]
+    modules: [channel, process, time, funcs, uuid]
     imports:
       database: app:database
       maintenance_repo: kickside.pim.persist:maintenance_repo

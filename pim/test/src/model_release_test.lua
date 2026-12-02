@@ -11,11 +11,28 @@ local time = require("time")
 local database = require("database")
 local maintenance_repo = require("maintenance_repo")
 local retention = require("retention")
+local funcs = require("funcs")
+local uuid = require("uuid")
 
 local function prune_work(h, class, before, limit)
     return assert(database.with_tx("expire release work", function(tx)
         return maintenance_repo.prune_class(tx, h.id, class, retention.at(before), limit)
     end))
+end
+
+local function settle_release(h, job_id)
+    local result = assert(funcs.call("kickside.pim.jobs:owner", { change = {
+        kind = "lease_released", job_id = job_id, owner_locator = { kind = "component", id = h.id },
+    } }))
+    test.is_true(result.success, tostring(result.error))
+end
+
+local function stored_status(h, request_id)
+    local db = assert(database.open())
+    local rows, err = db:query("SELECT status FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = $2",
+        { h.id, request_id })
+    db:release()
+    return assert(assert(rows, tostring(err))[1]).status
 end
 
 local function define()
@@ -91,13 +108,14 @@ local function define()
             test.not_nil(tostring(job.last_error):find("Component not found or access denied", 1, true), tostring(job.last_error))
             local _, denied = requester("apply", { items = { { product = { sku = "DENIED" }, create = {} } } })
             test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            settle_release(h, stored.job_id)
             local status = assert(requester("get_model_release", { request_id = request.body.request_id }))
             test.eq(status.status, "failed")
             test.is_nil(status.after_product)
             test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
         end)
 
-        test.it("reports terminal worker failure and expires abandoned release work by creation age", function()
+        test.it("stores terminal worker failure and expires unsuccessful release work by creation age", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
@@ -108,6 +126,8 @@ local function define()
             local failed = job_wait.settled(assert(queued.job_id), 10)
             test.eq(failed.status, "dead")
             test.not_nil(tostring(failed.last_error):find("fixture refused kickside.pim.events:product.released", 1, true))
+            settle_release(h, queued.job_id)
+            test.eq(stored_status(h, queued.request_id), "failed")
             local status = assert(h.call("get_model_release", { request_id = queued.request_id }))
             test.eq(status.status, "failed")
             test.eq(status.job_id, queued.job_id)
@@ -120,6 +140,27 @@ local function define()
             local missing, err = h.call("get_model_release", { request_id = queued.request_id })
             test.is_nil(missing)
             test.eq(assert(err):details().code, "model_release_absent")
+        end)
+
+        test.it("settles a release with a missing Jobs row as a persistent failure", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            local model = assert(h.call("get", { product = { sku = "RDG" } })).product
+            local request_id, missing_job = uuid.v4(), uuid.v4()
+            local db = assert(database.open())
+            local _, insert_err = db:execute([[INSERT INTO kickside_pim_release_job
+                (catalog_id, request_id, model_id, version, root, identity, job_id, after_product, status, created_at)
+                VALUES ($1, $2, $3, $4, 1, '{}', $5, '', 'queued', $6)]],
+                { h.id, request_id, model.product_id, model.version, missing_job, retention.at(time.now():unix()) })
+            db:release()
+            test.is_nil(insert_err)
+            settle_release(h, missing_job)
+            settle_release(h, missing_job)
+            test.eq(stored_status(h, request_id), "failed")
+            local status = assert(h.call("get_model_release", { request_id = request_id }))
+            test.eq(status.status, "failed")
+            test.eq(status.job_id, missing_job)
+            test.is_nil(status.after_product)
         end)
 
         test.it("reads the Jobs completion through the catalog contract", function()
@@ -258,6 +299,8 @@ local function define()
             test.is_nil(active.body.data.identity)
             test.is_true(assert(cancelled, tostring(cancel_err)).canceled)
             test.eq(job_wait.settled(result.job_id, 10).status, "cancelled")
+            settle_release(h, result.job_id)
+            test.eq(stored_status(h, result.request_id), "cancelled")
             local terminal = reader.invoke(h.id, "get_model_release", request)
             test.eq(terminal.status, 200)
             test.eq(terminal.body.data.status, "cancelled")

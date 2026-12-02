@@ -631,8 +631,8 @@ A complete idle sweep still returns that deadline. Partial pages persist the
 minimum with the discovery position. Each row class uses one indexed seek over
 rows that are not yet eligible; retired products use the partial index on
 `(catalog_id, state, state_at) WHERE state <> 'live'`. Thread activity wakes the
-platform retention service; user writes and projection commits send no retention
-notification. The service wakes at the deadline without another write.
+platform retention service. A fold that commits a model release request also
+notifies retention so the service can arm its settlement deadline.
 
 A committed catalog fold nudges the Jobs pool and returns any notification error.
 
@@ -1133,14 +1133,15 @@ backfill commits.
   or completing its durable page, including direct calls by module members.
   `released`, `unchanged` and `not_ready` all advance the frozen page. A fresh
   request over already-published items reaches `done`. A refused item surfaces a
-  native error on the Jobs row. Completed tasks expire 180 days after completion;
-  abandoned unfinished tasks expire 180 days after request creation.
+  native error on the Jobs row. Completed tasks expire 180 days after completion.
+  Failed and cancelled requests expire 180 days after request creation.
   With catalog READ, `get_model_release` takes the queued outcome's `request_id`.
   It returns the request, model and job ids, plus `after_product` once a page
-  completes. Its status is `queued`, `running`, `done`, `failed`, `cancelled`, or
-  `expired` when the Jobs row has been pruned before the PIM request records
-  completion. `done` means the scan finished and can include items skipped for
-  readiness. A request absent from the addressed catalog returns
+  completes. Its status is `queued`, `running`, `done`, `failed`, or `cancelled`.
+  The retention owner settles requests when Jobs releases a lease and checks
+  unsettled requests again at startup and at its deadline. It records `failed`
+  when the Jobs row is missing and the request has no recorded result.
+  `done` means the scan finished and can include items skipped for readiness. A request absent from the addressed catalog returns
   `model_release_absent`.
 - `withdraw`, trashing and channel removal append or imply withdrawals.
 - An item naming a channel the schema lacks is `invalid` in `release` and `withdraw`.
