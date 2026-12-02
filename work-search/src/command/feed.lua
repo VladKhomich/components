@@ -14,6 +14,11 @@ local function pending(code: string, message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = message, details = { code = code } })
 end
 
+local function attachment_unavailable(): error
+    return errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "Work Search attachment is unavailable",
+        details = { code = "search_attachment_unavailable" } })
+end
+
 local function index_page(tx: db.Transaction, sqlite: boolean, target: types.Generation, page: work.PluginFeed): error?
     local documents: { types.Document } = {}
     for _, change in ipairs(page.changes) do
@@ -44,10 +49,10 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
     if err or not schema then return nil, err end
     local scope = text.configured(schema.declaration.scopes or {})
     local state, load_err = db.with_db(function(ex: db.Executor): (types.State?, error?)
-        local loaded, err = index_repo.load(ex, attachment)
-        return loaded or {}, err
+        return index_repo.load(ex, attachment)
     end)
-    if load_err or not state then return nil, load_err end
+    if load_err then return nil, load_err end
+    if not state or state.deleting then return nil, attachment_unavailable() end
     local current = state.building or state.active
     local same = current and current.schema == schema.generation and current.scope == scope
         and current.registration == config.start_seq
@@ -66,7 +71,8 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
     return db.with_tx(function(tx: db.Transaction, sqlite: boolean): (types.ProjectionResult?, error?)
         local held, lock_err = index_repo.lock_state(tx, attachment, id)
         if lock_err then return nil, lock_err end
-        if not held or held.deleting or held.revision ~= state.revision then
+        if not held or held.deleting then return nil, attachment_unavailable() end
+        if held.revision ~= state.revision then
             return nil, pending("search_projection_changed", "search projection changed before the page committed")
         end
         local result: types.ProjectionResult = { last_seq = input.range.from_seq - 1 }

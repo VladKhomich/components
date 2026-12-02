@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: feed_errors_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work_search_feed_errors}
+  source: file://feed_errors_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    feed: app:feed_errors_worker
+    fixture: app:feed_errors_fixture
+- name: feed_errors_worker
+  kind: library.lua
+  source: file://feed_errors_worker.lua
+  modules: [uuid]
+  imports:
+    board_client: app:feed_errors_fixture
+    db: app:feed_errors_fixture
+    index_repo: app:feed_errors_fixture
+    text: kickside.work.search.domain:text
+    types: kickside.work.search:types
+    work: kickside.work:types
+- name: feed_errors_fixture
+  kind: library.lua
+  source: file://feed_errors_fixture.lua
+  imports:
+    types: kickside.work.search:types

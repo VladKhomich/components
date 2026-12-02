@@ -38,6 +38,11 @@ Search returns `search_indexing` while the current schema's index builds.
 `board.plugin_context` reports the projection's lifecycle and cursor. A parked
 worker returns `search_unavailable`. If the board changes during verification,
 Search returns the retryable `search_snapshot_changed` error.
+
+A feed worker returns non-retryable `search_attachment_unavailable` when its
+attachment is missing or deleting. A concurrent change to a live attachment's
+index revision returns retryable `search_projection_changed`.
+
 Search stores live lexical rows and feeds' continuation positions. It keeps a
 serving generation and space for one replacement, drains old rows in bounded
 pages, and does not store search queries or hit history.
