@@ -393,10 +393,10 @@ local function define()
             drained(h, state.attachment_id :: string)
         end)
 
-        extension_case("keeps the attachment pending while its component kind is uninstalled", function()
+        extension_case("retries detach after the attachment component kind returns", function()
             local h = fixture.board()
             steps.create(h, "task")
-            activate(h, true, { marker = "lifecycle-proof-held" })
+            activate(h, true, { marker = "lifecycle-proof" })
             ready(h, false)
             local attachment = view(h).attachment_id :: string
             original = assert(registry.get("app:fold_attachment"))
@@ -404,7 +404,11 @@ local function define()
             changes:delete(original.id)
             assert(changes:apply())
 
-            settle_lifecycle(h, function() activate(h, false) end)
+            activate(h, false)
+            local job_id = steps.board_job(h.id, "kickside.work.jobs:plugins")
+            steps.wait_for_job(job_id, function(job): boolean
+                return job.status == "pending" and job.scheduled_at ~= nil and job.last_error ~= nil
+            end, "8s")
             local pending = view(h)
             test.eq(pending.active, false)
             test.eq(pending.lifecycle.state, "pending")
@@ -415,7 +419,15 @@ local function define()
             for _, entry in ipairs(assert(h.call("plugin_projections", {})).projections) do
                 test.is_true(entry.projection_key ~= "kickside.work.plugin:" .. PLUGIN)
             end
-
+            local restored = assert(registry.snapshot()):changes()
+            restored:create(original)
+            assert(restored:apply())
+            original = nil
+            steps.wait_for_job(job_id, function(job): boolean
+                return job.status == "pending" and job.scheduled_at == nil and job.last_error == nil
+            end)
+            steps.deleted(attachment)
+            test.eq(view(h).lifecycle.state, "ready")
         end)
 
         extension_case("detaches an active plugin after a valid manifest revision requires new config", function()
@@ -970,6 +982,8 @@ local function define()
                 local failed = plugin_view(h, id, "schema_options").lifecycle
                 test.eq(failed.state, "failed")
                 test.eq(failed.error.kind, kind)
+                local job_id = steps.board_job(h.id, "kickside.work.jobs:plugins")
+                test.not_nil(assert(jobs.get_job(job_id)).last_error)
             end
         end)
         extension_case("isolates a declaration that becomes malformed from host progress and other plugins", function()

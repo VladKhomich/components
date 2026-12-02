@@ -206,7 +206,7 @@ The bulk admission regression compares an indexed selection with a residual publ
 
 For atomic reports, the harness pauses the installed projection before a real append and refuses the acknowledgement catch-up. The retry must recover the final sequence and both original outcomes. The public Threads API cannot pause the projection at a caller-selected intermediate event inside that commit. The attachment mismatch check compares malformed input with a committed Component association. The SQL state of the attachment remains command-created.
 
-Integration tests exercise the shipped contract parser, plugin lifecycle and process jobs. The public API does not expose schema parser cache counters, a worker's injected deadline, or the intermediate projection position between two atomic acknowledgements. Work's public lifecycle shows that an unavailable attachment kind blocks teardown. The blocked row has no public retry command. Prefix claim and item operation races use competing board commands at the Threads append boundary.
+Integration tests exercise the shipped contract parser, plugin lifecycle and process jobs. The public API does not expose schema parser cache counters, a worker's injected deadline, or the intermediate projection position between two atomic acknowledgements. An unavailable attachment kind leaves teardown pending with a visible lifecycle error. Core Jobs retries teardown with backoff. Prefix claim and item operation races use competing board commands at the Threads append boundary.
 
 ### Task templates and recurring creation
 
