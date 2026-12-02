@@ -1252,6 +1252,9 @@ def check_s14(m):
         if e.kind != "security.policy":
             continue
         meta = e.data.get("meta") if isinstance(e.data.get("meta"), dict) else {}
+        # A policy that is not private is a bundle an administrator assigns: it carries a title and no groups.
+        if meta.get("private") is not True and not (isinstance(meta.get("title"), str) and meta["title"]):
+            m.add("S14", e.yaml_rel, e.line, f"policy {e.id} is public and has no title; mark it private or describe it")
         rules = e.data.get("policy")
         rules = rules if isinstance(rules, YList) else [rules]
         for rule in rules:

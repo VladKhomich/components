@@ -497,6 +497,7 @@ entries:
       effect: allow
   - name: local_publish_listen
     kind: security.policy
+    meta: {private: true}
     policy:
       resources: [kickside.mail.publication]
       actions: [events.subscribe]

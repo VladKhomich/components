@@ -350,6 +350,24 @@ class StructureCheckTest(unittest.TestCase):
             got = [str(f) for f in check_structure.run(module).findings if f.rule == "S4"]
             self.assertEqual(got, ["S4 src/time/_index.yaml:1 folder src/time/ is not part of the module layout"])
 
+    def test_a_public_policy_without_a_title_is_reported(self):
+        repo = Path(HERE).parent
+        with tempfile.TemporaryDirectory(dir=repo, prefix=".public-policy-") as directory:
+            module = Path(directory) / "good"
+            shutil.copytree(fixture("good"), module)
+            index = module / "src/security/_index.yaml"
+            index.write_text(index.read_text() + """
+  - name: listener
+    kind: security.policy
+    groups: []
+    policy:
+      resources: [acme.good:topic]
+      actions: [events.subscribe]
+      effect: allow
+""")
+            got = [f.message for f in check_structure.run(module).findings if f.rule == "S14"]
+            self.assertEqual(got, ["policy acme.good.security:listener is public and has no title; mark it private or describe it"])
+
     def test_mail_owns_its_overlay_namespaces_without_index_files(self):
         m = check_structure.run(fixture("mail"), peer_dirs=[fixture("good")])
         got = [f.message.split()[1].removesuffix(":") for f in m.findings if f.rule == "S6"]
