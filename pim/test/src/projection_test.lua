@@ -36,6 +36,38 @@ local function settle(h: fixture.Handle)
 end
 
 local function define()
+    test.describe("projection job notification", function()
+        test.it("returns a failed Jobs nudge even when the fold replays", function()
+            local h = fixture.catalog()
+            local position = catalog(h).applied_seq
+            local id = "kickside.core.jobs:nudge_workers"
+            local original = assert(registry.get(id))
+            local data = {}
+            for key, value in pairs(original.data) do data[key] = value end
+            data.source = [[return { run = function()
+                return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true,
+                    message = "fixture refused Jobs nudge", details = { code = "fixture_nudge_failed" } })
+            end }]]
+            local change = assert(registry.snapshot()):changes()
+            change:update({ id = id, kind = original.kind, meta = original.meta, data = data })
+            assert(not select(2, change:apply()))
+            local input = { thread_id = h.id, range = { to_seq = position }, events = {} }
+            local ok, err = pcall(function()
+                local out, refused = funcs.call("kickside.pim.persist:projection", input)
+                test.is_nil(out)
+                test.eq(assert(refused):kind(), errors.UNAVAILABLE)
+                test.is_true(refused:retryable())
+                test.eq(refused:details().code, "fixture_nudge_failed")
+            end)
+            local restore = assert(registry.snapshot()):changes()
+            restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, restore:apply()))
+            assert(ok, tostring(err))
+            local replay = assert(funcs.call("kickside.pim.persist:projection", input))
+            test.eq(replay.last_seq, position)
+        end)
+    end)
+
     test.describe("rebuild batch errors", function()
         test.it("returns a public metadata refresh refusal to the rebuild job", function()
             local h = fixture.catalog()

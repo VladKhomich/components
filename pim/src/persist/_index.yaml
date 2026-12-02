@@ -297,7 +297,6 @@ entries:
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua
     method: run
-    modules: [logger]
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events]
     imports:

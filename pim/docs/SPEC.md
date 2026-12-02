@@ -633,6 +633,8 @@ rows that are not yet eligible; retired products use the partial index on
 platform retention service; user writes and projection commits send no retention
 notification. The service wakes at the deadline without another write.
 
+A committed catalog fold nudges the Jobs pool and returns any notification error.
+
 The retention owner runs as `system:kickside.pim.retention`; purge events
 record that actor.
 
