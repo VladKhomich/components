@@ -7,14 +7,13 @@ local types = require("types")
 local M = {}
 local CONFIG = "kickside.work.persist:config"
 
-local function unavailable(message: string, cause: error?): error
-    if cause then message = message .. ": " .. tostring(cause) end
+local function unavailable(message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, message = message, details = { code = "database_unavailable" } })
 end
 
 function M.db_id(): (string?, error?)
     local entry, err = registry.get(CONFIG)
-    if err then return nil, unavailable("work database configuration unavailable", err) end
+    if err then return nil, errors.wrap(err, "work database configuration unavailable") end
     local id = entry and (entry.meta or {}).db_id
     if type(id) ~= "string" or id == "" then return nil, unavailable("work database is not configured") end
     return id, nil
@@ -24,7 +23,8 @@ function M.open(): (sql.DB?, error?)
     local id, err = M.db_id()
     if err or not id then return nil, err end
     local db, open_err = sql.get(id)
-    if open_err or not db then return nil, unavailable("work database unavailable", open_err) end
+    if open_err then return nil, errors.wrap(open_err, "work database unavailable") end
+    if not db then return nil, unavailable("work database unavailable") end
     return db, nil
 end
 
