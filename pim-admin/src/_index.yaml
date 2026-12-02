@@ -21,6 +21,7 @@ entries:
   component: kickside/widgets
 - name: ui_server
   kind: ns.requirement
+  default: app:gateway
   meta:
     value_kind: http.service
     comment: HTTP service that serves the PIM administration bundle.

@@ -240,11 +240,13 @@ if (installed.filter(entry => entry.kind === 'ns.definition').length !== 1) repo
 if (!installed.some(entry => entry.id === 'kickside.work:types' && entry.kind === 'library.lua')) report('shared root types are missing')
 
 const entries = []
+// The gateway and the process host every KickSide application provides; a module may default to them.
+const hostDefaults = new Set(['app:gateway', 'app:processes'])
 for (let index = 0; index < registries.length; index += 1) {
   const registry = registries[index]
   const file = yamlFiles[index]
   for (const entry of registry.entries) {
-    if (typeof entry.default === 'string' && /^app[:.]/.test(entry.default)) report(`${relative(root, file)}:${entry.name} selects a host-owned default`)
+    if (typeof entry.default === 'string' && /^app[:.]/.test(entry.default) && !hostDefaults.has(entry.default)) report(`${relative(root, file)}:${entry.name} selects a host-owned default`)
     entries.push({ ...entry, id: `${registry.namespace}:${entry.name}` })
   }
   for (const failure of checkDependencies(registry.entries)) report(`${relative(root, file)}:${failure}`)
