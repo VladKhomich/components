@@ -21,18 +21,12 @@ entries:
         - kickside.mail.security:mail_db
         - kickside.mail.security:mail_config
         - kickside.core.jobs.security:module_access
-        - kickside.mail.security:job_notify
-        - kickside.mail.security:projection_sync
-        - kickside.mail.security:projection_config
-        - kickside.mail.security:live_marker_read
         - kickside.mail.security:settings_read
         - kickside.mail.security:library_retention_threads
         - kickside.mail.security:library_threads_caller
         - kickside.core.security:module_access
         - kickside.mail.security:library_threads_read
         - kickside.mail.security:asset_reaper
-        - kickside.mail.security:scratch_sets
-        - kickside.mail.security:scratch_entries
   - name: library_sync
     kind: function.lua
     meta: {private: true, type: kickside.core.jobs.worker}

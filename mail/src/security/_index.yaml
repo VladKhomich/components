@@ -122,7 +122,7 @@ entries:
     kind: security.policy
     meta: {private: true, service_only: true}
     policy:
-      resources: [kickside.core:threads, kickside.core:threads_binding, find_event_by_external, prune_boundary]
+      resources: [kickside.core:threads, kickside.core:threads_binding, prune_boundary]
       actions: [contract.get, contract.open, contract.call]
       effect: allow
   - name: library_threads_read

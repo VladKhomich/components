@@ -78,10 +78,12 @@ local function sync_job(seq, after_id, status)
 end
 
 local function await_sync_exhaustion(seq)
-    return assert(retention_fixture.observe_release(function()
-        local job = sync_job(seq, nil, "dead")
-        if job and job.attempts == 3 then return job end
-    end), "Library sync did not exhaust three failed publications")
+    local dead
+    await(function()
+        dead = sync_job(seq, nil, "dead")
+        return dead and dead.attempts == 3
+    end, "Library sync did not exhaust three failed publications")
+    return dead
 end
 
 local function await_sync_failure(seq)
