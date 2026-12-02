@@ -71,8 +71,8 @@ const installed = JSON.parse(await run(runtime, ['registry', 'list', '--ns', 'ki
 if (installed.filter(entry => entry.kind === 'ns.definition').length !== 1) report('module needs one root ns.definition')
 if (!installed.some(entry => entry.id === 'kickside.mail:types' && entry.kind === 'library.lua')) report('shared root types are missing')
 
-// The gateway and the process host every KickSide application provides; a module may default to them.
-const hostDefaults = new Set(['app:gateway', 'app:processes'])
+// A process host requirement defaults to the application's process host; every other host resource is bound by the host.
+const hostDefaults = new Set(['app:processes'])
 const entries = []
 for (let index = 0; index < registries.length; index += 1) {
   const registry = registries[index]
