@@ -38,11 +38,15 @@ end
 function M.names(catalog_id: string, generation: integer?): persist_types.Names
     local token = tostring(hash.sha256(catalog_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
     local suffix = generation and ("_g" .. generation) or ""
-    return M.from_base("pim_" .. token .. suffix)
+    return M.from_base("kickside_pim_" .. token .. suffix)
 end
 
 -- from_base derives the table names of a stored table-set base.
 function M.from_base(base: string): persist_types.Names
+    -- Leave room for the search index and FTS shadow suffixes.
+    if not base:match("^kickside_pim_") or #base > 50 then
+        error(errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "invalid generated table base: " .. base }))
+    end
     return { base = ident(base), item = ident(base .. "_item"), set = ident(base .. "_set"), fts = ident(base .. "_fts") }
 end
 
@@ -68,42 +72,40 @@ local function fts_create(names: persist_types.Names): string
     return "CREATE VIRTUAL TABLE " .. names.fts .. " USING fts5(body, tokenize = 'ascii')"
 end
 
-local function scalar_indexes(stmts: { string }, item: string, column: types.Column)
-    local name = ident(item .. "_" .. column.column)
-    local key = ident(column.column)
-    stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. item .. " (" .. key .. ", product_id)"
-    -- Descending values still break ties by ascending product ID.
-    if column.kind ~= "flag" then
-        stmts[#stmts + 1] = "CREATE INDEX " .. ident(name .. "_desc") .. " ON " .. item .. " (" .. key
-            .. " DESC, product_id) WHERE " .. key .. " IS NOT NULL"
-    end
-end
-
 -- create builds the generated tables of t.
 function M.create(db: persist_types.Executor, dialect: string, t: persist_types.Table): error?
     local pg = is_pg(dialect)
     local names, layout = t.names, t.layout
     local text_t = pg and "text" or "TEXT"
     local cols: { string } = { "product_id " .. text_t .. " NOT NULL PRIMARY KEY" }
+    local scalar = typed(layout)
     for _, s in ipairs(SYSTEM) do cols[#cols + 1] = ident(s.name) .. " " .. column_type(s.kind, pg) .. " NOT NULL" end
-    for _, c in ipairs(typed(layout)) do cols[#cols + 1] = ident(c.column) .. " " .. column_type(c.kind, pg) end
+    for _, c in ipairs(scalar) do cols[#cols + 1] = ident(c.column) .. " " .. column_type(c.kind, pg) end
     if pg and #layout.search > 0 then cols[#cols + 1] = "search text[]" end
     local stmts: { string } = {
         "CREATE TABLE " .. names.item .. " (" .. table.concat(cols, ", ") .. ")" .. (pg and "" or " STRICT"),
         "CREATE TABLE " .. names.set .. " (product_id " .. text_t .. " NOT NULL, col " .. text_t .. " NOT NULL, value_key "
             .. text_t .. " NOT NULL, PRIMARY KEY (product_id, col, value_key))" .. (pg and "" or " STRICT"),
-        "CREATE INDEX " .. names.set .. "_lookup ON " .. names.set .. " (col, value_key, product_id)",
+        "CREATE INDEX " .. ident(names.set .. "_lookup") .. " ON " .. names.set .. " (col, value_key, product_id)",
     }
     for n, index in ipairs(INDEXES) do
         local parts: { string } = {}
         for i, name in ipairs(index) do parts[i] = ident(name) end
         stmts[#stmts + 1] = "CREATE INDEX " .. ident(names.item .. "_s" .. n) .. " ON " .. names.item .. " (" .. table.concat(parts, ", ") .. ")"
     end
-    for _, c in ipairs(typed(layout)) do
-        scalar_indexes(stmts, names.item, c)
+    for n, c in ipairs(scalar) do
+        -- An ordinal keeps the index name within 63 bytes at any generation.
+        local name = ident(names.base .. "_i" .. n)
+        local key = ident(c.column)
+        stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " (" .. key .. ", product_id)"
+        -- Descending values still break ties by ascending product ID.
+        if c.kind ~= "flag" then
+            stmts[#stmts + 1] = "CREATE INDEX " .. ident(name .. "_desc") .. " ON " .. names.item .. " (" .. key
+                .. " DESC, product_id) WHERE " .. key .. " IS NOT NULL"
+        end
     end
     if #layout.search > 0 then
-        stmts[#stmts + 1] = pg and ("CREATE INDEX " .. names.item .. "_search ON " .. names.item .. " USING GIN (search)") or fts_create(names)
+        stmts[#stmts + 1] = pg and ("CREATE INDEX " .. ident(names.item .. "_search") .. " ON " .. names.item .. " USING GIN (search)") or fts_create(names)
     end
     for _, s in ipairs(stmts) do
         local err = exec(db, s)
