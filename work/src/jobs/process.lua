@@ -69,7 +69,8 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
         if request then
             local board, item = request.board, request.item
             board.caller_error = principals.resolve(board)
-            local findings = writer.invariants(board, item, request.ids)
+            local findings, guard_err = writer.invariants(board, item, request.ids)
+            if guard_err then return nil, guard_err end
             if not values.equal(item.findings or {}, findings) then
                 local event: domain.Event = { type = consts.EVENTS.ITEM_CHECKED, subject = "board", body = { item = item.item_id, findings = findings },
                     trace_context = input.trace_context }

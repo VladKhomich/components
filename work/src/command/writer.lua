@@ -70,10 +70,11 @@ function M.owner_access(board_id: string, actor_id: string): error?
     return M.require_access(board_id, M.admin_access())
 end
 
-function M.invariants(board: domain.Board, item: domain.Item, ids: { string }): { domain.Finding }
+function M.invariants(board: domain.Board, item: domain.Item, ids: { string }): ({ domain.Finding }?, error?)
     local allowed, findings, err = guards.evaluate(board, item, nil, ids)
-    if err then return { { code = "guard_unavailable", message = err:message() } } end
-    return not allowed and findings or {}
+    if err then return nil, err end
+    if allowed then return {}, nil end
+    return findings, nil
 end
 
 local function stamp(write: domain.Write, ctx: types.ApplyContext, audit: string?)
