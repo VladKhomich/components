@@ -15,7 +15,7 @@ local M = {}
 -- names returns the table names of a board's generated table set; a layout change
 -- alters the set in place, so a board keeps one set for its lifetime.
 function M.names(board_id: string): types.GeneratedNames
-    local base = "work_" .. tostring(hash.sha256(board_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
+    local base = "kickside_work_" .. tostring(hash.sha256(board_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
     return { base = base, item = base .. "_item", set = base .. "_set" }
 end
 
@@ -33,8 +33,12 @@ local function identifier(name: string): error?
     return nil
 end
 
+local function descending_name(item: string, column: string): string
+    return item .. "_" .. column:gsub("_number$", "") .. "_desc"
+end
+
 local function validate(t: types.GeneratedTable, before: types.Layout?): error?
-    local names: { string } = { t.names.item, t.names.set, t.names.set .. "_lookup" }
+    local names: { string } = { t.names.item, t.names.set, t.names.set .. "_lookup", t.names.item .. "_rank_desc" }
     for _, system in ipairs(t.system) do names[#names + 1] = system.name end
     for n, index in ipairs(t.indexes) do
         names[#names + 1] = t.names.item .. "_s" .. n
@@ -45,6 +49,7 @@ local function validate(t: types.GeneratedTable, before: types.Layout?): error?
             for _, column in ipairs(list) do
                 names[#names + 1] = column.column
                 names[#names + 1] = t.names.item .. "_" .. column.column
+                if column.kind == "number" then names[#names + 1] = descending_name(t.names.item, column.column) end
             end
         end
     end
@@ -66,7 +71,7 @@ local function column_type(kind: string, pg: boolean): string
 end
 
 local function descending_index(item: string, column: string, pg: boolean): string
-    return "CREATE INDEX " .. item .. "_" .. column .. "_desc ON " .. item .. " ("
+    return "CREATE INDEX " .. descending_name(item, column) .. " ON " .. item .. " ("
         .. column .. " DESC" .. (pg and " NULLS LAST" or "") .. ", item_id, life)"
 end
 
@@ -128,7 +133,7 @@ function M.alter(db: storage.Executor, dialect: string, t: types.GeneratedTable,
     for name, c in pairs(old) do
         if not new[name] or new[name].kind ~= c.kind then
             stmts[#stmts + 1] = "DROP INDEX IF EXISTS " .. (names.item .. "_" .. name)
-            if c.kind == "number" then stmts[#stmts + 1] = "DROP INDEX " .. names.item .. "_" .. name .. "_desc" end
+            if c.kind == "number" then stmts[#stmts + 1] = "DROP INDEX " .. descending_name(names.item, name) end
             stmts[#stmts + 1] = "ALTER TABLE " .. names.item .. " DROP COLUMN " .. name
         end
     end

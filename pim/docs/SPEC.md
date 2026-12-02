@@ -487,8 +487,9 @@ updated_seq, product_id)`, `product(catalog_id, root_id)`,
 
 ### 5.4 Generated tables (compiler)
 
-Deterministic identifiers `pim_<catalog token>_g<n>_…` (≤ 63 bytes), columns
-named by stable attribute ids:
+Deterministic identifiers start with `kickside_pim_<catalog token>`. Replacement
+layouts add `_g<n>` to the base. Identifiers are at most 63 bytes, and columns
+use stable attribute ids:
 
 - **Item table**: one row per live item — `product_id`, `root_id`,
   `family`, `status`, `version`, a typed column per indexed `(attribute,

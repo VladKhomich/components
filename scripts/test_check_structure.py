@@ -252,6 +252,29 @@ class StructureCheckTest(unittest.TestCase):
                 "S18 src/migrations/schema.lua:7 index work_time_item_id must start with kickside_work_time_",
             ])
 
+    def test_generated_table_bases_use_the_root_namespace_prefix(self):
+        with tempfile.TemporaryDirectory(prefix="generated-prefix-", dir=HERE) as directory:
+            root = Path(directory)
+            persist = root / "src/persist"
+            persist.mkdir(parents=True)
+            (root / "src/_index.yaml").write_text("namespace: kickside.work.time\nentries: []\n")
+            (persist / "_index.yaml").write_text(
+                "namespace: kickside.work.time.persist\nentries:\n"
+                "  - name: generated\n    kind: library.lua\n    source: file://generated.lua\n"
+            )
+            (persist / "generated.lua").write_text(
+                'local names = {}\n'
+                'local base = "wrong_" .. token\n'
+                'local valid = names.from_base("kickside_work_time_" .. token)\n'
+                '-- local base = "comment_" .. token\n'
+                'local message = "wrong_" .. token\n'
+                'return names.from_base(\'work_time_\' .. token .. suffix)\n'
+            )
+            self.assertEqual([str(f) for f in check_structure.run(root).findings], [
+                "S18 src/persist/generated.lua:2 generated table base wrong_ must start with kickside_work_time_",
+                "S18 src/persist/generated.lua:6 generated table base work_time_ must start with kickside_work_time_",
+            ])
+
     def test_violating_module_hits_every_rule_at_exact_locations(self):
         m = check_structure.run(fixture("bad"), greenfield=["bad"], peer_dirs=[fixture("bad-plugin")])
         got = {(f.rule, f.file, f.line) for f in m.findings}
@@ -399,8 +422,10 @@ class StructureCheckTest(unittest.TestCase):
         self.assertNotIn("S6", {f.rule for f in with_platform.findings})
 
     def test_lua_lexer_ignores_comments_and_keeps_string_lines(self):
-        strings, code = check_structure.lua_lex('-- SELECT x FROM t\nlocal a = [[\nSELECT 1 FROM t]]\nlocal b = "x"\n')
+        source = '-- SELECT x FROM t\nlocal a = [[\nSELECT 1 FROM t]]\nlocal b = "x"\n'
+        strings, code, spans = check_structure.lua_lex(source)
         self.assertEqual(strings, [(2, "\nSELECT 1 FROM t"), (4, "x")])
+        self.assertEqual([source[start:end] for start, end in spans], ["[[\nSELECT 1 FROM t]]", '"x"'])
         self.assertNotIn("SELECT", code)
         self.assertEqual(code.count("\n"), 4)
 

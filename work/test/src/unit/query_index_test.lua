@@ -11,6 +11,36 @@ local lifecycle = require("lifecycle")
 
 local function define()
     test.describe("query indexes", function()
+        test.it("prefixes every generated board table and index", function()
+            local h = fixture.board()
+            steps.create(h, "task", { title = "Searchable text", estimate = 7 })
+            local names = tables.names(h.id)
+            local db = assert(sql.get("app:db"))
+            local pg = db:type() == "postgres"
+            local objects = assert(db:query(pg and [[
+                SELECT tablename AS name FROM pg_tables WHERE schemaname = current_schema() AND tablename IN ($1, $2)
+                UNION ALL SELECT indexname AS name FROM pg_indexes WHERE schemaname = current_schema() AND tablename IN ($1, $2)
+            ]] or [[
+                SELECT name FROM sqlite_master WHERE tbl_name IN ($1, $2) AND type IN ('table', 'index')
+                    AND name NOT GLOB 'sqlite_autoindex_*'
+            ]], { names.item, names.set }))
+            db:release()
+            local found: { [string]: boolean } = {}
+            for _, object in ipairs(objects) do
+                local name = tostring(object.name)
+                test.eq(name:sub(1, 14), "kickside_work_", name)
+                test.is_true(#name <= 63, name)
+                found[name] = true
+            end
+            test.is_true(found[names.item])
+            test.is_true(found[names.set])
+            test.is_true(found[names.set .. "_lookup"])
+            if pg then
+                test.is_true(found[names.item .. "_pkey"])
+                test.is_true(found[names.set .. "_pkey"])
+            end
+        end)
+
         test.it("preserves repeated list members while writing one membership key", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             for _, field in ipairs(declaration.fields) do
