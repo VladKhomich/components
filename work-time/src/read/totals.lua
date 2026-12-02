@@ -119,8 +119,10 @@ local function week_page(tx: db.Transaction, attachment: string, request: types.
         else
             page.day = day
             if remaining == 0 then break end
-            local week = windows.monday(day)
-            local last = windows.shift(week, 6)
+            local week, week_err = windows.monday(day)
+            if not week then return nil, week_err end
+            local last, last_err = windows.shift(week, 6)
+            if not last then return nil, last_err end
             local rows, window_err = reader.daily_window(tx, attachment, {
                 from = day, to = range.to < last and range.to or last,
             }, person, request.sprint, request.item, remaining + 1)
@@ -131,7 +133,8 @@ local function week_page(tx: db.Transaction, attachment: string, request: types.
             end
             remaining = remaining - #rows
             page.weeks[#page.weeks + 1] = { person = person, day = day, week = week, rows = rows }
-            page.day = windows.shift(last, 1)
+            page.day, err = windows.shift(last, 1)
+            if err then return nil, err end
         end
     end
     return page, nil
