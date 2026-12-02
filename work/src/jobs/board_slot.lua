@@ -39,7 +39,17 @@ local function run(input: types.SlotInput, config: types.Slot): (types.Migration
             if migration and ierr then ierr = errors.wrap(ierr, "board execution identity is invalid") end
         end
     end
-    if ierr then return nil, failures.record(board_id, job.id, ierr) end
+    if ierr then return nil, failures.record(board_id, job.id, config.kind, ierr) end
+    if config.kind == "reindex" or config.kind == "recompute" then
+        local pending, err = failures.rebuild_pending(board_id, config.kind)
+        if err then return nil, err end
+        if not pending then
+            -- Retention can remove completed rebuild demand before publication retries.
+            local publish_err = failures.publish(board_id)
+            if publish_err then return nil, publish_err end
+            return {}, nil
+        end
+    end
     local rerr = failures.status(board_id, job.id, "running", nil)
     if rerr then return nil, rerr end
     local lease: types.JobLease = { token = job.lease_token, execution_seq = job.execution_seq }
@@ -50,14 +60,14 @@ local function run(input: types.SlotInput, config: types.Slot): (types.Migration
         local out, berr = execution_identity.run_as(identity, config.batch_id,
             { board_id = board_id, deadline = job.deadline, trace_context = input.payload and input.payload.trace_context },
             { deferred_owner = config.owner, execution_root = board_id })
-        if berr then return nil, failures.record(board_id, job.id, berr :: error) end
+        if berr then return nil, failures.record(board_id, job.id, config.kind, berr :: error) end
         local batch = out :: types.BoardBatchResult
         if migration and batch.candidates == 0 then
             if (batch.stranded or 0) > 0 then
                 local err = errors.new({ kind = errors.INVALID, retryable = false,
                     message = batch.stranded .. " items hold a state the process neither declares nor maps",
                     details = { code = "migration_stranded", count = batch.stranded } })
-                return nil, failures.record(board_id, job.id, err)
+                return nil, failures.record(board_id, job.id, config.kind, err)
             end
             local werr = failures.status(board_id, job.id, "done", nil)
             if werr then return nil, werr end
@@ -65,7 +75,7 @@ local function run(input: types.SlotInput, config: types.Slot): (types.Migration
         elseif not migration and batch.done then
             if config.kind == "rebalance" then
                 local werr = failures.status(board_id, job.id, "done", nil)
-                return {}, werr
+                if werr then return nil, werr end
             end
             return {}, nil
         end

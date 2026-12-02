@@ -31,7 +31,7 @@ override:
         export: kickside.component.binding:export_component_func
         import: kickside.component.binding:import_component_func
         update: kickside.component.binding:update_component_func
-        set_meta: kickside.component.binding:set_meta_component_func
+        set_meta: app:probe_work_metadata
         set_placement: kickside.component.binding:set_placement_func
         list_children: kickside.component.binding:list_children_func
         grant_subtree: kickside.component.binding:grant_subtree_func
