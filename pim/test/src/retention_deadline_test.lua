@@ -33,7 +33,7 @@ local function define()
             saved, pending, deadline = policy.sweep_position(position, progress)
             test.is_true(pending)
             test.is_nil(deadline)
-            test.eq(saved.product_after, "round")
+            test.eq(saved.product_after, "", "the next pass checks archive classes against the new cutoff")
         end)
         test.it("starts another pass when trash becomes eligible in an already scanned catalog", function()
             local due_at = 1000
@@ -52,6 +52,17 @@ local function define()
             })
             test.eq(wrapped.catalog_id, "")
             test.is_true(pending, "the wrapped sweep owes catalog-a another visit")
+        end)
+        test.it("keeps a deadline that expires while the page cannot advance the catalog cursor", function()
+            local position = { catalog_id = "catalog-a", inclusive = 0, product_after = "round", deadline_ms = 1000 }
+            local saved, pending, deadline = policy.sweep_position(position, {
+                scan_more = true, backlog = false, deferred = false, cycle = "round",
+                deadline_ms = position.deadline_ms, now_ms = 1000, cleanup_turn = 0,
+            })
+            test.eq(saved.catalog_id, "catalog-a")
+            test.eq(saved.deadline_ms, 1000)
+            test.is_true(pending)
+            test.is_nil(deadline)
         end)
     end)
 end

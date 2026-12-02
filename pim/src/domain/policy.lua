@@ -116,17 +116,19 @@ end
 
 function M.sweep_position(position: domain_types.SweepPosition, progress: domain_types.SweepProgress): (domain_types.SweepPosition, boolean, integer?)
     local deadline = progress.deadline_ms
-    local more = progress.scan_more or progress.backlog or progress.deferred
-    if deadline and deadline <= progress.now_ms then deadline, more = nil, true end
+    local due = deadline ~= nil and deadline <= progress.now_ms
+    -- Keep the deadline until the cursor wraps so the next pass revisits earlier catalogs.
+    local restart = due and not progress.scan_more
+    local more = progress.scan_more or progress.backlog or progress.deferred or restart
     local catalog_id = progress.last_catalog_id or position.catalog_id
     return {
         catalog_id = progress.scan_more and catalog_id or "",
         inclusive = progress.scan_more and not progress.last_catalog_id and position.inclusive or 0,
-        product_after = more and progress.cycle or "",
+        product_after = more and not restart and progress.cycle or "",
         deadline_ms = progress.scan_more and deadline or nil,
         pending = progress.scan_more and progress.backlog and 1 or 0,
         cleanup_turn = progress.cleanup_turn,
-    }, more, deadline
+    }, more, not due and deadline or nil
 end
 
 return M
