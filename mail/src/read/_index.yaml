@@ -75,7 +75,7 @@ entries:
     kind: library.lua
     meta: {private: true}
     source: file://library.lua
-    modules: [contract, events, security]
+    modules: [contract, security]
     imports:
       live: kickside.mail.render:live
       live_repo: kickside.mail.persist:live_repo

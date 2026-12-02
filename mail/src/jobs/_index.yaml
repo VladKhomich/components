@@ -67,24 +67,6 @@ entries:
         - kickside.mail.security:realtime_calls
         - kickside.mail.security:realtime_binding_open
         - kickside.mail.security:realtime_topics
-  - name: local_repair
-    kind: process.lua
-    source: file://local_repair.lua
-    method: run
-    modules: [channel, events, funcs, logger, process, time]
-    imports: {live: kickside.mail.render:live}
-  - name: local_repair.service
-    kind: process.service
-    process: kickside.mail.jobs:local_repair
-    host: ""
-    lifecycle:
-      auto_start: true
-      depends_on: [wippy.bootloader:bootloader.service]
-      restart: {initial_delay: 1s, max_delay: 30s, max_attempts: 0}
-      security:
-        actor: {id: "system:kickside.mail.library"}
-        groups: [wippy.security:process]
-        policies: [kickside.mail.security:live_marker_read, kickside.mail.security:local_publish_listen, kickside.mail.security:local_publish_call]
   - name: reconcile
     kind: function.lua
     meta:
