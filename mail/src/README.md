@@ -202,7 +202,7 @@ The shipped Header uses `logo`. Replace the image to change every email that use
 
 Mail attaches each library image referenced in rendered HTML once. It counts the image and transfer encoding toward the driver’s size limit. Message and draft previews expose a content-ID-to-data-URI map in `inline_assets`. Pass optional inline `attachments` to also preview caller-owned uploads referenced by the HTML. The plain-text face has no library image map.
 
-Asset list summaries include a `used_by.messages` count. Asset details return the sorted message names. Usage follows source references through messages, bases, and parts, including packaged originals. The projection updates the reference index from the library events.
+Asset list summaries include a `used_by.messages` count. Asset details and projected asset write receipts return the sorted message names. If Mail cannot read usage for the receipt, it returns the read error after the write commits. Usage follows source references through messages, bases, and parts, including packaged originals. The projection updates the reference index from the library events.
 
 ## Error codes
 

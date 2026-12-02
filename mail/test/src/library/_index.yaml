@@ -261,7 +261,7 @@ entries:
   - name: asset_content_cases
     kind: library.lua
     source: file://asset_content_cases.lua
-    modules: [contract, fs, funcs, security, sql, uuid, base64, time, json]
+    modules: [contract, fs, funcs, security, sql, uuid, base64, time, json, registry]
     imports:
       fixtures: app.mail_library_harness:fixtures
       upload_types: kickside.uploads:types

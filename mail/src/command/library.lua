@@ -86,7 +86,8 @@ local function result(threads_api: types.LibraryThreads, operation: string, requ
             return {seq = seq, projected = false, committed = true}, nil
         end
     end
-    notify.nudge()
+    local notify_err = notify.nudge()
+    if notify_err then return nil, notify_err end
     local receipt: types.LibrarySaveResult = {seq = seq, projected = true, committed = true, items = {}}
     if operation == "delete" then return receipt, nil end
     local items, read_err = database.with_db(function(ex: database.Executor): ({[integer]: types.Resource}?, error?)
@@ -114,11 +115,8 @@ local function result(threads_api: types.LibraryThreads, operation: string, requ
         end
         if item.kind == "asset" then
             local usage, usage_err = usage_reader.used_by(item)
-            if usage_err then
-                logger:warn("Mail asset usage is unavailable", {seq = seq, error = tostring(usage_err)})
-            else
-                item.used_by = usage
-            end
+            if usage_err then return nil, usage_err end
+            item.used_by = usage
         end
         item.committed, item.projected = true, true
         receipt.items[i] = item
@@ -277,7 +275,8 @@ function M.teardown(component_id: string?): (boolean?, error?)
     if err then return nil, err end
     local cleared, clear_err = live.clear()
     if clear_err then return nil, clear_err end
-    notify.retention()
+    local notify_err = notify.retention()
+    if notify_err then return nil, notify_err end
     return cleared, nil
 end
 
