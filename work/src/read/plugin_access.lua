@@ -1,56 +1,62 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Plugin services admit through active host intent and effective configuration.
+local storage_types = require("storage_types")
 local access = require("access")
 local budget = require("budget")
 local rows = require("rows")
-local manifests = require("manifests")
+local catalog = require("catalog")
+local authoring = require("authoring")
 local plugins = require("plugins")
-local declarations = require("declarations")
-local states = require("states")
+local defaults = require("defaults")
 local component = require("component")
 local types = require("types")
 local domain = require("domain")
 local M = {}
 
-local function active(request: types.PluginContextRequest, context: types.ReadContext?): (types.PluginAdmission?, error?)
-    local selected, err = access.with_snapshot(request.board_id, nil, function(tx: types.Executor, board: domain.Board): (types.PluginSelection?, error?)
-        local row, rerr = rows.active(tx, board.board_id, request.plugin)
-        if rerr then return nil, rerr end
-        if row then return { state = row }, nil end
-        return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
-    end, context)
-    if err or not selected then return nil, err end
-    local manifest, merr = manifests.load(request.plugin)
-    if merr or not manifest then return nil, merr end
-    local config, cerr = declarations.effective(manifest, selected.state.config)
-    if cerr or not config then return nil, cerr end
-    return { state = selected.state, manifest = manifest, config = config }, nil
-end
-
-function M.context(request: types.PluginContextRequest): (types.PluginContext?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.PluginContext?, error?)
-        local selected, err = active(request, context)
+function M.context(request: domain.PluginContextRequest): (domain.PluginContext?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.PluginContext?, error?)
+        local grants, aerr = access.effective(request.board_id)
+        if aerr or not grants then return nil, aerr end
+        context.admitted[request.board_id] = true
+        local selected, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board): (types.PluginSelection?, error?)
+            local row, rerr = rows.active(tx, board.board_id, request.plugin)
+            if rerr then return nil, rerr end
+            if row then return { state = row }, nil end
+            return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
+        end, context)
         if err or not selected then return nil, err end
-        local state, manifest = selected.state, selected.manifest
-        return { attachment_id = state.attachment_id, interface_version = manifest.interface_version, config = selected.config, lifecycle = state.lifecycle,
-            projections = states.states(request.board_id, manifest) }, nil
+        local manifest, merr = catalog.load(request.plugin)
+        if merr or not manifest then return nil, merr end
+        local state = selected.state
+        local config, cerr = catalog.effective(manifest, defaults.namespace, state.config)
+        if cerr or not config then return nil, cerr end
+        return { as_of = selected.as_of, generation = selected.generation, access = grants,
+            attachment_id = state.attachment_id, interface_version = manifest.interface_version, config = config, lifecycle = plugins.lifecycle(state, manifest),
+            projections = plugins.projection_states(request.board_id, manifest) }, nil
     end)
 end
 
-function M.options(request: types.SchemaGetRequest): (types.PluginOptions?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.PluginOptions?, error?)
-        local result, err = access.with_snapshot(request.board_id, nil, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.PluginOptions?, error?)
-            local desired, derr = rows.list(tx, board.board_id)
-            if derr then return nil, derr end
-            local listed, lerr = plugins.list(board.board_id, desired or {}, board.compiled.plugins or {}, false, true)
-            if lerr then return nil, lerr end
-            local installed, terr = declarations.field_types()
-            if terr then return nil, terr end
-            return { plugins = listed, field_types = installed }, nil
+function M.options(request: domain.SchemaGetRequest): (domain.PluginOptions?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.PluginOptions?, error?)
+        local selected, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board): (types.OptionSelection?, error?)
+            local states, serr = rows.list(tx, board.board_id)
+            if serr then return nil, serr end
+            return { states = states or {}, activations = board.compiled.plugins or {} }, nil
         end, context, nil, nil, component.ACCESS.ADMIN :: integer)
-        if err or not result then return nil, err end
-        plugins.projections(request.board_id, result.plugins)
-        return result, nil
+        if err then
+            if (err:details() or {}).code ~= "board_schema_missing" then return nil, err end
+            selected = { as_of = 0, generation = 0, states = {}, activations = {} }
+        end
+        if not selected then return nil, err end
+        local listed, lerr, admitted = plugins.list(request.board_id, selected.states, selected.activations, false, true)
+        if lerr or not listed then return nil, lerr end
+        local field_types, terr = catalog.field_types(admitted or {})
+        if terr or not field_types then return nil, terr end
+        local options, oerr = authoring.list(admitted or {})
+        if oerr or not options then return nil, oerr end
+        plugins.projections(request.board_id, listed)
+        return { as_of = selected.as_of, generation = selected.generation, plugins = listed, field_types = field_types,
+            guards = options.guards, scopes = options.scopes, ui_apps = options.ui_apps }, nil
     end)
 end
 return M

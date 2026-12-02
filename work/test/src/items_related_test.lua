@@ -3,8 +3,6 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-
 local function board_row(h: fixture.Handle): { [string]: unknown }
     for _, board in ipairs(assert(h.call("list", {})).boards) do
         if board.board_id == h.id then return board end
@@ -57,10 +55,8 @@ local function define()
             local b = steps.create(h, "task", { title = "B" })
             steps.one(h, { op = "link", item = b, type = "relates", target = { item = a } })
             test.eq(steps.one(h, { op = "link", item = a, type = "relates", target = { item = b } }).status, "unchanged")
-            local db = assert(store.open())
-            local rows = assert(db:query("SELECT * FROM kickside_work_link WHERE board_id = $1", { h.id }))
-            db:release()
-            test.eq(#rows, 1)
+            test.eq(#assert(h.call("list_links", { item = { id = a } })).links, 1)
+            test.eq(#assert(h.call("list_links", { item = { id = b } })).links, 1)
             test.eq(#assert(steps.get(h, a, { "links" })).links, 1)
             test.eq(#assert(steps.get(h, b, { "links" })).links, 1)
             test.eq(steps.one(h, { op = "unlink", item = a, type = "relates", target = { item = b } }).status, "applied")

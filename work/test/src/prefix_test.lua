@@ -7,16 +7,15 @@ local time = require("time")
 local channel = require("channel")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local funcs = require("funcs")
 
 type Map = { [string]: unknown }
 
-local function count(statement: string, params: { unknown }): integer
-    local db = assert(store.open())
-    local rows = assert(db:query(statement, params))
-    db:release()
-    return math.tointeger(tonumber(rows[1].n)) :: integer
+local function refused(prefix: string)
+    local squatter = fixture.board({ bare = true })
+    local _, err = squatter.call("apply_schema", { declaration = fixture.declaration(prefix) })
+    test.not_nil(err)
+    test.eq((err :: error):details().code, "key_prefix_taken")
 end
 
 -- apply_schemas runs one apply_schema per board at once and returns result and error per board.
@@ -66,7 +65,7 @@ local function define()
                 local applied, taken = 0, 0
                 for _, r in ipairs(results) do
                     if r.err then
-                        test.eq((r.err :: error):kind(), errors.INVALID, "round " .. round)
+                        test.eq((r.err :: error):kind(), errors.INVALID, "round " .. round .. ": " .. steps.detail(r.err))
                         test.eq((r.err :: error):details().code, "key_prefix_taken", "round " .. round)
                         taken = taken + 1
                     else
@@ -94,19 +93,32 @@ local function define()
                 test.not_nil(err)
                 test.eq((err :: error):details().code, "key_prefix_taken")
             end
-            local _, derr = holder.call("delete", {})
-            test.is_nil(derr, steps.detail(derr))
-            steps.deleted(holder.id)
+            local deletion = steps.call(holder, "delete", {})
+            steps.deleted(holder.id, nil, deletion.job_id :: string)
+            -- Retention releases orphaned prefixes in prefix order over bounded pages, so each
+            -- claim of the deleted board frees on the run whose page reaches it.
+            local claims: { { board: fixture.Handle, prefix: string, applied: Map? } } =
+                { { board = first, prefix = holder.prefix }, { board = second, prefix = renamed } }
             steps.retention_sweep(function(): boolean
-                return count("SELECT COUNT(*) AS n FROM kickside_work_prefix WHERE board_id=$1",{holder.id})==0
+                local free = true
+                for _, claim in ipairs(claims) do
+                    if not claim.applied then
+                        local applied, err = claim.board.call("apply_schema", { declaration = fixture.declaration(claim.prefix) })
+                        if err then
+                            test.eq((err :: error):details().code, "key_prefix_taken", steps.detail(err))
+                            free = false
+                        else
+                            claim.applied = applied
+                        end
+                    end
+                end
+                return free
             end)
-            local applied, aerr = first.call("apply_schema", { declaration = fixture.declaration(holder.prefix) })
-            test.is_nil(aerr, steps.detail(aerr))
-            test.eq((applied :: Map).generation, 1)
-            local other, oerr = second.call("apply_schema", { declaration = fixture.declaration(renamed) })
-            test.is_nil(oerr, steps.detail(oerr))
-            test.eq((other :: Map).generation, 1)
-            test.eq(count("SELECT COUNT(*) AS n FROM kickside_work_prefix WHERE prefix = $1 AND board_id = $2", { holder.prefix, first.id }), 1)
+            for _, claim in ipairs(claims) do
+                test.eq((claim.applied :: Map).generation, 2)
+            end
+            test.eq(steps.call(first, "get_schema", {}).key_prefix, holder.prefix)
+            refused(holder.prefix)
         end)
 
         test.it("keeps every prefix a board claimed so a renamed board cannot lose the old one", function()
@@ -118,12 +130,14 @@ local function define()
             test.not_nil(err)
             test.eq((err :: error):details().code, "key_prefix_taken")
             assert(h.call("apply_schema", { declaration = fixture.declaration(h.prefix) }))
-            test.eq(count("SELECT COUNT(*) AS n FROM kickside_work_prefix WHERE board_id = $1", { h.id }), 2)
+            refused(fresh)
         end)
 
         test.it("denies a claim from a member outside the work administrator group", function()
-            local h = fixture.board({ bare = true, member_only = true })
-            local _, err = h.call("apply_schema", { declaration = fixture.declaration(fixture.fresh_prefix()) })
+            local h = fixture.board({ bare = true })
+            local member, member_id = fixture.user(h, "member")
+            assert(h.call("grant", { subject_id = member_id, mask = 15 }))
+            local _, err = member("apply_schema", { declaration = fixture.declaration(fixture.fresh_prefix()) })
             test.not_nil(err)
             test.eq((err :: error):kind(), errors.PERMISSION_DENIED)
         end)
@@ -137,9 +151,10 @@ local function define()
             local before = assert(h.call("get", { item = { id = last } })).as_of
             local fresh = fixture.fresh_prefix()
             assert(h.call("apply_schema", { declaration = fixture.declaration(fresh) }))
-            test.eq(count("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND updated_seq > $2", { h.id, before }), 0)
-            test.eq(count("SELECT COUNT(*) AS n FROM kickside_work_key_alias WHERE board_id = $1", { h.id }), 0)
-            test.eq(count("SELECT COUNT(*) AS n FROM kickside_work_prefix WHERE board_id = $1", { h.id }), 2)
+            test.eq(assert(h.call("count", { where = { field = "updated_seq", op = "gt", value = before } })).total, 0)
+            test.eq(assert(h.call("get", { item = { key = h.prefix .. "-1" } })).item.key, fresh .. "-1")
+            refused(h.prefix)
+            refused(fresh)
             local old = assert(h.call("get", { item = { key = h.prefix .. "-501" } }))
             local new = assert(h.call("get", { item = { key = fresh .. "-501" } }))
             test.eq(old.item.id, last)

@@ -7,8 +7,9 @@ entries:
   meta: {type: test, suite: work_time_lifecycle, timeout: 120s}
   source: file://lifecycle_registration_test.lua
   method: run
-  modules: [registry]
+  modules: [registry, contract]
   imports:
+    fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     test: wippy.test:test
@@ -17,39 +18,16 @@ entries:
   meta: {type: test, suite: work_time_lifecycle, timeout: 240s}
   source: file://lifecycle_test.lua
   method: run
-  modules: [funcs, sql, time, json]
+  modules: [time, json]
   imports:
     scoped: app:scoped
     steps: app:steps
     fixture: app:fixture
+    storage: kickside.work.time.persist:db
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    item_repo: kickside.work.time.persist:item_repo
+    worklog_repo: kickside.work.time.persist:worklog_repo
+    retention: kickside.work.time.jobs:sweep
     test: wippy.test:test
-- name: time_test_scope_plugin
-  kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:time_test_scope_attachment
-    seams: [app:time_test_scope]
-- name: time_test_scope_attachment
-  kind: contract.binding
-  meta: {class: [time_test_scope], placement: {parents: [root], fixed: true}}
-  contracts:
-  - contract: kickside.contract:component
-    methods: {get_status: 'kickside.core.threads:thread_status'}
-- name: time_test_scope
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:time_test_scope_plugin
-    table: kickside_work_time_total
-    board_column: board_id
-    item_column: item_id
-    filters:
-      over_estimate: {column: over_estimate, type: integer, ops: [eq]}
-- name: time_test_scope_access
-  kind: security.policy
-  groups: [kickside.security.groups:members, wippy.security:process]
-  policy:
-    resources: [app:time_test_scope_plugin, app:time_test_scope, app:time_test_scope_attachment]
-    actions: [registry.get, contract.get, contract.open]
-    effect: allow
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

@@ -3,8 +3,24 @@ local test = require("test")
 local scoped = require("scoped")
 local steps = require("steps")
 local fixture = require("fixture")
+
+local function component_request(session, method, request)
+    return assert(session.call("contract_request", {
+        contract = "kickside.component:component_service", method = method, value = request,
+    }))
+end
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("saved work views", function()
+        extension_case("accepts plugin view types only through an active plugin description", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            test.not_nil((admin.call("declaration", { id = "app:plugin_registry_view" })))
+            local result, err = admin.call("create_view", { board_id = board.id, view = { type = "plugin_registry_view" } })
+            test.is_nil(result)
+            test.eq(assert(err):details().code, "invalid_view")
+        end)
+
         test.it("runs an explicit board selection through the cross-board cursor", function()
             local owner, viewer = scoped.admin(), scoped.member()
             local anchor, source, other = scoped.board(owner), scoped.board(owner), scoped.board(owner)
@@ -104,7 +120,7 @@ local function define()
             test.eq(page.items[3].id, next_item)
         end)
 
-        test.it("admits filters, columns, scopes and sort on every selected board before saving", function()
+        extension_case("admits filters, columns, scopes and sort on every selected board before saving", function()
             local owner, reader, writer = scoped.admin(), scoped.member(), scoped.member()
             local anchor = scoped.board(owner)
             local d = fixture.declaration(fixture.fresh_prefix())
@@ -188,6 +204,18 @@ local function define()
             local record = assert(writer.call("get_meta", {}, id))
             test.eq(record.parent_id, h.id)
             test.eq(record.meta.owner, h.id)
+            local writer_access = component_request(writer, "get_access_context", { component_id = id, access_mask = 8 })
+            test.is_true(writer_access.success)
+            test.eq(writer_access.access_level, 15)
+            local admin_access = component_request(admin, "get_access_context", { component_id = id, access_mask = 8 })
+            test.is_true(admin_access.success)
+            test.eq(admin_access.access_level, 9)
+            local rename = component_request(admin, "set_meta", { component_id = id, fields = { title = "Native rename" } })
+            test.is_false(rename.success)
+            test.eq(rename.kind, errors.PERMISSION_DENIED)
+            local remove = component_request(admin, "delete", { component_id = id })
+            test.is_false(remove.success)
+            test.eq(remove.kind, errors.PERMISSION_DENIED)
             for _, member in ipairs({ writer, reader }) do
                 for _, request in ipairs({ { "POST", "/rename", { title = "Refused" } }, { "DELETE", "", {} } }) do
                     local denied = member.http(request[1], "/api/work/views/" .. id .. request[2], request[3])
@@ -226,6 +254,9 @@ local function define()
             for _, actor in ipairs({ reader, admin }) do
                 local id = assert(reader.call("create_view", { board_id = h.id, personal = true, view = { type = "list" } })).view_id
                 test.eq(admin.http("GET", "/api/work/views/" .. id).status, 403)
+                local manage = component_request(admin, "get_access_context", { component_id = id, access_mask = 8 })
+                test.is_false(manage.success)
+                test.eq(manage.kind, errors.PERMISSION_DENIED)
                 test.eq(other.http("DELETE", "/api/work/views/" .. id).status, 403)
                 if actor == admin then
                     test.eq(admin.http("POST", "/api/work/views/" .. id .. "/rename", { title = "Admin rename" }).status, 200)

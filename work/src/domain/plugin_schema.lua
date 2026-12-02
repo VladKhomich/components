@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Stored plugin fragments compose with the board's own declaration in prepare.
 local declaration = require("declaration")
 local values = require("values")
@@ -7,11 +8,7 @@ local types = require("types")
 local M = {}
 local SECTIONS = { "fields", "item_types", "processes", "relation_types" }
 
-local function invalid(code: string, message: string, details: types.JsonObject?): error
-    local info = details or {}
-    info.code = code
-    return errors.new({ kind = errors.INVALID, message = message, details = info })
-end
+local invalid = failure.invalid_code
 
 function M.check(fragment: types.JsonObject): error?
     local allowed: { [string]: boolean } = {}
@@ -36,17 +33,24 @@ local function collision(section: string, key: string, first: string, second: st
         { section = section, reference = key, first = first, second = second })
 end
 
--- check_claims identifies plugin ids before the board merges its own fields.
-function M.check_claims(incoming: types.Declaration, previous: types.Compiled?): error?
-    local owners: { [integer]: string } = {}
+-- Match ACL edits by code when the board has no field declaration to merge by id.
+function M.prepare_claims(incoming: types.Declaration, previous: types.Compiled?): (types.Declaration?, error?)
+    local by_id: { [integer]: types.Field } = {}
+    local by_code: { [string]: types.Field } = {}
     for _, field in ipairs(previous and previous.fields or {}) do
-        if field.plugin then owners[field.id] = field.plugin end
+        if field.plugin then by_id[field.id], by_code[field.code] = field, field end
     end
-    for _, field in ipairs(incoming.fields or {}) do
-        local owner = field.id and owners[field.id] or nil
-        if owner then return collision("fields", tostring(field.id), owner, "board") end
+    local out = declaration.copy(incoming)
+    for _, field in ipairs(out.fields or {}) do
+        local prior = (field.id and by_id[field.id]) or by_code[field.code]
+        if prior then
+            if not declaration.access_only(field) or field.code ~= prior.code or (field.id and field.id ~= prior.id) then
+                return nil, collision("fields", tostring(field.id or prior.code), prior.plugin :: string, "board")
+            end
+            field.id = nil
+        end
     end
-    return nil
+    return out, nil
 end
 
 -- compose appends extensions only to types the board owns and preserves every source copy.
@@ -54,11 +58,19 @@ function M.compose(own: types.Declaration, previous: types.Compiled?): (types.De
     local out = declaration.copy(own)
     local owners: types.PluginOwners = { fields = {}, item_types = {}, processes = {}, relation_types = {} }
     local lists = out :: types.JsonObject
+    local access: { types.FieldDecl } = {}
+    out.fields = {}
+    for _, field in ipairs(own.fields or {}) do
+        local list = declaration.access_only(field) and access or out.fields
+        list[#list + 1] = declaration.copy(field)
+    end
     local ids: { [integer]: string } = {}
     local previous_ids: { [integer]: string } = {}
     local previous_codes: { [string]: string } = {}
+    local previous_by_code: { [string]: integer } = {}
     for _, f in ipairs(previous and previous.fields or {}) do
         previous_ids[f.id], previous_codes[f.code] = f.plugin or "board", f.plugin or "board"
+        previous_by_code[f.code] = f.id
     end
     local type_fields: { [string]: string } = {}
     local board_types: { [string]: types.ItemTypeDecl } = {}
@@ -120,6 +132,38 @@ function M.compose(own: types.Declaration, previous: types.Compiled?): (types.De
                 end
             end
         end
+    end
+    local contributed: { [string]: types.FieldDecl } = {}
+    local contributed_ids: { [integer]: types.FieldDecl } = {}
+    for _, field in ipairs(out.fields) do
+        if owners.fields[field.code] ~= "board" then
+            contributed[field.code] = field
+            local id = field.id or previous_by_code[field.code]
+            if id then contributed_ids[id] = field end
+        end
+    end
+    for _, rule in ipairs(access) do
+        local field = (rule.id and contributed_ids[rule.id]) or contributed[rule.code]
+        if not field then
+            return nil, nil, invalid("invalid_access", "no contributed field named " .. rule.code)
+        end
+        local merged = field.access or {}
+        for mode, holders in pairs(rule.access :: types.FieldAccess) do
+            local limit = merged[mode]
+            for _, holder in ipairs(holders) do
+                if limit then
+                    local present = false
+                    for _, allowed in ipairs(limit) do
+                        if values.equal(holder, allowed) then present = true; break end
+                    end
+                    if not present then
+                        return nil, nil, invalid("invalid_access", "board access cannot expand plugin access for " .. field.code)
+                    end
+                end
+            end
+            merged[mode] = holders
+        end
+        field.access = merged
     end
     return out, owners, nil
 end

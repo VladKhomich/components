@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local sql = require("sql")
+local base64 = require("base64")
 local time = require("time")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
 
 local PLUGIN = "kickside.work.time:plugin"
-local SCOPE = "kickside.work.time.reads:logged_time"
+local SCOPE = "kickside.work.time:logged_time"
 local ORIGINAL = "time_original_minutes"
 local REMAINING = "time_remaining_minutes"
 
@@ -15,9 +15,7 @@ local function ok(reply)
     return reply.body.data
 end
 
-local function setup(restricted, entry_visibility)
-    local admin = scoped.admin()
-    local board = scoped.board(admin)
+local function activate(admin, board, restricted, entry_visibility)
     local declaration = { plugins = { { use = PLUGIN } } }
     if restricted then
         declaration.fields = { { code = "level", form = "text", index = "key" } }
@@ -32,12 +30,18 @@ local function setup(restricted, entry_visibility)
         plugin_configs = { [PLUGIN] = { item_types = { "task" }, entry_visibility = entry_visibility or "all" } },
     }))
     local attachment
-    steps.wait_for("Time attachment ready", function()
+    steps.wait_for(board.id, "Time attachment ready", function()
         local plugin = steps.call(board, "get_schema", {}).plugins[1]
         attachment = plugin.attachment_id
         return plugin.lifecycle.state == "ready"
     end)
-    return admin, board, attachment
+    return attachment
+end
+
+local function setup(restricted, entry_visibility)
+    local admin = scoped.admin()
+    local board = scoped.board(admin)
+    return admin, board, activate(admin, board, restricted, entry_visibility)
 end
 
 local function path(board, suffix)
@@ -56,16 +60,157 @@ end
 
 return { run = test.run_cases(function()
     test.describe("Work Time reports", function()
-        test.it("filters by the active attachment even while retired totals still exist", function()
+        test.it("reports the optional Planning capability as unavailable on a Time-only board", function()
+            local admin, board = setup()
+            local item = steps.create(board, "task")
+            local logged = create(admin, board, item, "without-sprint", 15)
+            local listing = ok(admin.http("GET", path(board, "worklogs?item=" .. item)))
+            test.eq(listing.entries[1].id, logged.id)
+            test.is_nil(listing.entries[1].sprint)
+            local reply = admin.http("POST", path(board, "totals"), {
+                sprint = item, group_by = "sprint", from = date(), to = date(),
+            })
+            test.eq(reply.status, 400, reply.raw)
+            test.eq(reply.body.details.code, "planning_report_unavailable", reply.raw)
+        end)
+
+        test.it("reports only direct time where Work denies the hierarchy filter", function()
+            local admin, board = setup(true)
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
+            local root = steps.create(board, "task")
+            local hidden = steps.create(board, "task", { level = "private" }, root)
+            local leaf = steps.create(board, "task", nil, hidden)
+            create(admin, board, root, "root", 5)
+            create(admin, board, hidden, "hidden-parent", 60)
+            create(admin, board, leaf, "visible-leaf", 15)
+
+            local visible = assert(member.call("get", { item = { id = leaf } }, board.id)).item
+            test.is_nil(visible.parent)
+            local query = "/" .. board.id .. "/query"
+            local membership = { where = { field = "path_under", op = "has", value = root } }
+            test.eq(#ok(admin.http("POST", query, membership)).items, 2)
+            local denied = member.http("POST", query, membership)
+            test.eq(denied.status, 403, denied.raw)
+            test.eq(denied.body.details.code, "field_denied", denied.raw)
+
+            local selected = ok(member.http("POST", path(board, "totals"), { item = root }))
+            test.eq(selected.direct_minutes, 5)
+            test.eq(selected.subtree, "unavailable")
+            test.is_nil(selected.subtree_minutes)
+            test.is_nil(selected.cursor)
+            local full = ok(admin.http("POST", path(board, "totals"), { item = root }))
+            test.eq(full.direct_minutes, 5)
+            test.eq(full.subtree_minutes, 80)
+            test.is_nil(full.subtree)
+
+            local csv = member.http("GET", path(board, "export.csv?item=" .. root))
+            test.eq(csv.status, 200, csv.raw)
+            test.not_nil(csv.raw:find('"subtree"', 1, true), csv.raw)
+            test.not_nil(csv.raw:find('"unavailable"', 1, true), csv.raw)
+        end)
+
+        test.it("keeps a hidden worklog key out of an empty page continuation", function()
+            local admin, board = setup(true)
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
+            local hidden = steps.create(board, "task", { level = "private" })
+            local visible = steps.create(board, "task")
+            local secret = ok(admin.http("POST", path(board, "worklogs"), {
+                item = hidden, key = "hidden-first", minutes = 60, work_date = date(-1),
+            }))
+            local expected = create(admin, board, visible, "visible-second", 15)
+            local route = path(board, "worklogs?limit=1&from=" .. date(-1) .. "&to=" .. date())
+            local first = ok(member.http("GET", route))
+            test.eq(#first.entries, 0)
+            local decoded = assert(base64.decode(first.cursor))
+            test.is_nil(decoded:find(secret.id, 1, true))
+            local cursor = first.cursor:gsub("([^%w])", function(ch) return string.format("%%%02X", string.byte(ch)) end)
+            local second = ok(member.http("GET", route .. "&cursor=" .. cursor))
+            test.eq(second.entries[1].id, expected.id)
+        end)
+
+        test.it("keeps invisible Time matches out of normal reads and refuses incomplete selections", function()
+            local admin, board = setup(true)
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 3 }))
+            local visible = steps.create(board, "task")
+            local hidden = steps.create(board, "task", { level = "private" })
+            create(admin, board, visible, "scope-visible", 10)
+            local request = { scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } }
+            local complete = assert(member.call("query", {
+                scopes = request.scopes, require_complete = true,
+            }, board.id))
+            test.eq(#complete.items, 1)
+            test.eq(complete.items[1].id, visible)
+
+            create(admin, board, hidden, "scope-hidden", 60)
+            local page = assert(member.call("query", request, board.id))
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, visible)
+            test.eq(assert(member.call("count", request, board.id)).total, 1)
+            local _, err = member.call("query", {
+                scopes = request.scopes, require_complete = true,
+            }, board.id)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.CONFLICT)
+            test.eq(err:details().code, "selection_incomplete")
+            for name in pairs(err:details()) do test.eq(name, "code") end
+            test.is_nil(page.incomplete or nil)
+            test.eq(steps.call(board, "count", request).total, 2)
+        end)
+
+        test.it("applies Time membership before filters, grouping and Work pagination", function()
+            local admin, board = setup()
+            local first = steps.create(board, "task", { title = "Logged first" })
+            local second = steps.create(board, "task", { title = "Logged second" })
+            local excluded = steps.create(board, "task", { title = "No time" })
+            create(admin, board, first, "scope-first", 15)
+            create(admin, board, second, "scope-second", 20)
+            local request = {
+                scopes = { { id = SCOPE, where = { minutes = { gt = 10 } } } },
+                where = { field = "id", op = "in", value = { first, second, excluded } },
+                group_by = "state", limit = 1,
+            }
+            local page = steps.call(board, "query", request)
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, first)
+            test.eq(page.groups[1].count, 2)
+            request.group_by = nil
+            request.after = assert(steps.call(board, "query", request).after)
+            local next_page = steps.call(board, "query", request)
+            test.eq(#next_page.items, 1)
+            test.eq(next_page.items[1].id, second)
+            test.eq(steps.call(board, "count", { scopes = request.scopes, where = request.where }).total, 2)
+        end)
+
+        test.it("checks declared scope filter types and operators", function()
+            local _, board = setup()
+            for _, filter in ipairs({ { minutes = { lt = 1 } }, { minutes = { gt = "10" } }, { minutes = { gt = 5.5 } }, { unknown = { eq = 1 } } }) do
+                local answer, err = board.call("query", { scopes = { { id = SCOPE, where = filter } } })
+                test.is_nil(answer)
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_query")
+            end
+        end)
+
+        test.it("filters by the new Time attachment after the previous one is retired", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")
-            local live = steps.create(board, "task")
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[INSERT INTO kickside_work_time_total
-                (attachment_id, board_id, item_id, minutes, entry_count, over_estimate)
-                VALUES ($1, $2, $3, 80, 1, 1), ($4, $2, $5, 10, 1, 1)]],
-                { "retired-time-attachment", board.id, old, attachment, live }))
-            db:release()
+            create(admin, board, old, "old-attachment", 80)
+            local scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } }
+            test.eq(steps.call(board, "query", { scopes = scopes }).items[1].id, old)
+
+            steps.call(board, "apply_schema", { declaration = { plugins = {} } })
+            steps.wait_for(board.id, "Time attachment deactivation", function()
+                local components = steps.call(board, "components", { component_id = attachment }).components
+                return #components == 0 or components[1].deleting_at ~= nil
+            end)
+            steps.deleted(board, attachment)
+            test.is_true(activate(admin, board) ~= attachment)
+            local live = steps.create(board, "task", { [ORIGINAL] = 5 })
+            create(admin, board, live, "new-attachment", 10)
+            test.eq(#ok(admin.http("GET", path(board, "worklogs?item=" .. old))).entries, 0)
 
             for _, predicate in ipairs({ { minutes = { gt = 0 } }, { over_estimate = { eq = 1 } } }) do
                 local request = { scopes = { { id = SCOPE, where = predicate } } }
@@ -76,33 +221,18 @@ return { run = test.run_cases(function()
             end
         end)
 
-        test.it("uses an indexed Time membership probe for a one-item Work page", function()
-            local _, board, attachment = setup()
+        test.it("keeps Time storage and private candidates out of the Work query plan", function()
+            local admin, board = setup(true)
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
             local item = steps.create(board, "task")
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM numbers WHERE n < 10000),
-                seed(attachment, board, live_item) AS (VALUES ($1, $2, $3))
-                INSERT INTO kickside_work_time_total (attachment_id, board_id, item_id, minutes, entry_count, over_estimate)
-                SELECT attachment, board, 'scope-plan-' || n, 10, 1, 1 FROM numbers CROSS JOIN seed
-                UNION ALL SELECT attachment, board, live_item, 10, 1, 1 FROM seed]], { attachment, board.id, item }))
-            assert(db:execute("ANALYZE kickside_work_time_total", {}))
-            local postgres = db:type() == sql.type.POSTGRES
-            local explain = postgres and "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) " or "EXPLAIN QUERY PLAN "
-            for _, predicate in ipairs({ { minutes = { gt = 0 } }, { over_estimate = { eq = 1 } } }) do
-                local plan = steps.call(board, "explain", { limit = 1, scopes = { { id = SCOPE, where = predicate } } }).plan
-                local rows = assert(db:query(explain .. plan.statement, plan.args))
-                local details = {}
-                for _, row in ipairs(rows) do details[#details + 1] = postgres and row["QUERY PLAN"] or row.detail end
-                local output = table.concat(details, "\n")
-                if postgres then
-                    test.not_nil(output:find("kickside_work_time_total_pkey", 1, true), output)
-                    test.not_nil(output:match("Index Cond: [^\n]+attachment_id = [^\n]+item_id = "), output)
-                else
-                    test.is_nil(output:find("LIST SUBQUERY", 1, true), output)
-                    test.not_nil(output:match("SEARCH t .-attachment_id=%? AND item_id=%?"), output)
-                end
-            end
-            db:release()
+            local hidden = steps.create(board, "task", { level = "private" })
+            create(admin, board, item, "plan-visible", 15)
+            create(admin, board, hidden, "plan-hidden", 20)
+            local scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } }
+            local plan = assert(member.call("explain", { scopes = scopes, limit = 1 }, board.id)).plan
+            test.is_nil(plan.statement:find("kickside_work_time", 1, true))
+            for _, arg in ipairs(plan.args) do test.is_true(arg ~= hidden) end
         end)
 
         test.it("returns direct and subtree minutes and current estimate fields through the router", function()
@@ -136,22 +266,14 @@ return { run = test.run_cases(function()
             test.eq(ok(admin.http("POST", path(board, "totals"), { item = elsewhere })).subtree_minutes, 120)
         end)
 
-        test.it("pages complete person-week groups when their combined week exceeds the read budget", function()
+        test.it("pages person-week groups with the requested group limit", function()
             local admin, board, attachment = setup()
             local member = scoped.member()
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
             local item = steps.create(board, "task")
             create(admin, board, item, "one", 10)
+            assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
             create(member, board, item, "two", 20)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM numbers WHERE n < 2050),
-                seed(attachment, first_person, second_person, day) AS (VALUES ($1, $2, $3, $4))
-                INSERT INTO kickside_work_time_daily
-                (attachment_id, item_id, person_id, work_date, minutes, entry_count)
-                SELECT attachment, 'no-live-item-' || n, first_person, day, 1, 1 FROM numbers CROSS JOIN seed
-                UNION ALL SELECT attachment, 'no-live-item-' || n, second_person, day, 1, 1 FROM numbers CROSS JOIN seed]],
-                { attachment, admin.id, member.id, date() }))
-            db:release()
             local request = { from = date(), to = date(), group_by = "person_week", limit = 1 }
             local first = ok(admin.http("POST", path(board, "totals"), request))
             test.eq(#first.groups, 1)
@@ -160,7 +282,11 @@ return { run = test.run_cases(function()
             test.eq(#second.groups, 1)
             test.is_nil(second.cursor)
             test.is_true(first.groups[1].person < second.groups[1].person)
-            test.eq(first.groups[1].minutes + second.groups[1].minutes, 30)
+            local expected = { [admin.id] = 10, [member.id] = 20 }
+            for _, group in ipairs({ first.groups[1], second.groups[1] }) do
+                test.eq(group.entry_count, 1)
+                test.eq(group.minutes, expected[group.person])
+            end
         end)
 
         test.it("returns the same grouped rows in the report and CSV and binds list cursors to selectors", function()
@@ -219,18 +345,20 @@ return { run = test.run_cases(function()
             test.is_nil(page.cursor)
         end)
         test.it("keeps item totals shared and enforces item and person access across lists, groups, CSV and scopes", function()
-            local admin, board = setup(true, "self")
+            local admin, board, attachment = setup(true, "self")
             local member = scoped.member()
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
             local root = steps.create(board, "task", { [ORIGINAL] = 10 })
             local hidden = steps.create(board, "task", { level = "private" }, root)
             create(admin, board, root, "admin", 8)
+            assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
             create(member, board, root, "member", 12)
             create(admin, board, hidden, "hidden", 60)
 
             local direct = ok(member.http("POST", path(board, "totals"), { item = root }))
             test.eq(direct.direct_minutes, 20)
-            test.eq(direct.subtree_minutes, 20)
+            test.eq(direct.subtree, "unavailable")
+            test.is_nil(direct.subtree_minutes)
             local summary = ok(member.http("POST", path(board, "summary"), { items = { root, hidden } }))
             test.eq(#summary.items, 1)
             test.eq(summary.items[1].item, root)
@@ -260,6 +388,36 @@ return { run = test.run_cases(function()
             }, board.id))
             test.eq(#scoped_rows.items, 1)
             test.eq(scoped_rows.items[1].id, root)
+        end)
+
+        test.it("excludes hidden worklogs from board-wide reports even when other authors are visible", function()
+            local admin, board = setup(true, "all")
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 3 }))
+            local root = steps.create(board, "task")
+            local hidden = steps.create(board, "task", { level = "private" }, root)
+            local child = steps.create(board, "task", nil, root)
+            create(admin, board, hidden, "private", 60)
+            local visible = create(admin, board, child, "public", 15)
+
+            local list = ok(member.http("GET", path(board, "worklogs?person=" .. admin.id
+                .. "&from=" .. date() .. "&to=" .. date())))
+            test.eq(#list.entries, 1)
+            test.eq(list.entries[1].id, visible.id)
+            local summary = ok(member.http("POST", path(board, "summary"), { items = { hidden, child } }))
+            test.eq(#summary.items, 1)
+            test.eq(summary.items[1].item, child)
+            local subtree = ok(member.http("POST", path(board, "totals"), { item = root }))
+            test.eq(subtree.direct_minutes, 0)
+            test.eq(subtree.subtree, "unavailable")
+            test.is_nil(subtree.subtree_minutes)
+            local report = ok(member.http("POST", path(board, "totals"), {
+                from = date(), to = date(), group_by = "board", person = admin.id,
+            }))
+            test.eq(report.groups[1].minutes, 15)
+            local csv = member.http("GET", path(board, "export.csv?group_by=board&from=" .. date() .. "&to=" .. date()))
+            test.eq(csv.status, 200, csv.raw)
+            test.not_nil(csv.raw:find('"1","15"', 1, true), csv.raw)
         end)
     end)
 end) }

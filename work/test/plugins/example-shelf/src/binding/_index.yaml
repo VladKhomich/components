@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.binding
+entries:
+- name: describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+- name: validate_config
+  kind: function.lua
+  source: file://plugin.lua
+  method: validate_config
+- name: resolve
+  kind: function.lua
+  source: file://plugin.lua
+  method: resolve
+- name: evaluate
+  kind: function.lua
+  source: file://guard.lua
+  method: evaluate
+  imports:
+    label: example.shelf.domain:label
+    work: kickside.work:types
+- name: attached
+  kind: function.lua
+  source: file://attachment.lua
+  method: attached
+  modules: [ctx]
+  imports: &store
+    db: example.shelf.persist:db
+    repo: example.shelf.persist:shelf_repo
+    work: kickside.work:types
+  security: &database
+    policies: ['example.shelf.security:db_access', 'example.shelf.security:db_config_access']
+- name: detached
+  kind: function.lua
+  source: file://attachment.lua
+  method: detached
+  modules: [ctx]
+  imports: *store
+  security: *database
+- name: delete
+  kind: function.lua
+  source: file://attachment.lua
+  method: delete
+  modules: [ctx]
+  imports: *store
+  security: *database
+- name: match
+  kind: function.lua
+  source: file://scope.lua
+  method: match
+  imports: *store
+  security: *database

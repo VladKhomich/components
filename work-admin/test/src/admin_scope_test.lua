@@ -24,15 +24,16 @@ local function cases()
                 { type = "group", id = "kickside.security.groups:members" },
                 { type = "user", id = missing },
             } }
-            for _, helper in ipairs({ "options", "principals" }) do
-                local fn = "kickside.work.admin.api:" .. helper
+            for _, endpoint in ipairs({ "kickside.work.admin.api:options.endpoint", "kickside.work.admin.api:principals.endpoint" }) do
                 for _, grant in ipairs({
-                    { "access", fn .. ".endpoint" }, { "funcs.call", fn },
-                    { "registry.get", fn }, { "registry.find", "kickside.work.admin:board_settings" },
+                    { "access", endpoint }, { "registry.find", "kickside.work.admin:board_settings" },
+                    { "access", "kickside.work.admin:ui_static" },
+                    { "access", "kickside.work.admin:board_settings" },
                 }) do
                     test.is_true(owner.allows(grant[1], grant[2]), grant[2])
                     test.eq(member.allows(grant[1], grant[2]), expected, grant[2])
                 end
+                test.is_false(member.allows("funcs.call", endpoint))
             end
             test.eq(owner.get(base .. "/options").status, 200)
             local labels = owner.post(base .. "/principal_labels", request)

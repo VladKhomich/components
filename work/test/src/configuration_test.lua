@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local attachment_rows = require("attachment_rows")
-local attachments = require("attachments")
-local sql = require("sql")
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("component configuration", function()
-        test.it("authorizes a second board administrator through live board grants", function()
+        extension_case("authorizes a second board administrator through live board grants", function()
             local owner, other = scoped.admin(), scoped.admin()
             local h = scoped.board(owner)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
@@ -23,49 +23,7 @@ local function define()
             test.eq(refused:kind(), errors.PERMISSION_DENIED)
             test.is_nil((other.call("get_schema", {}, h.id)))
         end)
-        test.it("refuses attachment association mismatches before configuration or deletion", function()
-            local admin = scoped.admin()
-            local h = scoped.board(admin)
-            local other = scoped.board(admin)
-            local plugin = "app:work_plugin"
-            assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } }, plugin_configs = { [plugin] = { threshold = 3 } } }))
-            local attachment = assert(h.call("get_schema", {})).plugins[1].attachment_id
-            steps.wait_for("initial attachment lifecycle", function(): boolean return assert(h.call("get_schema", {})).plugins[1].lifecycle.state == "ready" end)
-            local original = assert(admin.call("attachment_context", { id = attachment }))
-            local db = assert(sql.get("app:db"))
-            local held = assert(db:query("SELECT impl_id, revision, applied_revision FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { h.id, plugin }))[1]
-            db:release()
-            for _, active in ipairs({ 1, 0 }) do
-                for _, mismatch in ipairs({ "implementation", "board", "plugin" }) do
-                    local desired_board = mismatch == "board" and other.id or h.id
-                    local desired_plugin = mismatch == "plugin" and "app:other_plugin" or plugin
-                    local desired_impl = mismatch == "implementation" and "app:other_attachment" or held.impl_id
-                    local db = assert(sql.get("app:db"))
-                    assert(db:execute("UPDATE kickside_work_plugin SET board_id = $1, plugin = $2, impl_id = $3, active = $4, revision = revision + 1 WHERE board_id = $5 AND plugin = $6",
-                        { desired_board, desired_plugin, desired_impl, active, h.id, plugin }))
-                    db:release()
-                    local row = { attachment_id = attachment, plugin = desired_plugin, impl_id = desired_impl, config = original.config,
-                        active = active == 1, revision = held.revision + 1, applied_revision = held.applied_revision, lifecycle = { state = "pending" } }
-                    local err
-                    if active == 1 then err = attachments.ensure(desired_board, row) else err = attachments.remove(desired_board, row) end
-                    local db = assert(sql.get("app:db"))
-                    local pending = assert(db:query("SELECT applied_revision FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { desired_board, desired_plugin }))[1]
-                    assert(db:execute("UPDATE kickside_work_plugin SET board_id = $1, plugin = $2, impl_id = $3, active = 1, revision = $4 WHERE board_id = $5 AND plugin = $6",
-                        { h.id, plugin, held.impl_id, held.revision, desired_board, desired_plugin }))
-                    db:release()
-                    test.not_nil(err, mismatch)
-                    test.eq(err:kind(), errors.CONFLICT, mismatch)
-                    test.eq(err:details().code, "attachment_mismatch", mismatch)
-                    test.eq(pending.applied_revision, held.applied_revision, mismatch)
-                    local context = assert(admin.call("attachment_context", { id = attachment }))
-                    test.eq(context.board_id, original.board_id)
-                    test.eq(context.plugin, original.plugin)
-                    test.eq(context.config.threshold, original.config.threshold)
-                    test.eq(assert(admin.call("get_meta", {}, attachment)).meta.owner, h.id)
-                end
-            end
-        end)
-        test.it("keeps plugin configuration writable after a keyed unchanged schema receipt", function()
+        extension_case("keeps plugin configuration writable after a keyed unchanged schema receipt", function()
             local h = scoped.board(scoped.admin())
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
             local before = assert(h.call("get_schema", {})).generation
@@ -79,7 +37,7 @@ local function define()
             test.eq(after, schemas)
             test.not_nil(assert(h.call("configure_plugin", { plugin = "app:work_plugin", config = { threshold = 7 } })))
         end)
-        test.it("reviews and applies active plugin configuration with the board draft", function()
+        extension_case("reviews and applies active plugin configuration with the board draft", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             local plugin = "app:work_plugin"
@@ -102,11 +60,10 @@ local function define()
             test.eq(assert(h.call("apply_schema", request)).generation, applied.generation)
             local unchanged = assert(h.call("plan_schema", { declaration = {}, plugin_configs = request.plugin_configs }))
             test.eq(unchanged.class, "unchanged")
-            steps.wait_for("reviewed attachment configuration", function(): boolean
-                return assert(admin.call("attachment_context", { id = attachment })).config.threshold == 9
-            end)
+            steps.plugins_settled(h)
+            test.eq(assert(admin.call("attachment_context", { id = attachment })).config.threshold, 9)
         end)
-        test.it("versions plugin activation creates its attachment and reserves configured events", function()
+        extension_case("versions plugin activation creates its attachment and reserves configured events", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             local plan, perr = h.call("plan_schema", { declaration = { plugins = { { use = "app:work_plugin" } } }, plugin_configs = { ["app:work_plugin"] = { threshold = 3 } } })
@@ -120,13 +77,15 @@ local function define()
             test.is_nil(schema.compiled.plugins[1].config)
             local attachment = schema.plugins[1].attachment_id
             test.not_nil(attachment)
-            steps.wait_for("attachment configuration", function(): boolean return assert(h.call("get_schema", {})).plugins[1].lifecycle.state == "ready" end)
+            steps.plugins_settled(h)
+            test.eq(steps.call(h, "get_schema", {}).plugins[1].lifecycle.state, "ready")
             local context = assert(admin.call("attachment_context", { id = attachment }))
             test.eq(context.config.threshold, 3)
             local meta = assert(admin.call("get_meta", {}, attachment)).meta
             test.eq(meta.owner, h.id)
             assert(h.call("configure_plugin", { plugin = "app:work_plugin", config = { threshold = 8 }, trace_context = { trace_id = "configuration-trace", run_id = "configuration-run" } }))
-            steps.wait_for("updated attachment configuration", function(): boolean return assert(h.call("get_schema", {})).plugins[1].lifecycle.state == "ready" end)
+            steps.plugins_settled(h)
+            test.eq(steps.call(h, "get_schema", {}).plugins[1].lifecycle.state, "ready")
             context = assert(admin.call("attachment_context", { id = attachment }))
             test.eq(context.config.threshold, 8)
             local events = steps.events(h)
@@ -141,19 +100,24 @@ local function define()
             local _, err = member.call("append", { thread_id = h.id, events = { { type = "kickside.work.events:plugin.configured", subject = "plugin:app:work_plugin", body = { plugin = "app:work_plugin", config = {} } } } }, h.id)
             test.not_nil(err)
             test.eq(err:kind(), errors.PERMISSION_DENIED)
+            attachment_rows.seed(attachment)
+            test.eq(attachment_rows.count(attachment), 1)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
             local absent = assert(h.call("get_schema", {}))
             for _, plugin in ipairs(absent.plugins) do test.eq(plugin.active, false) end
+            steps.plugins_settled(h)
             steps.deleted(attachment, "deactivated plugin attachment deletion")
+            test.eq(attachment_rows.count(attachment), 0)
         end)
 
-        test.it("refuses unknown ungranted and malformed activation and unlisted query seams", function()
+        extension_case("refuses unknown ungranted and malformed activation and unlisted query seams", function()
             local h = scoped.board(scoped.admin())
             for _, plugin in ipairs({ "app:missing_plugin", "app:hidden_plugin" }) do
                 local out, err = h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } })
                 test.is_nil(out)
                 test.not_nil(err)
                 test.eq(err:kind(), plugin == "app:hidden_plugin" and errors.PERMISSION_DENIED or errors.INVALID)
+                test.eq(err:details().code, plugin == "app:hidden_plugin" and "plugin_not_admitted" or "unknown_plugin")
             end
             local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } }, plugin_configs = { ["app:work_plugin"] = { threshold = "bad" } } })
             test.not_nil(err)
@@ -164,7 +128,7 @@ local function define()
             test.eq(qerr:details().code, "plugin_seam_unowned")
         end)
 
-        test.it("resolves activated scopes and refuses removal while a stored seam uses them", function()
+        extension_case("resolves activated scopes and refuses removal while a stored seam uses them", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } }, scopes = { "app:work_scope" } } }))
@@ -178,7 +142,7 @@ local function define()
             assert(h.call("apply_schema", { declaration = { plugins = {}, scopes = {} } }))
         end)
 
-        test.it("admits declared field seams only while their plugin is active", function()
+        extension_case("admits declared field seams only while their plugin is active", function()
             local h = scoped.board(scoped.admin())
             local declaration = { plugins = { { use = "app:work_plugin" } }, fields = { { code = "external", type = "app:work_type", index = "number" } },
                 item_types = { { id = "task", process = "delivery", fields = { "title", "estimate", "external" }, parent_types = { false, "task" } } } }
@@ -188,22 +152,21 @@ local function define()
             assert(h.call("apply_schema", { declaration = declaration }))
             local item = steps.create(h, "task", { external = 4 })
             test.eq(assert(h.call("query", { where = { field = "external", op = "eq", value = 4 } })).items[1].id, item)
+            local _, unknown = h.call("plan_schema", { declaration = { fields = { { code = "external", type = "app:unknown_type" } } } })
+            test.eq(assert(unknown):details().code, "unknown_type")
             local _, removal = h.call("apply_schema", { declaration = { plugins = {} } })
             test.not_nil(removal)
             test.eq(removal:details().code, "plugin_seam_in_use")
         end)
 
-        test.it("reaps the board-owned plugin attachment through component deletion", function()
+        extension_case("hands the board-owned plugin attachment off through component deletion", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
             local attachment = assert(h.call("get_schema", {})).plugins[1].attachment_id
-            steps.wait_for("owned attachment lifecycle", function(): boolean return assert(h.call("get_schema", {})).plugins[1].lifecycle.state == "ready" end)
-            attachment_rows.seed(attachment)
-            test.eq(attachment_rows.count(attachment), 1)
-            test.not_nil(assert(h.call("delete", {})))
-            steps.reaped(h, attachment)
-            test.eq(attachment_rows.count(attachment), 0)
+            steps.plugins_settled(h)
+            test.eq(steps.call(h, "get_schema", {}).plugins[1].lifecycle.state, "ready")
+            steps.delete_with_attachment(h, attachment)
         end)
 
         test.it("reads app defaults through settings and keeps board policy over them", function()

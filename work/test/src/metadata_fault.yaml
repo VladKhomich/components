@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: probe_work_write_access
+  kind: function.lua
+  method: run
+  modules: [contract, security]
+  imports:
+    authorization: app:authorization_probe
+    admission: app:admission_gate
+  security:
+    policies: [app:fixture_component_open, app:realtime_capture_events, app:fixture_gate_signals]
+  source: |
+    local contract = require("contract")
+    local authorization = require("authorization")
+    local admission = require("admission")
+    local security = require("security")
+    return {run = function(input)
+        if not input.include_context then
+            local mask, id = input.access_mask, input.component_id
+            local actor = security.actor()
+            local identity = actor and actor:meta().execution_identity
+            if mask == authorization.ACCESS.READ or mask == authorization.ACCESS.WRITE or mask == authorization.ACCESS.DELETE
+                or (mask == authorization.ACCESS.ADMIN and identity and identity.component_id == id) then
+                local err = authorization.fault(id, mask)
+                if err then return nil, err end
+            end
+            if actor and (mask == authorization.ACCESS.READ or mask == authorization.ACCESS.ADMIN) then
+                local err = admission.block(id, actor:id(), mask)
+                if err then return nil, err end
+            end
+        end
+        local client = assert(assert(contract.get("kickside.component:component_service")):open("app:real_component_metadata"))
+        return client:get_access_context(input)
+    end}
+- name: fixture_component_open
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers: [app:probe_work_write_access]
+  policy:
+    resources: [app:real_component_metadata]
+    actions: [contract.open, registry.get]
+    effect: allow
+- name: reject_work_metadata
+  kind: function.lua
+  method: run
+  modules: [contract]
+  source: |
+    local contract = require("contract")
+    return {run = function(input)
+        if input.fields.title == "Committed title" then
+            return nil, errors.new({kind = errors.UNAVAILABLE, message = "fixture metadata unavailable",
+                details = {code = "fixture_metadata_unavailable"}})
+        end
+        local client = assert(assert(contract.get("kickside.component:component_service")):open("app:real_component_metadata"))
+        return client:set_meta(input)
+    end}
+- name: real_component_metadata
+  kind: contract.binding
+  contracts:
+  - contract: kickside.component:component_service
+    methods:
+      delete: kickside.component.binding:delete_component_func
+      get_secrets: kickside.component.binding:get_secrets_func
+      get_access_context: kickside.component.binding:get_access_context_func
+      get_access_context_by_meta: kickside.component.binding:get_access_context_by_meta_func
+      get: kickside.component.binding:get_component_func
+      list: kickside.component.binding:list_components_func
+      query: kickside.component.binding:query_components_func
+      count: kickside.component.binding:count_components_func
+      register: kickside.component.binding:register_component_func
+      export: kickside.component.binding:export_component_func
+      import: kickside.component.binding:import_component_func
+      update: kickside.component.binding:update_component_func
+      set_meta: kickside.component.binding:set_meta_component_func
+      set_placement: kickside.component.binding:set_placement_func
+      list_children: kickside.component.binding:list_children_func
+      grant_subtree: kickside.component.binding:grant_subtree_func
+      revoke_subtree: kickside.component.binding:revoke_subtree_func
+      list_access: kickside.component.binding:list_access_func
+      adopt: kickside.component.binding:adopt_component_func

@@ -1,66 +1,35 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
-local sql = require("sql")
-local shape = require("shape")
-local schemas = require("schemas")
-local types = require("types")
-local work = require("work")
-local items = require("items")
-local reports = require("reports")
-local snapshot = require("snapshot")
-local names = require("names")
+local http = require("http")
+local client = require("client")
+local csv = require("csv")
+local request = require("request")
 local M = {}
 
-function M.validate(method: string, input: unknown): error?
-    return shape.check(schemas[method].input :: work.JsonObject, input, "Time " .. method .. " request")
-end
+M.create = request.endpoint(function(handle, input) return handle:create(input) end)
+M.edit = request.endpoint(function(handle, input) return handle:edit(input) end, false, true)
+M.delete = request.endpoint(function(handle, input) return handle:delete(input) end, false, true)
+M.list = request.endpoint(function(handle, input) return handle:list(input) end, true)
+M.totals = request.endpoint(function(handle, input) return handle:totals(input) end)
+M.summary = request.endpoint(function(handle, input) return handle:summary(input) end)
+M.context = request.endpoint(function(handle, input) return handle:context(input) end, true)
 
-local function mutation(method: string, input: unknown): (unknown, error?)
-    local err = M.validate(method, input)
-    if err then return nil, err end
-    return funcs.call("kickside.work.time.worklogs:" .. method, input)
-end
-
-function M.create(input: unknown): (unknown, error?) return mutation("create", input) end
-function M.edit(input: unknown): (unknown, error?) return mutation("edit", input) end
-function M.delete(input: unknown): (unknown, error?) return mutation("delete", input) end
-
-function M.list(input: unknown): (types.Listing?, error?)
-    local err = M.validate("list", input)
-    if err then return nil, err end
-    local result, failure = reports.list(input :: types.Request)
-    if failure or not result then return nil, failure end
-    local name_err = names.attach(result.entries)
-    if name_err then return nil, name_err end
-    return result, nil
-end
-
-function M.totals(input: unknown): (types.Report?, error?)
-    local err = M.validate("totals", input)
-    if err then return nil, err end
-    local result, failure = reports.totals(input :: types.Request)
-    if failure or not result then return nil, failure end
-    if result.groups then
-        local name_err = names.attach(result.groups)
-        if name_err then return nil, name_err end
+function M.export()
+    local res, req = http.response(), http.request()
+    if not res or not req then return end
+    local input = request.parse(req, true)
+    local handle, open_err = client.time()
+    if not handle then return request.reject(res, open_err :: error) end
+    local report, err = handle:totals(input or {})
+    if err or not report then
+        local failure = (err or errors.new({ kind = errors.INTERNAL, message = "Time export returned no report",
+            details = { code = "time_export_missing_report" } })) :: error
+        return request.reject(res, failure)
     end
-    return result, nil
-end
-
-function M.summary(input: unknown): ({ items: { types.Summary } }?, error?)
-    local err = M.validate("summary", input)
-    if err then return nil, err end
-    local request = input :: { board_id: string, items: { string } }
-    return items.summary(request.board_id, request.items)
-end
-
-function M.estimate_fields(input: unknown): ({ original: string, remaining: string }?, error?)
-    local err = M.validate("estimate_fields", input)
-    if err then return nil, err end
-    local request = input :: { board_id: string }
-    return snapshot.run(request.board_id, function(_: sql.Transaction, _: types.Context)
-        return { original = items.ORIGINAL, remaining = items.REMAINING }, nil
-    end)
+    if report.cursor then res:set_header("X-Work-Time-Cursor", report.cursor) end
+    res:set_header("Content-Disposition", 'attachment; filename="timesheet.csv"')
+    res:set_content_type("text/csv; charset=utf-8")
+    res:set_status(http.STATUS.OK)
+    res:write(csv.render(report))
 end
 
 return M

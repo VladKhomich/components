@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local time = require("time")
 local fields = require("fields")
-local store = require("store")
+local codec = require("codec")
 local rules = require("rules")
 local domain = require("domain")
 local types = require("types")
@@ -11,9 +12,9 @@ local M = {}
 
 -- interval_views renders interval rows: the state, the category or a declared field with its value, and how long
 -- the period lasted, up to now while it is open.
-function M.render(board: domain.Board, rows: { domain.IntervalRow }, doc: domain.Document): ({ types.IntervalView }?, error?)
+function M.render(board: domain.Board, rows: { storage_types.IntervalRow }, doc: domain.Document): ({ domain.IntervalView }?, error?)
     local now = time.now()
-    local out: { types.IntervalView } = {}
+    local out: { domain.IntervalView } = {}
     for _, r in ipairs(rows) do
         local name: string? = nil
         local value: unknown = nil
@@ -22,7 +23,7 @@ function M.render(board: domain.Board, rows: { domain.IntervalRow }, doc: domain
         else
             local field = board.model.by_id[math.tointeger(tonumber(r.field_id)) :: integer]
             if field and rules.field(board, field, "read", doc) then
-                local decoded_14, decode_err = store.stored(r.value_key, nil)
+                local decoded_14, decode_err = codec.stored(r.value_key, nil)
                 if decode_err then return nil, decode_err end
                 local held: domain.Json = decoded_14
                 name = field.code
@@ -47,7 +48,7 @@ function M.render(board: domain.Board, rows: { domain.IntervalRow }, doc: domain
     return out, nil
 end
 
-function M.redact(periods: { types.IntervalView }, redact: types.Redactor): error?
+function M.redact(periods: { domain.IntervalView }, redact: types.Redactor): error?
     for _, period in ipairs(periods) do
         local value, err = redact(period.field, period.value)
         if err then return err end

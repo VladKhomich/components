@@ -65,7 +65,6 @@ export interface CreateBoardRequest {
   pack: string
   version: string
   starter: false
-  plugin_configs: Record<string, { issue_types: string[] }>
   declaration?: { key_prefix: string }
 }
 

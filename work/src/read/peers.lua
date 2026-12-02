@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 -- Peer references expose identifiers after board and item access resolve.
+local storage_types = require("storage_types")
 local component = require("component")
-local store = require("store")
 local access = require("access")
-local access_rows = require("access_rows")
-local guard = require("guard")
+local visibility_repo = require("visibility_repo")
+local failure = require("failure")
 local domain = require("domain")
 local types = require("types")
 local M = {}
@@ -71,10 +72,10 @@ function M.items<T>(items: { T }, redact: types.Redactor, seen: { [T]: boolean }
 end
 
 function M.page(page: types.QueryPage, redact: types.Redactor): error?
-    local seen: { [types.ItemView]: boolean } = {}
+    local seen: { [domain.ItemView]: boolean } = {}
     local err = M.items(page.items, redact, seen)
     if err then return err end
-    local function group_values(group: types.QueryGroupRow): error?
+    local function group_values(group: domain.QueryGroupRow): error?
         local err = M.items(group.items, redact, seen)
         if err then return err end
         local value, verr = redact(group.field, group.value)
@@ -95,14 +96,14 @@ end
 
 function M.visible(board_id: string, item_id: string?, required_type: string?): (boolean, error?)
     local _, err = component.validate_access(board_id, component.ACCESS.READ :: integer)
-    local admitted, aerr = guard.authorization(err :: error?)
+    local admitted, aerr = failure.authorization(err :: error?)
     if aerr or not admitted then return false, aerr end
     if not item_id then return true, nil end
-    local result, rerr = access.with_snapshot(board_id, nil, function(tx: types.Executor, board: domain.Board, _dialect: string): ({ visible: boolean, as_of: integer?, generation: integer? }?, error?)
-        local allowed, aerr = access_rows.permits(tx, board, item_id)
+    local result, rerr = access.with_snapshot(board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): ({ visible: boolean, as_of: integer?, generation: integer? }?, error?)
+        local allowed, aerr = visibility_repo.permits(tx, board, item_id)
         if aerr then return nil, aerr end
         local item, ierr
-        if allowed then item, ierr = store.item(tx, board_id, item_id) end
+        if allowed then item, ierr = item_repo.get(tx, board_id, item_id) end
         if ierr then return nil, ierr end
         return { visible = allowed and item ~= nil and (not required_type or (item.life == "live" and item.type == required_type)) }, nil
     end, { admitted = { [board_id] = true }, holders = {} })

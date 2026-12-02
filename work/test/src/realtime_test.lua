@@ -1,48 +1,97 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local scoped = require("scoped")
+local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local sql = require("sql")
 local json = require("json")
-local failures = require("failures")
+local process = require("process")
+local reindex = require("reindex")
 local function define()
     test.describe("board realtime", function()
-        test.it("publishes committed public meta to a READ member and refetches changes", function()
+        test.after_each(function() reindex.release() end)
+        test.it("sets up the shared wait's notice listener before reading committed state", function()
+            local h = scoped.board(scoped.admin())
+            steps.call(h, "update", { title = "Already committed" })
+            local reads = 0
+            steps.wait_for("the committed board title", function()
+                reads = reads + 1
+                local pid = assert(process.pid())
+                test.eq(process.registry.lookup("work.fixture.realtime", process.registry.LOCAL), pid)
+                return steps.call(h, "get_meta", {}).meta.title == "Already committed"
+            end)
+            test.eq(reads, 1)
+        end)
+        test.it("reads committed board metadata before waiting for another notice", function()
+            local h = scoped.board(scoped.admin())
+            local changed = steps.call(h, "update", { title = "Committed before subscribing" })
+            test.eq(changed.board_id, h.id)
+            local reads = 0
+            steps.wait_for_meta(h.id, "a committed title", function()
+                reads = reads + 1
+                return steps.call(h, "get_meta", {}).meta.title == "Committed before subscribing"
+            end)
+            test.eq(reads, 1)
+        end)
+        test.it("subscribes before the first board metadata read", function()
+            local h = scoped.board(scoped.admin())
+            local reads = 0
+            steps.wait_for_meta(h.id, "a title committed during the first read", function()
+                reads = reads + 1
+                if reads == 1 then
+                    steps.call(h, "update", { title = "Committed during the first read" })
+                    return false
+                end
+                return steps.call(h, "get_meta", {}).meta.title == "Committed during the first read"
+            end)
+            test.eq(reads, 2)
+        end)
+        test.it("invalidates a READ member after an item commit without publishing a cursor", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
-            local before = tonumber(assert(member.call("get_meta", {}, h.id)).meta.last_event_seq) or 0
-            local cursor = assert(member.call("list_changes", {}, h.id)).next
-            local response = admin.http("POST", "/" .. h.id .. "/apply", { ops = { { op = "create", type = "task", values = { title = "Realtime" } } } })
-            test.eq(response.status, 200)
-            steps.wait_for("member public snapshot", function(): boolean
-                local meta = assert(member.call("get_meta", {}, h.id)).meta
-                return (tonumber(meta.last_event_seq) or 0) > before
+            steps.wait_for_meta(h.id, "initial board metadata", function()
+                return assert(member.call("get_meta", {}, h.id)).meta.status == "ready"
             end)
             local meta = assert(member.call("get_meta", {}, h.id)).meta
+            test.is_nil(meta.last_event_seq)
+            test.is_nil(meta.generation)
             test.is_nil(meta.item_count)
             test.is_nil(meta.category_counts)
-            local summary=assert(member.call("list",{})).boards[1]
-            test.eq(summary.board_id,h.id)
-            test.eq(summary.item_count,1)
-            test.eq(summary.open_count,1)
             test.eq(meta.reindexing, "false")
-            local db = assert(store.open())
-            local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2", { member.id, "component." .. h.id }))
-            db:release()
-            local seen = false
-            for _, row in ipairs(deliveries) do
-                local data = json.decode(row.data)
-                if data.meta and tonumber(data.meta.last_event_seq) == tonumber(meta.last_event_seq) then seen = true end
-            end
-            test.is_true(seen)
+            local cursor = assert(member.call("list_changes", {}, h.id)).next
+            local committed = false
+            steps.wait_for_meta(h.id, "cursor-free board invalidation", function(): boolean
+                if not committed then
+                    local response = admin.http("POST", "/" .. h.id .. "/apply",
+                        { ops = { { op = "create", type = "task", values = { title = "Realtime" } } } })
+                    test.eq(response.status, 200)
+                    committed = true
+                end
+                local db = assert(sql.get("app:db"))
+                local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2",
+                    { member.id, "component." .. h.id }))
+                db:release()
+                for _, row in ipairs(deliveries) do
+                    local data = assert(json.decode(row.data))
+                    if data.event == "work.board.invalidated" then
+                        for key in pairs(data) do test.eq(key, "event") end
+                        return true
+                    end
+                end
+                return false
+            end)
+            local summary = assert(member.call("list", {})).boards[1]
+            test.eq(summary.board_id, h.id)
+            test.eq(summary.item_count, 1)
+            test.eq(summary.open_count, 1)
             local feed = assert(member.call("list_changes", { cursor = cursor }, h.id))
             test.eq(#feed.items, 1)
             local result, err = member.call("set_runtime_meta", { item_count = 999 }, h.id)
             test.is_nil(result)
             test.not_nil(err)
             test.is_nil(assert(member.call("get_meta", {}, h.id)).meta.item_count)
-            test.eq(assert(member.call("list",{})).boards[1].item_count,1)
+            test.eq(assert(member.call("list", {})).boards[1].item_count, 1)
         end)
         test.it("invalidates inbound links after commit for destination-only subscribers", function()
             local admin, member = scoped.admin(), scoped.member()
@@ -53,7 +102,7 @@ local function define()
             local cursor = assert(member.call("list_changes", {}, destination.id)).next
             local topic = "component." .. destination.id
             local function invalidations(): integer
-                local db = assert(store.open())
+                local db = assert(sql.get("app:db"))
                 local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2", { member.id, topic }))
                 db:release()
                 local found = 0
@@ -71,7 +120,7 @@ local function define()
             for i, op in ipairs({ "link", "unlink" }) do
                 local outcome = steps.one(source, { op = op, item = from, type = "blocks", target = { board = destination.id, item = to } })
                 test.eq(outcome.status, "applied")
-                steps.wait_for("destination board relation invalidation after " .. op, function(): boolean
+                steps.wait_for_meta(destination.id, "destination board relation invalidation after " .. op, function(): boolean
                     return invalidations() > baseline + i - 1
                 end)
                 test.eq(invalidations(), baseline + i)
@@ -88,32 +137,37 @@ local function define()
         end)
         test.it("publishes pending and failed rebuilds and keeps built queries available", function()
             local admin, member = scoped.admin(), scoped.member()
-            local h = scoped.board(admin)
-            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
-            steps.create(h, "task", { estimate = 5 })
             for _, kind in ipairs({ "reindex", "recompute" }) do
-                local db = assert(store.open())
-                assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-                    VALUES ($1, $2, $3, $4, 'pending')]], { h.id, "failed-" .. kind, kind,
-                    json.encode({ generation = 1, after = "", fields = { "estimate" } }) }))
-                db:release()
-                local failure = errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = "rebuild test failure", details = { code = "rebuild_test" } })
-                local recorded = failures.record(h.id, "failed-" .. kind, failure)
-                test.eq(recorded:kind(), errors.UNAVAILABLE)
-                test.eq(recorded:details().code, "rebuild_test")
+                local h = scoped.board(admin)
+                assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+                steps.create(h, "task", { title = "Indexed", estimate = 5 })
+                local patch
+                if kind == "reindex" then
+                    patch = { fields = { { code = "title", form = "text", index = "key", track = true } } }
+                else
+                    local task = fixture.declaration(h.prefix).item_types[3]
+                    table.insert(task.fields, "child_count")
+                    patch = { fields = { { code = "child_count", type = "rollup", form = "int", of = "children", fn = "count" } },
+                        item_types = { task } }
+                end
+                reindex.hold(h.id)
+                steps.call(h, "apply_schema", { declaration = patch })
+                steps.wait_for_meta(h.id, "pending " .. kind, function(): boolean
+                    return steps.call(h, "get_meta", {}).meta.reindexing == "true"
+                end)
+                reindex.refuse(h.id)
+                steps.wait_for_meta(h.id, "failed " .. kind, function(): boolean
+                    return assert(member.call("get_meta", {}, h.id)).meta.status == "error"
+                end)
+                reindex.release()
                 local meta = assert(member.call("get_meta", {}, h.id)).meta
                 test.eq(meta.reindexing, "false")
-                test.eq(meta.status, "error")
-                test.is_true(meta.rebuild_error:find("rebuild test failure", 1, true) ~= nil)
+                test.is_true(meta.rebuild_error:find("fixture refused index backfill", 1, true) ~= nil)
                 test.eq(#assert(member.call("query", {}, h.id)).items, 1)
                 if kind == "reindex" then
-                    local _, err = member.call("query", { where = { field = "estimate", op = "eq", value = 5 } }, h.id)
-                    test.not_nil(err)
-                    test.eq(err:details().code, "rebuild_failed")
+                    local _, err = member.call("query", { where = { field = "title", op = "eq", value = "Indexed" } }, h.id)
+                    test.eq(assert(err):details().code, "rebuild_failed")
                 end
-                db = assert(store.open())
-                assert(db:execute("DELETE FROM kickside_work_job WHERE board_id = $1 AND job_id = $2", { h.id, "failed-" .. kind }))
-                db:release()
             end
         end)
     end)

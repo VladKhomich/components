@@ -17,18 +17,25 @@ import InputText from 'primevue/inputtext'
 import { fieldTitle, humanize } from '../../forms'
 import { useReorder } from './reorder'
 import OptionsEditor from './OptionsEditor.vue'
-import type { Declaration, Field, FieldTypeOption } from '../../types'
+import type { Declaration, Field, FieldTypeOption, Holder, Schema } from '../../types'
 import { move, renameField, removeEntry, type RemovalGuard, type SchemaChange, changeReason } from './model'
 import JsonInput from './JsonInput.vue'
 import { configFields, eventDetail, type FormValidity } from './config'
 import { useTag } from '../mount'
-const props = defineProps<{ draft: Declaration; guardRemoval?: RemovalGuard; issues?: SchemaChange[]; boardId?: string; installedTypes?: FieldTypeOption[]; itemType?: string; createForItemType?: boolean }>()
+const props = defineProps<{ draft: Declaration; compiled?: Schema['compiled']; guardRemoval?: RemovalGuard; issues?: SchemaChange[]; boardId?: string; installedTypes?: FieldTypeOption[]; itemType?: string; createForItemType?: boolean }>()
 const emit = defineEmits<{ validity: [key: string, valid: boolean]; 'update:itemType': [type: string]; created: []; 'cancel-creation': [] }>()
 const fields = computed(() => props.draft.fields ?? [])
 const newKind = ref('text'), placement = ref<string[]>([])
 const typeChoices = computed(() => (props.draft.item_types ?? []).map(type => ({ value: type.id, label: type.title || humanize(type.id) })))
 const currentType = computed(() => props.draft.item_types?.find(type => type.id === props.itemType))
-const shown = computed(() => fields.value.map((field, index) => ({ field, index })).filter(({ field }) => !currentType.value || currentType.value.fields.includes(field.code)))
+const pluginFields = computed(() => (props.compiled?.fields ?? []).filter(field => field.plugin))
+const pluginCodes = computed(() => new Set(pluginFields.value.map(field => field.code)))
+const shown = computed(() => fields.value.map((field, index) => ({ field, index })).filter(({ field }) =>
+  !pluginCodes.value.has(field.code) && (!currentType.value || currentType.value.fields.includes(field.code))))
+const shownPluginFields = computed(() => {
+  const compiledType = props.compiled?.item_types?.find(type => type.id === currentType.value?.id)
+  return pluginFields.value.filter(field => !compiledType || compiledType.fields.includes(field.code))
+})
 const removing = ref(''), reason = ref<Record<string, string>>({})
 const vReorder = useReorder((from, to) => {
   const source = shown.value[from]?.index, target = shown.value[to]?.index
@@ -44,8 +51,10 @@ async function remove(field: Field) {
 const forms = Object.entries({ text: 'Text', int: 'Whole number', dec: 'Decimal number', quantity: 'Measurement', bool: 'Yes or no', time: 'Date or time', ref: 'Reference', record: 'Structured data', option: 'Choice', principal: 'Person or group', item: 'Work item', rank: 'Order', rich_text: 'Formatted text', formula: 'Formula', rollup: 'Related item calculation', counter: 'Counter' }).map(([value, label]) => ({ value, label }))
 const indexes = [{ label: 'None', value: 'none' }, { label: 'Exact matches', value: 'key' }, { label: 'Numeric ranges', value: 'number' }]
 const numericForms = ['int', 'dec', 'quantity']
-const descriptors = computed(() => new Map(props.installedTypes?.map(type => [type.id, type])))
-const kindOptions = computed(() => [...forms, ...(props.installedTypes ?? []).map(type => ({ value: type.id, label: type.title }))])
+const descriptors = computed(() => new Map(props.installedTypes
+  ?.filter(type => !forms.some(form => form.value === type.id))
+  .map(type => [type.id, type])))
+const kindOptions = computed(() => [...forms, ...Array.from(descriptors.value.values(), type => ({ value: type.id, label: type.title }))])
 const emptyConfig: Record<string, unknown> = {}
 const schemaForm = useTag('wc-schema-form')
 watch(() => fields.value.some(field => configSchema(field)), needed => { if (needed) void schemaForm.load() }, { immediate: true })
@@ -102,7 +111,22 @@ function setReferenceTarget(field: Field, target?: string) {
 }
 function reorder(index: number, delta: number) {
   move(fields.value, index, delta)
-  for (const type of props.draft.item_types ?? []) { const present = new Set(type.fields); type.fields = fields.value.filter(f => present.has(f.code)).map(f => f.code) }
+  for (const type of props.draft.item_types ?? []) {
+    const present = new Set(type.fields)
+    const boardFields = fields.value.filter(f => !pluginCodes.value.has(f.code) && present.has(f.code)).map(f => f.code)
+    type.fields = [...boardFields, ...type.fields.filter(code => !boardFields.includes(code))]
+  }
+}
+function setPluginAccess(field: Field, mode: 'read' | 'write', holders?: Holder[]) {
+  const saved = fields.value.find(entry => entry.code === field.code)
+  const access = { ...saved?.access, [mode]: holders }
+  if (!access.read && !access.write) {
+    props.draft.fields = fields.value.filter(entry => entry.code !== field.code)
+  } else if (saved) {
+    saved.access = access
+  } else {
+    ;(props.draft.fields ??= []).push({ id: field.id, code: field.code, access })
+  }
 }
 function rename(field: Field, input: HTMLInputElement) {
   try { renameField(props.draft, field, input.value); delete reason.value[field.code] }
@@ -116,7 +140,7 @@ function add(title: string) {
   const slug = title.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
   const base = (/^[a-z]/.test(slug) ? slug : `field_${slug || 'new'}`).slice(0, 40)
   let code = base, suffix = 2
-  while (fields.value.some(field => field.code === code)) {
+  while (pluginCodes.value.has(code) || fields.value.some(field => field.code === code)) {
     const ending = '_' + suffix++
     code = base.slice(0, 40 - ending.length) + ending
   }
@@ -141,7 +165,7 @@ const openedField = ref('')
         <ChipPicker v-if="typeChoices.length" label="Show on item types" :options="typeChoices" v-model="placement" />
       </AddDefinitionRow>
     </div>
-    <p v-if="!shown.length" class="work-settings-card work-muted">No fields here yet. Add a field to capture information.</p>
+    <p v-if="!shown.length && !shownPluginFields.length" class="work-settings-card work-muted">No fields here yet. Add a field to capture information.</p>
     <DefinitionList v-reorder columns="fields" :count="shown.length">
     <DefinitionRow route-section="fields" :route-id="field.code" :title="fieldTitle(field)" :initial-open="openedField === field.code" :kind="customType(field)?.title || forms.find(f => f.value === kind(field))?.label || humanize(kind(field))"
       v-for="({ field, index }) in shown" :key="field.id ?? index" class="work-field-row work-reorder-entry work-stack">
@@ -186,6 +210,17 @@ const openedField = ref('')
         </div>
       </Disclosure>
     </DefinitionRow>
+    </DefinitionList>
+    <DefinitionList v-if="shownPluginFields.length" columns="fields" :count="shownPluginFields.length">
+      <DefinitionRow v-for="field in shownPluginFields" :key="field.code" route-section="fields" :route-id="field.code" :title="fieldTitle(field)" kind="Plugin field">
+        <section class="work-stack">
+          <h4 class="work-group-title">Board access</h4>
+          <HoldersPicker v-for="mode in (['read', 'write'] as const)" :key="mode" :board-id="boardId"
+            :label="mode === 'read' ? 'Who can read' : 'Who can edit'"
+            :model-value="fields.find(entry => entry.code === field.code)?.access?.[mode]"
+            @update:model-value="setPluginAccess(field, mode, $event)" @validity="emit('validity', 'plugin-access-' + field.code + mode, $event)" />
+        </section>
+      </DefinitionRow>
     </DefinitionList>
   </section>
 </template>

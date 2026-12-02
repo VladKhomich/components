@@ -3,26 +3,39 @@
 local sql = require("sql")
 local component = require("component")
 local M = { ACCESS = component.ACCESS }
-local function open(): sql.DB
+function M.fail(board_id: string, mask: integer, kind: string, after_migration: boolean?)
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_authorization_fault (board_id TEXT NOT NULL, mask INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (board_id,mask))", {}))
-    return db
+    assert(db:execute("INSERT INTO app_work_authorization_fault (board_id,mask,kind,armed) VALUES ($1,$2,$3,$4)",
+        { board_id, mask, kind, after_migration and 0 or 1 }))
+    db:release()
 end
-function M.fail(board_id: string, mask: integer, kind: string)
-    local db = open()
-    assert(db:execute("INSERT INTO app_work_authorization_fault (board_id,mask,kind) VALUES ($1,$2,$3)", { board_id, mask, kind }))
+function M.arm_migration_failure(board_id: string)
+    local db = assert(sql.get("app:db"))
+    assert(db:execute("UPDATE app_work_authorization_fault SET armed=1 WHERE board_id=$1 AND armed=0", { board_id }))
     db:release()
 end
 function M.clear(board_id: string)
-    local db = open()
+    local db = assert(sql.get("app:db"))
     assert(db:execute("DELETE FROM app_work_authorization_fault WHERE board_id=$1", { board_id }))
     db:release()
 end
-function M.validate_access(board_id: string, mask: integer): (unknown, error?)
-    local db = open()
-    local rows = assert(db:query("SELECT kind FROM app_work_authorization_fault WHERE board_id=$1 AND mask=$2", { board_id, mask }))
+function M.calls(board_id: string, mask: integer): integer
+    local db = assert(sql.get("app:db"))
+    local rows = assert(db:query("SELECT calls FROM app_work_authorization_fault WHERE board_id=$1 AND mask=$2", { board_id, mask }))
     db:release()
-    if rows[1] then return nil, errors.new({ kind = rows[1].kind, message = "authorization dependency is offline", details = { code = "contract_unavailable" } }) end
-    return component.validate_access(board_id, mask)
+    return assert(math.tointeger(tonumber(rows[1].calls)))
 end
+function M.fault(board_id: string, mask: integer): error?
+    local db = assert(sql.get("app:db"))
+    local rows = assert(db:query("SELECT kind FROM app_work_authorization_fault WHERE board_id=$1 AND mask=$2 AND armed=1", { board_id, mask }))
+    if rows[1] and rows[1].kind == "" then
+        assert(db:execute("UPDATE app_work_authorization_fault SET calls=calls+1 WHERE board_id=$1 AND mask=$2", { board_id, mask }))
+        db:release()
+        return nil
+    end
+    db:release()
+    if rows[1] then return errors.new({ kind = rows[1].kind, message = "authorization dependency is offline", details = { code = "contract_unavailable" } }) end
+    return nil
+end
+
 return M

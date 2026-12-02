@@ -7,8 +7,9 @@ local registry = require("registry")
 local json = require("json")
 
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("board", function()
-        test.it("lets a consumer discover only its readable boards for a registered UI app", function()
+        extension_case("lets a consumer discover only its readable boards for a configured UI app", function()
             local owner, reader, hidden_owner = scoped.admin(), scoped.member(), scoped.admin()
             local app, alternate = "app:tracker_ui", "app:alternate_ui"
             local function create(session: scoped.Session, key: string, ui_app: string?, pack: string?): string
@@ -17,8 +18,8 @@ local function define()
                 })).board_id
             end
             local first = create(owner, "Tracker board", app)
-            local second = create(owner, "Pack board", nil, "app:tracker_pack")
-            local other = create(owner, "Alternate board", alternate, "app:tracker_pack")
+            local second = create(owner, "Pack board", nil, "app.pack_catalog:tracker_pack")
+            local other = create(owner, "Alternate board", alternate, "app.pack_catalog:tracker_pack")
             local unbound = create(owner, "Unbound board", nil)
             local hidden = create(hidden_owner, "Hidden board", app)
             for _, id in ipairs({ first, second, other, unbound }) do
@@ -57,7 +58,7 @@ local function define()
 
             local _, denied = reader.call("update", { ui_app = alternate }, first)
             test.eq(denied:kind(), errors.PERMISSION_DENIED)
-            local _, invalid = owner.call("update", { ui_app = "app:tracker_pack" }, first)
+            local _, invalid = owner.call("update", { ui_app = "app.pack_catalog:tracker_pack" }, first)
             test.eq(invalid:kind(), errors.INVALID)
             test.eq(invalid:details().code, "invalid_ui_app")
             local _, unknown = owner.call("create", { idempotency_key = "Missing UI", ui_app = "app:absent_ui" })
@@ -79,6 +80,21 @@ local function define()
             test.is_nil(boards[second].ui_app)
             test.is_nil(boards[unbound].ui_app)
         end)
+        extension_case("lists admitted authoring options on an empty first schema", function()
+            local board = fixture.board({ bare = true })
+            local options = assert(board.call("schema_options", {}))
+            test.is_true(options.as_of > 0)
+            test.eq(options.generation, 1)
+            local guards, scopes, apps = {}, {}, {}
+            for _, guard in ipairs(options.guards) do guards[guard.id] = guard end
+            for _, scope in ipairs(options.scopes) do scopes[scope.id] = scope end
+            for _, app in ipairs(options.ui_apps) do apps[app.id] = app.title end
+            test.eq(guards["app:model_guard"].plugin, "app:model_plugin")
+            test.eq(guards["app:model_guard"].reads[1], "estimate")
+            test.is_nil(guards["app:unlisted_guard"])
+            test.eq(scopes["app:work_scope"].plugin, "app:work_plugin")
+            test.eq(apps["app:model_ui"], "Model board")
+        end)
         test.it("discovers every readable board through bounded continuation pages", function()
             local h = fixture.board({ bare = true })
             local admin = { call = h.call }
@@ -99,7 +115,7 @@ local function define()
             until after == nil
             for id in pairs(expected) do test.is_true(seen[id], id) end
         end)
-        test.it("refuses invalid initial effective plugin configuration before creating a board", function()
+        extension_case("refuses invalid initial effective plugin configuration before creating a board", function()
             local h = fixture.board({ bare = true })
             local before = assert(h.call("list", {}))
             local declaration = fixture.declaration(fixture.fresh_prefix())
@@ -142,11 +158,12 @@ local function define()
             test.eq(events[#events].body.title, "Planning", "event title")
             test.eq(events[#events].body.description, "Team work")
             test.eq(events[#events].body.icon, "tabler:briefcase")
+            local board_kind = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             local definition = assert(registry.get("kickside.work.events:board.updated"))
             test.eq(definition.data.schema.additionalProperties, false)
-            test.eq(definition.meta.output_kind, "kickside.work.binding:board")
-            local port = assert(registry.get("kickside.work.ports:board_updated"))
-            test.eq(port.data.binding, "kickside.work.binding:board")
+            test.eq(definition.meta.output_kind, board_kind.id)
+            local port = assert(registry.get("kickside.work.events:board_updated_port"))
+            test.eq(port.data.binding, board_kind.id)
             test.eq(port.data.event, "kickside.work.events:board.updated")
             steps.one(h, { op = "set", item = item, values = { title = "Changed item" } })
             local meta = assert(h.call("get_meta", {})).meta
@@ -207,7 +224,7 @@ local function define()
             test.eq(response.body.data.status, "updated")
         end)
 
-        test.it("edits metadata before a first schema and retains it when the schema arrives", function()
+        test.it("edits metadata on an empty schema and retains it when the full schema arrives", function()
             local h = fixture.board({ bare = true })
             test.eq(assert(h.call("update", { title = "New board", description = "Before schema" })).status, "updated")
             assert(h.call("apply_schema", { declaration = fixture.declaration(h.prefix) }))

@@ -1,0 +1,25 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local apply_ops = require("apply_ops")
+local process_report = require("process_report")
+local boards = require("boards")
+local commands = require("commands")
+local M = {}
+
+function M.run(method: string, request: { [string]: unknown }): (commands.ApplyResult?, error?)
+    local op: commands.Op = { op = method }
+    for key, value in pairs(request) do
+        if key == "item" or key == "visit" or key == "attempt" or key == "kind" or key == "outcome" or key == "outputs" or key == "progress" or key == "decision" then
+            (op :: { [string]: unknown })[key] = value
+        end
+    end
+    if method == "report" then
+        local finding = process_report.validate(op, request.key ~= nil)
+        if finding then return nil, errors.new({ kind = errors.INVALID, details = { code = finding.code }, message = finding.message }) end
+    end
+    local id, lerr = boards.resolve(request.board_id :: string?)
+    if lerr or not id then return nil, lerr end
+    return apply_ops.apply({ board_id = id, key = request.key, source = request.source, origin = request.origin,
+        trace_context = request.trace_context, ops = { op }, mode = "atomic" } :: commands.ApplyRequest)
+end
+
+return M

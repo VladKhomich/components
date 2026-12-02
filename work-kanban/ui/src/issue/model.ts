@@ -6,9 +6,9 @@ import type { BoardSchema } from '../work/types'
 import type { DeclaredTransition, Detail, Field, FieldValue, Issue, IssueType, Schema, Transition, Values, WriteResult } from './types'
 
 export const issuePageLimit = 20
-export const richTextFields = ['description', 'acceptance_criteria', 'planning_goal']
+export const richTextFields = ['description', 'acceptance_criteria']
 
-const common = ['title', 'name', 'description', 'assignee', 'priority', 'story_points', 'current_sprint', 'due_date']
+const common = ['title', 'name', 'description', 'assignee', 'priority', 'story_points', 'due_date']
 
 export function compiledSchema(board: BoardSchema): Schema {
   return board.compiled as unknown as Schema
@@ -83,15 +83,16 @@ export function statusChoices(schema: Schema, detail: Detail): StatusChoice[] {
   if (!detail.access.write) return []
   const { type, state } = detail.item
   const process = schema.processes.find(row => row.id === schema.item_types.find(kind => kind.id === type)?.process)
-  const edges = workRows(detail.transitions)
+  const declared = workRows(process?.transitions)
+  const edges = workRows(detail.transitions).filter(edge => !declared.some(route => route.id === edge.id && route.preparer))
   const choices: StatusChoice[] = edges.map(edge => ({ edge }))
   if (!process) return choices
   const automatic = new Set(process.states.flatMap(({ run }) => [run?.on_pass, run?.on_fail, run?.on_cancel, run?.on_exhausted]))
   const active: [region: string | undefined, state: string][] = typeof state === 'string' ? [[undefined, state]] : Object.entries(state)
   for (const [region, current] of active) {
     const kind = process.states.find(row => row.id === current)?.kind
-    for (const edge of workRows(process.transitions)) {
-      const internal = edge.command || edge.prepare_command || edge.people === false
+    for (const edge of declared) {
+      const internal = edge.preparer || edge.people === false
         || edge.people !== true && (edge.auto || automatic.has(edge.id))
       if (internal || !edge.any && !workRows(edge.from).includes(current)
         || edges.some(candidate => candidate.id === edge.id && candidate.region === region)) continue

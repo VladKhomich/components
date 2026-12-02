@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app.pack_catalog
+entries:
+- name: settings_view_type
+  kind: registry.entry
+  meta:
+    type: kickside.work.ui.view
+    id: list
+    config_schema: { type: object, additionalProperties: false }
+- name: delivery_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Delivery
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks through a small delivery flow.
+  data: &id001
+    schema: &id002
+      fields:
+      - code: title
+        form: text
+        title: Title
+      item_types:
+      - id: task
+        title: Task
+        fields:
+        - title
+        process: flow
+      processes:
+      - id: flow
+        name: Delivery
+        initial: open
+        states:
+        - id: open
+          name: Open
+          category: unstarted
+        transitions: []
+    views: &id003 []
+    automations: &id004 []
+    traits: &id005 []
+    requires: []
+    starter: &id006
+      default: false
+      items:
+      - op: create
+        type: task
+        values:
+          title: First task
+- name: configured_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Configured delivery
+    version: 1.0.0
+    icon: tabler:settings
+    description: Delivery with initial board enhancements configuration.
+  data:
+    schema: *id002
+    views: *id003
+    automations: *id004
+    traits: *id005
+    requires:
+    - app:ui_plugin
+    starter: *id006
+- name: upgrade_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Upgrade flow
+    version: 1.0.0
+    icon: tabler:route
+    description: A flow for reviewing upgrades.
+  data: *id001
+- name: unavailable_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Extended flow
+    version: 1.0.0
+    icon: tabler:inbox
+    description: A flow requiring another capability.
+  data:
+    schema: *id002
+    views: *id003
+    automations: *id004
+    traits: *id005
+    requires:
+    - app:unavailable_plugin
+    starter: *id006
+- name: hidden_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Private flow
+    version: 1.0.0
+    icon: tabler:lock
+    description: A pack outside the member scope.
+  data: *id001

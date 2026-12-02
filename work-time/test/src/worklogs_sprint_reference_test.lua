@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local channel = require("channel")
 local ctx = require("ctx")
-local funcs = require("funcs")
-local json = require("json")
-local sql = require("sql")
 local time = require("time")
 local board_client = require("board_client")
-local consts = require("consts")
 local fixture = require("fixture")
-local materializer = require("materializer")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
@@ -20,55 +15,51 @@ local PLANNING = "kickside.work.planning:plugin"
 -- Planning's optional resolver makes an authenticated Work read on a separate
 -- call frame, the same connection boundary used by the installed capability.
 function M.resolve(request)
-    local result, err = board_client.call("get", { board_id = request.board_id, item = { id = request.item } })
+    local handle, open_err = board_client.board()
+    if not handle then return nil, open_err end
+    local context, context_err = handle:plugin_context({ board_id = request.board_id, plugin = PLANNING })
+    if context_err and context_err:kind() == errors.NOT_FOUND and (context_err:details() or {}).code == "plugin_inactive" then
+        return table.create(0, 1)
+    end
+    if not context then return nil, context_err end
+    local result, err = handle:get({ board_id = request.board_id, item = { id = request.item } })
     if err then return nil, err end
-    local membership = result.item.values.current_sprint
+    local membership = result.item.values.planning_sprint
     return { sprint_id = request.sprint_id or (membership and membership.item) }
 end
 
-local function rebuild(board_id, as_of, generation, through)
-    local db = assert(sql.get("app:db"))
-    local tx = assert(db:begin())
-    assert(tx:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-        VALUES ($1, 'time-sprint-report-rebuild', 'reindex', $2, 'pending')]],
-        { board_id, json.encode({ generation = generation, after = "" }) }))
-    local seq = as_of + 1
-    assert(materializer.fold(tx, db:type(), board_id, { { seq = seq, type = consts.EVENTS.INDEX_REBUILT,
-        body = { recompute = { after = "", through = through, generation = generation } } } }, seq, 5000))
-    local job = assert(tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { board_id }))[1]
-    assert(json.decode(job.key).after == through)
-    assert(tx:commit())
-    db:release()
-end
-
 function M.report(request)
-    local result, err = board_client.call("query", {
-        board_id = request.board_id, limit = 50,
-        where = { field = "current_sprint", op = "eq", value = { board = request.board_id, item = request.sprint_id } },
+    local handle, open_err = board_client.board()
+    if not handle then return nil, open_err end
+    local context, context_err = handle:plugin_context({ board_id = request.board_id, plugin = PLANNING })
+    if context_err and context_err:kind() == errors.NOT_FOUND and (context_err:details() or {}).code == "plugin_inactive" then
+        return { available = false }
+    end
+    if not context then return nil, context_err end
+    local result, err = handle:query({
+        board_id = request.board_id, limit = math.min(request.limit, 50),
+        where = { field = "planning_sprint", op = "eq", value = { board = request.board_id, item = request.sprint_id } },
     })
     if err then return nil, err end
     local items = {}
     for _, item in ipairs(result.items) do items[#items + 1] = item.id end
-    local sprint, sprint_err = board_client.call("get", { board_id = request.board_id, item = { id = request.sprint_id } })
+    local sprint, sprint_err = handle:get({ board_id = request.board_id, item = { id = request.sprint_id } })
     if sprint_err then return nil, sprint_err end
     -- Interleave after Planning's reads and before Time acquires its report snapshot.
     local change = ctx.get("time_sprint_report_interleave")
-    if change == "rebuild" then
-        rebuild(request.board_id, result.as_of, result.generation, items[1])
-    elseif change == "membership" then
-        local written, write_err = board_client.call("apply", { board_id = request.board_id, key = "interleaved-membership",
-            mode = "atomic", ops = { { op = "set", item = items[1], clear = { "current_sprint" } } } })
+    if change == "membership" then
+        local written, write_err = handle:apply({ board_id = request.board_id, key = "interleaved-membership",
+            mode = "atomic", ops = { { op = "set", item = items[1], clear = { "planning_sprint" } } } })
         assert(written, steps.detail(write_err))
         test.eq(written.outcomes[1].status, "applied")
     end
-    local points = sprint.item.values.name == "Points"
-    return { items = items, as_of = result.as_of, coverage = result.after and "limited" or "complete",
+    local points = sprint.item.values.planning_name == "Points"
+    return { available = true, items = items, as_of = result.as_of, coverage = result.after and "limited" or "complete",
         unit = points and "points" or "minutes", points_field = points and "story_points" or nil }
 end
 
 local function invoke(session, action, request)
-    local exec = funcs.new():with_actor(session.actor):with_scope(session.scope)
-    local future = assert(exec:async("kickside.work.time.worklogs:" .. action, request))
+    local future = assert(session.executor:async("app:work_call", { op = "time." .. action, request = request }))
     local timeout = time.after("5s")
     local response = future:response()
     local done = channel.select({ response:case_receive(), timeout:case_receive() })
@@ -86,19 +77,19 @@ local function setup(entry_visibility, points)
     if points then
         declaration.fields = { { code = "story_points", form = "dec", index = "number", config = { scale = 1 } } }
         declaration.item_types = { { id = "issue", process = "planning_issue",
-            fields = { "title", "current_sprint", "milestone", "story_points" } } }
+            fields = { "title", "planning_sprint", "planning_milestone", "story_points" } } }
     end
     local reply = admin.http("POST", "/" .. board.id .. "/apply_schema", {
         declaration = declaration,
         plugin_configs = { [TIME] = { item_types = { "issue" }, entry_visibility = entry_visibility } },
     })
     test.eq(reply.status, 200, reply.raw)
-    steps.wait_for("Time attachment ready", function()
+    steps.wait_for(board.id, "Time attachment ready", function()
         local plugin = steps.call(board, "plugin_context", { plugin = TIME })
         return plugin.lifecycle.state == "ready"
     end)
     local now = time.now():utc()
-    local sprint = steps.create(board, "sprint", { name = points and "Points" or "Current",
+    local sprint = steps.create(board, "sprint", { planning_name = points and "Points" or "Current",
         planning_start = now:add(-48 * time.HOUR):format("2006-01-02"),
         planning_end = now:add(48 * time.HOUR):format("2006-01-02"),
     })
@@ -109,35 +100,49 @@ end
 local function interleaved_totals(change)
     local admin, board, sprint, now = setup("all")
     local day = now:format("2006-01-02")
-    local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint },
-        time_original_minutes = 60 })
+    local item = steps.create(board, "issue", { title = "Backfill me",
+        planning_sprint = { board = board.id, item = sprint }, time_original_minutes = 60 })
     invoke(admin, "create", { board_id = board.id, item = item, key = "interleaved-report", minutes = 20, work_date = day })
-    return funcs.new():with_actor(admin.actor):with_scope(admin.scope):with_context({ time_sprint_report_interleave = change })
-        :call("kickside.work.time.api:handle_totals", { board_id = board.id, sprint = sprint, group_by = "sprint", from = day, to = day })
+    if change == "rebuild" then
+        steps.call(board, "apply_schema", {
+            declaration = { fields = { { code = "title", form = "text", index = "key" } } },
+        })
+        local lookup = { where = { field = "title", op = "eq", value = "Backfill me" } }
+        local count
+        steps.wait_for(board.id, "the admitted index backfill", function()
+            local value, err = board.call("count", lookup)
+            if err and (err:details() or {}).code == "reindexing" then return false end
+            count = assert(value, steps.detail(err))
+            return not count.reindexing
+        end)
+        test.eq(count.total, 1)
+    end
+    return admin.executor:with_context({ time_sprint_report_interleave = change }):call("app:work_call", {
+        op = "time.totals", board_id = board.id, request = { sprint = sprint, group_by = "sprint", from = day, to = day },
+    })
 end
 
 M.run = test.run_cases(function()
     test.describe("Worklog sprint attribution", function()
         test.it("resolves the caller's Work item before a create or date edit holds SQLite's writer", function()
             local admin, board, sprint, now = setup("all")
-            local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint } })
+            local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint } })
             local created = invoke(admin, "create", { board_id = board.id, item = item, key = "combined",
                 minutes = 1, work_date = now:format("2006-01-02") })
             invoke(admin, "edit", { board_id = board.id, id = created.id, expected_version = 1,
                 work_date = now:add(-24 * time.HOUR):format("2006-01-02") })
-            local db = assert(sql.get("app:db"))
-            local rows, err = db:query("SELECT sprint_id, version FROM kickside_work_time_worklog WHERE board_id = $1", { board.id })
-            db:release()
-            assert(rows and not err, steps.detail(err))
-            test.eq(rows[1].sprint_id, sprint)
-            test.eq(tonumber(rows[1].version), 2)
+            local listing = steps.call(board, "time.list", { item = item })
+            test.eq(listing.entries[1].sprint, sprint)
+            test.eq(listing.entries[1].version, 2)
         end)
 
         test.it("returns personal sprint actuals under self-only entry visibility", function()
             local admin, board, sprint, now = setup("self")
             local member = scoped.member()
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
-            local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint },
+            local attachment = steps.call(board, "plugin_context", { plugin = "kickside.work.time:plugin" }).attachment_id
+            assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
+            local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint },
                 time_original_minutes = 60 })
             local day = now:format("2006-01-02")
             invoke(admin, "create", { board_id = board.id, item = item, key = "other", minutes = 20, work_date = day })
@@ -161,8 +166,8 @@ M.run = test.run_cases(function()
             local admin, board, sprint, now = setup("all")
             local day = now:format("2006-01-02")
             local assigned = { board = board.id, item = sprint }
-            local moved = steps.create(board, "issue", { current_sprint = assigned, time_original_minutes = 60 })
-            steps.create(board, "issue", { current_sprint = assigned, time_original_minutes = 20 })
+            local moved = steps.create(board, "issue", { planning_sprint = assigned, time_original_minutes = 60 })
+            steps.create(board, "issue", { planning_sprint = assigned, time_original_minutes = 20 })
             invoke(admin, "create", { board_id = board.id, item = moved, key = "rolled", minutes = 30, work_date = day })
             local request = { group_by = "sprint", sprint = sprint, from = day, to = day }
             local route = "/" .. board.id .. "/time/totals"
@@ -171,7 +176,7 @@ M.run = test.run_cases(function()
             test.eq(before.body.data.groups[1].original_minutes, 80)
             test.eq(before.body.data.groups[1].minutes, 30)
 
-            local next_sprint = steps.create(board, "sprint", { name = "Next" })
+            local next_sprint = steps.create(board, "sprint", { planning_name = "Next" })
             local preview = admin.http("POST", "/api/work/sprints/plan_close", {
                 board_id = board.id, sprint_id = sprint, rollover_id = next_sprint,
             })
@@ -190,7 +195,7 @@ M.run = test.run_cases(function()
             test.eq(group.entry_count, 1)
         end)
 
-        test.it("reports sprint totals across a committed index rebuild", function()
+        test.it("reports sprint totals after a committed Work index backfill", function()
             local report, err = interleaved_totals("rebuild")
             assert(report, steps.detail(err))
             local group = report.groups[1]
@@ -209,9 +214,9 @@ M.run = test.run_cases(function()
             local admin, board, sprint, now = setup("all", true)
             local day = now:format("2006-01-02")
             local assigned = { board = board.id, item = sprint }
-            local item = steps.create(board, "issue", { current_sprint = assigned,
+            local item = steps.create(board, "issue", { planning_sprint = assigned,
                 time_original_minutes = 100, story_points = "5.5" })
-            steps.create(board, "issue", { current_sprint = assigned, story_points = "2" })
+            steps.create(board, "issue", { planning_sprint = assigned, story_points = "2" })
             invoke(admin, "create", { board_id = board.id, item = item, key = "points", minutes = 30, work_date = day })
             local route = "/" .. board.id .. "/time/"
             local response = admin.http("POST", route .. "totals", { group_by = "sprint", sprint = sprint, from = day, to = day })

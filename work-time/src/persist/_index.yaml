@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.persist
+entries:
+- name: db
+  kind: library.lua
+  source: file://db.lua
+  modules: [registry, sql]
+- name: worklog_repo
+  kind: library.lua
+  source: file://worklog_repo.lua
+  modules: [sql]
+  imports:
+    types: kickside.work.time:types
+    input: kickside.work.time.domain:input
+- name: aggregate_repo
+  kind: library.lua
+  source: file://aggregate_repo.lua
+  modules: [sql]
+  imports: {types: 'kickside.work.time:types'}
+- name: attachment_repo
+  kind: library.lua
+  source: file://attachment_repo.lua
+  modules: [sql]
+  imports:
+    types: kickside.work.time:types
+    input: kickside.work.time.domain:input
+- name: item_repo
+  kind: library.lua
+  source: file://item_repo.lua
+  modules: [sql]
+  imports: {input: 'kickside.work.time.domain:input'}
+- name: mark_repo
+  kind: library.lua
+  source: file://mark_repo.lua
+  modules: [sql]
+- name: worklog_fold
+  kind: function.lua
+  meta: {type: projection.worker, private: true, component_owned: true}
+  source: file://worklog_fold.lua
+  method: run
+  imports:
+    types: kickside.work.time:types
+    facts: kickside.work.time.domain:facts
+    estimate: kickside.work.time.domain:estimate
+    db: kickside.work.time.persist:db
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    item_repo: kickside.work.time.persist:item_repo
+    worklog_repo: kickside.work.time.persist:worklog_repo
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    mark_repo: kickside.work.time.persist:mark_repo
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: report_reader
+  kind: library.lua
+  source: file://report_reader.lua
+  modules: [sql]
+  imports:
+    windows: kickside.work.time.domain:windows

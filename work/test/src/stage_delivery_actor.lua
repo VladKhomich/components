@@ -1,19 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
+local contract = require("contract")
 local component = require("component")
 local identifiers = require("identifiers")
 local probe = require("probe")
 local security = require("security")
 local M = {}
+local LAUNCHER = "kickside.work.sink:stage_launcher"
 function M.run(a)
-    if a.op == "retire_stage" then
-        local db=assert(require("sql").get("app:db"))
-        assert(db:execute("DELETE FROM kickside_work_stage_run WHERE board_id=$1 AND item_id=$2",{a.board_id,a.item}))
-        db:release()
-        return true
-    end
     if a.op == "resume_work_projection" then
-        local threads = assert(assert(require("contract").get("kickside.core:threads")):open())
+        local threads = assert(assert(contract.get("kickside.core:threads")):open())
         return threads:resume_projection({ thread_id = a.board_id, kind = "kickside.work:board_model" })
     end
     if a.op == "probe" then return probe.set(a.board_id, a.mode) end
@@ -24,18 +19,26 @@ function M.run(a)
         return target:complete(a.envelope)
     end
     if a.op == "launch" then
-        return funcs.call("kickside.work.sink:stage_launch", a.request)
+        local sink = assert(assert(contract.get("kickside.data:writable")):open(LAUNCHER))
+        return sink:write(a.request)
     end
-    if a.op == "deliver" then
+    if a.op == "deliver" or a.op == "replay_workflow" then
         local launcher = assert(identifiers.uuid("kickside.work.launcher.v1\0" .. a.board_id))
         local actor = assert(security.actor())
         local meta = actor:meta()
         meta.execution_identity = assert(component.get_private_context(launcher))._execution_identity
         local execution = assert(security.new_actor(actor:id(), meta))
-        return assert(funcs.new():with_actor(execution)):call("kickside.work.sink:stage_launch", a.request)
+        if a.op == "replay_workflow" then
+            local sink = assert(assert(contract.get("kickside.data:writable")):with_actor(execution)
+                :with_scope(security.scope()):open("app:real_workflow_run"))
+            return sink:write(a.request)
+        end
+        local sink = assert(assert(contract.get("kickside.data:writable")):with_actor(execution)
+            :with_scope(security.scope()):open(LAUNCHER))
+        return sink:write(a.request)
     end
     if a.op == "teardown" then
-        local client=assert(assert(require("contract").get("kickside.work:board")):open())
+        local client=assert(assert(contract.get("kickside.work:board")):open())
         return client:delete({board_id=a.board_id})
     end
     return nil, errors.new({kind=errors.INVALID,message="unknown delivery fixture operation"})

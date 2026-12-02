@@ -2,6 +2,16 @@
 version: '1.0'
 namespace: kickside.work.domain
 entries:
+- name: pack_catalog
+  kind: library.lua
+  source: file://pack_catalog.lua
+  modules: [json]
+  imports:
+    failure: kickside.work.domain:failure
+    domain: kickside.work:types
+    declaration: kickside.work.domain:declaration
+    registry_values: kickside.work.domain:registry_values
+    shape: kickside.work.domain:shape
 - name: clock
   kind: library.lua
   meta:
@@ -28,6 +38,7 @@ entries:
   modules:
   - json
   imports:
+    failure: kickside.work.domain:failure
     types: kickside.work:types
 - name: operands
   kind: library.lua
@@ -35,16 +46,17 @@ entries:
     comment: Filter operands - $actor and $now values resolved when a query compiles.
   source: file://operands.lua
   imports:
+    failure: kickside.work.domain:failure
     durations: kickside.work.domain:process_time
-    seams: kickside.work.domain:seams
-    clock: kickside.work.domain:clock
+    values: kickside.work.domain:values
     types: kickside.work:types
 - name: filter_history
   kind: library.lua
   meta:
-    comment: History conditions - was, by and during answered from the change table.
+    comment: Validation and value normalization for history predicates.
   source: file://filter_history.lua
   imports:
+    failure: kickside.work.domain:failure
     values: kickside.work.domain:values
     operands: kickside.work.domain:operands
     types: kickside.work:types
@@ -54,35 +66,20 @@ entries:
     comment: Relation conditions - some, every and none over the items a typed link reaches.
   source: file://filter_relation.lua
   imports:
+    failure: kickside.work.domain:failure
     types: kickside.work:types
 - name: filter
   kind: library.lua
   meta:
-    comment: The filter tree - and, or, not and typed leaves compiled to one SQL fragment with bound values.
+    comment: Typed predicate trees for Work queries and conditions.
   source: file://filter.lua
   imports:
+    failure: kickside.work.domain:failure
     values: kickside.work.domain:values
     operands: kickside.work.domain:operands
-    search: kickside.work.domain:search
     filter_history: kickside.work.domain:filter_history
     filter_relation: kickside.work.domain:filter_relation
     types: kickside.work:types
-- name: manifests
-  kind: library.lua
-  meta:
-    comment: Plugin manifests - load a kickside.work.plugin declaration, check board config, compute effective config, resolve
-      the plugin's schema from its template or provider.
-  source: file://manifests.lua
-  modules:
-  - funcs
-  - registry
-  imports:
-    plugin_schema: kickside.contract:plugin_schema
-    worker: kickside.core.projections.persist:worker
-    registry_values: kickside.work.domain:registry_values
-    shape: kickside.work.domain:shape
-    types: kickside.work:types
-    values: kickside.work.domain:values
 - name: fields
   kind: library.lua
   meta:
@@ -91,8 +88,9 @@ entries:
   modules:
   - json
   imports:
+    failure: kickside.work.domain:failure
     document: kickside.work.domain:document
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     types: kickside.work:types
 - name: document
@@ -111,19 +109,10 @@ entries:
   imports:
     transitions: kickside.work.domain:process_transitions
     state_compile: kickside.work.domain:process_state
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     fields: kickside.work.domain:fields
     values: kickside.work.domain:values
     types: kickside.work:types
-- name: transition_rules
-  kind: library.lua
-  source: file://transition_rules.lua
-  modules: [hash]
-  imports:
-    declaration: kickside.work.domain:declaration
-    process: kickside.work.domain:process
-    types: kickside.work:types
-    values: kickside.work.domain:values
 - name: schema
   kind: library.lua
   meta:
@@ -132,24 +121,22 @@ entries:
   modules:
   - hash
   imports:
-    transition_rules: kickside.work.domain:transition_rules
-    seams: kickside.work.domain:seams
+    shape: kickside.work.domain:shape
     formula: kickside.work.domain:formula
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     process: kickside.work.domain:process
     predicates: kickside.work.domain:predicates
     values: kickside.work.domain:values
     types: kickside.work:types
     rollup: kickside.work.domain:rollup
-    plugins: kickside.work.domain:plugins
     policy: kickside.work.domain:policy
     access_rules: kickside.work.domain:access_rules
-    search: kickside.work.domain:search
     fields: kickside.work.domain:fields
 - name: declaration
   kind: library.lua
   source: file://declaration.lua
   imports:
+    failure: kickside.work.domain:failure
     declaration_shape: kickside.work.domain:declaration_shape
     policy: kickside.work.domain:policy
     shape: kickside.work.domain:shape
@@ -181,19 +168,27 @@ entries:
     types: kickside.work:types
     values: kickside.work.domain:values
     predicates: kickside.work.domain:predicates
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
 - name: predicates
   kind: library.lua
   source: file://predicates.lua
   imports:
+    failure: kickside.work.domain:failure
+    identifiers: kickside.work.domain:identifiers
     tables: kickside.work.domain:layout
     types: kickside.work:types
     filter: kickside.work.domain:filter
+- name: query_plan
+  kind: library.lua
+  meta:
+    comment: Query targets and index coverage.
+  source: file://query_plan.lua
+  imports:
+    failure: kickside.work.domain:failure
+    types: kickside.work:types
 - name: layout
   kind: library.lua
   source: file://layout.lua
-  modules:
-  - hash
   imports:
     document: kickside.work.domain:document
     values: kickside.work.domain:values
@@ -202,29 +197,16 @@ entries:
 - name: policy
   kind: library.lua
   source: file://policy.lua
-  modules: [sql]
   imports:
     durations: kickside.work.domain:process_time
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
-    core_policy: kickside.core:policy_config
-    clock: kickside.work.domain:clock
-- name: plugins
-  kind: library.lua
-  source: file://plugins.lua
-  modules:
-  - registry
-  - security
-  imports:
-    registry_values: kickside.work.domain:registry_values
-    manifests: kickside.work.domain:manifests
-    types: kickside.work:types
-    defaults: kickside.work.settings:defaults
-    shape: kickside.work.domain:shape
 - name: access_rules
   kind: library.lua
   source: file://access_rules.lua
   imports:
+    failure: kickside.work.domain:failure
+    identifiers: kickside.work.domain:identifiers
     document: kickside.work.domain:document
     types: kickside.work:types
     fields: kickside.work.domain:fields
@@ -233,17 +215,19 @@ entries:
   kind: library.lua
   source: file://plugin_schema.lua
   imports:
+    failure: kickside.work.domain:failure
     declaration: kickside.work.domain:declaration
     values: kickside.work.domain:values
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
 - name: process_state
   kind: library.lua
   source: file://process_state.lua
   imports:
-    flow_ref: kickside.workflows.execution:flow_ref
+    failure: kickside.work.domain:failure
+    text: kickside.work.domain:text
     approvals: kickside.work.domain:approvals
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     durations: kickside.work.domain:process_time
     types: kickside.work:types
 - name: process_time
@@ -252,7 +236,7 @@ entries:
   modules:
   - time
   imports:
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     document: kickside.work.domain:document
     types: kickside.work:types
 - name: formula
@@ -265,22 +249,6 @@ entries:
     values: kickside.work.domain:values
     document: kickside.work.domain:document
     types: kickside.work:types
-- name: seams
-  kind: library.lua
-  source: file://seams.lua
-  modules:
-  - channel
-  - funcs
-  - registry
-  - security
-  - time
-  imports:
-    registry_values: kickside.work.domain:registry_values
-    rules: kickside.work.domain:access_rules
-    plugins: kickside.work.domain:plugins
-    fields: kickside.work.domain:fields
-    values: kickside.work.domain:values
-    types: kickside.work:types
 - name: search_text
   kind: library.lua
   source: file://search_text.lua
@@ -289,46 +257,15 @@ entries:
 - name: search
   kind: library.lua
   source: file://search.lua
-  modules:
-  - registry
-  - contract
   imports:
-    search_text: kickside.work.domain:search_text
+    failure: kickside.work.domain:failure
     rules: kickside.work.domain:access_rules
-    registry_values: kickside.work.domain:registry_values
-    plugins: kickside.work.domain:plugins
-    manifests: kickside.work.domain:manifests
-    scopes: kickside.work.read:scopes
+    search_text: kickside.work.domain:search_text
     types: kickside.work:types
-- name: types
-  kind: library.lua
-  source: file://types.lua
-  modules: &id001 []
-  imports:
-    domain: kickside.work:types
-    commands: kickside.work.command:types
-    views: kickside.work.service:types
-- name: pack_catalog
-  kind: library.lua
-  source: file://pack_catalog.lua
-  modules:
-  - registry
-  - hash
-  imports:
-    registry_values: kickside.work.domain:registry_values
-    types: kickside.work.domain:types
-    domain: kickside.work:types
-    values: kickside.work.domain:values
-    shape: kickside.work.domain:shape
-    manifests: kickside.work.domain:manifests
-    declaration: kickside.work.domain:declaration
-    requests: kickside.work.service:requests
 - name: pack_merge
   kind: library.lua
   source: file://pack_merge.lua
-  modules: *id001
   imports:
-    types: kickside.work.domain:types
     domain: kickside.work:types
     values: kickside.work.domain:values
     declaration: kickside.work.domain:declaration
@@ -337,28 +274,18 @@ entries:
   source: file://identifiers.lua
   modules:
   - hash
-  imports: {}
+  imports:
+    types: kickside.work:types
 - name: registry_values
   kind: library.lua
   source: file://registry_values.lua
-
-- name: validate_tool
-  kind: function.lua
-  meta:
-    private: true
-    comment: Validates an installed tool reference without exposing its metadata or invocation authority.
-  source: file://tool_reference.lua
-  method: validate
-  modules: [registry]
-  security:
-    policies:
-    - kickside.work.security:tool_reference_read
 
 - name: approvals
   kind: library.lua
   source: file://approvals.lua
   imports:
-    consts: kickside.work:consts
+    failure: kickside.work.domain:failure
+    consts: kickside.work.domain:consts
     rules: kickside.work.domain:access_rules
     types: kickside.work:types
 - name: outcomes
@@ -376,4 +303,84 @@ entries:
   source: file://declaration_shape.lua
   modules: [json]
   imports:
+    types: kickside.work:types
+- name: consts
+  kind: library.lua
+  meta:
+    comment: Stable work identifiers, event types and limits.
+  source: file://consts.lua
+  imports:
+    operation_batch: kickside.work.domain:operation_batch
+- name: operation_batch
+  kind: library.lua
+  source: file://operation_batch.lua
+  modules: [json]
+- name: text
+  kind: library.lua
+  source: file://text.lua
+- name: data_error
+  kind: library.lua
+  source: file://data_error.lua
+  imports:
+    types: kickside.work:types
+- name: failure
+  kind: library.lua
+  meta:
+    comment: Native failures shared by Work commands.
+  source: file://failure.lua
+- name: flow
+  kind: library.lua
+  meta:
+    comment: Process execution in prepare - transitions, effects, requirements and auto chains.
+  source: file://flow.lua
+  imports:
+    plan_rules: kickside.work.domain:plans
+    durations: kickside.work.domain:process_time
+    declaration: kickside.work.domain:declaration
+    consts: kickside.work.domain:consts
+    document: kickside.work.domain:document
+    fields: kickside.work.domain:fields
+    process: kickside.work.domain:process
+    types: kickside.work:types
+- name: plans
+  kind: library.lua
+  source: file://plans.lua
+  imports:
+    consts: kickside.work.domain:consts
+    types: kickside.work:types
+- name: board_meta
+  kind: library.lua
+  source: file://board_meta.lua
+  imports:
+    text: kickside.work.domain:text
+    types: kickside.work:types
+- name: identity
+  kind: library.lua
+  source: file://identity.lua
+  modules: [hash]
+- name: operations
+  kind: library.lua
+  source: file://operations.lua
+  imports:
+    types: kickside.work:types
+- name: rebuilds
+  kind: library.lua
+  source: file://rebuilds.lua
+  imports:
+    types: kickside.work:types
+- name: retention
+  kind: library.lua
+  source: file://retention.lua
+  imports:
+    clock: kickside.work.domain:clock
+    types: kickside.work:types
+- name: plugin_rules
+  kind: library.lua
+  source: file://plugin_rules.lua
+  imports:
+    board_schema: kickside.work.domain:schema
+    registry_values: kickside.work.domain:registry_values
+    failure: kickside.work.domain:failure
+    values: kickside.work.domain:values
+    shape: kickside.work.domain:shape
     types: kickside.work:types

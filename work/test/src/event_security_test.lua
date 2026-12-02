@@ -5,7 +5,7 @@ local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
-local autoinit = require("autoinit")
+local component = require("component")
 local component = require("component")
 local execution_identity = require("execution_identity")
 local consts = require("consts")
@@ -14,7 +14,7 @@ local registry = require("registry")
 local function define()
     test.describe("event and delete gates", function()
         test.it("declares ADMIN authority for raw board events", function()
-            test.eq(assert(registry.get("kickside.work.binding:board")).meta.events.read, "admin")
+            test.eq(assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1].meta.events.read, "admin")
         end)
         test.it("keeps producer publication authority out of the stored board identity", function()
             local h = scoped.board(scoped.admin())
@@ -38,15 +38,16 @@ local function define()
                 { type = "schema.applied", subject = "schema", body = { generation = 900 } },
                 { type = "item.created", subject = "i:forged", body = { item = "forged", type = "task", state = "open" } },
                 { type = "item.transitioned", subject = "i:" .. item, body = { item = item, state = "forged", actor = member.id } },
+                { type = "item.checked", subject = "board", body = { item = item, findings = {} } },
             }) do
-                local before = rows.scalar("SELECT MAX(seq) AS n FROM kickside_event WHERE thread_id = $1", { h.id })
+                local before = #steps.events(h)
                 local out, err = member.call("append", { thread_id = h.id, events = {
                     { type = "kickside.work.events:" .. event.type, subject = event.subject, body = event.body },
                 } }, h.id)
                 test.is_nil(out, event.type)
                 test.not_nil(err, event.type)
                 test.eq((err :: error):kind(), errors.PERMISSION_DENIED, steps.detail(err))
-                test.eq(rows.scalar("SELECT MAX(seq) AS n FROM kickside_event WHERE thread_id = $1", { h.id }), before)
+                test.eq(#steps.events(h), before)
             end
             assert(h.call("settle", {}))
             test.eq(rows.scalar("SELECT generation AS n FROM kickside_work_board WHERE board_id = $1", { h.id }), 1)
@@ -58,7 +59,7 @@ local function define()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             local prefix = fixture.fresh_prefix()
-            local id = autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "work_registry")
+            local id = assert(component.singleton_component_id("system", "work_registry"))
             local out, err = admin.call("append", { thread_id = id, events = {
                 { type = "kickside.work.events:prefix.claimed", subject = "prefix:" .. prefix,
                   body = { prefix = prefix, board = h.id, actor = admin.id, at = "2026-11-04T00:00:00.000Z" } },
@@ -84,7 +85,7 @@ local function define()
             local deleted, derr = member.call("delete", {}, h.id)
             test.is_nil(derr, steps.detail(derr))
             test.not_nil(deleted)
-            steps.deleted(h.id)
+            steps.deleted(h.id, nil, (deleted :: steps.Map).job_id :: string)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { h.id }), 0)
         end)
     end)

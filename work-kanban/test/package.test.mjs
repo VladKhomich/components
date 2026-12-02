@@ -6,6 +6,23 @@ import { test } from 'node:test'
 const root = new URL('../', import.meta.url)
 const read = file => readFile(new URL(file, root), 'utf8')
 
+test('the host supplies the Kanban static server', async () => {
+  const entries = await read('src/_index.yaml')
+  const requirement = entries.split('- name: ui_server\n')[1]?.split('\n- name: ')[0]
+  assert.ok(requirement)
+  assert.match(requirement, /value_kind: http\.service/)
+  assert.doesNotMatch(requirement, /^\s+default:/m)
+})
+
+test('member discovery keeps registry and page access separate', async () => {
+  const entries = await read('src/security/_index.yaml')
+  const discovery = entries.split('- name: module_access\n')[1]?.split('\n- name: ')[0]
+  assert.match(discovery, /actions: \[registry.get, registry.find\]/)
+  const pageAccess = entries.split('- name: page_access\n')[1]?.split('\n- name: ')[0]
+  assert.match(pageAccess, /resources: \['kickside.work.kanban:page'\]/)
+  assert.match(pageAccess, /actions: \[access\]/)
+})
+
 test('the built portable component agrees with the registry entry and the pinned import map', async () => {
   const [entries, manifest, bundle, importMap] = await Promise.all([
     read('src/_index.yaml'), read('static/wippy-meta.json').then(JSON.parse),
@@ -36,12 +53,19 @@ test('the built portable component agrees with the registry entry and the pinned
   }
   const eager = await closure(['index.js'])
   const lazy = new Set()
-  for (const file of eager) {
-    for (const [, chunk] of (await source(file)).matchAll(/\bimport\(["']\.\/([^"']+)["']\)/g)) lazy.add(chunk)
+  async function dynamicImports(files) {
+    for (const file of files) {
+      for (const [, chunk] of (await source(file)).matchAll(/\bimport\(["']\.\/([^"']+)["']\)/g)) {
+        if (lazy.has(chunk)) continue
+        lazy.add(chunk)
+        await dynamicImports(await closure([chunk]))
+      }
+    }
   }
-  for (const component of ['IssueDrawer', 'CreateIssue', 'SprintsPanel', 'SearchPanel', 'NewBoardDialog', 'BacklogTable']) {
+  await dynamicImports(eager)
+  for (const file of [...eager, ...lazy]) assert.doesNotMatch(await source(file), /["']\.\/index\.js["']/, `${file} imports the entry`)
+  for (const component of ['kanban-page', 'IssueDrawer', 'CreateIssue', 'NewBoardDialog', 'BacklogTable']) {
     assert.ok([...lazy].some(chunk => chunk.startsWith(component + '-')), `Missing lazy chunk for ${component}`)
     assert.ok([...eager].every(chunk => !chunk.startsWith(component + '-')), `${component} is loaded with the entry`)
   }
-  await closure(lazy)
 })

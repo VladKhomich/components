@@ -210,39 +210,8 @@
   .kanban-issue-drawer { grid-area: content; border-inline-start: 0; }
 }
 
-.kanban-search, .kanban-sprints {
-  flex: 1;
-  min-block-size: 0;
-  min-inline-size: 0;
-  overflow: auto;
-  padding: var(--kanban-gutter);
-}
-.kanban-search-controls { display: grid; grid-template-columns: minmax(0, 252px) minmax(0, 220px); gap: var(--kanban-half); }
-.kanban-search-controls label { display: block; margin-block-end: var(--kanban-quarter); font-weight: 600; }
-.kanban-search-results { margin-block-start: var(--kanban-half); }
-.kanban-search-results > button { margin-block-start: var(--kanban-half); }
-.kanban-search-results .kx-notice small { display: block; }
-.kanban-issue-results table { inline-size: 100%; table-layout: fixed; }
-.kanban-issue-results .kanban-result-status { inline-size: 9rem; }
-.kanban-issue-results .kanban-result-extra { inline-size: 10rem; }
-@media (max-width: 36rem) {
-  .kanban-search-controls { grid-template-columns: minmax(0, 1fr); }
-  .kanban-issue-results .kanban-result-extra { display: none; }
-  .kanban-issue-results .kanban-result-status { inline-size: 6.5rem; }
-  .kanban-issue-results button.kanban-result-link { display: grid; gap: 2px; }
-}
-
-.kanban-sprint-summary { min-inline-size: 0; display: flex; align-items: center; gap: var(--kanban-half); flex-wrap: wrap; letter-spacing: normal; }
-.kanban-sprint-name { display: grid; gap: 2px; text-align: start; overflow-wrap: anywhere; }
-.kanban-sprint-name strong { font-size: 13px; font-weight: 600; line-height: 20px; color: var(--p-text-color); }
-.kanban-sprint-summary small { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--p-text-muted-color); }
-.kanban-sprint-issues { display: grid; justify-items: start; gap: var(--kanban-half); min-inline-size: 0; }
-.kanban-sprint-issues .kanban-issue-results { inline-size: 100%; }
-.kanban-sprint-close { justify-self: end; }
-.kanban-sprint-preview { display: grid; gap: var(--kanban-half); }
-.kanban-sprint-preview p { margin: 0; }
-.kanban-sprint-preview small { display: block; }
-
+/* The host scrolls a plugin's board panel; the panel fills the tab. */
+.kanban-board-panel { display: block; flex: 1 1 0; min-block-size: 0; min-inline-size: 0; overflow: auto; }
 .kanban-plugin-state { margin: var(--kanban-gutter); }
 
 .issue-stream-list { list-style: none; padding: 0; margin: 0; }

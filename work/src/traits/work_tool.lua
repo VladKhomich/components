@@ -2,37 +2,44 @@
 local types = require("types")
 local ctx = require("ctx")
 local board_client = require("board_client")
+local work = require("work")
 local M = {}
 
-local function run(contract_id: string, method: string, args: types.Map, board_context: boolean): (types.Map?, error?)
-    local input: types.Map = {}
-    for key, value in pairs(args) do input[key] = value end
-    if board_context and input.board_id == nil then input.board_id = ctx.get("board_id") end
-    local out, err = board_client.call(method, input, contract_id)
-    if err then return nil, err end
-    local result = out :: types.Map
-    result.success = true
-    return result, nil
+local function tool<Client>(open: () -> (Client?, error?),
+    invoke: (Client, types.Map) -> (unknown, error?), board_context: boolean?): (types.Map) -> (types.Map?, error?)
+    return function(args: types.Map): (types.Map?, error?)
+        local input: types.Map = {}
+        for key, value in pairs(args) do input[key] = value end
+        if board_context and input.board_id == nil then input.board_id = ctx.get("board_id") end
+        local client, err = open()
+        if not client then return nil, err end
+        local out, call_err = invoke(client, input)
+        if call_err then return nil, call_err end
+        local result = out :: types.Map
+        result.success = true
+        return result, nil
+    end
 end
-function M.list_boards(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list", args, false) end
-function M.get_schema(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "get_schema", args, true) end
-function M.find_items(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "query", args, true) end
-function M.get_item(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "get", args, true) end
-function M.count(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "count", args, true) end
-function M.explain(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "explain", args, true) end
-function M.list_history(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list_history", args, true) end
-function M.get_time_in_state(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "get_time_in_state", args, true) end
-function M.list_links(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list_links", args, true) end
-function M.list_stage_runs(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list_stage_runs", args, true) end
-function M.list_comments(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list_comments", args, true) end
-function M.list_changes(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list_changes", args, true) end
-function M.bulk_status(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "bulk_status", args, true) end
-function M.move_status(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "move_status", args, true) end
-function M.list_packs(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "list_packs", args, false) end
-function M.list_views(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "list", args, true) end
-function M.get_view(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "get", args, false) end
-function M.run_view(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "run", args, false) end
-function M.apply(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "apply", args, true) end
+
+M.list_boards = tool(board_client.board, function(handle, input) return handle:list(input :: work.ListRequest) end)
+M.get_schema = tool(board_client.board, function(handle, input) return handle:get_schema(input :: work.SchemaGetRequest) end, true)
+M.find_items = tool(board_client.board, function(handle, input) return handle:query(input :: work.QueryRequest) end, true)
+M.get_item = tool(board_client.board, function(handle, input) return handle:get(input :: work.GetRequest) end, true)
+M.count = tool(board_client.board, function(handle, input) return handle:count(input :: work.QueryRequest) end, true)
+M.explain = tool(board_client.board, function(handle, input) return handle:explain(input :: work.QueryRequest) end, true)
+M.list_history = tool(board_client.board, function(handle, input) return handle:list_history(input :: work.HistoryRequest) end, true)
+M.get_time_in_state = tool(board_client.board, function(handle, input) return handle:get_time_in_state(input :: work.TimeInStateRequest) end, true)
+M.list_links = tool(board_client.board, function(handle, input) return handle:list_links(input :: work.LinksRequest) end, true)
+M.list_stage_runs = tool(board_client.board, function(handle, input) return handle:list_stage_runs(input :: work.StageRunsRequest) end, true)
+M.list_comments = tool(board_client.board, function(handle, input) return handle:list_comments(input :: work.CommentsRequest) end, true)
+M.list_changes = tool(board_client.board, function(handle, input) return handle:list_changes(input :: work.ChangesRequest) end, true)
+M.bulk_status = tool(board_client.board, function(handle, input) return handle:bulk_status(input :: work.OperationLocator) end, true)
+M.move_status = tool(board_client.board, function(handle, input) return handle:move_status(input :: work.OperationLocator) end, true)
+M.list_packs = tool(board_client.board, function(handle, input) return handle:list_packs(input :: {}) end)
+M.list_views = tool(board_client.view, function(handle, input) return handle:list(input :: work.ListViewsRequest) end, true)
+M.get_view = tool(board_client.view, function(handle, input) return handle:get(input :: { view_id: string }) end)
+M.run_view = tool(board_client.view, function(handle, input) return handle:run(input :: work.RunViewRequest) end)
+M.apply = tool(board_client.board, function(handle, input) return handle:apply(input :: work.ApplyRequest) end, true)
 local function apply_only(args: types.Map, operation: string): (types.Map?, error?)
     if type(args.ops) == "table" then
         for _, op in pairs(args.ops :: types.Map) do
@@ -49,24 +56,24 @@ local function apply_only(args: types.Map, operation: string): (types.Map?, erro
 end
 function M.transition(args: types.Map): (types.Map?, error?) return apply_only(args, "transition") end
 function M.comment(args: types.Map): (types.Map?, error?) return apply_only(args, "comment") end
-function M.approve(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "approve", args, true) end
-function M.report(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "report", args, true) end
-function M.bulk(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "bulk", args, true) end
-function M.cancel_bulk(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "cancel_bulk", args, true) end
-function M.create_view(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "create", args, true) end
-function M.save_view(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "save", args, false) end
-function M.rename_view(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "rename", args, false) end
-function M.delete_view(args: types.Map): (types.Map?, error?) return run("kickside.work:view", "delete", args, false) end
-function M.create_board(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "create", args, false) end
-function M.update_board(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "update", args, true) end
-function M.plan_schema(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "plan_schema", args, true) end
-function M.apply_schema(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "apply_schema", args, true) end
-function M.pack_plan(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "pack_plan", args, true) end
-function M.pack_apply(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "pack_apply", args, true) end
-function M.configure_plugin(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "configure_plugin", args, true) end
-function M.plan_move(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "plan_move", args, true) end
-function M.move(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "move", args, true) end
-function M.schema_options(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "schema_options", args, true) end
-function M.resume_migration(args: types.Map): (types.Map?, error?) return run("kickside.work:board", "resume_migration", args, true) end
-function M.list_pack_boards(args: types.Map): (types.Map?, error?) return run("kickside.work:packs", "list", args, false) end
+M.approve = tool(board_client.board, function(handle, input) return handle:approve(input :: work.ApproveRequest) end, true)
+M.report = tool(board_client.board, function(handle, input) return handle:report(input :: work.ReportRequest) end, true)
+M.bulk = tool(board_client.board, function(handle, input) return handle:bulk(input :: work.BulkRequest) end, true)
+M.cancel_bulk = tool(board_client.board, function(handle, input) return handle:cancel_bulk(input :: work.OperationLocator) end, true)
+M.create_view = tool(board_client.view, function(handle, input) return handle:create(input :: work.CreateViewRequest) end, true)
+M.save_view = tool(board_client.view, function(handle, input) return handle:save(input :: work.SaveViewRequest) end)
+M.rename_view = tool(board_client.view, function(handle, input) return handle:rename(input :: work.RenameViewRequest) end)
+M.delete_view = tool(board_client.view, function(handle, input) return handle:delete(input :: { view_id: string }) end)
+M.create_board = tool(board_client.board, function(handle, input) return handle:create(input :: work.CreateRequest) end)
+M.update_board = tool(board_client.board, function(handle, input) return handle:update(input :: work.UpdateRequest) end, true)
+M.plan_schema = tool(board_client.board, function(handle, input) return handle:plan_schema(input :: work.SchemaRequest) end, true)
+M.apply_schema = tool(board_client.board, function(handle, input) return handle:apply_schema(input :: work.SchemaRequest) end, true)
+M.pack_plan = tool(board_client.board, function(handle, input) return handle:pack_plan(input :: work.PackRequest) end, true)
+M.pack_apply = tool(board_client.board, function(handle, input) return handle:pack_apply(input :: work.PackRequest) end, true)
+M.configure_plugin = tool(board_client.board, function(handle, input) return handle:configure_plugin(input :: work.ConfigureRequest) end, true)
+M.plan_move = tool(board_client.board, function(handle, input) return handle:plan_move(input :: work.MoveRequest) end, true)
+M.move = tool(board_client.board, function(handle, input) return handle:move(input :: work.MoveRequest) end, true)
+M.schema_options = tool(board_client.board, function(handle, input) return handle:schema_options(input :: { board_id: string }) end, true)
+M.resume_migration = tool(board_client.board, function(handle, input) return handle:resume_migration(input :: work.ResumeMigrationRequest) end, true)
+M.list_pack_boards = tool(board_client.packs, function(handle, input) return handle:list(input :: { pack: string?, limit: integer?, after: integer? }) end)
 return M

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local tables = require("tables")
+local identifiers = require("identifiers")
 local types = require("types")
 local filter = require("filter")
 
@@ -9,18 +11,6 @@ local M = {}
 
 local function target_invalid(code: string, field: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code, field = field } })
-end
-
-local SYSTEM: { [string]: string } = { type = "type", state = "state", category = "category", parent = "parent_id", rank = "rank",
-    number = "number", life = "life", created_seq = "created_seq", updated_seq = "updated_seq", created_at = "created_at", updated_at = "updated_at" }
-
-function M.builtin(code: string): boolean
-    return SYSTEM[code] ~= nil or code == "key" or code == "path_under"
-end
-
-function M.field_id(code: string): integer?
-    local id = code:match("^@field:(%d+)$")
-    return id and math.tointeger(tonumber(id)) or nil
 end
 
 function M.targets(compiled: types.Compiled, key: ((unknown) -> (unknown, error?))?, memberships: types.Memberships?, bound: boolean?): types.Resolver
@@ -44,7 +34,7 @@ function M.targets(compiled: types.Compiled, key: ((unknown) -> (unknown, error?
         if code == "path_under" then
             return { column = "path_under", kind = "key", set = true, shape = { form = "text", cardinality = "one", config = {} } }, nil
         end
-        local column = SYSTEM[code]
+        local column = identifiers.system_column(code)
         if column then
             local numeric = code == "number" or code == "created_seq" or code == "updated_seq"
             local moment = code == "created_at" or code == "updated_at"
@@ -52,7 +42,7 @@ function M.targets(compiled: types.Compiled, key: ((unknown) -> (unknown, error?
                 shape = { form = numeric and "int" or moment and "time" or "text", cardinality = "one", config = {} },
                 intervals = code == "state" or code == "category", field_id = code == "state" and -1 or code == "category" and -2 or nil }, nil
         end
-        local id = bound and M.field_id(code) or nil
+        local id = bound and identifiers.field_id(code) or nil
         local f = id and by_id[id] or fields[code]
         if not f then return nil, target_invalid("unknown_field", code, "unknown or retired field " .. code) end
         for _, list in ipairs({ l.columns, l.sets }) do
@@ -79,9 +69,7 @@ end
 
 -- Stored predicates compile through the filter tree at schema apply and execution.
 
-local function invalid(code: string, message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
-end
+local invalid = failure.invalid_code
 
 -- Bind recorded custom fields before compiling against the live layout and access rules.
 function M.rebind(raw: unknown, recorded: types.Model, live: types.Model): (unknown, error?)
@@ -90,7 +78,7 @@ function M.rebind(raw: unknown, recorded: types.Model, live: types.Model): (unkn
     local bound: { [string]: unknown } = {}
     for key, value in pairs(node) do
         if key == "field" and type(value) == "string" then
-            local historical = not M.builtin(value) and recorded.fields[value] or nil
+            local historical = not identifiers.builtin_column(value) and recorded.fields[value] or nil
             local field = historical and live.by_id[historical.id]
             if historical and not field then return nil, target_invalid("unknown_field", value, "retired process field " .. value) end
             value = field and ("@field:" .. field.id) or value
@@ -165,20 +153,17 @@ function M.bounds(raw: unknown, hops: integer?, depth: integer?): error?
     return nil
 end
 
-function M.compile(compiled: types.Compiled, board_id: string, actor: string?, where: unknown, dialect: string,
-    resolver: types.Resolver?, options: types.FilterOptions?): (types.Condition?, error?)
+function M.compile(compiled: types.Compiled, board_id: string, actor: string?, where: unknown,
+    resolver: types.Resolver?, hooks: types.PredicateHooks?, operands: types.OperandEnv?): (types.Predicate?, error?)
     local berr = M.bounds(where)
     if berr then return nil, berr end
     local relations: { [string]: types.Relation } = {}
     for _, r in ipairs(compiled.relation_types) do relations[r.id] = r end
-    local t = tables.of(board_id, tables.layout(compiled), relations)
     return filter.compile(where, { reader = { board_id = board_id, actor = actor, search = compiled.scopes, search_model = compiled, plugins = compiled.plugins, allows = function(level: string): boolean return level == "read" end },
-        item_table = t.names.item, set_table = t.names.set, dialect = dialect,
-        relations = t.relations, resolve = resolver or M.targets(compiled),
-        alias = options and options.alias, peer_visibility = options and options.peer_visibility })
+        operands = operands, relations = relations, resolve = resolver or M.targets(compiled) }, hooks)
 end
 
-function M.validate(compiled: types.Compiled): error?
+function M.validate(compiled: types.Compiled, validate: (types.Compiled, unknown) -> error?): error?
     local function check(where: unknown, rollup: boolean): error?
         if where == nil then return nil end
         if rollup then
@@ -191,8 +176,7 @@ function M.validate(compiled: types.Compiled): error?
                 if used[f.code] and (f.rollup or f.formula) then return invalid("rollup_computed_predicate", "rollup where names computed field " .. f.code) end
             end
         end
-        local _, err = M.compile(compiled, "schema", "00000000-0000-0000-0000-000000000001", where, "sqlite", M.targets(compiled, nil, {}))
-        return err
+        return validate(compiled, where)
     end
     for _, p in ipairs(compiled.processes) do
         for _, state in ipairs(p.states) do

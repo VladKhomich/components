@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: background_batch_limits_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://../background_batch_limits_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    scoped: app:scoped
+    jobs: kickside.core.jobs:jobs
+    operations: app:operation_steps
+    gates: app:bulk_threads_fixture
+    durations: kickside.work.domain:process_time
+    limits: kickside.work.settings:limits

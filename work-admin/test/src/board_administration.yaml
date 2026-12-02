@@ -13,55 +13,22 @@ entries:
       session: app:session
       fixture: app:fixture
   - name: settings_plugin
+    kind: contract.binding
+    contracts:
+    - contract: kickside.work:plugin
+      methods: {describe: 'app:describe_settings_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+  - name: describe_settings_plugin
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: settings_plugin
+    modules: [json]
+  - name: settings_plugin_custody
     kind: registry.entry
-    meta:
-      type: kickside.work.plugin
-      interface_version: 1
-      attachment: app:ui_attachment
-      seams: [app:settings_integer_field, app:settings_reference_field, app:settings_quantity_field]
-  - name: settings_integer_field
-    kind: registry.entry
-    meta:
-      type: kickside.work.type
-      title: Installed integer field
-      plugin: app:settings_plugin
-      form: int
-      indexes: [none, number]
-  - name: settings_reference_field
-    kind: registry.entry
-    meta:
-      type: kickside.work.type
-      title: Installed reference field
-      plugin: app:settings_plugin
-      form: ref
-      config_schema:
-        type: object
-        properties:
-          target: { type: string }
-        required: [target]
-  - name: settings_quantity_field
-    kind: registry.entry
-    meta:
-      type: kickside.work.type
-      title: Installed measurement field
-      plugin: app:settings_plugin
-      form: quantity
-      config_schema:
-        type: object
-        properties:
-          canonical: { type: string }
-          units: { type: object }
-        required: [canonical, units]
-  - name: settings_view_type
-    kind: registry.entry
-    meta:
-      type: kickside.work.ui.view
-      id: list
-      config_schema: { type: object, additionalProperties: false }
+    meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
   - name: settings_declarations_access
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app:settings_plugin, app:settings_integer_field, app:settings_reference_field, app:settings_quantity_field, app:settings_view_type]
+      resources: [app:settings_plugin, app.pack_catalog:settings_view_type]
       actions: [registry.get, registry.find]
       effect: allow

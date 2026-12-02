@@ -14,47 +14,57 @@ entries:
   - sql
   - registry
   - json
+  - time
   imports:
+    operations: kickside.work.persist:operation_repo
+    admission: app:admission_gate
+    actors: app:actors
     operation_steps: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     clock: kickside.work.domain:clock
-    defaults: kickside.work.settings:defaults
+    policy: kickside.work.domain:policy
+    retention: kickside.work.persist:retention_repo
     jobs: kickside.core.jobs:jobs
-- name: deferred_probe
-  kind: library.lua
-  source: file://deferred_probe.lua
-  modules:
-  - sql
-  - time
+- name: deferred_scope_fixture
+  kind: function.lua
+  source: file://deferred_scope_fixture.lua
+  method: resolve
+  modules: [contract, sql]
   imports:
-    identity: kickside.execution:execution_identity
+    gates: app:bulk_threads_fixture
+  security:
+    policies: [app:fixture_scope_open, app:realtime_capture_events, app:fixture_gate_signals]
+- name: real_scope_resolver
+  kind: contract.binding
+  contracts:
+  - contract: kickside.contract:scope_resolver
+    methods:
+      resolve: kickside.users.binding:scope_resolver_func
+- name: fixture_scope_open
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers: [app:deferred_scope_fixture]
+  policy:
+    resources: [app:real_scope_resolver]
+    actions: [contract.open, registry.get]
+    effect: allow
 - name: move_phase_probe
   kind: library.lua
   source: file://move_phase_probe.lua
   modules:
   - sql
   imports:
-    events: kickside.work.command:operation_events
-    apply_ops: kickside.work.command:apply_ops
-- name: move_admission_probe
+    work: kickside.work:client
+    gates: app:bulk_threads_fixture
+- name: admission_gate
   kind: library.lua
-  source: file://move_admission_probe.lua
-  modules:
-  - sql
-  imports:
-    principals: kickside.work.read:principals
-    domain: kickside.work:types
-- name: operation_rows_probe
-  kind: library.lua
-  source: file://operation_rows_probe.lua
-  modules:
-  - sql
-  - security
-  imports:
-    rows: kickside.work.persist:operation_rows
-    types: kickside.work.command:types
+  source: file://admission_gate.lua
+  modules: [sql, channel, time, funcs]
+  imports: {gates: 'app:bulk_threads_fixture'}
 - name: operation_steps
   kind: library.lua
   source: file://operation_steps.lua
@@ -63,6 +73,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    gates: app:bulk_threads_fixture
 - name: bulk_move_contract_test
   kind: function.lua
   meta:
@@ -77,18 +88,12 @@ entries:
     fixture: app:fixture
     steps: app:steps
     operation_steps: app:operation_steps
-    tables: kickside.work.domain:layout
-- name: bulk_apply_probe
+    operation_repo: kickside.work.persist:operation_repo
+    jobs: kickside.core.jobs:jobs
+    reindex: app:reindex_threads
+- name: bulk_threads_fixture
   kind: library.lua
-  source: file://bulk_apply_probe.lua
-  modules: [sql, time]
+  source: file://bulk_threads_fixture.lua
+  modules: [sql, time, channel, events, process]
   imports:
-    apply_ops: kickside.work.command:apply_ops
-    types: kickside.work.command:types
-- name: bulk_progress_probe
-  kind: library.lua
-  source: file://bulk_progress_probe.lua
-  modules: [sql, time]
-  imports:
-    events: kickside.work.command:operation_events
     domain: kickside.work:types

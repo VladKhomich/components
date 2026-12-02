@@ -20,6 +20,15 @@ function M.notify(input: unknown): (unknown, error?)
         if werr then db:release(); return nil, werr end
     end
     db:release()
+    local process = require("process")
+    for _, name in ipairs({ "work.fixture.realtime." .. args.topic, "work.fixture.realtime" }) do
+        local pid, lookup_err = process.registry.lookup(name, process.registry.LOCAL)
+        if lookup_err and not errors.is(lookup_err, errors.NOT_FOUND) then return nil, lookup_err end
+        if pid then
+            local _, notice_err = process.send(pid, name, args.topic)
+            if notice_err then return nil, notice_err end
+        end
+    end
     return { success = true }, nil
 end
 function M.broadcast(): (unknown, error?)

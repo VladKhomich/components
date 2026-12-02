@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app.pack_catalog
+entries:
+- name: binding_pack
+  kind: registry.entry
+  meta: { type: kickside.work.pack, title: Binding test pack, version: 1.0.0 }
+  data:
+    schema: { fields: [], item_types: [] }
+    processes: []
+    views: []
+    automations: []
+    traits: []
+    requires: []
+    starter: { items: [], default: false }

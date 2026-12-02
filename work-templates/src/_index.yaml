@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates
+entries:
+- name: definition
+  kind: ns.definition
+  meta: {title: Work Templates}
+- name: dep.work
+  kind: ns.dependency
+  version: '>=0.1.53'
+  component: kickside/work
+- name: dep.component
+  kind: ns.dependency
+  version: '>=0.3.28'
+  component: kickside/component
+- name: dep.core
+  kind: ns.dependency
+  version: '>=0.3.47'
+  component: kickside/core
+- name: dep.contract
+  kind: ns.dependency
+  version: '>=0.3.13'
+  component: kickside/contract
+- name: dep.automation
+  kind: ns.dependency
+  version: '>=0.2.44'
+  component: kickside/automation
+- name: dep.migration
+  kind: ns.dependency
+  version: '>=0.3.26'
+  component: wippy/migration
+- name: target_db
+  kind: ns.requirement
+  meta: {value_kind: db.sql}
+  targets:
+  - {entry: 'kickside.work.templates:db_config', path: .meta.db_id}
+  - {entry: 'kickside.work.templates.migrations:01_templates', path: .meta.target_db}
+  - {entry: 'kickside.work.templates.security:db_access', path: .policy.resources}
+- name: api_router
+  kind: ns.requirement
+  meta: {value_kind: http.router}
+  targets:
+  - {entry: 'kickside.work.templates.api:list.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.templates.api:instantiate.endpoint', path: .meta.router}
+- name: db_config
+  kind: registry.entry
+  meta: {private: true, db_id: ''}
+- name: client
+  kind: library.lua
+  source: file://client.lua
+  modules: [contract, security]
+  imports:
+    types: kickside.work.templates:types
+- name: types
+  kind: library.lua
+  source: file://types.lua
+  imports:
+    domain: kickside.work:types
+- name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.templates.binding:plugin_describe', validate_config: 'kickside.work.templates.binding:plugin_validate_config', attached: 'kickside.work.templates.binding:plugin_attached', detached: 'kickside.work.templates.binding:plugin_detached'}
+- name: attachment_manifest
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'kickside.work.templates:attachment'}
+- name: attachment
+  kind: contract.binding
+  meta:
+    title: Work Templates catalog
+    class: [work_templates]
+    icon: tabler:template
+    placement: {parents: [root], fixed: true}
+    thread: {class: work.templates}
+    retention: {event_days: 90}
+    projections:
+    - kind: kickside.work.templates:catalog_projection
+      worker_ref: 'func://kickside.work.templates.persist:projection'
+      input_mode: prefetch_events
+    events:
+      read: admin
+      input: []
+      output:
+      - {type: 'kickside.work.templates:template.published', system_only: true}
+      - {type: 'kickside.work.templates:template.archived', system_only: true}
+  contracts:
+  - contract: kickside.contract:component
+    methods: {get_status: 'kickside.core.threads:thread_status'}
+  - contract: kickside.contract:deletable
+    context_required: [component_id]
+    methods: {delete: 'kickside.work.templates.binding:delete'}
+- name: service
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work.templates:templates
+    default: true
+    methods:
+      list: kickside.work.templates.binding:list
+      publish: kickside.work.templates.binding:publish
+      archive: kickside.work.templates.binding:archive
+      instantiate: kickside.work.templates.binding:instantiate
+# BEGIN generated contracts
+- name: templates
+  kind: contract.definition
+  meta: {title: Work Templates}
+  methods:
+  - name: list
+    description: List active versions on a readable board and return only statically readable defaults.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255,"description":"Exact Work board component id."}},"required":["board_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"templates":{"type":"array","maxItems":128,"items":{"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"title":{"type":"string","minLength":1,"maxLength":255,"description":"Display title for this version."},"description":{"type":"string","minLength":1,"maxLength":2048,"description":"Display description for this version."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."},"preset":{"type":"object","properties":{"op":{"type":"string","const":"create"},"type":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"parent":{"type":"string","minLength":1,"maxLength":255,"description":"Optional visible parent item id on the same board."},"state":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"values":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":["op","type"],"additionalProperties":false},"override_fields":{"type":"array","items":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"uniqueItems":true,"maxItems":200,"description":"Field codes whose preset values an instantiation may replace or supply."}},"required":["template_id","version","title","schema_generation","preset","override_fields"],"additionalProperties":false}},"generation":{"type":"integer","minimum":1,"description":"Work schema generation."},"as_of":{"type":"integer","minimum":0}},"required":["templates","generation","as_of"],"additionalProperties":false}'
+  - name: publish
+    description: Publish one immutable version under board ADMIN using the pack starter create shape.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255,"description":"Exact Work board component id."},"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"title":{"type":"string","minLength":1,"maxLength":255,"description":"Display title for this version."},"description":{"type":"string","minLength":1,"maxLength":2048,"description":"Display description for this version."},"preset":{"type":"object","properties":{"op":{"type":"string","const":"create"},"type":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"parent":{"type":"string","minLength":1,"maxLength":255,"description":"Optional visible parent item id on the same board."},"state":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"values":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":["op","type"],"additionalProperties":false},"override_fields":{"type":"array","items":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"uniqueItems":true,"maxItems":200,"description":"Field codes whose preset values an instantiation may replace or supply."}},"required":["board_id","template_id","title","preset"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"title":{"type":"string","minLength":1,"maxLength":255,"description":"Display title for this version."},"description":{"type":"string","minLength":1,"maxLength":2048,"description":"Display description for this version."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."},"preset":{"type":"object","properties":{"op":{"type":"string","const":"create"},"type":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"parent":{"type":"string","minLength":1,"maxLength":255,"description":"Optional visible parent item id on the same board."},"state":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"values":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":["op","type"],"additionalProperties":false},"override_fields":{"type":"array","items":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"uniqueItems":true,"maxItems":200,"description":"Field codes whose preset values an instantiation may replace or supply."}},"required":["template_id","version","title","schema_generation","preset","override_fields"],"additionalProperties":false}'
+  - name: archive
+    description: Archive one version under board ADMIN and keep its existing apply receipts replayable.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255,"description":"Exact Work board component id."},"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."}},"required":["board_id","template_id","version"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"archived":{"type":"boolean"}},"required":["template_id","version","archived"],"additionalProperties":false}'
+  - name: instantiate
+    description: Create one item from an exact template version as the caller using an explicit Work key.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255,"description":"Exact Work board component id."},"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"key":{"type":"string","minLength":1,"maxLength":255,"description":"Caller-supplied idempotency key for this create."},"overrides":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":["board_id","template_id","version","key"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object","properties":{"op":{"type":"integer"},"status":{"type":"string","enum":["applied","unchanged","conflict","invalid","denied","unavailable"]},"item":{"type":"string"},"key":{"type":"string"},"version":{"type":"integer"},"comment":{"type":"string"},"findings":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"message":{"type":"string"},"field":{"type":"string"}},"additionalProperties":false,"required":["code","message"]}},"rolled_back":{"type":"boolean"},"error":{"type":"object","description":"Native error envelope retaining the original condition and retry policy.","properties":{"kind":{"type":"string","description":"Native error kind."},"message":{"type":"string","description":"Original failure message."},"retryable":{"type":"boolean","description":"Original retry policy."},"details":{"type":"object","description":"Original condition details."}},"required":["kind","message","retryable"],"additionalProperties":false}},"additionalProperties":false,"required":["op","status"]},"description":"Ordered per-operation statuses, item ids, versions and findings."},"applied":{"type":"boolean","description":"Whether this command records changes."},"seq":{"type":"integer","description":"Sequence of the command append, absent when nothing is appended."},"as_of":{"type":"integer","description":"Committed sequence covered by the returned snapshot."},"replayed":{"type":"boolean","description":"True when this request reuses its previously recorded result."}},"additionalProperties":false,"required":["outcomes","applied"]}'
+- name: template.published
+  kind: registry.entry
+  meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}
+  schema: {"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"title":{"type":"string","minLength":1,"maxLength":255,"description":"Display title for this version."},"description":{"type":"string","minLength":1,"maxLength":2048,"description":"Display description for this version."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."},"preset":{"type":"object","properties":{"op":{"type":"string","const":"create"},"type":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"parent":{"type":"string","minLength":1,"maxLength":255,"description":"Optional visible parent item id on the same board."},"state":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"values":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":["op","type"],"additionalProperties":false},"override_fields":{"type":"array","items":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"uniqueItems":true,"maxItems":200,"description":"Field codes whose preset values an instantiation may replace or supply."}},"required":["template_id","version","title","schema_generation","preset","override_fields"],"additionalProperties":false}
+- name: template.archived
+  kind: registry.entry
+  meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}
+  schema: {"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."}},"required":["template_id","version","schema_generation"],"additionalProperties":false}
+- name: recurring
+  kind: registry.entry
+  meta: {type: kickside.automation.port, title: Instantiate Work template}
+  binding: kickside.work.templates:action
+  input_mode: transform_output
+  capabilities: {receipt_identity: 2, structured_failure: 1}
+  operations: {upsert: {}}
+  config_schema: {"board_id":{"type":"string","minLength":1,"maxLength":255,"description":"Exact Work board component id.","title":"Board","picker":"wc-component-picker","class":"work_board","role":"primary","required":true},"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id.","title":"Template id","required":true},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog.","title":"Template version","required":true}}
+  input_schema: {"type":"object","properties":{"overrides":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":[],"additionalProperties":false}
+  output_schema: {"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255,"description":"Created Work item id."}},"required":["id"],"additionalProperties":false}
+# END generated contracts
+- name: action
+  kind: contract.binding
+  meta:
+    title: Instantiate Work template
+    group: Work
+    delivery: at_most_once
+    input_shape: record
+  contracts:
+  - contract: kickside.data:writable
+    methods: {write: 'kickside.work.templates.binding:write'}

@@ -2,9 +2,8 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work bounded reads", function()
         test.it("orders the cross-board results across a bounded continuation", function()
             local left, right = fixture.board(), fixture.board()
@@ -139,11 +138,11 @@ local function define()
             test.is_true(sealed, "the hidden raw index position is sealed when it ends a scan")
         end)
 
-        test.it("uses case-insensitive search for non-ASCII plugin scope text", function()
+        extension_case("uses case-insensitive search for non-ASCII plugin scope text", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.plugins = { { use = "app:query_text_search_plugin" } }
             declaration.scopes = { "app:query_text_search_scope" }
-            local board = fixture.board({ declaration = declaration })
+            local board = fixture.board({ declaration = declaration, policy = "app:query_fixture_calls" })
             local item = steps.create(board, "task")
             assert(board.call("direct", { target = "app:query_text_search_write",
                 input = { board = board.id, item = item, text = "Needle École Straße ΟΣ" } }))
@@ -191,27 +190,23 @@ local function define()
         end)
 
         test.it("resumes same-sequence changes and bootstraps after the floor advances", function()
-            local board = fixture.board()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0, tombstone_days = 0 }
+            local board = fixture.board({ declaration = declaration })
+            local target = steps.create(board, "task")
             local a = steps.create(board, "task")
-            local b = steps.create(board, "task")
-            steps.create(board, "task")
-            local db = assert(store.open())
-            local row = assert(store.item(db, board.id, a))
-            assert(db:execute("UPDATE kickside_work_item SET updated_seq = $1 WHERE board_id = $2 AND item_id = $3",
-                { row.updated_seq, board.id, b }))
-            local page = assert(board.call("list_changes", { budget = { rows = 1 } }))
+            local b = steps.create(board, "task", nil, a)
+            local anchor = steps.call(board, "list_changes", {}).next
+            test.eq(steps.one(board, { op = "parent", item = a, parent = target }).status, "applied")
+            local page = steps.call(board, "list_changes", { cursor = anchor, budget = { rows = 1 } })
             local first = a < b and a or b
             local second = a < b and b or a
             test.eq(page.items[1].item_id, first)
-            local resumed = assert(board.call("list_changes", { cursor = page.next, budget = { rows = 1 } }))
+            local resumed = steps.call(board, "list_changes", { cursor = page.next, budget = { rows = 1 } })
             test.eq(resumed.items[1].item_id, second)
             test.eq(resumed.items[1].updated_seq, page.items[1].updated_seq)
-
-            local floor = row.updated_seq + 1
-            assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = $1 WHERE board_id = $2", { floor, board.id }))
-            db:release()
-            local stale = assert(board.call("list_changes", { cursor = page.next, budget = { rows = 1 } }))
-            test.eq(stale.gap.floor, floor)
+            local stale = steps.collect_tombstone(board, page.next)
+            test.eq(#stale.items, 0)
             local cursor, found = nil, {}
             for _ = 1, 3 do
                 local next_page = assert(board.call("list_changes", { cursor = cursor, budget = { rows = 1 } }))
@@ -223,7 +218,7 @@ local function define()
                 cursor = next_page.has_more and next_page.next or nil
             end
             test.is_nil(cursor)
-            test.is_true(found[first] and found[second])
+            test.is_true(found[first] and found[second] and found[target])
         end)
     end)
 end

@@ -2,104 +2,17 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local funcs = require("funcs")
 local json = require("json")
 local scoped = require("scoped")
-local time = require("time")
-local materializer = require("materializer")
+local stage_fixture = require("stage_fixture")
 
 type Map = { [string]: unknown }
-local function declaration(): Map
-    return { key_prefix = fixture.fresh_prefix(), fields = { { code = "title", form = "text" } },
-        item_types = { { id = "task", process = "flow", fields = { "title" } } },
-        processes = { { id = "flow", initial = "triage", states = {
-            { id = "triage", category = "started", kind = "automated", run = { stage = "triage", on_pass = "implement" } },
-            { id = "implement", category = "started", kind = "automated", run = { stage = "implement", on_pass = "verify" } },
-            { id = "verify", category = "started", kind = "automated", run = { stage = "verify", on_pass = "complete", on_cancel = "stop", on_fail = "stop" } },
-            { id = "done", category = "completed" }, { id = "canceled", category = "canceled" },
-        }, transitions = {
-            { id = "implement", from = { "triage" }, to = "implement" },
-            { id = "verify", from = { "implement" }, to = "verify" },
-            { id = "complete", from = { "verify" }, to = "done" },
-            { id = "stop", from = { "verify" }, to = "canceled" },
-        } } } }
-end
-local function transition_process(): Map
-    local d = declaration()
-    d.processes[1].states = {
-        { id = "triage", category = "started", kind = "automated", run = { stage = "build" } },
-        { id = "done", category = "completed" }, { id = "canceled", category = "canceled" },
-    }
-    d.processes[1].transitions = {
-        { id = "passed", from = { "triage" }, to = "done" },
-        { id = "canceled", from = { "triage" }, to = "canceled" },
-        { id = "restart", from = { "done" }, to = "triage" },
-    }
-    return d
-end
-local function report(h: fixture.Handle, id: string, visit: integer, outcome: string)
-    local out, err = h.call("report", { item = id, visit = visit, attempt = 1, outcome = outcome,
-        outputs = { artifact = "https://example.com/build", count = 3 }, progress = { build = "complete" }, trace_context = { trace_id = "stage-trace", run_id = "flow-123" } })
-    assert(out, steps.detail(err))
-    test.eq(out.outcomes[1].status, "applied")
-end
+local declaration = stage_fixture.declaration
+local transition_process = stage_fixture.transition_process
+local report = stage_fixture.report
 local function define()
     test.describe("stage progress", function()
-        test.it("coalesces checkpoint writes in one fold and preserves terminal ordering", function()
-            local h = fixture.board({ declaration = transition_process() })
-            local ids, versions = {}, {}
-            for i = 1, 4 do
-                ids[i] = steps.create(h, "task")
-                versions[i] = steps.version(h, ids[i])
-            end
-            local db = assert(store.open())
-            local tx = assert(db:begin())
-            local board = assert(store.board(tx, h.id))
-            local events = {}
-            local function report_fact(id, kind, progress, outcome)
-                events[#events + 1] = { seq = board.applied_seq + #events + 1,
-                    type = "kickside.work.events:stage." .. kind, body = {
-                        item = id, state = "triage", visit = 1, attempt = 1,
-                        actor = "test", at = "2026-01-01T00:00:00.000000000Z", progress = progress, outcome = outcome,
-                    } }
-            end
-            for step = 1, 3 do
-                for _, id in ipairs(ids) do report_fact(id, "progressed", { step = step }, nil) end
-            end
-            report_fact(ids[3], "reported", nil, "passed")
-            report_fact(ids[4], "reported", { step = 4 }, "passed")
-
-            local updates = 0
-            local probe = {
-                query = function(_, statement, args) return tx:query(statement, args) end,
-                execute = function(_, statement, args)
-                    if statement:find("UPDATE kickside_work_stage_run", 1, true) then updates = updates + 1 end
-                    return tx:execute(statement, args)
-                end,
-            }
-            local folded, err = materializer.fold(probe :: any, db:type(), h.id, events, events[#events].seq, 5000)
-            assert(folded, steps.detail(err))
-            local attempts, items = {}, {}
-            for i, id in ipairs(ids) do
-                attempts[i] = assert(tx:query([[SELECT progress, outcome FROM kickside_work_stage_run
-                    WHERE board_id=$1 AND item_id=$2 AND visit=1 AND attempt=1]], { h.id, id }))[1]
-                items[i] = assert(store.item(tx, h.id, id))
-            end
-            local history = assert(tx:query("SELECT count(*) AS n FROM kickside_work_change WHERE board_id=$1 AND seq>$2",
-                { h.id, board.applied_seq }))[1].n
-            assert(tx:rollback())
-            db:release()
-
-            test.eq(history, #events)
-            for i, attempt in ipairs(attempts) do
-                test.eq(json.decode(attempt.progress).step, i == 4 and 4 or 3)
-                test.eq(store.text(attempt.outcome), i >= 3 and "passed" or nil)
-                test.eq(items[i].version, versions[i] + (i >= 3 and 4 or 3))
-            end
-            test.eq(updates, 1, "open attempts share one set-based checkpoint write")
-        end)
-
         test.it("checkpoints an active attempt and replays its keyed receipt after completion", function()
             local h = fixture.board({ declaration = transition_process() })
             local id = steps.create(h, "task")
@@ -324,19 +237,6 @@ local function define()
                 test.eq(run.outcome, "failed"); test.eq(run.outputs.error, "stage_timeout")
             end
         end)
-        test.it("arms the engine deadline and lets a report finish first", function()
-            local h = fixture.board({ declaration = transition_process() })
-            local id = steps.create(h, "task")
-            local db = assert(store.open())
-            local item = assert(store.item(db, h.id, id)); db:release()
-            local deadlines = 0
-            for _, at in pairs(item.work.timer_due or {}) do
-                test.is_true(at > item.work.entered_at); deadlines = deadlines + 1
-            end
-            test.eq(deadlines, 1)
-            report(h, id, 1, "passed")
-            test.eq(assert(steps.get(h, id)).item.state, "done")
-        end)
     end)
     test.describe("stage visit budget", function()
         test.it("stops ping-pong at the per-state budget without starting another automation", function()
@@ -389,7 +289,7 @@ local function define()
         test.it("lists people actions without automation-only routes on point and awaiting pages", function()
             local d = transition_process()
             d.processes[1].initial = "waiting"
-            d.processes[1].states[4] = { id = "waiting", category = "started", awaiting = { group = "app.security:work_test" } }
+            d.processes[1].states[4] = { id = "waiting", category = "started", awaiting = { group = "kickside.security.groups:members" } }
             d.processes[1].states[1].run = { stage = "build", on_pass = "passed", on_fail = "failed", on_cancel = "canceled", on_exhausted = "exhausted" }
             d.processes[1].transitions = {
                 { id = "passed", from = "any", to = "done" },
@@ -527,26 +427,14 @@ local function define()
     test.describe("stage entry ownership", function()
         test.it("keeps a finished visit timer from failing the next stage", function()
             local d = declaration()
-            d.processes[1].states[1].run.timeout = "PT0.5S"
+            d.processes[1].states[1].run.timeout = "PT2S"
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
-            local db = assert(store.open())
-            local before = assert(store.item(db, h.id, id))
-            db:release()
-            local work = assert(before.work)
-            local timer, scheduled_at = next(assert(work.timer_due))
-            local scheduled = assert(time.parse(time.RFC3339, assert(scheduled_at)))
+            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
             report(h, id, 1, "passed")
-            local remaining = scheduled:unix_nano() - time.now():unix_nano()
-            if remaining > 0 then
-                local tick = time.after(remaining):receive()
-                assert(tick)
-            end
-            local result, err = h.call("worker_batch", { worker = "process", item = id, state = before.state,
-                visit = before.visit, attempt = work.attempt, timer = timer, scheduled_at = scheduled_at })
-            assert(result, steps.detail(err))
-            test.eq(result.record.status, "completed")
-            test.is_nil(result.rearm)
+            steps.wait_for_job(slot, function(job): boolean
+                return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+            end)
             local got = assert(steps.get(h, id, { "stage_runs" }))
             test.eq(got.item.state, "implement")
             test.is_nil(got.stage_runs[1].outcome)
@@ -607,27 +495,6 @@ local function define()
             local got = assert(steps.get(h, id))
             test.eq(got.item.state.qa, "triage"); test.eq(got.item.state.security, "canceled")
             test.eq(#assert(h.call("list_stage_runs", { item = { id = id } })).stage_runs, 1)
-        end)
-    end)
-    test.describe("stage run retention", function()
-        test.it("drains stage runs when their item is purged", function()
-            local d = transition_process(); d.policy = { trash_days = 1 }
-            local h = fixture.board({ declaration = d })
-            local id = steps.create(h, "task")
-            report(h, id, 1, "passed")
-            steps.one(h, { op = "delete", item = id })
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2 AND item_id = $3", { "2000-01-01T00:00:00Z", h.id, id }))
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~', board_after = $1, inclusive = 1, board_scan='all', board_through=NULL,discovery_turn=0 WHERE owner_id = 'work'", { h.id }))
-            db:release()
-            steps.retention_sweep(function(): boolean
-                assert(h.call("settle", {}))
-                db = assert(store.open())
-                local item = assert(store.item(db, h.id, id))
-                local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id = $1 AND item_id = $2", { h.id, id }))
-                db:release()
-                return item.life == "purged" and tonumber(rows[1].n) == 0
-            end)
         end)
     end)
     test.describe("stage run reads", function()

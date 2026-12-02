@@ -7,31 +7,22 @@ entries:
   meta: {type: test, suite: work_time_contracts, timeout: 120s}
   source: file://contracts_test.lua
   method: run
-  modules: [json, registry, funcs, time]
-  imports:
+  modules: &modules [json, registry, funcs, time, contract]
+  imports: &imports
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    schemas: kickside.work.time.contracts:schemas
-    values: kickside.work.domain:values
+    schemas: kickside.work.time.domain:schemas
+    canonical_json: kickside.contract:canonical_json
     fixtures: app:work_time_contract_cases
-    csv: kickside.work.time.api:csv
 - name: work_time_contract_cases
   kind: library.lua
   source: file://contracts_fixtures.lua
   modules: [json]
-- name: work_time_export_fixture
-  kind: library.lua
-  imports:
-    handlers: kickside.work.time.api:handlers
-    types: kickside.work.time.reads:types
-  source: |
-    local handlers = require("handlers")
-    local types = require("types")
-
-    local function totals(input: unknown): (types.Report?, error?)
-        if type(input) == "table" and input.item == "missing-report" then return nil, nil end
-        return handlers.totals(input)
-    end
-
-    return { totals = totals }
+- name: work_time_empty_export_test
+  kind: function.lua
+  meta: {type: test, suite: work_time_empty_export, timeout: 120s}
+  source: file://contracts_test.lua
+  method: empty_export
+  modules: *modules
+  imports: *imports

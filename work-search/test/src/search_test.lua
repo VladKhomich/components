@@ -5,29 +5,27 @@ local funcs = require("funcs")
 local security = require("security")
 local uuid = require("uuid")
 local time = require("time")
+local channel = require("channel")
+local jobs = require("jobs")
+local gateway = require("gateway")
+local http_client = require("http_client")
 local sql = require("sql")
 local json = require("json")
-local index = require("index")
-local storage = require("storage")
 
 type Map = { [string]: unknown }
 type Call = (string, Map, string?) -> (unknown, error?)
-local PLUGIN = "kickside.work_search:plugin"
-local TEXT = "kickside.work_search:text"
-local KEY = "kickside.work_search:key"
-local PACK = "kickside.work_search:issue_board"
+local PLUGIN = "kickside.work.search:plugin"
+local PROJECTION = "kickside.work.search:items"
+local TEXT = "kickside.work.search:text"
+local KEY = "kickside.work.search:key"
 
-local function session(admin: boolean): (Call, string)
-    local id = (uuid.v4())
-    local actor = admin and actors.admin(id) or actors.member(id)
-    local group = admin and "app.security:work_admin" or "kickside.security.groups:members"
-    local ready, err = funcs.call("kickside.security.binding:materialize_group_set", { groups = { group } })
-    assert(ready, tostring(err))
-    local scope = assert(security.named_scope(group))
+local function session(admin: boolean): (Call, string, security.Actor, security.Scope)
+    local actor, scope = actors.user(admin)
     local executor = funcs.new():with_actor(actor):with_scope(scope:with(assert(security.policy("app:caller_only"))))
     return function(op: string, request: Map, board_id: string?): (unknown, error?)
-        return executor:call("app:work_call", { op = op, board_id = board_id, request = request })
-    end, id
+        local entry = op == "admitted_resolve" and "app:admitted_resolve" or "app:work_call"
+        return executor:call(entry, { op = op, board_id = board_id, request = request })
+    end, actor:id(), actor, scope
 end
 
 local function declaration(scope: string?): Map
@@ -61,12 +59,65 @@ local function apply(call: Call, id: string, op: Map): Map
     return outcome
 end
 
-local function wait_for(label: string, check: () -> boolean)
-    for _ = 1, 300 do
-        if check() then return end
-        time.sleep("100ms")
+local function await_job(id: string)
+    local deadline = time.after("30s")
+    local ticker = time.ticker("100ms")
+    local ticks = ticker:channel()
+    local job, err
+    repeat
+        job, err = jobs.get_job(id)
+        if err or not job then break end
+        if job.status == "done" or job.status == "dead" or job.status == "cancelled"
+            or (job.slot and job.status == "pending" and job.scheduled_at == nil) then
+            ticker:stop()
+            assert(not job.last_error, tostring(job.last_error))
+            return
+        end
+    until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
+    ticker:stop()
+    error("job " .. id .. " did not settle: " .. (err and tostring(err) or json.encode(job)), 0)
+end
+
+local function await_attachment(id: string)
+    local slots = assert(jobs.list_owner_jobs({ kind = "component", id = id }, nil, 1))
+    await_job(assert(slots[1], "missing board attachment lifecycle job").id)
+end
+
+local function await_search(call: Call, id: string): Map
+    local context = checked(call("plugin_context", { plugin = PLUGIN }, id))
+    if context.lifecycle.state == "pending" then
+        await_attachment(id)
+        context = checked(call("plugin_context", { plugin = PLUGIN }, id))
     end
-    error("timed out waiting for " .. label)
+    test.eq(context.lifecycle.state, "ready", json.encode(context.lifecycle))
+    local caught, err = call("catch_up_projection", {
+        thread_id = id, kind = PROJECTION, target_seq = context.as_of,
+        deadline = time.now():utc():add(30 * time.SECOND):format(time.RFC3339NANO), max_ticks = 1000,
+    }, id)
+    if err then
+        local current = checked(call("plugin_context", { plugin = PLUGIN }, id))
+        error(tostring(err) .. ": " .. json.encode(current.projections[PROJECTION]), 0)
+    end
+    local result = checked(caught)
+    test.is_true(result.done)
+    return result
+end
+
+local function create_items(call: Call, id: string, count: integer, values: Map): { string }
+    local ids: { string } = {}
+    for first = 1, count, 200 do
+        local ops: { Map } = {}
+        for i = first, math.min(count, first + 199) do
+            ops[#ops + 1] = { op = "create", type = "issue", values = values }
+        end
+        local outcomes = checked(call("apply", { ops = ops }, id)).outcomes
+        test.eq(#outcomes, #ops)
+        for _, outcome in ipairs(outcomes) do
+            test.eq(outcome.status, "applied", json.encode(outcome))
+            ids[#ids + 1] = outcome.item :: string
+        end
+    end
+    return ids
 end
 
 local function find(call: Call, id: string, text: string): { Map }?
@@ -75,69 +126,108 @@ local function find(call: Call, id: string, text: string): { Map }?
     return checked(answer, err).items :: { Map }
 end
 
-local function indexed(call: Call, id: string, text: string, count: integer): { Map }
-    local items: { Map } = {}
-    wait_for("search for " .. text, function(): boolean
-        local page = find(call, id, text)
-        if not page or #page ~= count then return false end
-        items = page
-        return true
-    end)
+local function indexed(call: Call, id: string, text: string, count: integer, owner: Call?): { Map }
+    await_search(owner or call, id)
+    local items = assert(find(call, id, text), "Search cursor did not publish " .. text)
+    test.eq(#items, count, "search for " .. text)
     return items
-end
-
-local function state(attachment: string): Map?
-    local db = assert(sql.get("app:db"))
-    local rows, err = db:query("SELECT state FROM kickside_work_search_state WHERE attachment_id=$1", { attachment })
-    db:release()
-    assert(rows, tostring(err))
-    return rows[1] and json.decode(rows[1].state :: string) :: Map or nil
-end
-
-local function observe_lexical_writes(db: sql.DB | sql.Transaction, sqlite: boolean)
-    assert(db:execute("CREATE TABLE app_work_search_lexical_writes (row_id BIGINT NOT NULL)", {}))
-    if sqlite then
-        assert(db:execute([[CREATE TRIGGER app_work_search_lexical_write AFTER INSERT ON kickside_work_search_fts_content
-            BEGIN INSERT INTO app_work_search_lexical_writes VALUES (NEW.id); END]], {}))
-    else
-        assert(db:execute([[CREATE FUNCTION app_work_search_lexical_write() RETURNS trigger LANGUAGE plpgsql AS $$
-            BEGIN INSERT INTO app_work_search_lexical_writes VALUES (NEW.row_id); RETURN NEW; END $$]], {}))
-        assert(db:execute([[CREATE TRIGGER app_work_search_lexical_write AFTER UPDATE OF content, item_key ON kickside_work_search_row
-            FOR EACH ROW EXECUTE FUNCTION app_work_search_lexical_write()]], {}))
-    end
 end
 
 local function define()
     test.describe("Work Search as a Work consumer", function()
-        test.it("discovers a pack that adopts the title and description search scope", function()
-            local admin = session(true)
-            local packs = checked(admin("list_packs", {}))
-            local found: Map? = nil
-            for _, pack in ipairs(packs.packs or {}) do
-                if pack.id == PACK then found = pack :: Map end
-            end
-            assert(found, "issue board pack is absent")
-            test.eq(found.requires[1], PLUGIN)
-            local created = checked(admin("create", { title = "Searchable issues", pack = PACK, idempotency_key = (uuid.v4()) }))
-            local schema = checked(admin("get_schema", {}, created.board_id :: string))
-            test.eq(#schema.declaration.scopes, 1)
-            test.eq(schema.declaration.scopes[1], TEXT)
-            test.not_nil(checked(admin("plugin_context", { plugin = PLUGIN }, created.board_id :: string)).attachment_id)
+        test.it("gives Search callers only the installed public surface", function()
+            local member = session(false)
+            local access = checked(member("caller_access", {}))
+            test.is_false(access.index_db)
+            test.is_false(access.arbitrary_method)
         end)
 
-        test.it("rejects public resolver calls outside the Work search compiler", function()
+        test.it("installs one migration with the engine's search index", function()
+            local db = assert(sql.get("app:search_db"))
+            local sqlite = db:type() == sql.type.SQLITE
+            local migrations = assert(db:query("SELECT id FROM _migrations WHERE id LIKE $1", {
+                "kickside.work%search%:%",
+            }))
+            local indexes
+            if sqlite then
+                indexes = assert(db:query([[SELECT sql AS definition FROM sqlite_schema
+                    WHERE type = 'table' AND name = 'kickside_work_search_fts']]))
+            else
+                indexes = assert(db:query([[SELECT indexdef AS definition FROM pg_indexes
+                    WHERE schemaname = current_schema() AND tablename = 'kickside_work_search_row'
+                    AND indexname = 'kickside_work_search_fts']]))
+            end
+            assert(db:release())
+            test.eq(#indexes, 1)
+            local method = sqlite and "using fts5" or "using gist"
+            test.is_true((indexes[1].definition :: string):lower():find(method, 1, true) ~= nil)
+            test.eq(#migrations, 1)
+            test.eq(migrations[1].id, "kickside.work.search.migrations:01_search")
+        end)
+
+        test.it("discovers the admitted title and description resolver", function()
             local admin = session(true)
-            local id = create(admin, declaration(KEY))
-            local answer, err = admin("direct_resolve", { query = "matches" }, id)
+            local id = create(admin, declaration(TEXT))
+            local schema = checked(admin("get_schema", {}, id))
+            test.eq(#schema.declaration.scopes, 1)
+            test.eq(schema.declaration.scopes[1], TEXT)
+            test.not_nil(checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id)
+        end)
+
+        test.it("offers the Search board panel and serves its bundle", function()
+            local admin = session(true)
+            local id = create(admin, declaration(TEXT))
+            local schema = checked(admin("get_schema", { include_extensions = true }, id))
+            local panel: Map? = nil
+            for _, entry in ipairs(schema.extensions or {}) do
+                if entry.id == "kickside.work.search:search_panel" then panel = entry end
+            end
+            assert(panel, "Search board panel placement")
+            test.eq(panel.slot, "board_panel")
+            test.eq(panel.target, "board:search")
+            test.eq(panel.tag, "kickside-work-search-panel")
+            test.eq(panel.access, "read")
+            test.eq(panel.plugin, PLUGIN)
+            local bundle, err = http_client.get(gateway.url("/kickside-work-search/search.js"))
+            assert(bundle and not err, tostring(err))
+            test.eq(bundle.status_code, 200)
+            test.is_true(bundle.body:find('from "@wippy-fe/proxy"', 1, true) ~= nil, "the bundle defines its element")
+        end)
+
+        test.it("refuses to open a resolver outside the Work plugins group", function()
+            local admin = session(true)
+            local answer, err = admin("open_resolver", {})
             test.is_nil(answer)
-            test.not_nil(err)
-            test.eq(err:details().code, "search_path_required")
-            local forged, forgery_err = admin("direct_resolve", { query = "matches", context = {
-                work_search = { board_id = id, scope = KEY, generation = 1, as_of = 1 },
-            } }, id)
-            test.is_nil(forged)
-            test.not_nil(forgery_err)
-            test.eq(forgery_err:details().code, "search_path_required")
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+        end)
+
+        test.it("marks a restricted resolver page incomplete only when another visible hit exists", function()
+            local owner, owner_id = session(true)
+            local reader, reader_id = session(false)
+            local schema = declaration(TEXT)
+            schema.fields[3] = { code = "audience", form = "text", index = "key" }
+            schema.item_types[1].fields[3] = "audience"
+            schema.visibility = { field = "audience", levels = { { id = "private", holders = { { user = owner_id } } } } }
+            local id = create(owner, schema)
+            checked(owner("grant", { subject_id = reader_id, mask = 1 }, id))
+            local visible = apply(owner, id, { op = "create", type = "issue", values = { title = "Cobalt cobalt cobalt" } }).item
+            local hidden = apply(owner, id, { op = "create", type = "issue",
+                values = { title = "Cobalt among several other words", audience = "private" } }).item
+            indexed(owner, id, "cobalt", 2)
+            local context = checked(owner("plugin_context", { plugin = PLUGIN }, id))
+            local request = { binding = TEXT, query = "cobalt", limit = 1, restricted = true,
+                stamp = { as_of = context.as_of, generation = context.generation } }
+            local owner_page = checked(owner("admitted_resolve", request, id))
+            test.eq(owner_page.ids[1], visible)
+            test.eq(owner_page.incomplete, true)
+            local reader_page = checked(reader("admitted_resolve", request, id))
+            test.eq(#reader_page.ids, 1)
+            test.eq(reader_page.ids[1], visible)
+            test.is_nil(reader_page.incomplete)
+
+            local owner_rest = checked(owner("admitted_resolve", { binding = TEXT, query = "among", limit = 1,
+                restricted = true, stamp = request.stamp }, id))
+            test.eq(owner_rest.ids[1], hidden)
         end)
 
         test.it("lets boards with private text adopt key search", function()
@@ -149,10 +239,7 @@ local function define()
             test.not_nil(context.attachment_id)
             local current = checked(admin("get_schema", {}, id))
             test.eq(current.declaration.scopes[1], KEY)
-            wait_for("key search initialization", function(): boolean
-                local held = state(context.attachment_id :: string)
-                return held ~= nil and held.active ~= nil
-            end)
+            await_search(admin, id)
             local _, err = admin("plan_schema", { declaration = { scopes = { TEXT } } }, id)
             test.not_nil(err)
             test.eq(err:details().code, "search_field_restricted")
@@ -166,6 +253,7 @@ local function define()
             checked(admin("apply_schema", { declaration = { plugins = { { use = PLUGIN } }, scopes = { TEXT } } }, id))
             test.eq(indexed(admin, id, "magenta", 1)[1].id, issue)
             test.eq(indexed(admin, id, "silvertail", 1)[1].id, issue)
+            test.eq(await_search(admin, id).ticks, 0, "a committed Search cursor needs no new notice")
 
             apply(admin, id, { op = "set", item = issue, values = { title = "Scarlet" } })
             test.eq(indexed(admin, id, "scarlet", 1)[1].id, issue)
@@ -176,7 +264,7 @@ local function define()
             test.eq(indexed(admin, id, "silvertail", 1)[1].id, issue)
         end)
 
-        test.it("advances a progress page without rewriting lexical content", function()
+        test.it("keeps unchanged lexical matches when a progress page advances their revisions", function()
             local admin = session(true)
             local schema = declaration(TEXT)
             schema.processes[1].states[1].kind = "automated"
@@ -184,197 +272,134 @@ local function define()
             local id = create(admin, schema)
             local first = apply(admin, id, { op = "create", type = "issue", values = { title = "Viridian" } }).item
             local second = apply(admin, id, { op = "create", type = "issue", values = { title = "Viridian" } }).item
-            indexed(admin, id, "viridian", 2)
-
-            local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
-            local generation = assert(state(attachment)).active.id
-            local db = assert(sql.get("app:db"))
-            local sqlite = db:type() == sql.type.SQLITE
-            observe_lexical_writes(db, sqlite)
-            local function writes(): integer
-                return assert(db:query([[SELECT COUNT(*) AS n FROM app_work_search_lexical_writes w
-                    JOIN kickside_work_search_row r ON r.row_id=w.row_id WHERE r.generation_id=$1]], { generation }))[1].n :: integer
-            end
+            local before = indexed(admin, id, "viridian", 2)
 
             local progress = checked(admin("apply", { key = "checkpoint-page", ops = {
                 { op = "report", item = first, visit = 1, attempt = 1, kind = "progress", progress = { step = 1 } },
                 { op = "report", item = second, visit = 1, attempt = 1, kind = "progress", progress = { step = 1 } },
             } }, id))
-            test.eq(progress.outcomes[1].status, "applied")
-            test.eq(progress.outcomes[2].status, "applied")
-            indexed(admin, id, "viridian", 2)
-            local progress_writes = writes()
-            local advanced = assert(db:query([[SELECT COUNT(*) AS n FROM kickside_work_search_row r
-                JOIN kickside_work_item i ON i.board_id=$1 AND i.item_id=r.item_id
-                WHERE r.generation_id=$2 AND r.source_seq=i.updated_seq]], { id, generation }))[1].n
+            test.eq(progress.outcomes[1].status, "applied", json.encode(progress.outcomes[1]))
+            test.eq(progress.outcomes[2].status, "applied", json.encode(progress.outcomes[2]))
+            local after = indexed(admin, id, "viridian", 2)
+            for i, item in ipairs(after) do
+                test.eq(item.id, before[i].id)
+                test.is_true(item.updated_seq > before[i].updated_seq)
+            end
 
             apply(admin, id, { op = "set", item = first, values = { title = "Cerulean" } })
-            local edited = indexed(admin, id, "cerulean", 1)[1].id
-            local still_matches = indexed(admin, id, "viridian", 1)[1].id
-            local edit_writes = writes() - progress_writes
-            if sqlite then
-                assert(db:execute("DROP TRIGGER app_work_search_lexical_write", {}))
-            else
-                assert(db:execute("DROP TRIGGER app_work_search_lexical_write ON kickside_work_search_row", {}))
-                assert(db:execute("DROP FUNCTION app_work_search_lexical_write()", {}))
-            end
-            assert(db:execute("DROP TABLE app_work_search_lexical_writes", {}))
-            db:release()
-
-            test.eq(advanced, 2)
-            test.eq(edited, first)
-            test.eq(still_matches, second)
-            test.eq(edit_writes, 1)
-            test.eq(progress_writes, 0)
+            test.eq(indexed(admin, id, "cerulean", 1)[1].id, first)
+            test.eq(indexed(admin, id, "viridian", 1)[1].id, second)
         end)
 
-        test.it("advances a full page of unchanged search documents without lexical writes", function()
-            local db = assert(sql.get("app:db"))
-            local sqlite = db:type() == sql.type.SQLITE
-            local tx = assert(db:begin())
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<201)
-                INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
-                SELECT 'page-generation','item-' || n,'KEY-' || n,1,'topic' FROM numbers]], {}))
-            observe_lexical_writes(tx, sqlite)
-            local documents: { storage.Document } = {}
-            for i = 1, 200 do
-                documents[i] = { item_id = "item-" .. i, item_key = "KEY-" .. i, source_seq = 2, content = "topic" }
-            end
-            local err = storage.put_page(tx, sqlite, "page-generation", documents)
-            local advanced = assert(tx:query([[SELECT COUNT(*) AS n FROM kickside_work_search_row
-                WHERE generation_id=$1 AND source_seq=2 AND item_id <> 'item-201']], { "page-generation" }))[1].n
-            local untouched = assert(tx:query([[SELECT source_seq FROM kickside_work_search_row
-                WHERE generation_id=$1 AND item_id='item-201']], { "page-generation" }))[1].source_seq
-            local writes = assert(tx:query("SELECT COUNT(*) AS n FROM app_work_search_lexical_writes", {}))[1].n
-            assert(tx:rollback())
-            assert(db:release())
-            test.is_nil(err, tostring(err))
-            test.eq(advanced, 200)
-            test.eq(untouched, 1)
-            test.eq(writes, 0)
-        end)
-
-        test.it("rebuilds a generation after a state-feed gap", function()
+        test.it("verifies every hit after a full page of non-lexical edits", function()
             local admin = session(true)
-            local id = create(admin, declaration(TEXT))
-            local retained = apply(admin, id, { op = "create", type = "issue", values = { title = "Glacier" } }).item
-            indexed(admin, id, "glacier", 1)
-            local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
-            local original = assert(state(attachment)).active.id
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq=applied_seq + 1 WHERE board_id=$1", { id }))
-            db:release()
-            for _ = 1, 3 do
-                apply(admin, id, { op = "create", type = "issue", values = { title = "Granite" } })
-            end
-            wait_for("replacement after feed gap", function(): boolean
-                local held = assert(state(attachment))
-                return held.active.id ~= original and held.retired == nil and held.building == nil
-            end)
-            test.eq(indexed(admin, id, "glacier", 1)[1].id, retained)
-            indexed(admin, id, "granite", 3)
+            local schema = declaration(TEXT)
+            schema.fields[3] = { code = "points", form = "int", index = "none" }
+            schema.item_types[1].fields[3] = "points"
+            local id = create(admin, schema)
+            local ids = create_items(admin, id, 201, { title = "Lazuli", points = 1 })
+            await_search(admin, id)
+            local untouched = { item = { id = ids[201] } }
+            local prior = checked(admin("get", untouched, id)).item.updated_seq
+
+            local edits: { Map } = {}
+            for i = 1, 200 do edits[i] = { op = "set", item = ids[i], values = { points = 2 } } end
+            local outcomes = checked(admin("apply", { ops = edits }, id)).outcomes
+            test.eq(#outcomes, #edits)
+            for _, outcome in ipairs(outcomes) do test.eq(outcome.status, "applied", json.encode(outcome)) end
+            await_search(admin, id)
+
+            local context = checked(admin("plugin_context", { plugin = PLUGIN }, id))
+            local matches = checked(admin("admitted_resolve", { binding = TEXT, query = "lazuli", limit = 201,
+                stamp = { as_of = context.as_of, generation = context.generation } }, id))
+            test.eq(#matches.ids, 201)
+            test.is_nil(matches.incomplete)
+            local found: { [string]: boolean } = {}
+            for _, item in ipairs(matches.ids) do found[item] = true end
+            for _, item in ipairs(ids) do test.is_true(found[item]) end
+            test.eq(checked(admin("get", untouched, id)).item.updated_seq, prior)
         end)
 
-        test.it("switches generations on scope and prefix changes and retires old rows", function()
+        test.it("switches generations on scope and prefix changes and removes detached search", function()
             local admin = session(true)
             local id = create(admin, declaration(TEXT))
             local issue = apply(admin, id, { op = "create", type = "issue", values = { title = "Orchid" } }).item
             local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
             local original = indexed(admin, id, "orchid", 1)[1]
-            local old_generation = assert(state(attachment)).active.id
+            local cursor = checked(admin("list_changes", {}, id)).next
             local prefix = declaration().key_prefix :: string
             checked(admin("apply_schema", { declaration = { key_prefix = prefix, scopes = { KEY } } }, id))
             local result = indexed(admin, id, prefix .. "-1", 1)
+            test.not_nil(checked(admin("list_changes", { cursor = cursor }, id)).gap)
             test.eq(result[1].id, issue)
             test.eq(result[1].key, prefix .. "-1")
-            test.eq(#indexed(admin, id, "orchid", 0), 0)
-            test.eq(#indexed(admin, id, original.key :: string, 0), 0)
-            wait_for("retirement of previous search generation", function(): boolean
-                local held = assert(state(attachment))
-                return held.active.id ~= old_generation and held.retired == nil and held.building == nil
-            end)
+            indexed(admin, id, "orchid", 0)
+            indexed(admin, id, original.key :: string, 0)
 
             checked(admin("apply_schema", { declaration = { scopes = {}, plugins = {} } }, id))
-            wait_for("search attachment cleanup", function(): boolean return state(attachment) == nil end)
-            local _, err = admin("query", { where = { match = prefix .. "-1" } }, id)
-            test.eq(err:details().code, "search_unavailable")
+            await_attachment(id)
+            local rows, component_err = (admin :: Call)("components", {}, attachment)
+            local components = assert(rows, tostring(component_err)) :: { Map }
+            if components[1] then
+                test.not_nil(components[1].deleting_at, "Search hands off the retired attachment for deletion")
+            end
+            local detached, detach_err = (admin :: Call)("plugin_context", { plugin = PLUGIN }, id)
+            test.is_nil(detached)
+            test.eq(assert(detach_err):details().code, "plugin_inactive")
+            local answer, err = (admin :: Call)("query", { where = { match = prefix .. "-1" } }, id)
+            test.is_nil(answer)
+            test.eq(assert(err):details().code, "search_unavailable")
         end)
 
-        test.it("checks that an indexed revision still matches the visible Work item", function()
+        test.it("omits an indexed revision that no longer matches the visible Work item", function()
             local admin = session(true)
             local id = create(admin, declaration(TEXT))
             local first = apply(admin, id, { op = "create", type = "issue", values = { title = "Quartz" } }).item
             local second = apply(admin, id, { op = "create", type = "issue", values = { title = "Quartz" } }).item
             indexed(admin, id, "quartz", 2)
-            local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
-            local generation = assert(state(attachment)).active.id
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_search_row SET source_seq=0 WHERE generation_id=$1 AND item_id=$2", { generation, first }))
-            db:release()
-
+            local cursor = { thread_id = id, cursor_id = await_search(admin, id).cursor_id }
+            checked(admin("pause_projection", cursor))
+            apply(admin, id, { op = "set", item = first, values = { title = "Agate" } })
             local items = assert(find(admin, id, "quartz"))
+            checked(admin("resume_projection", cursor))
+
             test.eq(#items, 1)
             test.eq(items[1].id, second)
+            test.eq(indexed(admin, id, "agate", 1)[1].id, first)
         end)
 
-        test.it("returns a member's Work result beside many unrelated lexical matches", function()
-            local admin = session(true)
-            local member, member_id = session(false)
-            local id = create(admin, declaration(TEXT))
-            checked(admin("grant", { subject_id = member_id, mask = 1 }, id))
-            local own = apply(admin, id, { op = "create", type = "issue", values = { title = "Roadmap" } }).item
-            test.eq(indexed(member, id, "roadmap", 1)[1].id, own)
-            local foreign = "fixture-" .. id
-            local db = assert(sql.get("app:db"))
-            local sqlite = db:type() == sql.type.SQLITE
-            local own_rows = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { own }))
-            local foreign_content = "roadmap " .. index.lexical_scope_token(own_rows[1].generation_id) .. "@scope.invalid"
-            local tx = assert(db:begin())
-            local sequence = sqlite and "WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<100000) " or ""
-            local source = sqlite and "counter" or "generate_series(1,100000) AS counter(n)"
-            assert(tx:execute(sequence .. [[INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
-                SELECT $1,'foreign-'||n,'FOREIGN-'||n,1,$2 FROM ]] .. source, { foreign, foreign_content }))
-            if sqlite then
-                assert(tx:execute([[INSERT INTO kickside_work_search_fts (rowid,content,scope_token)
-                    SELECT row_id,content,$1 FROM kickside_work_search_row WHERE generation_id=$2]],
-                    { index.lexical_scope_token(foreign), foreign }))
-            end
-            assert(tx:commit())
-            db:release()
-            test.eq(indexed(member, id, "roadmap", 1)[1].id, own)
-        end)
+        test.it("returns only verified matches when hidden items spend the candidate budget", function()
+            local owner, owner_id = session(true)
+            local reader, reader_id = session(false)
+            local schema = declaration(TEXT)
+            schema.fields[3] = { code = "audience", form = "text", index = "key" }
+            schema.item_types[1].fields[3] = "audience"
+            schema.visibility = { field = "audience", levels = { { id = "private", holders = { { user = owner_id } } } } }
+            local id = create(owner, schema)
+            checked(owner("grant", { subject_id = reader_id, mask = 1 }, id))
+            local item = apply(owner, id, { op = "create", type = "issue",
+                values = { title = "Commonword commonword commonword commonword" } }).item
+            apply(owner, id, { op = "create", type = "issue", values = { title = "Unrelated" } })
+            create_items(owner, id, 2500, { title = "Commonword among many unrelated words", audience = "private" })
+            await_search(owner, id)
 
-        test.it("reports a broad active generation before verifying Work candidates", function()
-            local admin = session(true)
-            local id = create(admin, declaration(TEXT))
-            local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Commonword" } }).item
-            local found = indexed(admin, id, "commonword", 1)[1]
-            local db = assert(sql.get("app:db"))
-            local sqlite = db:type() == sql.type.SQLITE
-            local active = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { item }))[1].generation_id
-            local tx = assert(db:begin())
-            -- Seed stale lexical candidates without issuing thousands of Work commands.
-            assert(tx:execute([[WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2000)
-                INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
-                SELECT $1,'stale-'||n,'STALE-'||n,1,'commonword' FROM counter]], { active }))
-            if sqlite then
-                assert(tx:execute([[INSERT INTO kickside_work_search_fts (rowid,content,scope_token)
-                    SELECT row_id,content,$1 FROM kickside_work_search_row WHERE generation_id=$2 AND item_id <> $3]],
-                    { index.lexical_scope_token(active), active, item }))
-                local matches = assert(tx:query([[SELECT count(*) AS n FROM kickside_work_search_fts
-                    WHERE kickside_work_search_fts MATCH $1]], {
-                    'scope_token : "' .. index.lexical_scope_token(active) .. '" AND content : commonword',
-                }))
-                test.eq(matches[1].n, 2001)
-            end
-            assert(tx:commit())
-            db:release()
+            local where = { match = "commonword" }
+            local result = checked(reader("query", { where = where }, id))
+            test.eq(#result.items, 1, "verified page")
+            test.eq(result.items[1].id, item)
+            test.eq(result.incomplete, true, "page budget")
+            local count = checked(reader("count", { where = where }, id))
+            test.eq(count.total, 1, "verified count")
+            test.eq(count.incomplete, true, "count budget")
+            local inverse = checked(reader("query", { where = { ["not"] = where } }, id))
+            test.eq(#inverse.items, 0, "unproven inverse")
+            test.eq(inverse.incomplete, true)
 
-            local result, err = admin("query", { where = { match = "commonword" } }, id)
-            test.is_nil(result)
-            test.eq(err:kind(), errors.UNAVAILABLE)
-            test.eq(err:details().code, "search_verification_budget")
-            test.eq(indexed(admin, id, found.key:lower(), 1)[1].id, item)
+            local other = create(owner, declaration(TEXT))
+            checked(owner("grant", { subject_id = reader_id, mask = 1 }, other))
+            local separate = apply(owner, other, { op = "create", type = "issue",
+                values = { title = "Commonword in a separate board with so many more words" } }).item
+            test.eq(indexed(reader, other, "commonword", 1, owner)[1].id, separate)
         end)
 
         test.it("indexes restricted edits for their holder and hides them from the board owner", function()
@@ -387,18 +412,18 @@ local function define()
             local id = create(owner, schema)
             checked(owner("grant", { subject_id = holder_id, mask = 7 }, id))
             local item = apply(holder, id, { op = "create", type = "issue", values = { title = "Peridot", audience = "private" } }).item
-            test.eq(indexed(holder, id, "peridot", 1)[1].id, item)
+            test.eq(indexed(holder, id, "peridot", 1, owner)[1].id, item)
             apply(holder, id, { op = "set", item = item, values = { title = "Sphalerite" } })
-            test.eq(indexed(holder, id, "sphalerite", 1)[1].id, item)
-            test.eq(#indexed(holder, id, "peridot", 0), 0)
+            test.eq(indexed(holder, id, "sphalerite", 1, owner)[1].id, item)
+            test.eq(#indexed(holder, id, "peridot", 0, owner), 0)
             test.eq(#indexed(owner, id, "sphalerite", 0), 0)
             local grouped = checked(owner("query", { where = { match = "sphalerite" }, group_by = "type" }, id))
             test.eq(#grouped.groups, 0)
             apply(holder, id, { op = "delete", item = item })
-            test.eq(#indexed(holder, id, "sphalerite", 0), 0)
+            test.eq(#indexed(holder, id, "sphalerite", 0, owner), 0)
         end)
 
-        test.it("applies item visibility before the lexical candidate cap", function()
+        test.it("continues through hidden candidates to the visible match", function()
             local owner, owner_id = session(true)
             local reader, reader_id = session(false)
             local schema = declaration(TEXT)
@@ -407,36 +432,54 @@ local function define()
             schema.visibility = { field = "audience", levels = { { id = "private", holders = { { user = owner_id } } } } }
             local id = create(owner, schema)
             checked(owner("grant", { subject_id = reader_id, mask = 1 }, id))
-            local public = apply(owner, id, { op = "create", type = "issue", values = { title = "Tourmaline" } }).item
-            local hidden = apply(owner, id, { op = "create", type = "issue", values = { title = "Tourmaline", audience = "private" } }).item
-            indexed(owner, id, "tourmaline", 2)
+            create_items(owner, id, 201, { title = "Tourmaline tourmaline tourmaline", audience = "private" })
+            local public = apply(owner, id, { op = "create", type = "issue",
+                values = { title = "Tourmaline alongside other minerals" } }).item
+            test.eq(indexed(reader, id, "tourmaline", 1, owner)[1].id, public)
+        end)
 
-            local db = assert(sql.get("app:db"))
-            local sqlite = db:type() == sql.type.SQLITE
-            local tx = assert(db:begin())
-            local generation = assert(tx:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { hidden }))[1].generation_id
-            local counter = "WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2000) "
-            assert(tx:execute(counter .. [[INSERT INTO kickside_work_item
-                (board_id,item_id,number,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT board_id,'hidden-'||n,number+10000+n,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at
-                FROM kickside_work_item, counter WHERE board_id=$1 AND item_id=$2]], { id, hidden }))
-            assert(tx:execute(counter .. [[INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
-                SELECT generation_id,'hidden-'||n,'HIDDEN-'||n,source_seq,content
-                FROM kickside_work_search_row, counter WHERE generation_id=$1 AND item_id=$2]], { generation, hidden }))
-            if sqlite then
-                assert(tx:execute([[INSERT INTO kickside_work_search_fts (rowid,content,scope_token)
-                    SELECT row_id,content,$1 FROM kickside_work_search_row WHERE generation_id=$2 AND item_id LIKE 'hidden-%']],
-                    { index.lexical_scope_token(generation), generation }))
+        test.it("refuses candidate verification against a stale board stamp", function()
+            local admin = session(true)
+            local id = create(admin, declaration(TEXT))
+            local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Beryl" } }).item
+            indexed(admin, id, "beryl", 1)
+            local context = checked(admin("plugin_context", { plugin = PLUGIN }, id))
+            local request = { binding = TEXT, query = "beryl", stamp = {
+                as_of = context.as_of, generation = context.generation,
+            } }
+            test.eq(checked(admin("admitted_resolve", request, id)).ids[1], item)
+            apply(admin, id, { op = "create", type = "issue", values = { title = "An unrelated edit" } })
+            local page, err = (admin :: Call)("admitted_resolve", request, id)
+            test.is_nil(page)
+            test.eq(assert(err):details().code, "search_snapshot_changed")
+        end)
+
+        test.it("paginates lexical matches through the public HTTP query", function()
+            local admin, _, actor, scope = session(true)
+            local id = create(admin, declaration(TEXT))
+            local first = apply(admin, id, { op = "create", type = "issue", values = { title = "Kanban Alpha" } }).item
+            local second = apply(admin, id, { op = "create", type = "issue", values = { title = "Kanban Beta" } }).item
+            await_search(admin, id)
+
+            local tokens = assert(security.token_store("kickside.users.security:tokens"))
+            local token = assert(tokens:create(actor, scope, { expiration = "10m" }))
+            tokens:close()
+            local url = gateway.url("/api/v1/work/boards/" .. id .. "/query")
+            local function page(after: string?): Map
+                local response = assert(http_client.request("POST", url, {
+                    body = json.encode({ where = { match = "Kanban" }, order = { field = "key", dir = "asc" },
+                        limit = 1, after = after }),
+                    headers = { Authorization = "Bearer " .. token, ["Content-Type"] = "application/json" },
+                }))
+                test.eq(response.status_code, 200, response.body)
+                return assert(json.decode(response.body)).data :: Map
             end
-            assert(tx:commit())
-            db:release()
-
-            local answer = checked(reader("query", { where = { match = "tourmaline" } }, id))
-            test.eq(#answer.items, 1)
-            test.eq(answer.items[1].id, public)
-            local denied, err = owner("query", { where = { match = "tourmaline" } }, id)
-            test.is_nil(denied)
-            test.eq(err:details().code, "search_verification_budget")
+            local one = page(nil)
+            test.eq(one.items[1].id, first)
+            test.not_nil(one.after)
+            local two = page(one.after :: string)
+            test.eq(two.items[1].id, second)
+            test.is_nil(two.after)
         end)
 
         test.it("checks live board access and visibility and preserves Work ordering across pages", function()
@@ -485,7 +528,7 @@ local function define()
             local denied, err = member("query", { where = { match = "citrine" } }, id)
             test.is_nil(denied)
             test.not_nil(err)
-            test.is_true(err:kind() == errors.PERMISSION_DENIED or err:kind() == errors.NOT_FOUND)
+            test.eq(err:kind(), errors.PERMISSION_DENIED)
         end)
     end)
 end

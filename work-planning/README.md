@@ -9,13 +9,14 @@ board, Work board creation can install it in the same request. Installation
 requires board ADMIN. Agents can use Work's administration trait to list, plan,
 and apply the pack.
 
-Sprint and Milestone carry `name`, `planning_start`, `planning_end`, and optional
+Activating Planning adds the Sprint and Milestone types to the board. Both
+carry `planning_name`, `planning_start`, `planning_end`, and optional
 `planning_goal`. Both start in `planned`. The `start` transition to `active`
 requires dates in order. Work accepts calendar dates and UTC timestamps for the
 date fields. Close a milestone with its `close` transition. Close a sprint with
 the Planning preview and commit described below.
 
-Issue items carry indexed, tracked `current_sprint` and `milestone` references
+Issue items carry indexed, tracked `planning_sprint` and `planning_milestone` references
 that accept Sprint and Milestone items respectively. New assignments require a
 planned or active sprint. Issues can retain an existing reference to a closed
 sprint.
@@ -52,30 +53,15 @@ request with the same key and preview returns the Work receipt.
 The Work trait contributes `WorkPlanCloseSprint` and `WorkCloseSprint` on boards
 with Planning active.
 
-Work mounts sprint preview and closure on the authenticated router already bound
-to `kickside.work:api_router`. The Work Planning member policy grants access to
-the two endpoints. Both call the Planning contract as the request actor and
+Bind `kickside.work.planning:api_router` to the authenticated Work router to
+mount the Planning endpoints, including sprint preview and closure. The Work
+Planning member policy grants access to these endpoints. Both call the Planning contract as the request actor and
 return the standard Work HTTP envelope.
 
 - `POST /work/sprints/plan_close` accepts `board_id`, `sprint_id`, and optional
   `rollover_id`.
 - `POST /work/sprints/close` accepts the preview's unchanged `snapshot` and
   `token` with a `key`.
-
-## Require prepared closure on a retained stock board
-
-A board administrator can review the stock Planning pack's retained sprint
-process with `POST /work/sprints/plan_adoption` and the `board_id`.
-The review reports counts by held process generation, state, and lifecycle.
-It includes live and restorable sprints. A changed close rule or incompatible
-held generation reports the conflicting schema path.
-
-Pass the eligible result's unchanged `review` and `token` with a unique
-`key` to `POST /work/sprints/apply_adoption`. A board or pack change requires
-a new review. Retrying the same review and key returns the original receipt.
-Work records the adoption as one schema generation. Existing sprints keep
-their process generation and history, and milestones keep ordinary closure.
-Sprint closure then uses Planning's preview and commit.
 
 ## Read sprint workload and roadmap fields
 
@@ -94,3 +80,7 @@ items for those mappings.
 
 The agent and MCP tools use the same inputs and caller permissions as HTTP.
 Both MCP tools require `state.read`.
+
+## Limits
+
+The cross-plugin provider policies (`sprint_reference_providers`, `estimate_fields_providers`) stay declared when the other plugin is not installed, because the runtime rejects a missing provider group before the caller can handle its absence.

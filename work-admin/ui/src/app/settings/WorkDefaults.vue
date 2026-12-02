@@ -1,13 +1,14 @@
 <!-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { host } from '@wippy-fe/proxy'
+import { useHostVisibilityRefresh } from '@wippy-fe/webcomponent-vue'
 import Button from 'primevue/button'
 import { ensureTag } from '../mount'
 const ready = ref(false), loading = ref(true)
 const config = JSON.stringify({ namespace: 'kickside.work', title: 'Work application defaults', icon: 'tabler:settings', help: 'Defaults apply to boards without a policy override. Use board settings for items, workflows, access and plugins.' })
 async function load() { loading.value = true; ready.value = await ensureTag('kickside-settings-provider'); loading.value = false }
-onMounted(load)
+useHostVisibilityRefresh(load)
 </script>
 <template>
   <section class="work-stack work-pane" aria-label="Work application defaults">

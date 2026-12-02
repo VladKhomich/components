@@ -6,23 +6,26 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Follow-migration job - moves items to the current definition of their process under the board's execution identity.
   source: file://board_slot.lua
-  method: run
+  modules: [time]
+  method: migrate
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:migrate_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:migrate_defer
+    - kickside.work.security:board_meta_call
 - name: migrate_batch
   kind: function.lua
   meta:
@@ -30,29 +33,13 @@ entries:
     comment: One migration batch; the job calls it as the board's execution identity.
   source: file://migrate.lua
   method: batch
-  modules:
-  - sql
-  - time
-  - security
   imports:
-    limits: kickside.work.settings:limits
-    process: kickside.work.domain:process
-    flow: kickside.work.command:flow
-    prepare_context: kickside.work.command:prepare_context
-    when: kickside.work.command:when
-    principals: kickside.work.read:principals
-    component: kickside.component:component
-    consts: kickside.work:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
+    migration: kickside.work.command:migration
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:migration_output_publish
     - kickside.work.security:apply_output_publish
@@ -60,23 +47,26 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Bounded rank rebalance under the board execution identity.
   source: file://board_slot.lua
-  method: run
+  modules: [time]
+  method: rebalance
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:rebalance_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:rebalance_defer
+    - kickside.work.security:board_meta_call
 - name: rebalance_batch
   kind: function.lua
   meta:
@@ -86,46 +76,50 @@ entries:
   method: batch
   modules:
   - json
-  - time
-  - security
   imports:
+    item_repo: kickside.work.persist:item_repo
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    maintenance: kickside.work.command:maintenance
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     component: kickside.component:component
-    consts: kickside.work:consts
-    storage: kickside.work.persist:types
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
+    job_repo: kickside.work.persist:job_repo
+    deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:sync_call
     - kickside.work.security:rebalance_output_publish
 - name: recompute
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Bounded rollup recompute under the board execution identity.
   source: file://board_slot.lua
-  method: run
+  modules: [time]
+  method: recompute
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:recompute_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:recompute_defer
+    - kickside.work.security:board_meta_call
 - name: recompute_batch
   kind: function.lua
   meta:
@@ -133,74 +127,76 @@ entries:
     comment: Bounded rollup recompute under the board execution identity.
   source: file://range_batch.lua
   method: batch
-  modules:
-  - time
-  - security
   imports:
+    failures: kickside.work.jobs:failures
+    item_repo: kickside.work.persist:item_repo
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    maintenance: kickside.work.command:maintenance
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:recompute_config
     component: kickside.component:component
-    consts: kickside.work:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
     domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
+    job_repo: kickside.work.persist:job_repo
+    deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
   security:
     policies:
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:database_config
     - kickside.work.security:sync_call
     - kickside.work.security:recompute_output_publish
 - name: reindex
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Bounded index backfill under the board execution identity.
   source: file://board_slot.lua
-  method: run
+  modules: [time]
+  method: reindex
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:reindex_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:reindex_defer
+    - kickside.work.security:board_meta_call
 - name: reindex_batch
   kind: function.lua
   meta:
     private: true
     comment: Bounded index backfill under the board execution identity.
-  source: file://range_batch.lua
+  source: file://reindex_batch.lua
   method: batch
-  modules:
-  - time
-  - security
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    database: kickside.work.persist:db
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:reindex_config
     component: kickside.component:component
-    consts: kickside.work:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    consts: kickside.work.domain:consts
     types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
+    index_rows: kickside.work.persist:fold_index
+    failures: kickside.work.jobs:failures
+    deadline: kickside.work.command:deadline
   security:
     policies:
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:database_config
+    - kickside.work.security:reindex_recompute_declaration
     - kickside.work.security:sync_call
-    - kickside.work.security:reindex_output_publish
 - name: types
   kind: library.lua
   source: file://types.lua
@@ -209,290 +205,367 @@ entries:
 - name: failures
   kind: library.lua
   source: file://failures.lua
+  modules: [funcs, logger, time]
   imports:
-    job_rows: kickside.work.persist:job_rows
-    error_envelope: kickside.contract:error_envelope
-- name: deadline
-  kind: library.lua
-  source: file://deadline.lua
-  modules:
-  - time
-  imports:
-    limits: kickside.work.settings:limits
+    database: kickside.work.persist:db
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
-    types: kickside.work.jobs:types
+    job_repo: kickside.work.persist:job_repo
+    error_envelope: kickside.contract:error_envelope
 - name: process
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
   source: file://process.lua
-  modules: [sql]
+  modules: [time]
   method: process
-  imports:
+  imports: &process_imports
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
+    schema_repo: kickside.work.persist:schema_repo
+    principals: kickside.work.read:principals
+    writer: kickside.work.command:writer
+    threads: kickside.work.command:threads
+    consts: kickside.work.domain:consts
+    values: kickside.work.domain:values
+    database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     clock: kickside.work.domain:clock
     types: kickside.work.jobs:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:process_defer
 - name: advance
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
   source: file://process.lua
-  modules: [sql]
+  modules: [time]
   method: advance
-  imports:
-    outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
-    domain: kickside.work:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
+  imports: *process_imports
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:advance_defer
 - name: process_batch
   kind: function.lua
   meta:
     private: true
   source: file://process.lua
-  modules: [sql]
+  modules: [time]
   method: process_batch
-  imports:
-    outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
-    domain: kickside.work:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
+  imports: *process_imports
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
 - name: advance_batch
   kind: function.lua
   meta:
     private: true
   source: file://process.lua
-  modules: [sql]
+  modules: [time]
   method: advance_batch
-  imports:
-    outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
-    domain: kickside.work:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
+  imports: *process_imports
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
+    - kickside.work.security:check_output_publish
 - name: bulk_commands
   kind: library.lua
   source: file://bulk.lua
   imports:
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     apply_ops: kickside.work.command:apply_ops
-    rows: kickside.work.persist:operation_rows
-    events: kickside.work.command:operation_events
-    types: kickside.work.command:types
+    operation_commands: kickside.work.command:operations
+    events: kickside.work.command:writer
   modules: []
 - name: move_commands
   kind: library.lua
   source: file://move.lua
   imports:
     planner: kickside.work.command:move_plan
-    rows: kickside.work.persist:operation_rows
-    events: kickside.work.command:operation_events
+    operation_commands: kickside.work.command:operations
+    events: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
-    types: kickside.work.command:types
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
   modules: []
 - name: bulk
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: run
   meta:
     private: true
+    type: kickside.core.jobs.worker
   imports: &id001
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     jobs: kickside.core.jobs:jobs
     identity: kickside.execution:execution_identity
-    rows: kickside.work.persist:operation_rows
-    store: kickside.work.persist:store
+    operation_commands: kickside.work.command:operations
     clock: kickside.work.domain:clock
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     bulk: kickside.work.jobs:bulk_commands
     move: kickside.work.jobs:move_commands
     types: kickside.work.command:types
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     job_types: kickside.core.jobs:types
     pack: kickside.work.jobs:pack_commands
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:operations_defer
 - name: move
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: run
   meta:
     private: true
+    type: kickside.core.jobs.worker
   imports: *id001
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:operations_defer
 - name: operation_batch
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: batch
   meta:
     private: true
   imports: *id001
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:stage_binding_call
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:board_kind_update
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:operations_output_publish
     - kickside.work.security:apply_output_publish
     - kickside.work.security:schema_output_publish
-- name: migrate_config
-  kind: library.lua
-  source: file://migrate.lua
-  modules:
-  - sql
-  - time
-  - security
-  imports:
-    limits: kickside.work.settings:limits
-    process: kickside.work.domain:process
-    flow: kickside.work.command:flow
-    prepare_context: kickside.work.command:prepare_context
-    when: kickside.work.command:when
-    principals: kickside.work.read:principals
-    component: kickside.component:component
-    consts: kickside.work:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
-- name: rebalance_config
-  kind: library.lua
-  source: file://rebalance.lua
-  modules:
-  - json
-  - time
-  - security
-  imports:
-    limits: kickside.work.settings:limits
-    component: kickside.component:component
-    consts: kickside.work:consts
-    storage: kickside.work.persist:types
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
-- name: recompute_config
-  kind: library.lua
-  source: file://recompute.lua
-  imports:
-    consts: kickside.work:consts
-- name: reindex_config
-  kind: library.lua
-  source: file://reindex.lua
-  imports:
-    consts: kickside.work:consts
+    - kickside.work.security:view_anchor_call
 - name: pack
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: run
   meta:
     private: true
+    type: kickside.core.jobs.worker
   imports: *id001
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:operations_defer
 - name: pack_commands
   kind: library.lua
   source: file://pack.lua
   modules:
   - registry
+  - time
   imports:
+    identity: kickside.execution:execution_identity
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     commands: kickside.work.command:types
     schema_commands: kickside.work.command:schema_commands
     apply_ops: kickside.work.command:apply_ops
-    views: kickside.work.service:pack_views
+    views: kickside.work.command:views
     automations: kickside.automation:automation
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers
-    rows: kickside.work.persist:operation_rows
-    types: kickside.work.domain:types
+    operation_commands: kickside.work.command:operations
     values: kickside.work.domain:values
 - name: plugins
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Converges desired plugin resources in leased bounded batches under the board identity.
   source: file://board_slot.lua
-  method: run
+  modules: [time]
+  method: plugins
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:plugins_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugins_defer
-- name: plugins_config
+    - kickside.work.security:board_meta_call
+- name: slots
   kind: library.lua
-  source: file://plugins_config.lua
+  source: file://slots.lua
+  imports:
+    consts: kickside.work.domain:consts
+    types: kickside.work.jobs:types
+
+- name: owner
+  kind: function.lua
+  meta:
+    type: kickside.retention.owner
+    private: true
+    comment: Purges expired trash and collects board data and orphan prefixes in bounded resumable batches.
+  source: file://owner_entry.lua
+  method: run
+  modules: [security, time]
+  security:
+    actor:
+      id: system:kickside.work.retention
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:subject_retirement
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:retention_output_publish
+  imports:
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    limits: kickside.work.settings:limits
+    owner: kickside.work.jobs:retention
+    types: kickside.work.jobs:types
+
+- name: retention
+  kind: library.lua
+  meta: {private: true}
+  source: file://owner.lua
+  modules: [time]
+  imports:
+    read_threads: kickside.work.read:threads
+    component: kickside.component:component
+    rows: kickside.work.persist:retention_repo
+    board_repo: kickside.work.persist:board_repo
+    item_repo: kickside.work.persist:item_repo
+    cleanup: kickside.work.jobs:cleanup
+    maintenance: kickside.work.command:maintenance
+    policy: kickside.work.domain:policy
+    retention_rules: kickside.work.domain:retention
+    clock: kickside.work.domain:clock
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
+    domain: kickside.work:types
+    types: kickside.work.jobs:types
+    storage: kickside.work.persist:types
+
+- name: cleanup
+  kind: library.lua
+  source: file://cleanup.lua
+  imports:
+    codec: kickside.work.persist:codec
+    comments: kickside.work.persist:comment_repo
+    database: kickside.work.persist:db
+    domain: kickside.work:types
+    jobs: kickside.core.jobs:jobs
+    operation_repo: kickside.work.persist:operation_repo
+    retention: kickside.work.persist:retention_repo
+    storage: kickside.work.persist:types
+    threads: kickside.work.command:threads
+- name: retire_operation
+  kind: function.lua
+  meta: {private: true, comment: Retires terminal unreferenced operation identities past the audit cutoff.}
+  source: file://retire_operation.lua
+  modules: [time]
+  method: run
+  security:
+    actor: {id: 'system:kickside.work.retention'}
+    policies: [kickside.work.security:subject_retirement, kickside.work.security:database_config]
+  imports:
+    cleanup: kickside.work.jobs:cleanup
+    clock: kickside.work.domain:clock
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    operations: kickside.work.command:operations
+- name: plugin_projections
+  kind: function.lua
+  source: file://plugins.lua
+  method: run
+  security:
+    policies: [kickside.work.security:database_config, kickside.work.security:plugin_job_declaration]
+  modules: &plugin_batch_modules [uuid, time]
+  imports: &plugin_batch_imports
+    clock: kickside.work.domain:clock
+    component: kickside.component:component
+    database: kickside.work.persist:db
+    deadline: kickside.work.command:deadline
+    jobs: kickside.core.jobs:jobs
+    lifecycle_command: kickside.work.command:plugin_lifecycle
+    limits: kickside.work.settings:limits
+    plugin_rows: kickside.work.persist:plugin_repo
+    plugins: kickside.work.read:plugins
+    types: kickside.work:types
+- name: plugins_batch
+  kind: function.lua
+  meta: {private: true}
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:plugin_lifecycle_call
+    - kickside.work.security:plugin_attachment_kinds
+    - kickside.work.security:plugin_rebuild_output_publish
+    - kickside.work.security:prune_boundary_read
+    - kickside.component:attachment_seal_access
+  source: file://plugins.lua
+  method: batch
+  modules: *plugin_batch_modules
+  imports: *plugin_batch_imports
+- name: plugins_boot
+  kind: function.lua
+  meta: { private: true, type: bootloader, requires: [wippy.migration:migration_bootloader] }
+  source: file://plugins.lua
+  method: boot
+  modules: *plugin_batch_modules
+  imports: *plugin_batch_imports
+- name: plugins_reconcile
+  kind: function.lua
+  meta: {private: true, type: kickside.core.jobs.worker}
+  source: file://plugins.lua
+  method: reconcile
+  modules: *plugin_batch_modules
+  imports: *plugin_batch_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:plugin_reconcile_db

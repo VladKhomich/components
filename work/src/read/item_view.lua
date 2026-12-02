@@ -1,16 +1,20 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local alias_repo = require("alias_repo")
+local identifiers = require("identifiers")
+local storage_types = require("storage_types")
 local gate = require("gate")
 local access = require("access")
 local fields = require("fields")
-local store = require("store")
 local rules = require("rules")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local domain = require("domain")
-local types = require("types")
+local json = require("json")
 local M = {}
+local EMPTY_FINDINGS = assert(json.decode("[]")) :: { domain.Finding }
 
 -- values_of renders held values under declared field codes.
-local function item_view(board: domain.Board, item: domain.Item): (types.ItemView?, error?)
+local function item_view(board: domain.Board, item: domain.Item): (domain.ItemView?, error?)
     local values: { [string]: unknown } = table.create(0, 1)
     local states: { [string]: string } = table.create(0, 1)
     local carried = board.model.item_types[item.type]
@@ -28,17 +32,20 @@ local function item_view(board: domain.Board, item: domain.Item): (types.ItemVie
             end
         end
     end
-    return { board_id = board.board_id, id = item.item_id, key = store.key_of(board.key_prefix, item.number), type = item.type, state = item.work and item.work.regions or item.state, category = item.category, visit = item.visit,
+    local findings: { domain.Finding } = {}
+    for _, finding in ipairs(item.formula_findings or {}) do findings[#findings + 1] = finding end
+    for _, finding in ipairs(item.findings or {}) do findings[#findings + 1] = finding end
+    return { board_id = board.board_id, id = item.item_id, key = identifiers.key_of(board.key_prefix, item.number), type = item.type, state = item.work and item.work.regions or item.state, category = item.category, visit = item.visit,
         process_generation = item.process_generation, version = item.version,
-        findings = item.findings or {}, parent = item.parent_id, rank = item.rank, life = item.life, values = values, value_states = states, created_seq = item.created_seq,
+        findings = #findings > 0 and findings or EMPTY_FINDINGS, parent = item.parent_id, rank = item.rank, life = item.life, values = values, value_states = states, created_seq = item.created_seq,
         updated_seq = item.updated_seq }
 end
 
-local function render(tx: types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?, projection: boolean?): (types.ItemView?, error?)
+local function render(tx: storage_types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?, projection: boolean?): (domain.ItemView?, error?)
     local view, verr = item_view(board, item)
     if verr or not view then return nil, verr end
     if item.parent_id and board.compiled.visibility and not projection then
-        local allowed, err = access_rows.permits(tx, board, item.parent_id)
+        local allowed, err = visibility_repo.permits(tx, board, item.parent_id)
         if err then return nil, err end
         if not allowed then view.parent = nil end
     end
@@ -52,19 +59,19 @@ local function render(tx: types.Executor, board: domain.Board, item: domain.Item
 end
 
 -- find resolves an item reference by id or key.
-local function find(tx: types.Executor, board: domain.Board, ref: types.ItemRef): (domain.Item?, error?)
+local function find(tx: storage_types.Executor, board: domain.Board, ref: domain.ItemRef): (domain.Item?, error?)
     if ref.id ~= nil and ref.id ~= "" then
-        local allowed, aerr = access_rows.permits(tx, board, ref.id)
+        local allowed, aerr = visibility_repo.permits(tx, board, ref.id)
         if aerr or not allowed then return nil, aerr end
-        local item, err = store.item(tx, board.board_id, ref.id)
+        local item, err = item_repo.get(tx, board.board_id, ref.id)
         if item and not rules.visible(board, item.document) then return nil, nil end
         return item, err
     end
     if ref.key ~= nil and ref.key ~= "" then
-        local item, err = store.item_by_key(tx, ref.key, board.board_id)
+        local item, err = alias_repo.resolve_key(tx, ref.key, board.board_id)
         if err or not item then return nil, err end
         if item.board_id ~= board.board_id then return nil, nil end
-        local allowed, aerr = access_rows.permits(tx, board, item.item_id)
+        local allowed, aerr = visibility_repo.permits(tx, board, item.item_id)
         if aerr or not allowed then return nil, aerr end
         return item, nil
     end

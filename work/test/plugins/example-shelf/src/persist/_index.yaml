@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.persist
+entries:
+- name: db
+  kind: library.lua
+  source: file://db.lua
+  modules: [sql, registry]
+- name: shelf_repo
+  kind: library.lua
+  source: file://shelf_repo.lua
+  imports:
+    db: example.shelf.persist:db
+    work: kickside.work:types

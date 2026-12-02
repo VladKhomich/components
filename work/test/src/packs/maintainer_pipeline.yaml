@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: app
+namespace: app.pack_catalog
 entries:
 - name: maintainer_pipeline
   kind: registry.entry

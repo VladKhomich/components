@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.migrations
+entries:
+- name: 01_templates
+  kind: function.lua
+  meta:
+    type: migration
+    tags: [work-templates]
+    timestamp: '2026-11-29T00:00:00Z'
+  source: file://01_templates.lua
+  method: migrate
+  imports: {migration: 'wippy.migration:migration'}

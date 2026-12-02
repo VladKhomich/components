@@ -10,47 +10,97 @@ registry:
   enable_history: true
   history_type: memory
 override:
-  kickside.core:policy:meta.retention.events: 36h
-  kickside.work.sink:stage_launch:imports.workflow_sink: app:stage_delivery_probe
-  kickside.work.service:stage_binding_selected:imports.automations: app:binding_probe
-  kickside.work.command:schema_commands:imports.append: app:binding_probe
-  # Functional suites assert data semantics; deadline tests select their own budget.
-  kickside.work.settings:read_deadline_ms:default: 60000
-  kickside.work.settings:command_deadline_ms:default: 60000
-  kickside.work.read:budget:imports.clock: app:read_budget_clock
-  kickside.work.settings:limits:imports.clock: app:read_budget_clock
-  kickside.work.retention:rows:imports.threads: app:retirement_threads
-  kickside.work.command:apply_ops:imports.append: app:keyed_append
-  kickside.work.persist:projection:imports.materializer: app:apply_ack_probe
-  kickside.work.command:apply_ops:imports.receipts: app:receipt_probe
-  kickside.work.jobs:reindex_batch:imports.append: app:reindex_append
-  kickside.work.planning.commands:board:imports.client: app:sprint_reference_snapshot_probe
-  kickside.work.jobs:pack_commands:imports.schema_commands: app:pack_schema_probe
-  kickside.work.jobs:pack_commands:imports.views: app:pack_view_probe
-  kickside.work.jobs:bulk_commands:imports.events: app:bulk_progress_probe
-  kickside.work.jobs:bulk_commands:imports.apply_ops: app:bulk_apply_probe
-  kickside.work.command:bulk:imports.rows: app:operation_rows_probe
-  kickside.work.command:move_plan:imports.principals: app:move_admission_probe
-  kickside.work.command:move:imports.events: app:move_phase_probe
-  kickside.work.jobs:move_commands:imports.events: app:move_phase_probe
-  kickside.work.jobs:bulk:imports.identity: app:deferred_probe
-  kickside.work.jobs:migrate_batch:imports.component: app:authorization_probe
-  kickside.work.command:prepare_snapshot:imports.component: app:authorization_probe
-  kickside.work.persist:predicate_rows:imports.component: app:authorization_probe
-  kickside.work.read:query:imports.component: app:authorization_probe
-  kickside.work.retention:owner:imports.append: app:retention_append
-  kickside.work.retention:owner:imports.clock: app:retention_clock
-  kickside.work.retention:rows:imports.clock: app:retention_clock
-  kickside.work.binding:delete_func:imports.lifecycle: app:cleanup_observer
-  kickside.users.directory:directory_groups:imports.directory: app:directory_probe
-  kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
+  kickside.users:scope_resolver_binding:contracts:
+  - contract: kickside.contract:scope_resolver
+    default: true
+    methods:
+      resolve: app:deferred_scope_fixture
+  kickside.component.binding:component_service_impl:contracts:
+    - contract: kickside.component:component_service
+      default: true
+      methods: &component_methods
+        delete: kickside.component.binding:delete_component_func
+        get_secrets: kickside.component.binding:get_secrets_func
+        get_access_context: app:probe_work_write_access
+        get_access_context_by_meta: kickside.component.binding:get_access_context_by_meta_func
+        get: kickside.component.binding:get_component_func
+        list: kickside.component.binding:list_components_func
+        query: kickside.component.binding:query_components_func
+        count: kickside.component.binding:count_components_func
+        register: kickside.component.binding:register_component_func
+        export: kickside.component.binding:export_component_func
+        import: kickside.component.binding:import_component_func
+        update: kickside.component.binding:update_component_func
+        set_meta: kickside.component.binding:set_meta_component_func
+        set_placement: kickside.component.binding:set_placement_func
+        list_children: kickside.component.binding:list_children_func
+        grant_subtree: kickside.component.binding:grant_subtree_func
+        revoke_subtree: kickside.component.binding:revoke_subtree_func
+        list_access: kickside.component.binding:list_access_func
+        adopt: kickside.component.binding:adopt_component_func
+  kickside.core:threads_binding:contracts:
+  - contract: kickside.core:threads
+    default: true
+    methods:
+      create: kickside.core.threads:create_method
+      ensure_thread: kickside.core.threads:ensure_thread_method
+      emit: kickside.core.threads:emit_method
+      purge: kickside.core.threads:purge_method
+      upsert: kickside.core.threads:upsert_method
+      update: kickside.core.threads:update_method
+      delete: kickside.core.threads:delete_method
+      list: kickside.core.threads:list_method
+      list_events: kickside.core.threads:list_events_method
+      retire_subjects: app:fixture_retire_subjects
+      prune_boundary: kickside.core.threads:prune_boundary_method
+      find_event_by_external: kickside.core.threads:find_event_by_external_method
+      append_events: app:fixture_append_events
+      append_event: kickside.core.threads:append_event_method
+      list_children: kickside.core.threads:list_children_method
+      list_edges: kickside.core.threads:list_edges_method
+      list_classes: kickside.core.threads:list_classes_method
+      register_projection: kickside.core.threads:register_projection_method
+      list_projections: kickside.core.threads:list_projections_method
+      get_projection_cursor: kickside.core.threads:get_projection_cursor_method
+      find: kickside.core.threads:find_method
+      catch_up_projection: app:fixture_catch_up_projection
+      pause_projection: kickside.core.threads:pause_projection_method
+      resume_projection: kickside.core.threads:resume_projection_method
+      remove_projection: kickside.core.threads:remove_projection_method
+  kickside.workflows:run:contracts:
+  - contract: kickside.data:writable
+    methods:
+      write: app:stage_delivery_write
+  kickside.sync:sync:contracts:
+  - contract: kickside.contract:component
+    methods:
+      get_status: kickside.core.threads:thread_status
+  - contract: kickside.contract:installable
+    methods:
+      install: kickside.sync:sync_install
+  - contract: kickside.automation:prepared_installable
+    methods:
+      prepare_install: app:binding_prepare_install
+  - contract: kickside.sync:sync_contract
+    methods:
+      reconfigure: kickside.sync:sync_reconfigure
+  - contract: kickside.trigger:round_consumer
+    methods:
+      deliver: kickside.sync:round_deliver
+  - contract: kickside.contract:deletable
+    methods:
+      delete: kickside.automation:noop_delete
 workspace:
   replacements:
+    example/dispatch: ./plugins/third-plugin
+    example/shelf: ./plugins/example-shelf
     kickside/work: ..
-    kickside/work-planning: ../../work-planning
+    kickside/work-agent-queue: ../../work-agent-queue
     kickside/agent-onboarding: ../../agent-onboarding
     kickside/sso: ../../sso
     kickside/dashboard: ../../dashboard
+disable:
+  entries: ['app:bare_work_test']
 vars:
   pg_host: localhost
   pg_port: 5434
@@ -58,6 +108,88 @@ vars:
   pg_username: kickside
   pg_password: kickside
 profiles:
+  bare:
+    disable:
+      entries.remove: ['app:bare_work_test']
+      namespaces: ['app.review_plugin.**', 'example.dispatch.**', 'example.shelf.**', 'kickside.work.agent_queue.**']
+      entries.add:
+      - app:dep.agent_queue
+      - app:dep.example_shelf
+      - app:dep.third_plugin
+      # Inline plugin bindings and their independently registered contributions.
+      - app:bare_plugin
+      - app:consumer_private_manifest
+      - app:contract_plugin
+      - app:credential_plugin
+      - app:discovery_plugin
+      - app:event_projection_plugin
+      - app:failing_plugin
+      - app:failing_provider
+      - app:false_revision_plugin
+      - app:feed_contract_plugin
+      - app:fields_plugin
+      - app:fields_provider
+      - app:fold_scope
+      - app:fold_search
+      - app:folding_plugin
+      - app:foreign_type_plugin
+      - app:hidden_plugin
+      - app:leaky_plugin
+      - app:listed_plugin
+      - app:malformed_plugin
+      - app:malformed_provider
+      - app:mapped_requires_plugin
+      - app:mapped_seams_plugin
+      - app:missing_worker_plugin
+      - app:model_plugin
+      - app:model_group_guard
+      - app:model_guard
+      - app:model_operand
+      - app:model_search
+      - app:model_search_admin_ids
+      - app:model_search_field_ids
+      - app:model_search_ids
+      - app:numeric_category_plugin
+      - app:numeric_plugin
+      - app:plugin_schema_binding
+      - app:private_schema_binding
+      - app:query_text_search_plugin
+      - app:query_text_search_scope
+      - app:schema_provider
+      - app:schema_template
+      - app:schema_ungranted
+      - app:schema_unresolvable
+      - app:secret_additionalProperties
+      - app:secret_allOf
+      - app:secret_anyOf
+      - app:secret_items
+      - app:secret_oneOf
+      - app:secret_recursive
+      - app:secret_ref
+      - app:settings_provider
+      - app:shelf_plugin
+      - app:string_template_plugin
+      - app:trait_plugin
+      - app:two_sources_plugin
+      - app:unjoined_plugin
+      - app:unlisted_guard
+      - app:work_plugin
+      - app:work_scope
+      - app:wrong_worker_plugin
+      # Every case in these test entries requires an installed plugin.
+      - app:agent_queue_test
+      - app:configuration_unit_test
+      - app:example_shelf_test
+      - app:model_seams_test
+      - app:model_seams_unit_test
+      - app:plugin_discovery_test
+      - app:plugin_lifecycle_test
+      - app:plugin_lifecycle_unit_test
+      - app:plugin_schema_test
+      - app:plugin_schema_unit_test
+      - app:third_plugin_test
+      - app:trait_plugins_test
+      - app:transition_preparer_test
   postgres:
     override:
       app:db:kind: db.sql.postgres
@@ -69,3 +201,11 @@ profiles:
       app:db:options.sslmode: disable
       app:db:pool.max_open: 16
       app:db:pool.max_idle: 8
+  metadata_failure:
+    override:
+      kickside.component.binding:component_service_impl:contracts:
+        - contract: kickside.component:component_service
+          default: true
+          methods:
+            <<: *component_methods
+            set_meta: app:reject_work_metadata

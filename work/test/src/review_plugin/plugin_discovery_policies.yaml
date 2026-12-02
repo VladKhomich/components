@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app.review_plugin
+entries:
+- name: fixture_plugin_open
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [app.review_plugin:plugin, app.review_plugin:competing_plugin, app.review_plugin:schema, app.review_plugin:review, app.review_plugin:threshold, app.review_plugin:register, app.review_plugin:exact, app.review_plugin:finish]
+    actions: [contract.open]
+    effect: allow
+- name: fixture_plugin_custody
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app.review_plugin:plugin_custody, app.review_plugin:competing_plugin_custody, app.review_plugin:attachment]
+    actions: [registry.get]
+    effect: allow
+- name: tool_access
+  kind: security.policy
+  policy:
+    resources: [app.review_plugin:changes]
+    actions: [registry.get, funcs.call]
+    effect: allow

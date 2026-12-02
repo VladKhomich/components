@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local actors = require("actors")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -49,6 +50,58 @@ local function define()
     end)
 
     test.describe("item visibility and field access", function()
+        test.it("selects visible item ids through query, count and explain", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local h = scoped.board(admin, declaration())
+            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            local visible = steps.create(h, "task")
+            local hidden = steps.create(h, "task", { level = "internal" })
+            local trashed = steps.create(h, "task")
+            assert(steps.apply(h, { { op = "delete", item = trashed } }))
+            local schema = assert(h.call("get_schema", {}))
+            local where = { field = "id", op = "in", value = { visible, hidden, trashed } }
+            local page = assert(member.call("query", { where = where, min_seq = schema.as_of, budget = { rows = 3 } }, h.id))
+            test.eq(page.as_of, schema.as_of)
+            test.eq(page.generation, schema.generation)
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, visible)
+            page = assert(member.call("query", { where = where, include_trashed = true, budget = { rows = 3 } }, h.id))
+            test.eq(#page.items, 2)
+            local ids = { [page.items[1].id] = true, [page.items[2].id] = true }
+            test.is_true(ids[visible])
+            test.is_true(ids[trashed])
+            test.eq(assert(member.call("count", { where = where }, h.id)).total, 1)
+            local exact = { field = "id", op = "eq", value = visible }
+            test.eq(assert(member.call("query", { where = exact }, h.id)).items[1].id, visible)
+            local plan = assert(member.call("explain", { where = exact }, h.id)).plan
+            test.is_true(plan.statement:find("i.item_id =", 1, true) ~= nil)
+        end)
+
+        test.it("checks complete selection across the whole filter before paging", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local h = scoped.board(admin, declaration())
+            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            local first = steps.create(h, "task", { title = "Selected" })
+            steps.create(h, "task", { title = "Selected" })
+            local hidden = steps.create(h, "task", { title = "Excluded", level = "internal" })
+            local request = { where = { field = "title", op = "eq", value = "Selected" }, limit = 1,
+                require_complete = true }
+            local page = assert(member.call("query", request, h.id))
+            test.eq(page.items[1].id, first)
+            test.not_nil(page.after)
+            steps.one(h, { op = "set", item = hidden, values = { title = "Selected" } })
+            request.after = page.after
+            local denied, err = member.call("query", request, h.id)
+            test.is_nil(denied)
+            test.eq(err:kind(), errors.PERMISSION_DENIED)
+            test.eq(err:details().code, "selection_restricted")
+            steps.one(h, { op = "delete", item = hidden })
+            test.eq(#assert(member.call("query", request, h.id)).items, 1)
+            request.include_trashed = true
+            local _, trashed_err = member.call("query", request, h.id)
+            test.eq(trashed_err:details().code, "selection_restricted")
+        end)
+
         test.it("rechecks principal and item visibility before returning keyed outcomes", function()
             local admin, member, peer = scoped.admin(), scoped.member(), scoped.member()
             local h = scoped.board(admin, declaration())
@@ -69,6 +122,33 @@ local function define()
             test.is_nil(denied.item)
             test.is_nil(denied.key)
             test.is_nil(denied.version)
+        end)
+
+        test.it("filters and counts indexed item references by the reader's visibility", function()
+            local owner, holder = scoped.admin(), scoped.member()
+            local base = declaration()
+            base.fields[#base.fields + 1] = { code = "period", type = "item", config = { item_type = "task" }, index = "key" }
+            base.item_types[1].fields[#base.item_types[1].fields + 1] = "period"
+            base.visibility = nil
+            local board = scoped.board(owner, base)
+            local source = steps.create(board, "task", { title = "Period" })
+            assert(board.call("apply_schema", { declaration = {
+                fields = { { code = "level", form = "text", index = "key" } },
+                visibility = { field = "level", levels = { { id = "private", holders = { { user = holder.id } } } } },
+            } }))
+            steps.wait_for_meta(board.id, "visibility index", function()
+                return steps.call(board, "query", { where = { field = "level", op = "eq", value = "private" } }).reindexing == false
+            end)
+            assert(board.call("grant", { subject_id = holder.id, mask = 3 }))
+            local created = assert(holder.call("apply", { ops = { { op = "create", type = "task", values = {
+                title = "Restricted reference", level = "private", period = { board = board.id, item = source },
+            } } } }, board.id)).outcomes[1]
+            test.eq(created.status, "applied")
+            local request = { where = { field = "period", op = "eq", value = { board = board.id, item = source } } }
+            test.eq(assert(holder.call("query", request, board.id)).items[1].id, created.item)
+            test.eq(assert(holder.call("count", request, board.id)).total, 1)
+            test.eq(#assert(board.call("query", request)).items, 0)
+            test.eq(assert(board.call("count", request)).total, 0)
         end)
 
         test.it("counts only caller-visible item populations in board discovery", function()
@@ -178,13 +258,18 @@ local function define()
                 { method = "list_changes", request = {} }, { method = "list_history", request = {} },
                 { method = "explain", request = {} }, { method = "run_view", request = { view_id = view } },
             }
-            local covered = { list = true, get_schema = true, plugin_context = true, schema_options = true }
+            local covered = { list = true, get_schema = true, plugin_context = true, plugin_feed = true, schema_options = true }
             for _, session in ipairs({ outside, holder, inside, admin, outsider }) do
                 local value = { board_id = h.id, plugin = "app:work_plugin" }
                 local context, err = session.call("contract_request", { contract = "kickside.work:board", method = "plugin_context", value = value })
                 test.is_nil(context)
                 test.not_nil(err)
                 test.eq(err:kind(), session == outsider and errors.PERMISSION_DENIED or errors.NOT_FOUND)
+                local feed, ferr = session.call("contract_request", { contract = "kickside.work:board", method = "plugin_feed",
+                    value = { board_id = h.id, plugin = value.plugin, attachment_id = "attachment", projection_id = "projection", kind = "app:item_fold" } })
+                test.is_nil(feed)
+                test.eq(assert(ferr):kind(), errors.PERMISSION_DENIED)
+                if session ~= outsider then test.eq(ferr:details().code, "plugin_projection_binding") end
                 local options, oerr = session.call("contract_request", { contract = "kickside.work:board", method = "schema_options", value = { board_id = h.id } })
                 if session == admin then test.is_nil(oerr); test.not_nil(options.plugins)
                 else test.is_nil(options); test.eq(oerr:kind(), errors.PERMISSION_DENIED) end
@@ -286,9 +371,7 @@ local function define()
             test.is_false(end_page.has_more)
             local before = assert(inside.call("list_changes", {}, h.id))
             test.eq(#before.items, 1)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("DELETE FROM app_user_groups WHERE user_id = $1 AND group_id = $2", { inside.id, "app.security:work_admin" }))
-            db:release()
+            actors.set_groups(inside.id, { actors.MEMBERS })
             test.eq(inside.http("POST", "/" .. h.id .. "/get", { item = { id = hidden } }).status, 404)
             local gap = assert(inside.call("list_changes", { cursor = before.next }, h.id))
             test.not_nil(gap.gap)

@@ -112,6 +112,26 @@
         "pim-admin/ui/coverage"
       ]
     },
+    "work-templates": {
+      "component": "work-templates",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0",
+      "exclude-paths": [
+        "work-templates/test",
+        "work-templates/.wippy",
+        "work-templates/wippy.lock"
+      ]
+    },
+    "work-agent-queue": {
+      "component": "work-agent-queue",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0",
+      "exclude-paths": [
+        "work-agent-queue/test",
+        "work-agent-queue/.wippy",
+        "work-agent-queue/wippy.lock"
+      ]
+    },
     "work-planning": {
       "component": "work-planning",
       "changelog-path": "CHANGELOG.md",

@@ -119,7 +119,7 @@ it('shows uncategorized plugins as one untitled list', () => {
 
 it('passes any plugin its declared schema and the board item types for x-choices fields', async () => {
   const configSchema = { type: 'object', properties: { issue_types: { type: 'array', title: 'Plan these item types', items: { type: 'string', 'x-choices': 'board_item_types', not: { enum: ['issue'] } } } } }
-  const plugin = { plugin: 'kickside.work.planning:plugin', title: 'Work Planning', installed: true, active: true, requires: [], tools: [],
+  const plugin = { plugin: 'acme.planner:plugin', title: 'Planner', installed: true, active: true, requires: [], tools: [],
     lifecycle: { state: 'ready' as const }, projections: {}, config: { issue_types: ['task'] } }
   const draft = reactive({ plugins: [{ use: plugin.plugin }], item_types: [{ id: 'task', title: 'Task', process: 'flow', fields: [] }, { id: 'support_request', process: 'flow', fields: [] }] })
   const configs = reactive<Record<string, Record<string, unknown>>>({})

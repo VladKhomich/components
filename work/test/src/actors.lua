@@ -1,47 +1,61 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Harness users with persisted rows so deferred projections resolve their principals.
-local sql = require("sql")
+local contract = require("contract")
+local execution_identity = require("execution_identity")
+local funcs = require("funcs")
 local security = require("security")
+local uuid = require("uuid")
 
 local M = {}
 
-M.MEMBER_GROUP = "app.security:work_test"
-M.ADMIN_GROUP = "app.security:work_admin"
-M.PLATFORM_MEMBERS = "kickside.security.groups:members"
+M.MEMBERS = "kickside.security.groups:members"
+M.ADMIN = "app.security:work_admin"
+local SOURCE = "work-harness"
 
-local function persist(id: string, groups: { string }): security.Actor
-    local db = assert(sql.get("app:db"))
-    local _, user_err = db:execute([[INSERT INTO app_users (user_id, email, full_name, password_hash, status)
-        VALUES ($1, $2, 'Work test user', 'test-only', 'active') ON CONFLICT (user_id) DO NOTHING]], { id, id .. "@work.test" })
-    assert(not user_err, tostring(user_err))
-    for _, group in ipairs(groups) do
-        local _, group_err = db:execute([[INSERT INTO app_user_groups (user_id, group_id)
-            VALUES ($1, $2) ON CONFLICT (user_id, group_id) DO NOTHING]], { id, group })
-        assert(not group_err, tostring(group_err))
-    end
-    db:release()
-    return security.new_actor(id, { user_id = id, status = "active", security_groups = groups })
+local function provisioning()
+    return assert(assert(contract.get("kickside.users:user_provisioning")):open())
 end
 
--- make persists a harness user in the permissive member group and, unless member_only, in the
--- work administrator group the prefix registry grants WRITE to.
-function M.make(id: string, member_only: boolean?): security.Actor
-    local groups = { M.MEMBER_GROUP }
-    if not member_only then groups[#groups + 1] = M.ADMIN_GROUP end
-    return persist(id, groups)
+local function provision(groups: { string }): security.Actor
+    local users = provisioning()
+    local created = assert(users:create_passwordless_user({ email = uuid.v4() .. "@work.test",
+        full_name = "Work test user" }))
+    assert(created.ok, tostring(created.error))
+    local id = assert(created.user_id)
+    local completed = assert(users:complete_passwordless_user({ identifier = id, source = SOURCE, group_ids = groups }))
+    assert(completed.ok, tostring(completed.error))
+    return assert(security.new_actor(id, { user_id = id, status = "active", security_groups = groups }))
 end
 
--- real persists a user in the groups an installation assigns: the platform Members group and,
--- for a work administrator, the administration group. Neither carries a permissive harness policy.
-function M.real(id: string, admin: boolean?): security.Actor
-    local groups = { M.PLATFORM_MEMBERS }
-    if admin then groups[#groups + 1] = M.ADMIN_GROUP end
-    return persist(id, groups)
+function M.user(admin: boolean?, extra_group: string?): security.Actor
+    local groups = admin and { M.MEMBERS, M.ADMIN } or { M.MEMBERS }
+    if extra_group then groups[#groups + 1] = extra_group end
+    return provision(groups)
 end
 
--- outsider persists a user that belongs to no group, so its scope holds no module policy.
-function M.outsider(id: string): security.Actor
-    return persist(id, {})
+function M.outsider(): security.Actor
+    return provision({})
+end
+
+function M.set_groups(id: string, groups: { string })
+    local changed = assert(provisioning():apply_sourced_groups({ identifier = id, source = SOURCE, group_ids = groups }))
+    assert(changed.ok, tostring(changed.error))
+end
+
+function M.scope(actor: security.Actor, extra_policy: string?): security.Scope
+    if #actor:meta().security_groups == 0 then return assert(security.new_scope({})) end
+    local definition = assert(contract.get("kickside.contract:scope_resolver"))
+    local caller = assert(definition:with_actor(actor))
+    local scoped = assert(caller:with_scope(security.scope()))
+    local resolver = assert(scoped:open())
+    local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
+    local scope = assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids))
+    if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
+    return scope
+end
+
+function M.executor(actor: security.Actor, scope: security.Scope): funcs.Executor
+    local caller = assert(security.policy("app:caller_only"))
+    return funcs.new():with_actor(actor):with_scope(scope:with(caller))
 end
 
 return M

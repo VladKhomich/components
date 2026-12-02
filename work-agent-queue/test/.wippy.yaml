@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+registry:
+  dispatch_internal_kinds:
+  - registry.entry
+  - ns.requirement
+  - ns.dependency
+  - ns.definition
+  - security.scope
+  enable_history: true
+  history_type: memory
+workspace:
+  replacements:
+    kickside/work: ../../work
+    kickside/work-agent-queue: ..
+    kickside/agent-onboarding: ../../agent-onboarding
+    kickside/sso: ../../sso
+    kickside/dashboard: ../../dashboard
+vars:
+  pg_host: localhost
+  pg_port: 5440
+  pg_database: kickside_test_work_agent_queue
+  pg_username: kickside
+  pg_password: kickside
+profiles:
+  postgres:
+    override:
+      app:db:kind: db.sql.postgres
+      app:db:host: ${pg_host}
+      app:db:port: ${pg_port}
+      app:db:database: ${pg_database}
+      app:db:username: ${pg_username}
+      app:db:password: ${pg_password}
+      app:db:options.sslmode: disable
+      app:db:pool.max_open: 16
+      app:db:pool.max_idle: 8

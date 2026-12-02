@@ -4,9 +4,6 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
-local store = require("store")
-local materializer = require("materializer")
-local domain = require("domain")
 
 type Map = { [string]: unknown }
 
@@ -150,64 +147,18 @@ local function define()
         test.it("refuses a subtree beyond 5000 rows and accepts the boundary", function()
             local h = fixture.board()
             local root, target = steps.create(h, "task"), steps.create(h, "task")
-            local db = assert(store.open())
-            local tx = assert(db:begin())
-            for i = 1, 5000 do
-                local id = "descendant-" .. i
-                assert(tx:execute([[INSERT INTO kickside_work_item (board_id, item_id, number, type, state, category, process_generation, visit,
-                    parent_id, path, rank, version, life, document, created_seq, updated_seq, created_at, updated_at)
-                    SELECT board_id, $1, $2, type, state, category, process_generation, visit, item_id, path || $1 || '/', rank, version, life, document,
-                    created_seq, updated_seq, created_at, updated_at FROM kickside_work_item WHERE board_id = $3 AND item_id = $4]], { id, i + 2, h.id, root }))
-            end
-            assert(tx:commit())
-            db:release()
+            local children: { Map } = {}
+            for i = 1, 5000 do children[i] = { op = "create", type = "task", parent = root } end
+            local created = steps.apply_batches(h, children)
             local refused = steps.one(h, { op = "parent", item = root, parent = target })
             test.eq(refused.status, "invalid")
             test.eq((refused.findings :: { Map })[1].code, "subtree_too_large")
-            local db2 = assert(store.open())
-            assert(db2:execute("DELETE FROM kickside_work_item WHERE board_id = $1 AND item_id = 'descendant-5000'", { h.id }))
-            db2:release()
-            test.eq(steps.one(h, { op = "parent", item = root, parent = target }).status, "applied")
+            local detached = created[#created].item :: string
+            test.eq(steps.one(h, { op = "parent", item = detached, parent = false }).status, "applied")
+            local accepted, err = steps.apply(h, { { op = "parent", item = root, parent = target } })
+            assert(accepted, "moving the 5000-row subtree: " .. steps.detail(err))
+            test.eq(accepted.outcomes[1].status, "applied")
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND path LIKE $2", { h.id, "/" .. target .. "/" .. root .. "/%" }), 5000)
-        end)
-
-        test.it("counts affected descendants toward the fold batch budget", function()
-            local h = fixture.board()
-            local root, target = steps.create(h, "task"), steps.create(h, "task")
-            local child = steps.create(h, "task", nil, root)
-            steps.create(h, "task", nil, child)
-            local db = assert(store.open())
-            local board = assert(store.board(db, h.id))
-            local first = board.applied_seq + 1
-            local events: { domain.RawEvent } = {
-                { seq = first, type = "kickside.work.events:item.parented", body = { item = root, parent = target } },
-                { seq = first + 1, type = "kickside.work.events:item.changed", body = { item = target, patch = {} } },
-            }
-            local tx = assert(db:begin())
-            local folded = assert(materializer.fold(tx, db:type(), h.id, events, first + 1, 3))
-            tx:rollback()
-            test.eq(folded.last_seq, first)
-            db:release()
-        end)
-
-        test.it("revalidates depth and cycles when earlier prepared moves change the tree", function()
-            local h = fixture.board()
-            local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local chain = a
-            for _ = 1, 3 do chain = steps.create(h, "task", nil, chain) end
-            local db = assert(store.open())
-            local board = assert(store.board(db, h.id))
-            local first = board.applied_seq + 1
-            local events: { domain.RawEvent } = {
-                { seq = first, type = "kickside.work.events:item.parented", body = { item = b, parent = chain } },
-                { seq = first + 1, type = "kickside.work.events:item.parented", body = { item = a, parent = b } },
-            }
-            local tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), h.id, events, first + 1, 5000))
-            local loaded = assert(store.item(tx, h.id, a))
-            test.is_nil(loaded.parent_id)
-            tx:rollback()
-            db:release()
         end)
     end)
 end

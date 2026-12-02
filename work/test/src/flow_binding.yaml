@@ -19,6 +19,8 @@ entries:
   source: file://flow_binding_actor.lua
   method: run
   modules: [security, json, registry]
+  security:
+    policies: [app:flow_fixture_pack_write, kickside.work.security:database_config]
   imports:
     schema_commands: kickside.work.command:schema_commands
     probe: app:binding_probe
@@ -28,6 +30,13 @@ entries:
     component: kickside.component:component
     automations: kickside.automation:automation
     identifiers: kickside.work.domain:identifiers
+- name: flow_fixture_pack_write
+  kind: security.policy
+  policy: {resources: ['app.pack_catalog:binding_pack'], actions: registry.apply, effect: allow}
+- name: binding_block_run
+  kind: function.lua
+  source: file://flow_binding_block.lua
+  method: run
 - name: binding_block
   kind: registry.entry
   meta: { type: kickside.block, title: Binding test block }
@@ -38,7 +47,7 @@ entries:
       config: { type: object, additionalProperties: true }
       output: { type: object, additionalProperties: true }
       ports: [{ id: result, direction: out }]
-      execution: { kind: function, function_id: app:flow_binding_actor }
+      execution: { kind: function, function_id: app:binding_block_run }
 - name: dep.binding_workflows
   kind: ns.dependency
   component: kickside/workflows
@@ -67,16 +76,41 @@ entries:
   modules: [sql, json]
   imports:
     values: kickside.work.domain:values
-    automations: kickside.automation:automation
-    append: kickside.work.persist:append
-- name: binding_pack
-  kind: registry.entry
-  meta: { type: kickside.work.pack, title: Binding test pack, version: 1.0.0 }
-  data:
-    schema: { fields: [], item_types: [] }
-    processes: []
-    views: []
-    automations: []
-    traits: []
-    requires: []
-    starter: { items: [], default: false }
+- name: binding_prepare_install
+  kind: function.lua
+  method: run
+  modules: [contract]
+  security:
+    policies: [app:prepare_fixture_delegate]
+  imports:
+    probe: app:binding_probe
+  source: |
+    local contract = require("contract")
+    local probe = require("probe")
+    return { run = function(input)
+        local err = probe.prepare_install(input)
+        if err then return nil, err end
+        local definition, get_err = contract.get("kickside.automation:prepared_installable")
+        if not definition then return nil, get_err end
+        local binding, open_err = definition:open("app:real_sync_prepare")
+        if not binding then return nil, open_err end
+        return binding:prepare_install(input)
+    end }
+- name: real_sync_prepare
+  kind: contract.binding
+  contracts:
+  - contract: kickside.automation:prepared_installable
+    methods: {prepare_install: 'kickside.sync:sync_prepare_install'}
+- name: prepare_fixture_delegate
+  kind: security.policy
+  policy:
+    resources: [app:real_sync_prepare]
+    actions: contract.open
+    effect: allow
+- name: prepare_fixture_call
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:binding_prepare_install]
+    actions: [funcs.call, funcs.security]
+    effect: allow

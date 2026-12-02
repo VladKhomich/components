@@ -7,7 +7,17 @@ entries:
   meta: {type: test, suite: work_time_worklogs_events, timeout: 60s}
   source: file://worklogs_events_test.lua
   method: run
-  modules: [registry]
+  modules: [json, registry, time]
   imports:
     test: wippy.test:test
     scoped: app:scoped
+    steps: app:steps
+    fixture: app:fixture
+- name: refuse_repeated_time_thread_ensure
+  kind: function.lua
+  method: run
+  source: |
+    return { run = function()
+      return nil, errors.new({ kind = errors.UNAVAILABLE, message = "fixture refused repeated thread convergence",
+        details = { code = "fixture_repeated_ensure" } })
+    end }

@@ -16,34 +16,39 @@ entries:
     steps: app:steps
     fixture: app:fixture
 - name: work_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_work_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_work_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: work_plugin
+- name: work_plugin_custody
   kind: registry.entry
-  meta:
-    seams: [app:work_scope, app:work_type]
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema:
-      type: object
-      properties:
-        threshold:
-          type: integer
-          default: 1
-      additionalProperties: false
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: hidden_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_hidden_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_hidden_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: hidden_plugin
+- name: hidden_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: work_scope
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:work_plugin
-    table: kickside_work_item
-    board_column: board_id
-    item_column: item_id
-    filters: {}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_empty_scope'}
+- name: match_empty_scope
+  kind: function.lua
+  source: |
+    return { match = function() return { ids = {} }, nil end }
+  method: match
 - name: work_attachment
   kind: contract.binding
   meta:
@@ -58,31 +63,24 @@ entries:
     context_required: [component_id]
     methods:
       delete: app:attachment_delete
-- name: list_view_type
+- name: plugin_registry_view
   kind: registry.entry
   meta:
     type: kickside.work.ui.view
-    id: list
-    requires: {}
-    config_schema:
-      type: object
-      additionalProperties: false
+    id: plugin_registry_view
+    config_schema: {type: object, additionalProperties: false}
 - name: plugin_scope_access
   kind: security.policy
   groups:
   - kickside.security.groups:members
   policy:
     resources:
-    - app:model_plugin
-    - app:model_guard
-    - app:unlisted_guard
     - app:model_operand
-    - app:work_plugin
     - app:missing_plugin
     - app:work_scope
     - app:work_attachment
-    - app:list_view_type
-    - app:work_type
+    - app.pack_catalog:list_view_type
+    - app:plugin_registry_view
     actions:
     - registry.get
     - registry.find
@@ -101,63 +99,42 @@ entries:
     - kickside.settings.api:put_settings.endpoint
     actions: access
     effect: allow
-- name: work_type
-  kind: registry.entry
-  meta:
-    type: kickside.work.type
-    plugin: app:work_plugin
-    form: int
-    indexes:
-    - none
-    - number
-    config_schema:
-      type: object
-      additionalProperties: false
 - name: schema_template
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_schema_template', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_schema_template
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: schema_template
+- name: schema_template_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    schema:
-      template:
-        fields:
-        - {code: plugin_score, form: int, index: number}
-        - code: plugin_secret
-          form: int
-          index: number
-          access:
-            read: [{group: 'app.security:work_admin'}]
-            write: [{group: 'app.security:work_admin'}]
-        item_types:
-        - {id: task, fields: [plugin_score, plugin_secret]}
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: schema_provider
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_schema_provider', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_schema_provider
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: schema_provider
+- name: schema_provider_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema:
-      type: object
-      properties:
-        extra: {type: boolean}
-      additionalProperties: false
-    schema:
-      provider: app:plugin_schema_binding
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: settings_provider
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_settings_provider', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_settings_provider
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: settings_provider
+- name: settings_provider_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    settings: app.board_settings
-    attachment: app:work_attachment
-    config_schema:
-      type: object
-      properties:
-        extra: {type: boolean}
-      additionalProperties: false
-    schema:
-      provider: app:plugin_schema_binding
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: board_settings_extra
   kind: registry.entry
   meta:
@@ -176,21 +153,29 @@ entries:
   editable: true
   visible: true
 - name: schema_ungranted
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_schema_ungranted', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_schema_ungranted
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: schema_ungranted
+- name: schema_ungranted_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    schema:
-      provider: app:private_schema_binding
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: schema_unresolvable
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_schema_unresolvable', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_schema_unresolvable
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: schema_unresolvable
+- name: schema_unresolvable_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    schema:
-      provider: app:absent_schema_binding
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: plugin_schema_binding
   kind: contract.binding
   contracts:
@@ -236,120 +221,122 @@ entries:
     timeout: 600s
   source: file://plugin_schema_test.lua
   method: run
-  modules: [json, uuid, time]
+  modules: [json]
   imports:
     test: wippy.test:test
     scoped: app:scoped
-    fixture: app:fixture
     steps: app:steps
     provider: app:plugin_provider
-    reindex: app:reindex_append
-    store: kickside.work.persist:store
-    tables: kickside.work.domain:layout
-    materializer: kickside.work.persist:materializer
-    values: kickside.work.domain:values
-    domain: kickside.work:types
+    reindex: app:reindex_threads
 
-- name: directory_probe
-  kind: library.lua
-  source: file://directory_probe.lua
-  modules: [sql]
-  imports:
-    directory: kickside.users.directory:directory_lib
 - name: shelf_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_shelf_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_shelf_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: shelf_plugin
+- name: shelf_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    comment: Harness plugin with per-board shelf settings.
-    title: Shelf
-    settings: app.shelf
-    attachment: app:work_attachment
-    config_schema:
-      type: object
-      properties:
-        location: {type: string}
-        reorder_days: {type: integer, minimum: 1}
-        auto_reorder: {type: boolean}
-      required: [location]
-      additionalProperties: false
-    schema:
-      template:
-        aspects: [{namespace: shelf, attributes: [{code: bin, type: text}]}]
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: fields_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_fields_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_fields_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: fields_plugin
+- name: fields_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin whose fields come from a provider reading its own store.
-    config_schema: {type: object, properties: {prefix: {type: string}}, additionalProperties: false}
-    schema:
-      provider: app:fields_provider
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: failing_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_failing_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_failing_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: failing_plugin
+- name: failing_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin whose provider fails.
-    schema:
-      provider: app:failing_provider
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: malformed_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_malformed_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_malformed_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: malformed_plugin
+- name: malformed_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin whose provider answers without a fragment.
-    schema:
-      provider: app:malformed_provider
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: two_sources_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_two_sources_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_two_sources_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: two_sources_plugin
+- name: two_sources_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin naming both a template and a provider.
-    schema:
-      template: {aspects: []}
-      provider: app:fields_provider
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: string_template_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_string_template_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_string_template_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: string_template_plugin
+- name: string_template_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin whose template is not an object.
-    schema:
-      template: aspects
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: leaky_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_leaky_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_leaky_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: leaky_plugin
+- name: leaky_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin declaring a secret-shaped config property.
-    config_schema:
-      type: object
-      properties:
-        endpoint: {type: string}
-        auth: {type: object, properties: {token: {type: string, writeOnly: true}}}
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: bare_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_bare_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_bare_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: bare_plugin
+- name: bare_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin with no settings and no config.
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: listed_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_listed_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_listed_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: listed_plugin
+- name: listed_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    comment: Harness plugin with a list in its config.
-    config_schema: {type: object, properties: {tags: {type: array, items: {type: string}}}}
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: fields_provider
   kind: contract.binding
   contracts:
@@ -373,6 +360,11 @@ entries:
   source: file://fields_resolve.lua
   method: resolve
   modules: [sql, security]
+  security:
+    policies: [app:fields_provider_db]
+- name: fields_provider_db
+  kind: security.policy
+  policy: {resources: ['app:db'], actions: db.get, effect: allow}
 - name: failing_resolve
   kind: function.lua
   source: file://fields_resolve.lua
@@ -383,73 +375,11 @@ entries:
   source: file://fields_resolve.lua
   method: malformed
   modules: [sql, security]
-- name: resolve_probe
-  kind: function.lua
-  meta:
-    comment: Runs a plugin schema resolution under the calling actor.
-  source: file://resolve_probe.lua
-  method: run
-  imports:
-    manifests: kickside.work.domain:manifests
-    types: kickside.work:types
-- name: text_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, indexes: [none, key], comment: Harness field type.}
-- name: configured_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, config_schema: {type: object}, comment: Harness field type with a config schema.}
-- name: formless_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, comment: Harness type without a form.}
-- name: undeclared_type
-  kind: registry.entry
-  meta: {type: other, comment: Harness entry that is no seam.}
-- name: listed_config_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, config_schema: {type: array}, comment: Harness type whose config schema is not an object schema.}
-- name: callback_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, normalize: app:fields_resolve, comment: Harness type naming a callback.}
-- name: stock
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    comment: Harness scope over stock rows per item, readable by readers.
-    table: rt_stock
-    board_column: board_id
-    item_column: item_id
-    filters:
-      available: {column: available, type: integer, ops: [gt, eq]}
-- name: stock_admin
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    comment: Harness scope restricted to admins.
-    table: rt_stock
-    board_column: board_id
-    item_column: item_id
-    access: admin
-    filters:
-      available: {column: available, type: integer, ops: [gt]}
-- name: hostile
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    comment: Harness scope whose table name is not an identifier.
-    table: "rt_stock; DROP TABLE kickside_work_item"
-    board_column: board_id
-    item_column: item_id
-    filters:
-      available: {column: available, type: integer, ops: [gt]}
-- name: filter_fixture
-  kind: library.lua
-  meta:
-    comment: A generated table set with eight items for filter tree tests.
-  source: file://filter_fixture.lua
-  modules: [sql, uuid]
-  imports:
-    generated: kickside.work.persist:generated
-    select: kickside.work.read:select
-    tables: kickside.work.domain:layout
-    values: kickside.work.domain:values
-    types: kickside.work:types
+- name: fields_provider_open
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [app:fields_provider, app:failing_provider, app:malformed_provider]
+    actions: [contract.open]
+    effect: allow

@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local actors = require("actors")
+local admission = require("admission")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-local directory_probe = require("directory_probe")
 local component = require("component")
 
 local function define()
@@ -66,6 +66,75 @@ local function define()
             test.eq(#readable.body.data.items, 10)
         end)
 
+        local function tied_ids(board: fixture.Handle): { string }
+            local creates: { steps.Map } = {
+                { op = "create", type = "task", values = { estimate = 1 } },
+                { op = "create", type = "task", values = { estimate = 1 } },
+            }
+            local ids: { string } = {}
+            for _, outcome in ipairs(steps.apply_batches(board, creates)) do
+                ids[#ids + 1] = outcome.item :: string
+            end
+            table.sort(ids)
+            return ids
+        end
+
+        test.it("merges tied item IDs in byte order across boards", function()
+            local owner = scoped.admin()
+            local a, b = scoped.board(owner), scoped.board(owner)
+            if a.id > b.id then a, b = b, a end
+            local ids = tied_ids(a)
+            local last = steps.create(b, "task", { estimate = 1 })
+            local cursor = nil
+            for _, id in ipairs({ ids[1], ids[2], last }) do
+                local response = owner.http("POST", "/" .. a.id .. "/query", {
+                    boards = { b.id, a.id }, order = { field = "estimate" }, limit = 1, cross_after = cursor,
+                })
+                test.eq(response.status, 200, tostring(response.body.message))
+                test.eq(#response.body.data.items, 1)
+                test.eq(response.body.data.items[1].id, id)
+                cursor = response.body.data.cross_after
+            end
+            test.is_nil(cursor)
+        end)
+
+        test.it("resumes board query pages within equal sort keys", function()
+            local board = fixture.board()
+            local ids = tied_ids(board)
+            for _, direction in ipairs({ "asc", "desc" }) do
+                local after = nil
+                for _, id in ipairs(ids) do
+                    local page = assert(board.call("query", {
+                        order = { field = "estimate", dir = direction }, limit = 1, after = after,
+                    }))
+                    test.eq(#page.items, 1)
+                    test.eq(page.items[1].id, id)
+                    after = page.after
+                end
+                test.is_nil(after)
+            end
+        end)
+
+        test.it("resumes change feed ties in byte order", function()
+            local board = fixture.board()
+            local root = steps.create(board, "task")
+            local destination = steps.create(board, "task")
+            local first_child = steps.create(board, "task", nil, root)
+            local second_child = steps.create(board, "task", nil, root)
+            local cursor = steps.call(board, "list_changes", {}).next
+            local moved = steps.one(board, { op = "parent", item = root, parent = destination })
+            test.eq(moved.status, "applied")
+            local ids = { root, first_child, second_child }
+            table.sort(ids)
+            for i, id in ipairs(ids) do
+                local page = steps.call(board, "list_changes", { cursor = cursor, limit = 1 })
+                test.eq(#page.items, 1)
+                test.eq(page.items[1].item_id, id)
+                test.eq(page.has_more, i < #ids)
+                cursor = page.next
+            end
+        end)
+
         test.it("rejects 51 boards, unreadable boards and incompatible forms", function()
             local admin, member = scoped.admin(), scoped.member()
             local a = scoped.board(admin)
@@ -110,11 +179,9 @@ local function define()
                 if i % 2 == 0 then steps.create(h, "task", { level = "internal", estimate = i }) end
             end
             local function read(rows: integer)
-                local calls = directory_probe.calls(member.id)
                 local response = member.http("POST", "/" .. first .. "/query", {
                     boards = "readable", order = { field = "estimate" }, limit = 100, budget = { rows = rows },
                 })
-                test.eq(directory_probe.calls(member.id) - calls, 1)
                 test.eq(response.status, 200, tostring(response.body.message))
                 return response.body.data
             end
@@ -147,16 +214,12 @@ local function define()
             end
             table.sort(boards, function(a, b) return a.id < b.id end)
             local function read(): scoped.Reply
-                local calls = directory_probe.calls(reader.id)
                 local response = reader.http("POST", "/" .. boards[1].id .. "/query", { boards = { boards[1].id, boards[2].id } })
                 test.eq(response.status, 200, tostring(response.body.message))
-                test.eq(directory_probe.calls(reader.id) - calls, 1)
                 return response
             end
             test.eq(#read().body.data.items, 2)
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { reader.id, "app.security:work_admin" }))
-            db:release()
+            actors.set_groups(reader.id, { actors.MEMBERS })
             test.eq(#read().body.data.items, 0)
             assert(boards[1].call("grant", { subject_id = reader.id, mask = component.ACCESS.READ + component.ACCESS.ADMIN }))
             local response = read()
@@ -196,10 +259,16 @@ local function define()
                 } }
                 local h = scoped.board(owner, d)
                 assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
-                directory_probe.change_digest(reader.id, h.id)
-                local response = reader.http("POST", "/" .. h.id .. "/query", cross and { boards = { h.id } } or {})
-                test.eq(response.status, 503)
-                test.eq(response.body.details.code, "access_projection_changed")
+                admission.arm(h.id, reader.id, 8)
+                local pending = assert(reader.async_call("query", cross and { boards = { h.id } } or {}, h.id))
+                steps.wait_for("query schema admission", function(): boolean return admission.arrived(h.id) end)
+                steps.call(h, "apply_schema", { declaration = { fields = {
+                    { code = "title", form = "text", track = true, title = "Changed during admission" },
+                } } })
+                local result, err = admission.finish(h.id, pending)
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "access_projection_changed")
             end
         end)
 

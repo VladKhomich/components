@@ -31,13 +31,61 @@ entries:
       comment: Application baseline group of every signed-in user.
     policies: []
 
-  - name: user.unrestricted_runtime_actions
+  - name: user.contract_methods
     kind: security.policy
-    meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: '*'
-      actions: [contract.call, http_client.private_ip, process.send]
+      resources:
+        - append_events
+        - apply
+        - apply_schema
+        - attached
+        - catch_up_projection
+        - count
+        - create
+        - delete
+        - describe
+        - detached
+        - ensure_thread
+        - find
+        - find_event_by_external
+        - get
+        - get_access_context
+        - get_access_context_by_meta
+        - get_namespace
+        - get_projection_cursor
+        - get_schema
+        - get_status
+        - grant_subtree
+        - groups
+        - list_access
+        - list_changes
+        - list_owner_jobs
+        - list_projections
+        - members
+        - notify
+        - pause_projection
+        - plan_schema
+        - plugin_context
+        - plugin_feed
+        - prune_boundary
+        - query
+        - reconfigure
+        - register
+        - register_projection
+        - remove_projection
+        - resolve
+        - resolve_ids
+        - resume_projection
+        - retire_subjects
+        - revoke_subtree
+        - set_meta
+        - set_placement
+        - status
+        - update
+        - validate_access
+        - validate_config
+      actions: [contract.call]
       effect: allow
 
   - name: user.context_runtime
@@ -49,13 +97,12 @@ entries:
       actions: [contract.context, funcs.context]
       effect: allow
 
-  - name: user.runtime_data_access
+  - name: user.runtime_db
     kind: security.policy
-    meta: {type: app.security.policy_binding, surface: app.runtime.data, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [app:db, app:uploads, kickside.models:cache, app:cache]
-      actions: [db.get, fs.get, store.get, store.info, store.key.get, store.key.list, store.key.set, store.key.delete, store.key.has]
+      resources: [app:db]
+      actions: [db.get]
       effect: allow
 
   - name: user.runtime_contracts
@@ -72,8 +119,8 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func]
-      actions: [contract.get, contract.open, funcs.call]
+      resources: [kickside.users:scope_resolver_binding]
+      actions: [contract.open]
       effect: allow
 
   - name: user.runtime_process_context

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: sprint_reference_snapshot_test
+  kind: function.lua
+  meta: {type: test, suite: planning_sprint_reference_snapshot, timeout: 60s}
+  source: file://sprint_reference_snapshot_test.lua
+  method: run
+  modules: [funcs]
+  imports:
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    test: wippy.test:test

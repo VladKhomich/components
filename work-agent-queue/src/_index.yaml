@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.agent_queue
+entries:
+- name: definition
+  kind: ns.definition
+  meta:
+    title: Work Agent Queue
+- name: dep.work
+  kind: ns.dependency
+  component: kickside/work
+  version: '>=0.1.53'
+- name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods:
+      describe: kickside.work.agent_queue.binding:describe
+      validate_config: kickside.work.agent_queue.binding:accept
+      attached: kickside.work.agent_queue.binding:accept
+      detached: kickside.work.agent_queue.binding:accept
+- name: attachment_manifest
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'kickside.work.agent_queue:attachment'}
+- name: attachment
+  kind: contract.binding
+  meta:
+    title: Agent Queue attachment
+    placement: {parents: [root], fixed: true}
+  contracts:
+  - contract: kickside.contract:component
+    methods: {get_status: 'kickside.core.threads:thread_status'}

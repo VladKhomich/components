@@ -2,35 +2,16 @@
 -- Runs one work operation under the caller's actor (harness only): board
 -- methods through the kickside.work:board contract, plus thread helpers.
 local contract = require("contract")
+local board_client = require("board_client")
 local security = require("security")
 local component = require("component")
 local funcs = require("funcs")
-local pack_batch = require("pack_batch")
 local automations = require("automations")
-local pack_rows = require("pack_rows")
-local pack_views = require("pack_views")
 local registry = require("registry")
-local api_access = require("api_access")
 local component_envelope = require("component_envelope")
-local threads = require("threads")
-local uuid = require("uuid")
 local json = require("json")
-local projection_feed = require("projection_feed")
 
 local M = {}
-
-function M.register_schemaless(): (unknown, error?)
-    local id = uuid.v4()
-    local result, err = assert(component.get_service()):register({
-        component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
-    })
-    if err then return nil, err end
-    local failure = component_envelope.error_of(result, "register")
-    if failure then return nil, failure end
-    local _, thread_err = assert(threads.open()):ensure_thread({ component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
-    if thread_err then return nil, thread_err end
-    return { board_id = id }, nil
-end
 
 local BOARD_METHODS = { schema_options = true, plugin_context = true, list_packs = true, pack_plan = true, pack_apply = true, update = true, move_status = true, bulk = true, bulk_status = true, cancel_bulk = true, plan_move = true, move = true, approve = true, report = true, create = true, list = true, get_schema = true, plan_schema = true, apply_schema = true, apply = true,
     list_links = true, list_comments = true, list_stage_runs = true, configure_plugin = true, explain = true, query = true, count = true, get = true, list_changes = true, list_history = true, get_time_in_state = true, resume_migration = true }
@@ -58,15 +39,14 @@ end
 
 function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.board_id, input.request or {}
-    if op == "register_schemaless" then return funcs.call("app:register_schemaless_board") end
+    if op == "open_board" then
+        local board, err = board_client.board()
+        return board and true or nil, err
+    end
     if op == "contract_request" then
         local service, err = open(req.contract, req.binding)
         if err or not service then return nil, err end
         return invoke(service, req.method, req.value)
-    end
-    if op == "create_function" then return funcs.call("kickside.work.service:create", req) end
-    if op == "plan_transition_adoption" or op == "apply_transition_adoption" then
-        return funcs.call("kickside.work.service:" .. op, req)
     end
     if BOARD_METHODS[op] then
         if op ~= "create" and op ~= "list" and id ~= nil and req.board_id == nil then req.board_id = id end
@@ -86,18 +66,11 @@ function M.run(input: unknown): (unknown, error?)
         local method = string.match(op :: string, "^(%a+)_views?$")
         return invoke(service, method :: string, req)
     end
-    if op == "api_call" then
-        local status, body = api_access.call(req.method, {})
-        return { status = status, body = body }
-    end
     if op == "view_revision" then
         local context, err = assert(component.get_service()):get_access_context({ component_id = req.view_id, access_mask = component.ACCESS.ADMIN, include_context = true })
         if err then return nil, err end
         return context.context_revision, nil
     end
-    if op == "pack_view" then return pack_views.install(req.view_id, req.request, req.revision) end
-    if op == "pack_step" then return pack_batch.batch(req) end
-    if op == "pack_owner" then return pack_rows.create(id,"pack",req.key,req.key,req.data,true) end
     if op == "automation_reconfigure" then return automations.reconfigure(req.id,req.input,{expected_revision=req.revision}) end
     if op == "component_update" then return component.update(id,req) end
     if op == "component_meta" then return component.set_meta(id,req) end
@@ -117,32 +90,32 @@ function M.run(input: unknown): (unknown, error?)
         return out,nil
     end
     if op == "direct" then return funcs.call(req.target, req.input) end
-    if op == "operation_batch" then
-        return funcs.call("kickside.work.jobs:operation_batch", { board_id = id, operation_id = req.operation_id })
-    end
-    if op == "worker_batch" then
-        return funcs.call("kickside.work.jobs:" .. req.worker .. "_batch", { board_id = id, deadline = req.deadline, item=req.item, state=req.state, visit=req.visit, timer=req.timer, attempt=req.attempt, scheduled_at=req.scheduled_at })
-    end
     if op == "discover" then
         return registry.find({ [".kind"] = req.kind, [".id"] = req.id })
     end
     if op == "declaration" then return registry.get(req.id) end
-    if op == "plugin_sync" then return funcs.call("kickside.work.extensions:plugin_projections", { board_id = id }) end
     if op == "plugin_projections" then
         local threads, err = open("kickside.core:threads")
         if not threads then return nil, err end
         return invoke(threads, "list_projections", { thread_id = id, limit = 1000 })
     end
     if op == "projection_feed_probe" then
-        local client, err = threads.open()
+        local client, err = open("kickside.core:threads")
         if not client then return nil, err end
-        local pair = client:get_projection_cursor({ thread_id = id, kind = req.kind,
+        local pair = invoke(client, "get_projection_cursor", { thread_id = id, kind = req.kind,
             projection_key = "kickside.work.plugin:" .. req.plugin })
         local projection = pair and pair.projection
         local body = projection and json.decode(projection.body)
-        return projection_feed.page({ board_id = id, plugin = req.plugin, kind = req.kind, token = req.token,
-            projection_id = req.projection_id or (projection and projection.id) or "",
-            attachment_id = req.attachment_id or (body and body.worker_config.attachment_id) or "" })
+        local request = { board_id = id, plugin = req.plugin, kind = req.kind, token = req.token,
+            projection_id = req.projection_id or (projection and projection.id) or "missing",
+            attachment_id = req.attachment_id or (body and body.worker_config.attachment_id) or "missing" }
+        local caller = assert(security.actor())
+        local meta = caller:meta()
+        meta.component_id = id
+        local actor = assert(security.new_actor(caller:id(), meta))
+        return funcs.new():with_actor(actor):with_context({ job_id = pair and pair.cursor.job_id or "missing" })
+            :call("app:work_call", { op = "contract_request",
+                request = { contract = "kickside.work:board", method = "plugin_feed", value = request } })
     end
     if op == "settle" then
         local threads, err = open("kickside.core:threads")
@@ -153,9 +126,6 @@ function M.run(input: unknown): (unknown, error?)
         local threads, err = open("kickside.core:threads")
         if not threads then return nil, err end
         return invoke(threads, "list_events", { thread_id = id, from_seq = (req :: { from_seq: integer? }).from_seq or 1, ascending = true, limit = 1000 })
-    end
-    if op == "trusted_append" then
-        return funcs.call("app:trusted_append", req)
     end
     if op == "retire_subjects" then
         local threads, err = open("kickside.core:threads")
@@ -180,9 +150,6 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "set_runtime_meta" then
         return component.set_meta(id, req, { trusted_runtime = true })
-    end
-    if op == "delete_direct" then
-        return funcs.new():with_context({ component_id = id }):call("kickside.work.binding:delete_func")
     end
     if op == "delete" then
         local service, err = component.get_service()

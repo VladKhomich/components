@@ -3,7 +3,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local apply_ack_probe = require("apply_ack_probe")
+local schema_guard = require("schema_guard")
 
 type Map = { [string]: unknown }
 
@@ -13,6 +13,60 @@ end
 
 local function define()
     test.describe("command receipt identity", function()
+        test.it("checks the expected generation without rejecting intervening item writes", function()
+            local h = fixture.board()
+            local generation = steps.call(h, "get_schema", {}).generation
+            steps.create(h, "task")
+            local accepted, err = steps.apply(h, { create("Current schema") }, { expected_generation = generation })
+            assert(accepted, steps.detail(err))
+            test.eq(accepted.outcomes[1].status, "applied")
+
+            local declaration = fixture.declaration(h.prefix)
+            declaration.fields[#declaration.fields + 1] = { code = "extra", form = "text" }
+            local updated = steps.call(h, "apply_schema", { declaration = declaration })
+            local _, stale = steps.apply(h, { create("Stale schema") }, { expected_generation = generation })
+            test.eq(assert(stale):kind(), errors.CONFLICT)
+            test.eq(stale:details().code, "generation_changed")
+            test.eq(stale:details().generation, updated.generation)
+            test.eq(steps.call(h, "get_schema", {}).as_of, updated.as_of)
+        end)
+
+        test.it("fences the planned generation against a schema commit during append", function()
+            local h = fixture.board()
+            local before = steps.call(h, "get_schema", {})
+            local declaration = fixture.declaration(h.prefix)
+            declaration.fields[#declaration.fields + 1] = { code = "extra", form = "text" }
+            schema_guard.arm(h.id, { method = "apply_schema", request = { declaration = declaration } })
+            local _, err = steps.apply(h, { create("Concurrent schema change") }, { expected_generation = before.generation })
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(err:details().code, "generation_changed")
+            test.eq(err:details().generation, (before.generation :: integer) + 1)
+            test.eq(#steps.call(h, "list_changes", {}).items, 0)
+        end)
+
+        test.it("replays a known key across schema changes and refuses a fresh replay-only key", function()
+            local h = fixture.board()
+            local generation = steps.call(h, "get_schema", {}).generation
+            local ops = { create("Occurrence") }
+            local first, write_err = steps.apply(h, ops, { key = "occurrence", expected_generation = generation })
+            assert(first, steps.detail(write_err))
+
+            local declaration = fixture.declaration(h.prefix)
+            declaration.fields[#declaration.fields + 1] = { code = "extra", form = "text" }
+            local updated = steps.call(h, "apply_schema", { declaration = declaration })
+            local replay, replay_err = steps.apply(h, ops,
+                { key = "occurrence", expected_generation = generation, replay_only = true })
+            assert(replay, steps.detail(replay_err))
+            test.is_true(replay.replayed)
+            test.eq(replay.seq, first.seq)
+            test.eq(replay.outcomes[1].item, first.outcomes[1].item)
+
+            local _, missing = steps.apply(h, ops, { key = "unknown-occurrence", replay_only = true })
+            test.eq(assert(missing):kind(), errors.CONFLICT)
+            test.eq(missing:details().code, "replay_unavailable")
+            test.eq(steps.call(h, "get_schema", {}).as_of, updated.as_of)
+        end)
+
         test.it("carries causal trace context on accepted events", function()
             local h = fixture.board()
             local trace = { trace_id = "trace-work", run_id = "run-work", caused_by_event_id = steps.events(h)[1].id }
@@ -109,28 +163,29 @@ local function define()
     end)
 
     test.describe("idempotency", function()
-        test.it("acknowledges an atomic apply before projecting a later append", function()
+        test.it("keeps the acknowledged position when a later command commits", function()
             local h = fixture.board()
             local result, err = steps.apply(h, { create("A"), create("B") }, { key = "ack-append" })
-            local seq = apply_ack_probe.release(h.id, "ack-append")
             assert(result, steps.detail(err))
-            test.eq(result.seq, seq)
-            test.is_true(result.as_of >= seq)
+            local later = assert(steps.apply(h, { create("Later") }))
+            test.is_true(later.seq > result.seq)
+            test.is_true(result.as_of >= result.seq)
             test.eq(result.outcomes[1].status, "applied")
             test.eq(result.outcomes[2].key, h.prefix .. "-2")
         end)
 
-        test.it("replays an atomic receipt before projecting a later append", function()
+        test.it("replays an atomic receipt after a later command commits", function()
             local h = fixture.board()
             local ops = { create("A"), create("B") }
             local first, first_err = steps.apply(h, ops, { key = "ack-replay" })
-            local result, err = steps.apply(h, ops, { key = "ack-replay" })
-            local seq = apply_ack_probe.release(h.id, "ack-replay")
-            assert(result, steps.detail(err))
             assert(first, steps.detail(first_err))
+            local later = assert(steps.apply(h, { create("Later") }))
+            local result, err = steps.apply(h, ops, { key = "ack-replay" })
+            assert(result, steps.detail(err))
             test.is_true(result.replayed)
-            test.eq(result.seq, seq)
-            test.is_true(result.as_of >= seq)
+            test.eq(result.seq, first.seq)
+            test.is_true(later.seq > result.seq)
+            test.is_true(result.as_of >= first.seq)
             test.eq(result.outcomes[1].item, first.outcomes[1].item)
             test.eq(result.outcomes[2].item, first.outcomes[2].item)
             test.eq(result.outcomes[2].key, first.outcomes[2].key)
@@ -245,11 +300,11 @@ local function define()
 
         test.it("creates a board once per caller and key", function()
             local h = fixture.board()
-            local again, err = h.call("create", { idempotency_key = "fixture", title = "Fixture board", declaration = fixture.declaration(h.prefix) })
+            local again, err = h.call("create", { idempotency_key = h.create_key, title = "Fixture board", declaration = fixture.declaration(h.prefix) })
             test.is_nil(err)
             test.is_true(again.replayed)
             test.eq(again.board_id, h.id)
-            local _, cerr = h.call("create", { idempotency_key = "fixture", title = "Another title" })
+            local _, cerr = h.call("create", { idempotency_key = h.create_key, title = "Another title" })
             test.not_nil(cerr)
             test.eq(cerr:details().code, "idempotency_conflict")
             test.eq(#h.call("list", {}).boards, 1)

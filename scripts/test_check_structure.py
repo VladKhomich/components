@@ -85,6 +85,38 @@ PLATFORM = [fixture("platform")]
 
 
 class StructureCheckTest(unittest.TestCase):
+    def test_work_plugins_are_below_reads_and_above_domain(self):
+        module = check_structure.run(fixture("good-work"))
+        self.assertEqual([str(f) for f in module.findings], [])
+        self.assertEqual(module.level("plugins"), "persist")
+
+    def test_work_harness_yamls_load_strictly(self):
+        repo = Path(HERE).parent
+        files = sorted(repo.glob("work*/test/src/**/*.yaml"))
+        self.assertTrue(files)
+        for path in files:
+            with self.subTest(path=path.relative_to(repo)):
+                loader = check_structure.StrictYaml()
+                loader.load(path.read_text(encoding="utf-8"))
+                self.assertEqual(loader.problems, [])
+
+    def test_work_structure_target_fails_on_findings(self):
+        repo = Path(HERE).parent
+        with tempfile.TemporaryDirectory(prefix="work-structure-", dir=HERE) as directory:
+            root = Path(directory)
+            shutil.copytree(fixture("good-work"), root / "work")
+            shutil.copyfile(repo / "work/Makefile", root / "work/Makefile")
+            (root / "work/src/violation.lua").write_text("return {}\n", encoding="utf-8")
+            (root / "scripts").mkdir()
+            shutil.copyfile(repo / "scripts/check_structure.py", root / "scripts/check_structure.py")
+            result = subprocess.run(
+                ["make", "-C", "work", "structure", "STRUCTURE_PEERS=work", "STRUCTURE_PLATFORM_ARGS="],
+                cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+            )
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("S3 src/violation.lua:1", result.stdout)
+        self.assertRegex(result.stdout, r"work \(kickside\.work\): [1-9][0-9]* findings")
+
     def test_mail_structure_target_passes_on_mail(self):
         repo = Path(HERE).parent
         result = subprocess.run(
@@ -230,6 +262,16 @@ class StructureCheckTest(unittest.TestCase):
         m = check_structure.run(fixture("mail"))
         got = [(f.file, f.line) for f in m.findings if f.rule == "S14"]
         self.assertEqual(got, [("src/security/_index.yaml", line) for line in (26, 26, 32, 39, 51)])
+
+    def test_identity_wildcards_need_a_private_service_policy_with_own_producers(self):
+        m = check_structure.Module(fixture("identity"))
+        check_structure.check_s14(m)
+        got = sorted(f.message.split()[1] for f in m.findings if f.rule == "S14")
+        self.assertEqual(got, [
+            "acme.identity.security:extra_action", "acme.identity.security:foreign_producer",
+            "acme.identity.security:grouped", "acme.identity.security:no_producers",
+            "acme.identity.security:not_service_only", "acme.identity.security:scope_create",
+        ])
 
     def test_mail_owns_its_overlay_namespaces_without_index_files(self):
         m = check_structure.run(fixture("mail"), peer_dirs=[fixture("good")])

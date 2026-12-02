@@ -1,18 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Board slots share identity validation, leases, dispatch and immediate rearm.
+local time = require("time")
 local jobs = require("jobs")
 local component = require("component")
 local execution_identity = require("execution_identity")
 local clock = require("clock")
-local job_rows = require("job_rows")
 local failures = require("failures")
-local config = require("config")
+local slots = require("slots")
 local types = require("types")
 local domain = require("domain")
 local limits = require("limits")
 local M = {}
 
-function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
+local function run(input: types.SlotInput, config: types.Slot): (types.MigrationResult?, error?)
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
     local job, board_id = input.job, input.payload and input.payload.board_id
@@ -40,7 +40,7 @@ function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
         end
     end
     if ierr then return nil, failures.record(board_id, job.id, ierr) end
-    local rerr = job_rows.record(board_id, job.id, "running", nil)
+    local rerr = failures.status(board_id, job.id, "running", nil)
     if rerr then return nil, rerr end
     local lease: types.JobLease = { token = job.lease_token, execution_seq = job.execution_seq }
     for _ = 1, settings[config.batches] do
@@ -59,19 +59,26 @@ function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
                     details = { code = "migration_stranded", count = batch.stranded } })
                 return nil, failures.record(board_id, job.id, err)
             end
-            local werr = job_rows.record(board_id, job.id, "done", nil)
+            local werr = failures.status(board_id, job.id, "done", nil)
             if werr then return nil, werr end
             return { migrated = true }, nil
         elseif not migration and batch.done then
             if config.kind == "rebalance" then
-                local werr = job_rows.record(board_id, job.id, "done", nil)
+                local werr = failures.status(board_id, job.id, "done", nil)
                 return {}, werr
             end
             return {}, nil
         end
     end
-    local completion, err = jobs.complete(job.id, lease, { rearm = clock.now() })
+    local completion, err = jobs.complete(job.id, lease, { rearm = clock.timestamp(time.now()) })
     if err then return nil, err end
     return { self_completed = true, completion = completion }, nil
 end
+
+function M.migrate(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.migration) end
+function M.rebalance(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.rebalance) end
+function M.recompute(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.recompute) end
+function M.reindex(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.reindex) end
+function M.plugins(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.plugins) end
+
 return M

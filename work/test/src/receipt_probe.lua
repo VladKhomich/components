@@ -1,69 +1,49 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local receipts = require("receipts")
 local sql = require("sql")
-local M = {
-    apply_hash = receipts.apply_hash, apply_outcomes = receipts.apply_outcomes,
-    decorate = receipts.decorate, group_receipts = receipts.group_receipts, legacy_apply = receipts.legacy_apply,
-    request_hash = receipts.request_hash, seal_atomic = receipts.seal_atomic, seal_group = receipts.seal_group,
-    trace = receipts.trace,
+local types = require("types")
+
+type ProjectionControl = types.ThreadClient & {
+    pause_projection: (ProjectionControl, types.ThreadRequest) -> (unknown, error?),
+    resume_projection: (ProjectionControl, types.ThreadRequest) -> (unknown, error?),
 }
 
-M.key = "atomic-projected-prefix"
-local base = "apply/" .. M.key
-local cutoffs: { [string]: { seq: integer, hidden: boolean } } = {}
+local M = { key = "atomic-unprojected", ProjectionControl = ProjectionControl }
+local kind = "kickside.work:board_model"
 
-local function open(): sql.DB
-    local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_receipt_probe (board_id TEXT PRIMARY KEY, seq BIGINT NOT NULL)"))
-    return db
-end
-
-function M.project_prefix(board_id: string, seq: integer)
-    local db = open()
-    assert(db:execute("INSERT INTO work_receipt_probe (board_id, seq) VALUES ($1, $2)", { board_id, seq }))
-    db:release()
-end
-
-function M.version(board_id: string, key: string, deadline: { at: string, ns: integer })
-    local version, err = receipts.version(board_id, key, deadline)
-    if not err and key == base then
-        local db = open()
-        local found = assert(db:query("SELECT seq FROM work_receipt_probe WHERE board_id=$1", { board_id }))
-        db:release()
-        if found[1] then
-            cutoffs[board_id] = { seq = assert(math.tointeger(tonumber(found[1].seq))), hidden = false }
+function M.hold(client: ProjectionControl, board: string, writes: { { events: { types.Event } } }): boolean
+    for _, write in ipairs(writes) do
+        for _, event in ipairs(write.events) do
+            local origin = event.body.origin
+            if event.type == "kickside.work.events:command.recorded" and origin and origin.fixture == M.key then
+                assert(client:pause_projection({ thread_id = board, kind = kind }))
+                local db = assert(sql.get("app:db"))
+                assert(db:execute("INSERT INTO work_receipt_probe (board_id) VALUES ($1)", { board }))
+                db:release()
+                return true
+            end
         end
     end
-    return version, err
+    return false
 end
 
--- Reproduce a winner projecting after the retry samples the claim version. The retry can
--- see the committed prefix until its next catch-up covers the whole append.
-function M.command(board_id: string, key: string)
-    local hit, err = receipts.command(board_id, key)
-    local cutoff = cutoffs[board_id]
-    if hit and cutoff and hit.seq > cutoff.seq then
-        cutoff.hidden = true
-        return nil, nil
-    end
-    return hit, err
-end
-
-function M.covered(board_id: string, deadline: { at: string, ns: integer }, target_seq: integer?)
-    local seq, err = receipts.covered(board_id, deadline, target_seq)
-    local cutoff = cutoffs[board_id]
-    if not err and cutoff then
-        assert(cutoff.hidden, "catch-up follows a receipt read at the projected prefix")
-        local db = assert(sql.get("app:db"))
-        assert(db:execute("DELETE FROM work_receipt_probe WHERE board_id=$1", { board_id }))
+function M.cover(client: ProjectionControl, board: string, target: unknown): error?
+    local db = assert(sql.get("app:db"))
+    if target ~= nil then
+        local held = assert(db:query("SELECT board_id FROM work_receipt_probe WHERE board_id = $1", { board }))
         db:release()
-        cutoffs[board_id] = nil
+        if held[1] then
+            return errors.new({ kind = errors.TIMEOUT, message = "fixture projection remains paused",
+                details = { code = "fixture_ack_lost" } })
+        end
+        return nil
     end
-    return seq, err
-end
-
-function M.atomic_apply(ctx)
-    return receipts.atomic_apply(ctx, M)
+    local held = assert(db:query("DELETE FROM work_receipt_probe WHERE board_id = $1 RETURNING board_id", { board }))
+    db:release()
+    if held[1] then
+        local _, err = client:resume_projection({ thread_id = board, kind = kind })
+        return err
+    end
+    return nil
 end
 
 return M

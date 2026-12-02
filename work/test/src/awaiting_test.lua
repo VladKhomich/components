@@ -2,13 +2,13 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local sql = require("sql")
+local actors = require("actors")
 local json = require("json")
 local registry = require("registry")
 local shape = require("shape")
 
 type Map = { [string]: unknown }
-local GROUP = "app.security:work_test"
+local GROUP = "kickside.security.groups:members"
 
 local function declaration(source: unknown): Map
     return { key_prefix = fixture.fresh_prefix(), fields = {
@@ -33,7 +33,7 @@ local function define()
     test.describe("declared awaiting", function()
         test.it("answers manual group eligibility and state entry time with a due deadline", function()
             local h = fixture.board({ declaration = declaration({ group = GROUP }) })
-            local peer, pid = fixture.user(h, nil, true)
+            local peer, pid = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = pid, mask = 3 }))
             local id = enter(h, "design")
             local item = assert(peer("get", { item = { id = id } })).item
@@ -48,9 +48,7 @@ local function define()
             test.eq(change.awaiting.can_act, item.awaiting.can_act)
             steps.one(h, { op = "set", item = id, values = { level = "changed" } })
             test.eq(assert(steps.get(h, id)).item.awaiting.since, item.awaiting.since)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { pid, GROUP }))
-            db:release()
+            actors.set_groups(pid, {})
             test.is_false(assert(peer("get", { item = { id = id } })).item.awaiting.can_act)
             test.eq(#assert(peer("query", { where = { awaiting = true } })).items, 0)
         end)
@@ -58,7 +56,7 @@ local function define()
         test.it("matches declared users and principal fields including group members and sets", function()
             for _, form in ipairs({ "literal", "one", "set" }) do
                 local h = fixture.board({ bare = true })
-                local peer, pid = fixture.user(h, nil, true)
+                local peer, pid = fixture.user(h, "member")
                 assert(h.call("grant", { subject_id = pid, mask = 3 }))
                 local source = form == "literal" and { { kind = "user", id = pid } } or { field = form == "one" and "owner" or "reviewers" }
                 local d = declaration(source); d.key_prefix = h.prefix
@@ -78,7 +76,7 @@ local function define()
 
         test.it("uses gate approvers and entrant prevention for reads filters and commands", function()
             local h = fixture.board({ declaration = declaration({ field = "owner" }) })
-            local peer, pid = fixture.user(h, nil, true)
+            local peer, pid = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = pid, mask = 3 }))
             local id = enter(h, "review", { owner = { kind = "group", id = GROUP } })
             local own = assert(steps.get(h, id)).item
@@ -98,7 +96,7 @@ local function define()
             local d = declaration({ group = GROUP })
             d.visibility = { field = "level", bypass = "admin", levels = { { id = "private", holders = { { group = "app.security:work_admin" } } } } }
             local h = fixture.board({ declaration = d })
-            local peer, pid = fixture.user(h, nil, true)
+            local peer, pid = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = pid, mask = 3 }))
             local plain = steps.create(h, "task")
             test.is_nil(assert(steps.get(h, plain)).item.awaiting)
@@ -238,7 +236,7 @@ local function define()
             d.key_prefix = h.prefix
             d.fields[1].access = { read = { { user = h.actor:id() } } }
             assert(h.call("apply_schema", { declaration = d }))
-            local peer, pid = fixture.user(h, nil, true)
+            local peer, pid = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = pid, mask = 3 }))
             local id = enter(h, "design", { owner = { kind = "user", id = pid } })
             test.not_nil(assert(steps.get(h, id)).item.awaiting.principals)

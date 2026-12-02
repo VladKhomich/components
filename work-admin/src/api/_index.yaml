@@ -2,25 +2,20 @@
 version: '1.0'
 namespace: kickside.work.admin.api
 entries:
-  - name: catalog
+  - name: request
     kind: library.lua
-    source: file://catalog.lua
-    modules: [registry]
+    source: file://request.lua
+    modules: [http, contract, security]
     imports:
-      types: kickside.work.admin:types
-      ui_app: kickside.work.command:ui_app
+      work: kickside.work:types
+      http_errors: kickside.contract:http_errors
   - name: options
     kind: function.lua
     source: file://options.lua
     method: get
-    modules: [http, security]
     imports:
-      types: kickside.work.admin:types
-      board_client: kickside.work:client
-      catalog: kickside.work.admin.api:catalog
+      request: kickside.work.admin.api:request
       component: kickside.component:component
-      http_errors: kickside.contract:http_errors
-      plugins: kickside.work.domain:plugins
   - name: options.endpoint
     kind: http.endpoint
     method: GET
@@ -30,12 +25,11 @@ entries:
     kind: function.lua
     source: file://principals.lua
     method: post
-    modules: [http, contract, security, json]
+    modules: [contract, security, json]
     imports:
+      request: kickside.work.admin.api:request
       types: kickside.work.admin:types
-      board_client: kickside.work:client
       component: kickside.component:component
-      http_errors: kickside.contract:http_errors
   - name: principals.endpoint
     kind: http.endpoint
     method: POST

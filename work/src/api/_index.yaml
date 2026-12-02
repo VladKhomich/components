@@ -6,12 +6,14 @@ entries:
   kind: function.lua
   meta:
     comment: list on the board contract under the request actor.
-  source: file://list.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list
+  modules: &handler_modules [http, json, security]
+  imports: &handler_imports
+    work: kickside.work:types
+    http_errors: kickside.contract:http_errors
+    types: kickside.work.api:types
+    board_client: kickside.work:client
 - name: list.endpoint
   kind: http.endpoint
   meta:
@@ -23,12 +25,10 @@ entries:
   kind: function.lua
   meta:
     comment: create on the board contract under the request actor.
-  source: file://create.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: create
+  modules: *handler_modules
+  imports: *handler_imports
 - name: create.endpoint
   kind: http.endpoint
   meta:
@@ -40,12 +40,10 @@ entries:
   kind: function.lua
   meta:
     comment: get_schema on the board contract under the request actor.
-  source: file://get_schema.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: get_schema
+  modules: *handler_modules
+  imports: *handler_imports
 - name: get_schema.endpoint
   kind: http.endpoint
   meta:
@@ -57,12 +55,10 @@ entries:
   kind: function.lua
   meta:
     comment: plan_schema on the board contract under the request actor.
-  source: file://plan_schema.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: plan_schema
+  modules: *handler_modules
+  imports: *handler_imports
 - name: plan_schema.endpoint
   kind: http.endpoint
   meta:
@@ -74,12 +70,10 @@ entries:
   kind: function.lua
   meta:
     comment: apply_schema on the board contract under the request actor.
-  source: file://apply_schema.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: apply_schema
+  modules: *handler_modules
+  imports: *handler_imports
 - name: apply_schema.endpoint
   kind: http.endpoint
   meta:
@@ -91,12 +85,10 @@ entries:
   kind: function.lua
   meta:
     comment: resume_migration on the board contract under the request actor.
-  source: file://resume_migration.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: resume_migration
+  modules: *handler_modules
+  imports: *handler_imports
 - name: resume_migration.endpoint
   kind: http.endpoint
   meta:
@@ -108,12 +100,10 @@ entries:
   kind: function.lua
   meta:
     comment: apply on the board contract under the request actor.
-  source: file://apply.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: apply
+  modules: *handler_modules
+  imports: *handler_imports
 - name: apply.endpoint
   kind: http.endpoint
   meta:
@@ -125,12 +115,10 @@ entries:
   kind: function.lua
   meta:
     comment: get on the board contract under the request actor.
-  source: file://get.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: get
+  modules: *handler_modules
+  imports: *handler_imports
 - name: get.endpoint
   kind: http.endpoint
   meta:
@@ -142,12 +130,10 @@ entries:
   kind: function.lua
   meta:
     comment: list_changes on the board contract under the request actor.
-  source: file://list_changes.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_changes
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_changes.endpoint
   kind: http.endpoint
   meta:
@@ -159,12 +145,10 @@ entries:
   kind: function.lua
   meta:
     comment: list_history on the board contract under the request actor.
-  source: file://list_history.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_history
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_history.endpoint
   kind: http.endpoint
   meta:
@@ -176,12 +160,10 @@ entries:
   kind: function.lua
   meta:
     comment: get_time_in_state on the board contract under the request actor.
-  source: file://get_time_in_state.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: get_time_in_state
+  modules: *handler_modules
+  imports: *handler_imports
 - name: get_time_in_state.endpoint
   kind: http.endpoint
   meta:
@@ -193,12 +175,10 @@ entries:
   kind: function.lua
   meta:
     comment: query on the board contract under the request actor.
-  source: file://query.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: query
+  modules: *handler_modules
+  imports: *handler_imports
 - name: query.endpoint
   kind: http.endpoint
   meta:
@@ -210,12 +190,10 @@ entries:
   kind: function.lua
   meta:
     comment: count on the board contract under the request actor.
-  source: file://count.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: count
+  modules: *handler_modules
+  imports: *handler_imports
 - name: count.endpoint
   kind: http.endpoint
   meta:
@@ -226,26 +204,12 @@ entries:
 - name: types
   kind: library.lua
   source: file://types.lua
-- name: access
-  kind: library.lua
-  source: file://access.lua
-  modules:
-  - http
-  - json
-  - security
-  imports:
-    consts: kickside.work:consts
-    http_errors: kickside.contract:http_errors
-    types: kickside.work.api:types
-    board_client: kickside.work:client
 - name: list_links
   kind: function.lua
-  source: file://list_links.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_links
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_links.endpoint
   kind: http.endpoint
   method: POST
@@ -253,12 +217,10 @@ entries:
   path: /work/boards/{id}/list_links
 - name: list_comments
   kind: function.lua
-  source: file://list_comments.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_comments
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_comments.endpoint
   kind: http.endpoint
   method: POST
@@ -266,12 +228,10 @@ entries:
   path: /work/boards/{id}/list_comments
 - name: explain
   kind: function.lua
-  source: file://explain.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: explain
+  modules: *handler_modules
+  imports: *handler_imports
 - name: explain.endpoint
   kind: http.endpoint
   method: POST
@@ -279,12 +239,10 @@ entries:
   path: /work/boards/{id}/explain
 - name: configure_plugin
   kind: function.lua
-  source: file://configure_plugin.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: configure_plugin
+  modules: *handler_modules
+  imports: *handler_imports
 - name: configure_plugin.endpoint
   kind: http.endpoint
   method: POST
@@ -292,12 +250,10 @@ entries:
   path: /work/boards/{id}/configure_plugin
 - name: create_view
   kind: function.lua
-  source: file://create_view.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: create_view
+  modules: *handler_modules
+  imports: *handler_imports
 - name: create_view.endpoint
   kind: http.endpoint
   method: POST
@@ -305,12 +261,10 @@ entries:
   path: /work/boards/{id}/views
 - name: save_view
   kind: function.lua
-  source: file://save_view.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: save_view
+  modules: *handler_modules
+  imports: *handler_imports
 - name: save_view.endpoint
   kind: http.endpoint
   method: POST
@@ -318,12 +272,10 @@ entries:
   path: /work/views/{id}/save
 - name: run_view
   kind: function.lua
-  source: file://run_view.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: run_view
+  modules: *handler_modules
+  imports: *handler_imports
 - name: run_view.endpoint
   kind: http.endpoint
   method: POST
@@ -331,10 +283,10 @@ entries:
   path: /work/views/{id}/run
 - name: approve
   kind: function.lua
-  source: file://approve.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: approve
+  modules: *handler_modules
+  imports: *handler_imports
 - name: approve.endpoint
   kind: http.endpoint
   meta:
@@ -344,10 +296,10 @@ entries:
   path: /work/boards/{id}/approve
 - name: report
   kind: function.lua
-  source: file://report.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: report
+  modules: *handler_modules
+  imports: *handler_imports
 - name: report.endpoint
   kind: http.endpoint
   meta:
@@ -357,10 +309,10 @@ entries:
   path: /work/boards/{id}/report
 - name: bulk
   kind: function.lua
-  source: file://bulk.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: bulk
+  modules: *handler_modules
+  imports: *handler_imports
 - name: bulk.endpoint
   kind: http.endpoint
   meta: {}
@@ -369,10 +321,10 @@ entries:
   path: /work/boards/{id}/bulk
 - name: bulk_status
   kind: function.lua
-  source: file://bulk_status.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: bulk_status
+  modules: *handler_modules
+  imports: *handler_imports
 - name: bulk_status.endpoint
   kind: http.endpoint
   meta: {}
@@ -381,10 +333,10 @@ entries:
   path: /work/boards/{id}/bulk_status
 - name: cancel_bulk
   kind: function.lua
-  source: file://cancel_bulk.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: cancel_bulk
+  modules: *handler_modules
+  imports: *handler_imports
 - name: cancel_bulk.endpoint
   kind: http.endpoint
   meta: {}
@@ -393,10 +345,10 @@ entries:
   path: /work/boards/{id}/cancel_bulk
 - name: plan_move
   kind: function.lua
-  source: file://plan_move.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: plan_move
+  modules: *handler_modules
+  imports: *handler_imports
 - name: plan_move.endpoint
   kind: http.endpoint
   meta: {}
@@ -405,10 +357,10 @@ entries:
   path: /work/boards/{id}/plan_move
 - name: move
   kind: function.lua
-  source: file://move.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: move
+  modules: *handler_modules
+  imports: *handler_imports
 - name: move.endpoint
   kind: http.endpoint
   meta: {}
@@ -417,10 +369,10 @@ entries:
   path: /work/boards/{id}/move
 - name: move_status
   kind: function.lua
-  source: file://move_status.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: move_status
+  modules: *handler_modules
+  imports: *handler_imports
 - name: move_status.endpoint
   kind: http.endpoint
   meta: {}
@@ -429,10 +381,10 @@ entries:
   path: /work/boards/{id}/move_status
 - name: get_view
   kind: function.lua
-  source: file://get_view.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: get_view
+  modules: *handler_modules
+  imports: *handler_imports
 - name: get_view.endpoint
   kind: http.endpoint
   method: GET
@@ -440,10 +392,10 @@ entries:
   path: /work/views/{id}
 - name: list_views
   kind: function.lua
-  source: file://list_views.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_views
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_views.endpoint
   kind: http.endpoint
   method: POST
@@ -451,10 +403,10 @@ entries:
   path: /work/boards/{id}/list_views
 - name: rename_view
   kind: function.lua
-  source: file://rename_view.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: rename_view
+  modules: *handler_modules
+  imports: *handler_imports
 - name: rename_view.endpoint
   kind: http.endpoint
   method: POST
@@ -462,10 +414,10 @@ entries:
   path: /work/views/{id}/rename
 - name: delete_view
   kind: function.lua
-  source: file://delete_view.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: delete_view
+  modules: *handler_modules
+  imports: *handler_imports
 - name: delete_view.endpoint
   kind: http.endpoint
   method: DELETE
@@ -473,10 +425,10 @@ entries:
   path: /work/views/{id}
 - name: update
   kind: function.lua
-  source: file://update.lua
-  method: handler
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: update
+  modules: *handler_modules
+  imports: *handler_imports
   meta:
     comment: Update board metadata through the board contract under the request actor.
 - name: update.endpoint
@@ -488,12 +440,10 @@ entries:
     comment: Update board metadata through the board contract under the request actor.
 - name: list_packs
   kind: function.lua
-  source: file://list_packs.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_packs
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_packs.endpoint
   kind: http.endpoint
   method: GET
@@ -501,12 +451,10 @@ entries:
   path: /work/packs
 - name: pack_plan
   kind: function.lua
-  source: file://pack_plan.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: pack_plan
+  modules: *handler_modules
+  imports: *handler_imports
 - name: pack_plan.endpoint
   kind: http.endpoint
   method: POST
@@ -514,12 +462,10 @@ entries:
   path: /work/boards/{id}/pack_plan
 - name: pack_apply
   kind: function.lua
-  source: file://pack_apply.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: pack_apply
+  modules: *handler_modules
+  imports: *handler_imports
 - name: pack_apply.endpoint
   kind: http.endpoint
   method: POST
@@ -527,12 +473,10 @@ entries:
   path: /work/boards/{id}/pack_apply
 - name: pack_fleet
   kind: function.lua
-  source: file://pack_fleet.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: pack_fleet
+  modules: *handler_modules
+  imports: *handler_imports
 - name: pack_fleet.endpoint
   kind: http.endpoint
   method: GET
@@ -540,12 +484,10 @@ entries:
   path: /work/packs/boards
 - name: list_stage_runs
   kind: function.lua
-  source: file://list_stage_runs.lua
-  method: handler
-  modules:
-  - http
-  imports:
-    access: kickside.work.api:access
+  source: file://handlers.lua
+  method: list_stage_runs
+  modules: *handler_modules
+  imports: *handler_imports
 - name: list_stage_runs.endpoint
   kind: http.endpoint
   method: POST

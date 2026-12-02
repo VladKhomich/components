@@ -1,16 +1,17 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local process_repo = require("process_repo")
+local schema_repo = require("schema_repo")
+local storage_types = require("storage_types")
 local sql = require("sql")
 local canonical_json = require("canonical_json")
 local jobs = require("jobs")
 local consts = require("consts")
-local store = require("store")
+local codec = require("codec")
 local process = require("process")
 local durations = require("durations")
 local fold_batch = require("fold_batch")
-local limits = require("limits")
 local types = require("types")
 local M = {}
-local MAX_CHECKPOINTS_PER_UPDATE = 100
 
 local function schedule(tx: sql.Transaction, dialect: string, board: types.Board, item: types.Item, timer: string, deadline: string, attempt: integer?, trace_context: types.TraceContext?): error?
     local visit = item.work.visit or item.visit
@@ -25,7 +26,7 @@ end
 
 local function arm_state(tx: sql.Transaction, dialect: string, board: types.Board, item: types.Item, p: types.Process, model: types.Model, trace_context: types.TraceContext?): error?
     local state = process.state_of(p, item.state)
-    if not state then return fold_batch.corrupt("entered state is absent from the recorded process") end
+    if not state then return codec.corrupt("entered state is absent from the recorded process") end
     local work = item.work :: types.ProcessData
     for _, timer in ipairs(state.timers or {}) do
         local deadline, derr = durations.deadline(timer, item, model, work.entered_at :: string)
@@ -49,7 +50,7 @@ local function arm_state(tx: sql.Transaction, dialect: string, board: types.Boar
 end
 
 function M.arm(tx: sql.Transaction, dialect: string, board: types.Board, item: types.Item, region: string?, trace_context: types.TraceContext?): error?
-    local p, err, model = store.process(tx, board, item)
+    local p, err, model = schema_repo.process(tx, board, item)
     if err or not p or not model then return err end
     if region then return arm_state(tx, dialect, board, process.region(item, region, p), p, model, trace_context) end
     local aerr = arm_state(tx, dialect, board, item, p, model, trace_context)
@@ -92,34 +93,17 @@ local function checkpoint_key(item_id: string, visit: integer, attempt: integer)
     return item_id .. ":" .. visit .. ":" .. attempt
 end
 
-function M.flush_checkpoints(tx: sql.Transaction, batch: types.FoldBatch): error?
+function M.flush_checkpoints(tx: sql.Transaction, batch: storage_types.FoldBatch): error?
     if not batch.checkpoints or next(batch.checkpoints) == nil then return nil end
-    local settings, err = limits.read()
-    if err or not settings then return err end
-    local rows: { types.StageCheckpoint } = {}
+    local rows: { storage_types.StageCheckpoint } = {}
     for _, row in pairs(batch.checkpoints) do rows[#rows + 1] = row end
-    local size = math.min(settings.storage_batch, MAX_CHECKPOINTS_PER_UPDATE)
-    for first = 1, #rows, size do
-        local params: types.SqlParams = {}
-        local tuples: { string } = {}
-        for i = first, math.min(first + size - 1, #rows) do
-            local row, n = rows[i], #params
-            params[n + 1], params[n + 2], params[n + 3], params[n + 4] = row.item_id, row.visit, row.attempt, row.progress
-            tuples[#tuples + 1] = string.format("(CAST($%d AS text), CAST($%d AS integer), CAST($%d AS integer), CAST($%d AS text))",
-                n + 1, n + 2, n + 3, n + 4)
-        end
-        params[#params + 1] = batch.board_id
-        local err = fold_batch.exec(tx, "WITH pending(item_id, visit, attempt, progress) AS (VALUES " .. table.concat(tuples, ", ") .. [[)
-            UPDATE kickside_work_stage_run AS run SET progress = pending.progress FROM pending
-            WHERE run.item_id = pending.item_id AND run.visit = pending.visit AND run.attempt = pending.attempt
-                AND run.board_id = $]] .. #params, params)
-        if err then return err end
-    end
+    local _, err = process_repo.checkpoint_runs(tx, batch.board_id, rows, batch.per)
+    if err then return err end
     batch.checkpoints = nil
     return nil
 end
 
-function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
@@ -127,6 +111,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     item = process.for_visit(root, body.visit) or root
     local work = item.work :: types.ProcessData
     local progress: unknown = sql.NULL
+    local _
     if body.progress then
         local encoded, encode_err = canonical_json.encode(canonical_json.object(body.progress))
         if encode_err then return encode_err end
@@ -135,7 +120,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     if event.type == consts.EVENTS.STAGE_ENTERED then
         work.attempt, work.waiting = body.attempt, nil
         work.stage_delivery = body.flow_ref and { state = body.state :: string, flow_ref = body.flow_ref } or nil
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr or not p then return perr end
         local state = process.state_of(p, item.state) :: types.State
         local deadline, derr = durations.after(body.at :: string, state.run.timeout or board.compiled.policy.stage_timeout :: string)
@@ -145,8 +130,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
         work.timer_due[key] = deadline
         local serr = schedule(tx, dialect, board, item, key, deadline, body.attempt, batch.trace_context)
         if serr then return serr end
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_stage_run (board_id,item_id,visit,attempt,state,started)
-            VALUES ($1,$2,$3,$4,$5,$6)]], { board.board_id, item.item_id, body.visit, body.attempt, body.state, body.at })
+        _, err = process_repo.start_run(tx, board.board_id, item.item_id, body)
     elseif event.type == consts.EVENTS.STAGE_PROGRESSED then
         local visit, attempt = body.visit :: integer, body.attempt :: integer
         batch.checkpoints = batch.checkpoints or {}
@@ -161,15 +145,10 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
             if not body.progress then progress = pending.progress end
             batch.checkpoints[key] = nil
         end
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_stage_run (board_id,item_id,visit,attempt,state,started,finished,outcome,outputs,progress,flow_run)
-            VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10)
-            ON CONFLICT (board_id,item_id,visit,attempt) DO UPDATE SET finished=excluded.finished,outcome=excluded.outcome,
-                outputs=excluded.outputs,progress=COALESCE(excluded.progress,kickside_work_stage_run.progress),flow_run=excluded.flow_run]],
-            { board.board_id, item.item_id, body.visit, body.attempt, body.state, body.at, body.outcome,
-                store.encode(body.outputs), progress, event.trace_context and event.trace_context.run_id or sql.NULL })
+        _, err = process_repo.report_run(tx, board.board_id, item.item_id, body, progress, event.trace_context)
         work.waiting = true
         if work.timer_due then work.timer_due[consts.STAGE_TIMER_PREFIX .. body.attempt] = nil end
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr then return perr end
         local state = process.state_of(p :: types.Process, item.state) :: types.State
         local attempt = body.attempt :: integer
@@ -186,13 +165,11 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
         work.approvals = work.approvals or {}
         work.approvals[body.actor :: string] = body.decision :: string
         if body.decision == "reject" then work.rejected = true end
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)
-            VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (board_id,item_id,visit,actor) DO UPDATE SET decision = excluded.decision, at = excluded.at]],
-            { board.board_id, item.item_id, body.visit, body.actor, body.decision, body.at })
+        _, err = process_repo.record_approval(tx, board.board_id, item.item_id, body)
     elseif event.type == consts.EVENTS.TIMER_FIRED then
         if body.timer == consts.WAIT_TIMER then work.wait_done = true end
         if work.timer_due then work.timer_due[body.timer :: string] = nil end
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr or not p then return perr end
         local state = process.state_of(p, item.state) :: types.State
         for _, timer in ipairs(state.timers or {}) do

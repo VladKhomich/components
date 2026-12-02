@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.dispatch.security
+entries:
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['example.dispatch:plugin', 'example.dispatch:schema', 'example.dispatch:has_code',
+      'example.dispatch:code', 'example.dispatch:by_code', 'example.dispatch:search', 'example.dispatch:prepare']
+    actions: [contract.open]
+    effect: allow
+- name: user_security_scope
+  kind: ns.requirement
+  meta: {value_kind: security.scope}
+  default: kickside.security.groups:members
+  targets:
+  - {entry: 'example.dispatch.security:module_access', path: '.groups +='}
+  - {entry: 'example.dispatch.security:tool_access', path: '.groups +='}
+- name: module_access
+  kind: security.policy
+  groups: []
+  meta: {title: Dispatch, surface: example.dispatch, intent: module_access}
+  policy:
+    resources: ['example.dispatch:definition', 'example.dispatch:custody', 'example.dispatch:attachment',
+      'example.dispatch.ui:badge', 'example.dispatch.ui:board', 'example.dispatch.events:code_recorded_port',
+      'example.dispatch.events:code.recorded']
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: tool_access
+  kind: security.policy
+  groups: []
+  policy:
+    resources: ['example.dispatch.traits:normalize_code']
+    actions: [registry.get, registry.find, funcs.call]
+    effect: allow
+- name: threads_open
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.core:threads', 'kickside.core:threads_binding'], actions: [contract.get, contract.open], effect: allow}
+- name: threads_frame
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [security], actions: [contract.security], effect: allow}
+- name: threads_emit
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [emit], actions: [contract.call], effect: allow}
+- name: publish
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['example.dispatch.events:code.recorded'], actions: [threads.output.publish], effect: allow}

@@ -7,8 +7,8 @@ entries:
   meta: {type: test, suite: work_time_schema, timeout: 600s}
   source: file://schema_time_test.lua
   method: run
+  modules: [time]
   imports:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    storage: kickside.work.time:storage

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-import { PrimeVuePlugin } from '@wippy-fe/theme/primevue-plugin'
-import { define, WippyVueElement, type WippyElementConfig, type WippyPropsSchema } from '@wippy-fe/webcomponent-vue'
+import { define, WippyVueElement, type WippyElementConfig, type WippyPropsSchema, type WippyVueElementConfig } from '@wippy-fe/webcomponent-vue'
 import pkg from '../../package.json'
 import issueStyles from '../issue/styles.css?inline'
-import { presentationStyles } from '../presentation'
+import presentationStyles from '../presentation/styles.css?inline'
 import type { Navigate } from '../route'
-import KanbanPage from './KanbanPage.vue'
 import styles from './styles.css?inline'
 
+// The element shell: the page and its plugins load on first connect.
 class KanbanElement extends WippyVueElement<{ route: string }, { navigate: Navigate }> {
   static get wippyConfig(): WippyElementConfig {
     return {
@@ -18,8 +17,8 @@ class KanbanElement extends WippyVueElement<{ route: string }, { navigate: Navig
     }
   }
 
-  static get vueConfig() {
-    return { rootComponent: KanbanPage, plugins: [PrimeVuePlugin], mountLifecycle: true as const }
+  static get vueConfig(): WippyVueElementConfig {
+    return { lazyConfig: () => import('./kanban-page').then(module => module.config), mountLifecycle: true }
   }
 }
 

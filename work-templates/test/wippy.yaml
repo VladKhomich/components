@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+organization: kickside
+module: work-templates-harness
+description: Work Templates tests against Work and the Core stack.

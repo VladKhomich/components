@@ -2,7 +2,7 @@
 organization: kickside
 module: work-time
 type: plugin
-description: Worklogs, estimates and timesheets for KickSide Work boards.
+description: Worklogs, estimates and timesheets for KickSide Work boards. Optionally resolves sprint references through Work Planning.
 license: LicenseRef-KickSide-Community-1.0
 repository: https://github.com/kicksideai/components
 homepage: https://wippy.ai

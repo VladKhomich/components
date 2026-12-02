@@ -59,15 +59,24 @@ local function define()
         test.it("preserves group and service principals in actor effects", function()
             local schema = require("schema")
             local flow = require("flow")
-            local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1))
+            local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1, {}, {
+                field_types = {},
+                inactive_type = function() error("unexpected plugin field") end,
+                guards = function() return nil end,
+                preparers = function() return nil end,
+                scope = function() error("unexpected plugin scope") end,
+                predicate = function() error("unexpected predicate") end,
+            }))
             local board = { model = schema.model(compiled), compiled = compiled } :: domain.Board
             local p = board.model.processes.delivery
             for _, kind in ipairs({ "group", "service" }) do
                 local item = { item_id = "task", type = "task", state = "doing", category = "started", visit = 1,
                     version = 1, document = {}, process_generation = 1 } :: domain.Item
                 local transition = assert(p.transitions[3])
-                local event, err = flow.take(board, item, transition, {}, "principal:" .. kind .. ":worker", "2026-11-08T00:00:00.000000000Z",
-                    false, p, board.model, nil, function(_item: unknown, _where: unknown): (boolean, error?) return true, nil end, {})
+                local run: domain.Run = { actor = "principal:" .. kind .. ":worker", at = "2026-11-08T00:00:00.000000000Z",
+                    principal = { kind = kind, id = "worker" }, budget = { steps = 0, chain = {} },
+                    check = function() return true, nil end, guard = function() return true, nil, nil end }
+                local event, err = flow.take(board, item, transition, {}, false, p, board.model, nil, run, {})
                 test.is_nil(err)
                 test.not_nil(event)
                 local closer = assert(board.model.fields.closer)
@@ -89,6 +98,32 @@ local function define()
             test.eq(out.findings[1].code, "required_field")
             local parent = steps.create(h, "epic", { priority = "p0" })
             test.not_nil(steps.create(h, "story", {}, parent))
+        end)
+    end)
+
+    test.describe("transition preview at capacity", function()
+        test.it("uses the settled destination in point and page reads without appending", function()
+            local d = fixture.declaration(fixture.fresh_prefix())
+            d.policy = { wip = { busy = { limit = 1, hard = true } } }
+            d.processes = { { id = "delivery", initial = "todo", states = {
+                { id = "todo", category = "unstarted" },
+                { id = "check", category = "started" },
+                { id = "busy", category = "started" },
+            }, transitions = {
+                { id = "start", from = { "todo" }, to = "check" },
+                { id = "enter", from = { "check" }, to = "busy", auto = true, default = true },
+            } } }
+            local h = fixture.board({ declaration = d })
+            local first, next_item = steps.create(h, "task"), steps.create(h, "task")
+            test.eq(move(h, first, "start").status, "applied")
+            local as_of = assert(h.call("get_schema", {})).as_of
+            local point = assert(steps.get(h, next_item, { "transitions" }))
+            local page = assert(h.call("query", { where = { field = "id", op = "eq", value = next_item }, include = { "transitions" } }))
+            test.eq(#point.transitions, 0)
+            test.eq(#page.items[1].transitions, 0)
+            test.eq(point.item.state, "todo")
+            test.eq(assert(h.call("get_schema", {})).as_of, as_of)
+            test.eq(move(h, next_item, "start").findings[1].code, "wip_limit")
         end)
     end)
 

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.domain
+entries:
+- name: fragment
+  kind: library.lua
+  source: file://fragment.lua
+  imports:
+    work: kickside.work:types
+    types: kickside.work.planning:types
+- name: mapping
+  kind: library.lua
+  source: file://mapping.lua
+  imports:
+    work: kickside.work:types
+    types: kickside.work.planning:types
+- name: schemas
+  kind: library.lua
+  source: file://schemas.lua
+  modules: [json]
+- name: dates
+  kind: library.lua
+  source: file://dates.lua
+- name: capacity
+  kind: library.lua
+  source: file://capacity.lua
+  imports:
+    types: kickside.work.planning:types
+- name: report
+  kind: library.lua
+  source: file://report.lua
+  imports:
+    types: kickside.work.planning:types
+    work: kickside.work:types

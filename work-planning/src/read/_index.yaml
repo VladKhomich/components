@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.read
+entries:
+- name: board
+  kind: library.lua
+  source: file://board.lua
+  modules: [contract, json]
+  imports:
+    client: kickside.work:client
+    types: kickside.work.planning:types
+    work: kickside.work:types
+- name: capacity
+  kind: library.lua
+  source: file://capacity.lua
+  imports:
+    board: kickside.work.planning.read:board
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    mapping: kickside.work.planning.domain:mapping
+    planning_db: kickside.work.planning.persist:db
+    types: kickside.work.planning:types
+    work: kickside.work:types
+    report: kickside.work.planning.domain:report
+- name: roadmap
+  kind: library.lua
+  source: file://roadmap.lua
+  imports:
+    board: kickside.work.planning.read:board
+    mapping: kickside.work.planning.domain:mapping
+    types: kickside.work.planning:types
+    work: kickside.work:types
+- name: sprint_reference
+  kind: library.lua
+  source: file://sprint_reference.lua
+  imports:
+    board: kickside.work.planning.read:board
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    mapping: kickside.work.planning.domain:mapping
+    planning_db: kickside.work.planning.persist:db
+    types: kickside.work.planning:types
+    work: kickside.work:types
+    dates: kickside.work.planning.domain:dates
+- name: close
+  kind: library.lua
+  source: file://close.lua
+  modules: [base64, crypto, env, security]
+  imports:
+    board: kickside.work.planning.read:board
+    canonical_json: kickside.contract:canonical_json
+    client: kickside.work:client
+    types: kickside.work.planning:types
+    work: kickside.work:types

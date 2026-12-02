@@ -21,6 +21,7 @@ type Session = {
     id: string,
     actor: security.Actor,
     scope: security.Scope,
+    executor: funcs.Executor,
     call: (string, unknown, string?) -> (unknown, error?),
     http: (string, string, Json?) -> Reply,
 }
@@ -45,7 +46,7 @@ local function open(actor: security.Actor, scope: security.Scope): Session
         return { status = res.status_code, body = decoded :: Json, raw = raw }
     end
     return {
-        id = actor:id(), actor = actor, scope = scope,
+        id = actor:id(), actor = actor, scope = scope, executor = executor,
         call = function(op: string, request: unknown, board_id: string?): (unknown, error?)
             return executor:call("app:work_call", { op = op, board_id = board_id, request = request })
         end,
@@ -71,26 +72,16 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     }
 end
 
-local function initialize()
-    for _, groups in ipairs({ { actors.PLATFORM_MEMBERS }, { actors.PLATFORM_MEMBERS, actors.ADMIN_GROUP } }) do
-        local result, err = funcs.call("kickside.security.binding:materialize_group_set", { groups = groups })
-        assert(result and not err, tostring(err))
-    end
-end
-
 -- member is a user of the platform Members group.
 function M.member(): Session
-    initialize()
-    local actor = actors.real((uuid.v4()), false)
-    return open(actor, assert(security.named_scope(actors.PLATFORM_MEMBERS)))
+    local actor = actors.user()
+    return open(actor, actors.scope(actor))
 end
 
--- admin is a user of the Members group and the work administration group.
-function M.admin(): Session
-    initialize()
-    local actor = actors.real((uuid.v4()), true)
-    local scope = assert(security.named_scope(actors.ADMIN_GROUP))
-    return open(actor, scope)
+-- admin is a user of the Members group and the work administration group, named full_name when given.
+function M.admin(full_name: string?): Session
+    local actor = actors.user(true, full_name)
+    return open(actor, actors.scope(actor))
 end
 
 return M

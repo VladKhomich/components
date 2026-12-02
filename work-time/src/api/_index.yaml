@@ -1,22 +1,108 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+# Generated from src/domain/vocabulary.json.
 version: '1.0'
 namespace: kickside.work.time.api
 entries:
-- name: handlers
-  kind: library.lua
-  source: file://handlers.lua
-  modules: [funcs, sql]
-  imports:
-    shape: kickside.work.domain:shape
-    schemas: kickside.work.time.contracts:schemas
-    items: kickside.work.time.reads:items
-    reports: kickside.work.time.reads:reports
-    snapshot: kickside.work.time.reads:snapshot
-    types: kickside.work.time.reads:types
-    work: kickside.work:types
-    names: kickside.work.time.reads:names
 - name: csv
   kind: library.lua
   source: file://csv.lua
+  imports: {types: 'kickside.work.time:types'}
+- name: request
+  kind: library.lua
+  source: file://request.lua
+  modules: [http, json]
   imports:
-    types: kickside.work.time.reads:types
+    client: kickside.work.time:client
+    types: kickside.work.time:types
+    http_errors: kickside.contract:http_errors
+- name: http_create
+  kind: function.lua
+  source: file://handlers.lua
+  method: create
+  modules: [http]
+  imports: &http_imports
+    request: kickside.work.time.api:request
+    csv: kickside.work.time.api:csv
+    client: kickside.work.time:client
+- name: create.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_create
+  path: /work/boards/{board}/time/worklogs
+- name: http_edit
+  kind: function.lua
+  source: file://handlers.lua
+  method: edit
+  modules: [http]
+  imports: *http_imports
+- name: edit.endpoint
+  kind: http.endpoint
+  method: PATCH
+  func: http_edit
+  path: /work/boards/{board}/time/worklogs/{id}
+- name: http_delete
+  kind: function.lua
+  source: file://handlers.lua
+  method: delete
+  modules: [http]
+  imports: *http_imports
+- name: delete.endpoint
+  kind: http.endpoint
+  method: DELETE
+  func: http_delete
+  path: /work/boards/{board}/time/worklogs/{id}
+- name: http_list
+  kind: function.lua
+  source: file://handlers.lua
+  method: list
+  modules: [http]
+  imports: *http_imports
+- name: list.endpoint
+  kind: http.endpoint
+  method: GET
+  func: http_list
+  path: /work/boards/{board}/time/worklogs
+- name: http_totals
+  kind: function.lua
+  source: file://handlers.lua
+  method: totals
+  modules: [http]
+  imports: *http_imports
+- name: totals.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_totals
+  path: /work/boards/{board}/time/totals
+- name: http_summary
+  kind: function.lua
+  source: file://handlers.lua
+  method: summary
+  modules: [http]
+  imports: *http_imports
+- name: summary.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_summary
+  path: /work/boards/{board}/time/summary
+- name: http_context
+  kind: function.lua
+  source: file://handlers.lua
+  method: context
+  modules: [http]
+  imports: *http_imports
+- name: context.endpoint
+  kind: http.endpoint
+  method: GET
+  func: http_context
+  path: /work/boards/{board}/time/context
+- name: http_export
+  kind: function.lua
+  source: file://handlers.lua
+  method: export
+  modules: [http]
+  imports: *http_imports
+- name: export.endpoint
+  kind: http.endpoint
+  method: GET
+  func: http_export
+  path: /work/boards/{board}/time/export.csv

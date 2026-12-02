@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local declaration = require("declaration")
 local values = require("values")
-local types = require("types")
 local domain = require("domain")
 local M = {}
 
@@ -24,7 +23,7 @@ local function plugin(value: domain.PluginDecl): domain.PluginDecl
 end
 -- Named entries are the unit of local ownership; field ids stay with their board.
 function M.entries<T>(section: string, key: (T) -> string, before: { T }?, current: { T }?, proposed: { T }?,
-    resolutions: { [string]: string }?, normalize: ((T) -> T)?): ({ T }, { string }, { types.Conflict })
+    resolutions: { [string]: string }?, normalize: ((T) -> T)?): ({ T }, { string }, { domain.PackConflict })
     local b = indexed(before, key)
     local l, order = indexed(current, key)
     local n, added = indexed(proposed, key)
@@ -33,7 +32,7 @@ function M.entries<T>(section: string, key: (T) -> string, before: { T }?, curre
     for _, id in ipairs(added) do if not seen[id] then order[#order + 1] = id end end
     local result: { T } = {}
     local removed: { string } = {}
-    local conflicts: { types.Conflict } = {}
+    local conflicts: { domain.PackConflict } = {}
     for _, id in ipairs(order) do
         local bv, lv, nv = b[id], l[id], n[id]
         if normalize then
@@ -56,7 +55,7 @@ function M.entries<T>(section: string, key: (T) -> string, before: { T }?, curre
     return result, removed, conflicts
 end
 function M.schema(base: domain.Declaration?, local_decl: domain.Declaration?, incoming: domain.Declaration,
-    resolutions: { [string]: string }?): (domain.Declaration, { types.Conflict })
+    resolutions: { [string]: string }?): (domain.Declaration, { domain.PackConflict })
     if not base or not local_decl then return declaration.copy(incoming), {} end
     local out = declaration.copy(incoming)
     local fields, removed_fields, field_conflicts = M.entries("fields", function(v: domain.FieldDecl): string return v.code end, base.fields, local_decl.fields, incoming.fields, resolutions, field)
@@ -72,12 +71,12 @@ function M.schema(base: domain.Declaration?, local_decl: domain.Declaration?, in
     if #removed_types > 0 then remove.item_types = removed_types end
     if #removed_relations > 0 then remove.relation_types = removed_relations end
     if #removed_processes > 0 then remove.processes = removed_processes end
-    local conflicts: { types.Conflict } = {}
+    local conflicts: { domain.PackConflict } = {}
     for _, found in ipairs({ field_conflicts, type_conflicts, relation_conflicts, process_conflicts, plugin_conflicts }) do
         for _, conflict in ipairs(found) do conflicts[#conflicts + 1] = conflict end
     end
-    local before, current, proposed = base :: types.Map, local_decl :: types.Map, incoming :: types.Map
-    local scalar = out :: types.Map
+    local before, current, proposed = base :: domain.Row, local_decl :: domain.Row, incoming :: domain.Row
+    local scalar = out :: domain.Row
     for _, section in ipairs({ "policy", "visibility", "scopes" }) do
         local bv, lv, nv = before[section], current[section], proposed[section]
         local local_changed, upstream_changed = not values.equal(lv, bv), not values.equal(nv, bv)
@@ -87,7 +86,7 @@ function M.schema(base: domain.Declaration?, local_decl: domain.Declaration?, in
         elseif local_changed then scalar[section] = lv end
     end
     if next(remove) then out.remove = remove end
-    table.sort(conflicts, function(a: types.Conflict, b: types.Conflict): boolean return a.path < b.path end)
+    table.sort(conflicts, function(a: domain.PackConflict, b: domain.PackConflict): boolean return a.path < b.path end)
     return out, conflicts
 end
 function M.maps(current: domain.Declaration?, incoming: domain.Declaration): domain.StateMaps

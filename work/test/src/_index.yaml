@@ -33,16 +33,6 @@ entries:
   options:
     token_store: kickside.users.security:tokens
   prefix: /api
-- name: user
-  kind: security.policy
-  meta:
-    comment: Permissive scope for harness actors.
-  groups:
-  - app.security:work_test
-  policy:
-    resources: '*'
-    actions: '*'
-    effect: allow
 - name: work_admin
   kind: security.scope
   meta:
@@ -57,30 +47,21 @@ entries:
   - kickside.security.groups:members
   policies:
   - kickside.work.security:work_admin
-- name: no_output_publish
-  kind: security.policy
-  meta:
-    comment: Withholds the producer capability for declared output events; stands for a work administrator without framework maintenance authority.
-  groups: []
-  policy:
-    resources: '*'
-    actions:
-    - threads.output.publish
-    effect: deny
 - name: caller_only
   kind: security.policy
   meta:
     comment: Lets a harness actor run the harness caller function and nothing else; stands for a caller outside the module member group.
-  groups:
-  - app.security:work_test
+  groups: []
   policy:
     resources:
     - app:work_call
-    - app:hardening_probe
     actions:
     - funcs.call
     - funcs.security
     effect: allow
+- name: client_openings_call
+  kind: security.policy
+  policy: {resources: ['app:client_openings'], actions: funcs.call, effect: allow}
 - name: dep.test
   kind: ns.dependency
   version: '*'
@@ -108,11 +89,11 @@ entries:
   - name: kickside.users:ui_server
     value: app:gateway
   - name: kickside.users:user_security_scope
-    value: app.security:work_test
+    value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope
-    value: app.security:work_test
+    value: app.security:work_admin
   - name: kickside.users:login_role_resource
-    value: app:user
+    value: app.security:work_admin
 - name: dep.settings
   kind: ns.dependency
   version: '*'
@@ -133,8 +114,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -170,7 +149,7 @@ entries:
       access_mask: 11
   - name: kickside.core.lifecycle:user_lifecycle_grant
     value:
-      subject_id: app:user
+      subject_id: kickside.security.groups:members
       subject_type: group
       access_mask: 2
 - name: dep.contract
@@ -190,6 +169,28 @@ entries:
     value: app:gateway
   - name: kickside.security:process_host
     value: app:processes
+- name: dep.agent_queue
+  kind: ns.dependency
+  version: '*'
+  component: kickside/work-agent-queue
+- name: dep.example_shelf
+  kind: ns.dependency
+  version: '*'
+  component: example/shelf
+  parameters:
+  - name: example.shelf:target_db
+    value: app:db
+  - name: example.shelf:api_router
+    value: app:api
+  - name: example.shelf:ui_server
+    value: app:gateway
+- name: dep.third_plugin
+  kind: ns.dependency
+  version: '*'
+  component: example/dispatch
+  parameters:
+  - name: example.dispatch:ui_server
+    value: app:gateway
 - name: dep.module
   kind: ns.dependency
   version: '*'
@@ -230,8 +231,12 @@ entries:
     comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
   modules:
-  - sql
+  - contract
+  - funcs
   - security
+  - uuid
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: fixture
   kind: library.lua
   meta:
@@ -239,9 +244,11 @@ entries:
   source: file://fixture.lua
   modules:
   - security
-  - uuid
   - funcs
+  - uuid
   - json
+  - registry
+  - sql
   imports:
     actors: app:actors
 - name: scoped
@@ -264,8 +271,7 @@ entries:
   meta:
     comment: Row-level checks over the fixed work tables.
   source: file://rows.lua
-  imports:
-    store: kickside.work.persist:store
+  modules: [sql]
 - name: steps
   kind: library.lua
   meta:
@@ -277,103 +283,56 @@ entries:
   - time
   - channel
   - funcs
+  - process
   imports:
+    actors: app:actors
     fixture: app:fixture
-    retention: kickside.work.retention:rows
-    retention_types: kickside.work.retention:types
+    retention: kickside.work.persist:retention_repo
+    policy: kickside.work.domain:policy
+    retention_rules: kickside.work.domain:retention
     domain: kickside.work:types
     clock: kickside.work.domain:clock
-    lifecycle: kickside.core.lifecycle:consts
+    component: kickside.component:component
+    jobs: kickside.core.jobs:jobs
 - name: work_call
   kind: function.lua
   meta:
     comment: Runs one work operation under the caller's actor (harness only).
   source: file://work_call.lua
   method: run
-  modules: &work_call_modules
+  modules:
   - registry
   - contract
   - security
   - funcs
-  - uuid
   - json
-  imports: &work_call_imports
-    threads: kickside.work.persist:threads
-    projection_feed: kickside.work.extensions:plugin_feed
-    pack_rows: kickside.work.persist:operation_rows
+  imports:
+    board_client: kickside.work:client
     automations: kickside.automation:automation
-    pack_views: kickside.work.service:pack_views
-    pack_batch: kickside.work.jobs:pack_commands
     component: kickside.component:component
-    api_access: kickside.work.api:access
     component_envelope: kickside.component:envelope
   security:
-    policies: [app:placement_fixture_discovery, app:operation_retirement_call, app:schemaless_fixture_call]
-- name: register_schemaless_board
-  kind: function.lua
-  source: file://work_call.lua
-  method: register_schemaless
-  modules: *work_call_modules
-  imports: *work_call_imports
-  security:
-    policies: [app:schemaless_fixture_create]
-- name: schemaless_fixture_call
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:work_call]}
+    policies: [app:placement_fixture_discovery, app:fixture_actor_metadata]
+- name: fixture_actor_metadata
+  kind: security.policy.expr
+  meta: {private: true, service_only: true, producers: [app:work_call, app:stage_delivery_actor]}
   policy:
-    resources: [app:register_schemaless_board]
-    actions: [registry.get, funcs.call]
-    effect: allow
-- name: schemaless_fixture_create
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:register_schemaless_board]}
-  policy:
-    resources: [kickside.work.binding:board]
-    actions: [component.kind.create, component.kind.update]
+    resources: '*'
+    actions: security.actor.create
+    expression: resource == actor.ID
     effect: allow
 - name: rollup_fixture
   kind: library.lua
   source: file://rollup_fixture.lua
   imports:
     fixture: app:fixture
-- name: trusted_fixture_publish
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-  policy:
-    actions: threads.output.publish
-    effect: allow
-    resources:
-    - kickside.work.events:schema.applied
-    - kickside.work.events:prefix.claimed
-    - kickside.work.events:item.created
-    - kickside.work.events:item.changed
-    - kickside.work.events:item.transitioned
-    - kickside.work.events:item.ranked
-    - kickside.work.events:item.parented
-    - kickside.work.events:item.linked
-    - kickside.work.events:item.unlinked
-    - kickside.work.events:item.deleted
-    - kickside.work.events:item.restored
-    - kickside.work.events:comment.added
-    - kickside.work.events:comment.edited
-    - kickside.work.events:comment.deleted
-    - kickside.work.events:item.migrated
-    - kickside.work.events:rank.rebalanced
-    - kickside.work.events:rollups.recomputed
-    - kickside.work.events:index.rebuilt
-    - kickside.work.events:prefix.released
-- name: trusted_append
-  kind: function.lua
-  source: file://trusted_append.lua
-  method: run
-  modules:
-  - contract
-  - security
-  security:
-    policies:
-    - app:trusted_fixture_publish
+- name: stage_fixture
+  kind: library.lua
+  source: file://stage_fixture.lua
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
 - name: system_delete
   kind: function.lua
   source: file://system_delete.lua
@@ -393,6 +352,27 @@ entries:
   - sql
   - json
   - security
+  - process
+  security:
+    policies: [app:realtime_capture_events]
+- name: realtime_capture_events
+  kind: security.policy
+  policy:
+    resources: ['*']
+    actions: [process.send]
+    effect: allow
+- name: fixture_gate_signals
+  kind: security.policy
+  policy:
+    resources: [work.fixture.operation]
+    actions: [events.subscribe]
+    effect: allow
+- name: fixture_gate_registry
+  kind: security.policy
+  policy:
+    resources: ['work.fixture.reindex.*']
+    actions: [process.registry.register, process.registry.unregister]
+    effect: allow
 - name: realtime_binding
   kind: contract.binding
   contracts:
@@ -411,12 +391,14 @@ entries:
   method: run
   modules:
   - json
+  - process
+  - sql
   imports:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    store: kickside.work.persist:store
-    failures: kickside.work.jobs:failures
+    reindex: app:reindex_threads
+    fixture: app:fixture
 - name: realtime_broadcast
   kind: function.lua
   source: file://realtime_capture.lua
@@ -433,8 +415,9 @@ entries:
     timeout: 600s
   source: file://read_surface_test.lua
   method: run
+  modules: [registry, time]
   imports:
-    store: kickside.work.persist:store
+    authorization: app:authorization_probe
     clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
@@ -448,12 +431,10 @@ entries:
     timeout: 600s
   source: file://configuration_test.lua
   method: run
-  modules:
-  - sql
   imports:
-    attachments: kickside.work.service:attachments
     attachment_rows: app:attachment_rows
     test: wippy.test:test
+    fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
 - name: dep.blocks
@@ -469,30 +450,6 @@ entries:
     value: app:env_storage
   - name: wippy.session:delegation_func_id
     value: userspace.dataflow.session:delegate
-- name: deadline_apply_probe
-  kind: library.lua
-  source: file://deadline_apply_probe.lua
-  imports:
-    commands: kickside.work.command:types
-- name: process_deadline_batch
-  kind: function.lua
-  source: file://process_deadline_batch.lua
-  modules: [sql]
-  method: advance_batch
-  imports:
-    outcomes: kickside.work.domain:outcomes
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: app:deadline_apply_probe
-    store: app:deadline_store_probe
-    lifecycle: kickside.work.persist:lifecycle
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
-    commands: kickside.work.command:types
-    domain: kickside.work:types
 - name: dep.automation
   kind: ns.dependency
   version: '*'
@@ -509,24 +466,12 @@ entries:
   version: '*'
   component: wippy/agent
 
-- name: deadline_store_probe
-  kind: library.lua
-  source: |
-    local domain=require("domain")
-    local M={}
-    function M.open() return {release=function(_self: unknown) return true,nil end},nil end
-    function M.item(_db: unknown,_board: string,_id: string): (domain.Item?,error?)
-        return ({life="live"} :: unknown) :: domain.Item,nil
-    end
-    return M :: any
-  imports:
-    domain: kickside.work:types
-
 - name: trim_test
   kind: function.lua
   meta: { type: test, suite: kickside_work }
   source: file://trim_test.lua
   method: run
+  modules: [registry]
   imports:
     test: wippy.test:test
-    trim_text: kickside.work:text
+    trim_text: kickside.work.domain:text

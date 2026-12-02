@@ -1,18 +1,25 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local component = require("component")
 local execution_identity = require("execution_identity")
 local apply_ops = require("apply_ops")
-local store = require("store")
-local lifecycle = require("lifecycle")
+local database = require("database")
 local jobs = require("jobs")
-local sql = require("sql")
+local storage = require("storage")
 local process = require("process")
 local deadline = require("deadline")
 local clock = require("clock")
 local types = require("types")
-local commands = require("commands")
 local domain = require("domain")
 local outcomes = require("outcomes")
+local schema_repo = require("schema_repo")
+local principals = require("principals")
+local writer = require("writer")
+local threads = require("threads")
+local consts = require("consts")
+local values = require("values")
 local M = {}
 
 local function current_deadline(item: domain.Item?, input: types.ProcessRequest): string?
@@ -25,32 +32,65 @@ end
 local function batch(input: types.ProcessRequest, timer: boolean): (types.ProcessResult?, error?)
     local until_at, derr = deadline.bound(input.deadline)
     if derr then return nil, derr end
-    local op: commands.Op = { op = timer and "timer" or "advance", item = input.item, state = input.state, visit = input.visit,
+    local op: domain.Op = { op = timer and "timer" or "advance", item = input.item, state = input.state, visit = input.visit,
         timer = input.timer, attempt = input.attempt, scheduled_at = input.scheduled_at }
-    local db, err = store.open()
-    if not db then return nil, err end
-    local current, ierr = store.item(db, input.board_id, input.item)
-    db:release()
+    local current, ierr = database.with_db(function(db)
+        return item_repo.get(db, input.board_id, input.item)
+    end)
     if ierr then return nil, ierr end
-    if not current or current.life=="purged" then return {record={status="completed"}},nil end
+    if not current or current.life == "purged" then return { record = { status = "completed" } }, nil end
     if timer then
         op.scheduled_at = current_deadline(current, input)
         if not op.scheduled_at then return { settle = current.life == "trashed", record = { status = "completed" } }, nil end
         op.timer_life_at = current.life_at
-        if clock.now() < op.scheduled_at then return { rearm = op.scheduled_at, record = { status = "completed" } }, nil end
+        if clock.timestamp(time.now()) < op.scheduled_at then return { rearm = op.scheduled_at, record = { status = "completed" } }, nil end
     end
-    local result, err = apply_ops.apply({ board_id = input.board_id, ops = { op }, mode = "atomic", source = "process", trace_context = input.trace_context }, until_at)
-    if err then return nil, err end
-    for _, out in ipairs(result.outcomes) do
-        local refusal = outcomes.error(out.status, out.findings, out.error)
-        if refusal then return nil, refusal end
+    if current.life == "live" then
+        local result, err = apply_ops.apply({ board_id = input.board_id, ops = { op }, mode = "atomic", source = "process", trace_context = input.trace_context }, until_at)
+        if err or not result then return nil, err end
+        for _, out in ipairs(result.outcomes) do
+            local refusal = outcomes.error(out.status, out.findings, out.error)
+            if refusal then return nil, refusal end
+        end
     end
-    local db, err = store.open()
-    if not db then return nil, err end
-    local item, ierr = store.item(db, input.board_id, input.item)
-    db:release()
+    if not timer then
+        local request, err = database.with_snapshot(until_at, function(tx: storage.Transaction): ({ board: domain.Board, item: domain.Item, ids: { string } }?, error?)
+            local board, berr = board_repo.get(tx, input.board_id)
+            if berr or not board then return nil, berr end
+            local item, ierr = item_repo.get(tx, input.board_id, input.item)
+            if ierr or not item or item.life == "purged" then return nil, ierr end
+            local definition, perr = schema_repo.process(tx, board, item)
+            if perr or not definition then return nil, perr end
+            local ids = process.invariants(definition, item)
+            if #ids == 0 and #(item.findings or {}) == 0 then return nil, nil end
+            return { board = board, item = item, ids = ids }, nil
+        end)
+        if err then return nil, err end
+        if request then
+            local board, item = request.board, request.item
+            board.caller_error = principals.resolve(board)
+            local findings = writer.invariants(board, item, request.ids)
+            if not values.equal(item.findings or {}, findings) then
+                local event: domain.Event = { type = consts.EVENTS.ITEM_CHECKED, subject = "board", body = { item = item.item_id, findings = findings },
+                    trace_context = input.trace_context }
+                local _, append_err = writer.system(input.board_id, nil,
+                    { { group = "board", events = { event }, ops = {}, expect_head = board.applied_seq, caller_expect = false } }, {}, until_at)
+                if append_err then
+                    if threads.mismatch(append_err, "head_mismatch") then
+                        return nil, errors.new({ kind = errors.CONFLICT, message = "board changed during invariant evaluation",
+                            retryable = true, details = { code = "head_changed" } })
+                    end
+                    return nil, append_err
+                end
+            end
+        end
+        return { record = { status = "completed" } }, nil
+    end
+    local item, ierr = database.with_db(function(db)
+        return item_repo.get(db, input.board_id, input.item)
+    end)
     if ierr then return nil, ierr end
-    return { rearm = timer and current_deadline(item, input) or nil, settle = timer and item ~= nil and item.life == "trashed",
+    return { rearm = current_deadline(item, input), settle = item ~= nil and item.life == "trashed",
         record = { status = "completed" } }, nil
 end
 
@@ -74,10 +114,10 @@ function M.process(input: types.ProcessInput): (types.ProcessResult?, error?)
     local payload, job = input.payload, input.job
     -- Share the projection lock with restore. Restore either sees a settled job
     -- and enrolls a new one, or commits first and provides the deadline to rearm.
-    return lifecycle.transaction(function(tx: sql.Transaction, dialect: string): (types.ProcessResult?, error?)
-        local _, lock_err = store.board(tx, payload.board_id, dialect)
+    return database.with_tx(function(tx: storage.Transaction, dialect: string): (types.ProcessResult?, error?)
+        local _, lock_err = board_repo.get(tx, payload.board_id, dialect)
         if lock_err then return nil, lock_err end
-        local item, read_err = store.item(tx, payload.board_id, payload.item)
+        local item, read_err = item_repo.get(tx, payload.board_id, payload.item)
         if read_err then return nil, read_err end
         local completion, complete_err = jobs.complete_tx(tx, job.id,
             { token = job.lease_token, execution_seq = job.execution_seq }, { rearm = current_deadline(item, payload) })

@@ -281,6 +281,32 @@
       "pg_database": "kickside_test_work_search",
       "extra_tests": []
     },
+    "work-templates": {
+      "path": "work-templates",
+      "organization": "kickside",
+      "module": "work-templates",
+      "type": "plugin",
+      "visibility": "public",
+      "embed": [],
+      "targets": ["setup", "lint", "test", "test-pg", "verify", "structure"],
+      "harness": "test",
+      "profiles": ["postgres"],
+      "pg_database": "kickside_test_work_templates",
+      "extra_tests": []
+    },
+    "work-agent-queue": {
+      "path": "work-agent-queue",
+      "organization": "kickside",
+      "module": "work-agent-queue",
+      "type": "plugin",
+      "visibility": "public",
+      "embed": [],
+      "targets": ["setup", "lint", "test", "test-pg", "verify", "structure"],
+      "harness": "test",
+      "profiles": ["postgres"],
+      "pg_database": "kickside_test_work_agent_queue",
+      "extra_tests": []
+    },
     "work-planning": {
       "path": "work-planning",
       "organization": "kickside",

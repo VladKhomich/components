@@ -43,14 +43,20 @@ entries:
     actions:
     - funcs.call
     effect: allow
-- name: actors
+- name: job_wait
   kind: library.lua
   meta:
-    comment: Persists harness users so deferred projections resolve their principals.
+    comment: Waits on a component's work through the public Jobs status.
+  source: file://job_wait.lua
+  modules: [json, time, channel]
+  imports:
+    jobs: kickside.core.jobs:jobs
+- name: actors
+  kind: library.lua
   source: file://actors.lua
-  modules:
-  - sql
-  - security
+  modules: [contract, security, uuid]
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
@@ -99,6 +105,8 @@ entries:
     value: app:api
   - name: kickside.users:ui_server
     value: app:gateway
+  - name: kickside.users:baseline_security_scope
+    value: app.security:user
   - name: kickside.users:user_security_scope
     value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope
@@ -125,8 +133,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -274,26 +280,39 @@ entries:
   component: kickside/work-search
   version: '*'
   parameters:
-  - { name: 'kickside.work_search:target_db', value: 'app:db' }
+  - { name: 'kickside.work.search:target_db', value: 'app:db' }
+  - { name: 'kickside.work.search:ui_server', value: 'app:gateway' }
+- name: dep.time
+  kind: ns.dependency
+  component: kickside/work-time
+  version: '*'
+  parameters:
+  - {name: 'kickside.work.time:target_db', value: 'app:db'}
+  - {name: 'kickside.work.time:api_router', value: 'app:api'}
 - name: dep.planning
   kind: ns.dependency
   component: kickside/work-planning
   version: '*'
   parameters:
-  - {name: 'kickside.work.planning.api:api_router', value: 'app:api'}
+  - {name: 'kickside.work.planning:target_db', value: 'app:db'}
+  - {name: 'kickside.work.planning:api_router', value: 'app:api'}
+  - {name: 'kickside.work.planning:ui_server', value: 'app:gateway'}
 - name: dep.kanban
   kind: ns.dependency
   version: '*'
   component: kickside/work-kanban
+  parameters:
+  - { name: 'kickside.work.kanban:ui_server', value: 'app:gateway' }
 - name: kanban_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_kanban, timeout: 120s}
   source: file://kanban_test.lua
   method: run
-  modules: [funcs, security, uuid, json, http_client, time]
+  modules: [funcs, security, uuid, json, http_client, time, contract]
   imports:
     test: wippy.test:test
     actors: app:actors
+    job_wait: app:job_wait
     gateway: app:gateway_url
 - name: dep.views
   kind: ns.dependency

@@ -18,7 +18,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     compiler: wippy.agent.compiler:compiler
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
 - name: compile_work_agent
   kind: function.lua
@@ -32,6 +32,12 @@ entries:
   source: file://compile_work_agent.lua
   method: execute
   imports: *agent_imports
+- name: agent_fixture_calls
+  kind: security.policy
+  policy:
+    resources: [app:compile_work_agent, app:call_work_agent_tools]
+    actions: [registry.get, funcs.call, funcs.security]
+    effect: allow
 - name: trait_plugins_test
   kind: function.lua
   meta:
@@ -43,19 +49,23 @@ entries:
   modules:
   - registry
   imports:
+    revision: app:plugin_revision
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     values: kickside.work.domain:values
 - name: trait_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_trait_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_trait_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: trait_plugin
+- name: trait_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    tools:
-    - app:trait_plugin_read
-    - app:trait_plugin_write
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: trait_plugin_read
   kind: function.lua
   source: file://trait_plugin_tool.lua

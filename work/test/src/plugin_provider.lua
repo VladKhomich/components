@@ -5,6 +5,20 @@ local json = require("json")
 local security = require("security")
 local M = {}
 
+function M.fragment(index: string?): { [string]: unknown }
+    return { fields = { { code = "dynamic", form = "int", index = index or "none" } }, item_types = { { id = "task", fields = { "dynamic" } } } }
+end
+
+-- Activates a plugin on a board through the public schema endpoint.
+function M.activate(admin, h, id: string, key: string?)
+    return admin.http("POST", "/" .. h.id .. "/apply_schema", { declaration = { plugins = { { use = id } } }, key = key })
+end
+
+function M.field(h, code: string): { [string]: unknown }?
+    for _, f in ipairs(assert(h.call("get_schema", {})).compiled.fields) do if f.code == code then return f end end
+    return nil
+end
+
 function M.seed(owner: string, fragment: unknown, mode: string?)
     local db = assert(sql.get("app:db"))
     assert(db:execute([[CREATE TABLE IF NOT EXISTS app_work_plugin_schema (owner_id TEXT PRIMARY KEY, fragment TEXT NOT NULL, mode TEXT NOT NULL, calls INTEGER NOT NULL, actor TEXT, previous TEXT)]], {}))

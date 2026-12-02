@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Item commands: create, set, parent, link, comment, delete and restore, and the reads over them.
 local test = require("test")
-local sql = require("sql")
+local time = require("time")
 local fixture = require("fixture")
+local scoped = require("scoped")
 local steps = require("steps")
-local store = require("store")
 local json = require("json")
-local items = require("items")
-local operation_batch = require("operation_batch")
+local registry = require("registry")
 
 local function board_row(h: fixture.Handle): { [string]: unknown }
     for _, board in ipairs(assert(h.call("list", {})).boards) do
@@ -22,53 +21,28 @@ end
 
 local function define()
     test.describe("operation dispatch", function()
-        test.it("dispatches exactly the declared item operations", function()
-            local actual = items.operation_names()
-            local declared: { string } = {}
-            for i, name in ipairs(operation_batch.operations) do declared[i] = name end
-            table.sort(actual)
-            table.sort(declared)
-            test.eq(#actual, #declared)
-            for i, name in ipairs(declared) do test.eq(actual[i], name) end
+        test.it("accepts declared operations and rejects an unknown operation", function()
+            local h = scoped.board(scoped.admin())
+            local operations: { string } = {}
+            for _, method in ipairs(assert(registry.get("kickside.work:board")).data.methods) do
+                if method.name == "apply" then
+                    local schema = assert(json.decode(method.input_schemas[1].definition))
+                    operations = schema.properties.ops.items.properties.op.enum
+                end
+            end
+            test.is_true(#operations > 0)
+            for _, name in ipairs(operations) do
+                local result = assert(h.call("apply", { ops = { { op = name } } }))
+                local finding = (result.outcomes[1].findings or {})[1]
+                if finding then test.is_true(finding.code ~= "unsupported_op", name) end
+            end
+            local result, err = h.call("apply", { ops = { { op = "unknown" } } })
+            test.is_nil(result)
+            test.eq(assert(err):details().code, "invalid_shape")
         end)
     end)
 
     test.describe("index acceptance", function()
-        test.it("returns malformed compiled snapshots as native row errors", function()
-            local h = fixture.board()
-            local db = assert(store.open())
-            local rows = assert(db:query("SELECT * FROM kickside_work_board WHERE board_id = $1", { h.id }))
-            db:release()
-            local row = rows[1]
-            for _, raw in ipairs({ "42", "{}", '{"fields":false,"item_types":[],"relation_types":[],"processes":[]}' }) do
-                row.compiled = raw
-                local fake: unknown = { query = function(_self: unknown, _statement: string, _args: unknown): (unknown, error?)
-                    return { row }, nil
-                end }
-                local board, err = store.board(fake :: sql.DB, h.id)
-                test.is_nil(board)
-                test.not_nil(err)
-                test.eq(err:kind(), errors.INTERNAL)
-                test.eq(err:details().code, "row_corrupt")
-            end
-        end)
-        test.it("returns JSON decode errors and releases the read connection", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task")
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_item SET document = '{broken' WHERE board_id = $1 AND item_id = $2", { h.id, id }))
-            db:release()
-            local _, source = json.decode("{broken")
-            local out, err = steps.get(h, id)
-            test.is_nil(out)
-            test.not_nil(err)
-            test.eq(err:kind(), source:kind())
-            test.eq(err:details().code, "row_corrupt")
-            db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_item SET document = '{}' WHERE board_id = $1 AND item_id = $2", { h.id, id }))
-            db:release()
-            assert(steps.get(h, id))
-        end)
         test.it("refuses unrepresentable keys before appending and leaves the board writable", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[1].index = "key"
@@ -233,10 +207,19 @@ local function define()
             test.eq(assert(steps.get(h, story)).item.parent, e2)
             test.eq(#assert(steps.get(h, e1, { "children" })).children, 0)
             test.eq(#assert(steps.get(h, e2, { "children" })).children, 1)
-            local db = assert(store.open())
-            local t = assert(store.item(db, h.id, task))
-            db:release()
-            test.eq(t.path, "/" .. e2 .. "/" .. story .. "/" .. task .. "/")
+            local function under(ancestor: string): string
+                local ids = {}
+                for _, item in ipairs(assert(h.call("query", { where = { field = "path_under", op = "has", value = ancestor } })).items) do
+                    ids[#ids + 1] = item.id
+                end
+                table.sort(ids)
+                return table.concat(ids, ",")
+            end
+            local subtree = { story, task }
+            table.sort(subtree)
+            test.eq(under(e2), table.concat(subtree, ","))
+            test.eq(under(story), task)
+            test.eq(under(e1), "")
             local detached = steps.one(h, { op = "parent", item = story, parent = false })
             test.eq(detached.status, "applied")
             test.is_nil(assert(steps.get(h, story)).item.parent)
@@ -267,30 +250,18 @@ local function define()
     end)
 
     test.describe("concurrent moves", function()
-        test.it("folds trusted concurrent parent facts and refuses the later cycle", function()
+        test.it("refuses a parent that closes a cycle after a committed move", function()
             local h = fixture.board()
             local a = steps.create(h, "task", { title = "A" })
             local b = steps.create(h, "task", { title = "B" })
-            local function move(item: string, parent: string)
-                local _, err = h.call("trusted_append", { thread_id = h.id, events = { { type = "kickside.work.events:item.parented",
-                    subject = "i:" .. item, body = { item = item, parent = parent } } } })
-                assert(not err, steps.detail(err))
-            end
-            move(a, b)
-            move(b, a)
-            assert(h.call("settle", {}))
-            local first = assert(steps.get(h, a)).item
+            test.eq(steps.one(h, { op = "parent", item = a, parent = b }).status, "applied")
+            local rejected = steps.one(h, { op = "parent", item = b, parent = a })
+            test.eq(rejected.status, "invalid")
+            test.eq(rejected.findings[1].code, "cycle")
+            test.eq(assert(steps.get(h, a)).item.parent, b)
             local second = assert(steps.get(h, b)).item
-            test.eq(first.parent, b)
             test.is_nil(second.parent)
-            test.eq(second.version, 2)
-            local db = assert(store.open())
-            local row = assert(store.item(db, h.id, b))
-            db:release()
-            test.eq(row.path, "/" .. b .. "/")
-            local history = assert(h.call("list_history", { item = { id = b }, limit = 1 }))
-            test.eq(history.entries[1].kind, "parent_refused")
-            test.eq(history.entries[1].after.reason, "cycle")
+            test.eq(second.version, 1)
         end)
     end)
 

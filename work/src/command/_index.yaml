@@ -4,64 +4,101 @@ namespace: kickside.work.command
 entries:
 - name: types
   kind: library.lua
-  modules:
-  - sql
   meta:
-    comment: Command requests, outcomes and plans.
+    comment: Internal command plans and preparation state.
   source: file://types.lua
   imports:
-    reads: kickside.work.read:types
     domain: kickside.work:types
+    storage: kickside.work.persist:types
 - name: items
   kind: library.lua
-  meta: &id001
+  meta:
     comment: Prepare - turns ops into events against the projection, with per-item expectations.
   source: file://items.lua
   imports:
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    item_index: kickside.work.persist:item_index
+    limits: kickside.work.settings:limits
+    plan_rules: kickside.work.domain:plans
     references: kickside.work.command:references
     domain: kickside.work:types
-    rollup_rows: kickside.work.persist:rollup_rows
+    graph_repo: kickside.work.persist:graph_repo
     process: kickside.work.domain:process
     process_context: kickside.work.command:process_context
     approval: kickside.work.command:process_approval
     report: kickside.work.command:process_report
     timer: kickside.work.command:process_timer
-    flow: kickside.work.command:flow
-    consts: kickside.work:consts
-    store: kickside.work.persist:store
+    flow: kickside.work.domain:flow
+    consts: kickside.work.domain:consts
     types: kickside.work.command:types
     fields: kickside.work.domain:fields
-    when: kickside.work.command:when
     item_fields: kickside.work.command:item_fields
     item_tree: kickside.work.command:item_tree
     item_comments: kickside.work.command:item_comments
     prepare_context: kickside.work.command:prepare_context
-- name: flow
+    writer: kickside.work.command:writer
+- name: writer
   kind: library.lua
   meta:
-    comment: Process execution in prepare - transitions, effects, requirements and auto chains.
-  source: file://flow.lua
-  imports:
-    seams: kickside.work.domain:seams
-    durations: kickside.work.domain:process_time
-    declaration: kickside.work.domain:declaration
-    identity: kickside.execution:execution_identity
-    consts: kickside.work:consts
-    document: kickside.work.domain:document
-    fields: kickside.work.domain:fields
-    process: kickside.work.domain:process
-    types: kickside.work:types
-- name: guard
-  kind: library.lua
-  meta:
-    comment: Request-level checks of the write commands - board access, the calling actor, command time and common errors.
-  source: file://guard.lua
+    comment: Admit, commit and acknowledge board commands.
+  source: file://writer.lua
   modules:
   - security
+  - uuid
+  - time
   imports:
     error_envelope: kickside.contract:error_envelope
     component: kickside.component:component
     clock: kickside.work.domain:clock
+    failure: kickside.work.domain:failure
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    limits: kickside.work.settings:limits
+    domain: kickside.work:types
+    receipts: kickside.work.command:receipts
+    guards: kickside.work.plugins:guards
+    types: kickside.work.command:types
+    database: kickside.work.persist:db
+    board_repo: kickside.work.persist:board_repo
+    item_repo: kickside.work.persist:item_repo
+    boards: kickside.work.read:boards
+    principals: kickside.work.read:principals
+    identifiers: kickside.work.domain:identifiers
+    rules: kickside.work.domain:access_rules
+    consts: kickside.work.domain:consts
+    plan_rules: kickside.work.domain:plans
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
+- name: sync
+  kind: function.lua
+  meta: {private: true}
+  source: file://sync.lua
+  method: cover
+  modules: [funcs]
+  security:
+    policies: [kickside.work.security:sync_position_call]
+  imports: &sync_imports
+    limits: kickside.work.settings:limits
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    types: kickside.work.command:types
+    component: kickside.component:component
+    writer: kickside.work.command:writer
+    consts: kickside.work.domain:consts
+    receipts: kickside.work.command:receipts
+- name: sync_position
+  kind: function.lua
+  meta: {private: true}
+  source: file://sync.lua
+  method: position
+  modules: [funcs]
+  imports: *sync_imports
+  security:
+    actor: &execution_actor {id: 'principal:service:kickside.work.execution'}
+    policies:
+    - kickside.work.security:execution_threads_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:sync_position_read
 - name: receipts
   kind: library.lua
   meta:
@@ -71,65 +108,56 @@ entries:
   - hash
   - uuid
   - funcs
+  - security
   imports:
-    expiry: kickside.work.persist:operation_expiry
-    guard: kickside.work.command:guard
-    policy: kickside.work.domain:policy
-    consts: kickside.work:consts
+    storage_types: kickside.work.persist:types
+    repository: kickside.work.persist:receipt_repo
+    read_threads: kickside.work.read:threads
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     domain: kickside.work:types
     types: kickside.work.command:types
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     trace: kickside.execution:trace
 - name: schema_commands
   kind: library.lua
-  meta:
-    comment: Schema plan and apply with key prefix claims, and the wake of a parked follow migration.
   source: file://schema_commands.lua
-  modules:
-  - funcs
-  - sql
-  - hash
+  modules: [funcs, time]
   imports:
-    limits: kickside.work.settings:limits
-    layout: kickside.work.domain:layout
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
+    board_repo: kickside.work.persist:board_repo
+    schema_repo: kickside.work.persist:schema_repo
+    job_repo: kickside.work.persist:job_repo
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    storage: kickside.work.persist:types
+    consts: kickside.work.domain:consts
     clock: kickside.work.domain:clock
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    registry: kickside.work.persist:registry
-    append: kickside.work.persist:append
-    schema: kickside.work.domain:schema
-    declaration: kickside.work.domain:declaration
-    changes: kickside.work.domain:changes
-    field_removals: kickside.work.command:field_removals
-    guard: kickside.work.command:guard
+    database: kickside.work.persist:db
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    registry: kickside.work.command:prefix_registry
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
     types: kickside.work.command:types
-    rollup_rows: kickside.work.persist:rollup_rows
-    plugin_schema: kickside.work.domain:plugin_schema
-    plugins: kickside.work.domain:plugins
-    defaults: kickside.work.settings:defaults
-    plugin_rows: kickside.work.persist:plugin_rows
-    peers: kickside.work.read:peers
-    values: kickside.work.domain:values
-    fields: kickside.work.domain:fields
+    limits: kickside.work.settings:limits
+    schema_plan: kickside.work.command:schema_plan
 - name: field_removals
   kind: library.lua
   source: file://field_removals.lua
-  modules:
-  - sql
+  modules: [time]
   imports:
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    item_index: kickside.work.persist:item_index
     changes: kickside.work.domain:changes
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     document: kickside.work.domain:document
-    guard: kickside.work.command:guard
-    layout: kickside.work.domain:layout
+    failure: kickside.work.domain:failure
     limits: kickside.work.settings:limits
-    store: kickside.work.persist:store
+    codec: kickside.work.persist:codec
     domain: kickside.work:types
     types: kickside.work.command:types
 - name: apply_ops
@@ -137,46 +165,20 @@ entries:
   meta:
     comment: The item command path - access, idempotency, append under per-item expectations, catch-up.
   source: file://apply_ops.lua
-  modules: [uuid]
   imports:
-    limits: kickside.work.settings:limits
-    principals: kickside.work.read:principals
-    rules: kickside.work.domain:access_rules
-    consts: kickside.work:consts
-    clock: kickside.work.domain:clock
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    items: kickside.work.command:items
-    prepare_snapshot: kickside.work.command:prepare_snapshot
-    guard: kickside.work.command:guard
+    transitions: kickside.work.command:transitions
+    values: kickside.work.domain:values
+    plan_rules: kickside.work.domain:plans
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    prepare: kickside.work.command:prepare
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
     types: kickside.work.command:types
+    text: kickside.work.domain:text
     defaults: kickside.work.settings:defaults
-- name: locate
-  kind: library.lua
-  modules: [sql]
-  meta:
-    comment: The boards a caller can read and the rule that picks one.
-  source: file://locate.lua
-  imports:
-    trim_text: kickside.work:text
-    job_rows: kickside.work.persist:job_rows
-    reads: kickside.work.read:types
-    store: kickside.work.persist:store
-    tables: kickside.work.domain:layout
-    access_rows: kickside.work.persist:access_rows
-    principals: kickside.work.read:principals
-    access: kickside.work.read:access
-    component: kickside.component:component
-    consts: kickside.work:consts
-    domain: kickside.work:types
-    types: kickside.work.command:types
-- name: ui_app
-  kind: library.lua
-  source: file://ui_app.lua
-  modules: [registry]
 - name: create
   kind: library.lua
   meta:
@@ -186,45 +188,43 @@ entries:
   - hash
   - security
   imports:
+    failure: kickside.work.domain:failure
+    read_threads: kickside.work.read:threads
+    command_types: kickside.work.command:types
     receipts: kickside.work.command:receipts
-    threads: kickside.work.persist:threads
     envelope: kickside.component:envelope
     component_types: kickside.component:types
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     schema_commands: kickside.work.command:schema_commands
-    locate: kickside.work.command:locate
-    types: kickside.work.command:types
+    text: kickside.work.domain:text
     domain: kickside.work:types
     identifiers: kickside.work.domain:identifiers
     packs: kickside.work.command:packs
-    catalog: kickside.work.domain:pack_catalog
+    catalog: kickside.work.plugins:packs
+    pack_catalog: kickside.work.domain:pack_catalog
     planner: kickside.work.command:pack_plan
-    ui_app: kickside.work.command:ui_app
-- name: when
+    ui_app: kickside.work.plugins:ui_apps
+- name: prepare
   kind: library.lua
-  source: file://when.lua
+  source: file://prepare.lua
   imports:
-    predicates: kickside.work.domain:predicates
-    conditions: kickside.work.persist:predicate_rows
-    domain: kickside.work:types
-    types: kickside.work.command:types
-- name: prepare_snapshot
-  kind: library.lua
-  source: file://prepare_snapshot.lua
-  modules:
-  - sql
-  imports:
-    memberships: kickside.work.persist:memberships
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    alias_repo: kickside.work.persist:alias_repo
+    storage_types: kickside.work.persist:types
+    memberships: kickside.work.read:memberships
     approval_rules: kickside.work.domain:approvals
     process: kickside.work.domain:process
     values: kickside.work.domain:values
     fields: kickside.work.domain:fields
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     principals: kickside.work.read:principals
     component: kickside.component:component
     items: kickside.work.command:items
-    store: kickside.work.persist:store
+    prepare_context: kickside.work.command:prepare_context
+    database: kickside.work.persist:db
     domain: kickside.work:types
     types: kickside.work.command:types
     policy: kickside.work.domain:policy
@@ -234,106 +234,97 @@ entries:
   source: file://configure.lua
   modules: [funcs]
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    defaults: kickside.work.settings:defaults
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
-    manifests: kickside.work.domain:manifests
-    plugins: kickside.work.domain:plugins
+    catalog: kickside.work.plugins:catalog
     schema_commands: kickside.work.command:schema_commands
-    plugin_rows: kickside.work.persist:plugin_rows
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    plugin_rows: kickside.work.persist:plugin_repo
     receipts: kickside.work.command:receipts
-    guard: kickside.work.command:guard
-    consts: kickside.work:consts
+    writer: kickside.work.command:writer
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     types: kickside.work.command:types
     access: kickside.work.read:access
 - name: prepare_context
   kind: library.lua
-  meta: *id001
   source: file://prepare_context.lua
   imports:
-    schema: kickside.work.domain:schema
-    guard: kickside.work.command:guard
-    access_rows: kickside.work.persist:access_rows
+    item_repo: kickside.work.persist:item_repo
+    plan_rules: kickside.work.domain:plans
+    identity: kickside.execution:execution_identity
+    storage_types: kickside.work.persist:types
+    failure: kickside.work.domain:failure
+    visibility_repo: kickside.work.persist:visibility_repo
     rules: kickside.work.domain:access_rules
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
-    store: kickside.work.persist:store
     types: kickside.work.command:types
-    tree_rows: kickside.work.persist:tree_rows
+    link_repo: kickside.work.persist:link_repo
 - name: item_fields
   kind: library.lua
-  meta: *id001
   source: file://item_fields.lua
-  modules:
-  - security
-  - uuid
+  modules: [uuid]
   imports:
-    transition_rules: kickside.work.domain:transition_rules
-    seams: kickside.work.domain:seams
+    process_context: kickside.work.command:process_context
+    schema_repo: kickside.work.persist:schema_repo
+    plan_rules: kickside.work.domain:plans
+    guards: kickside.work.plugins:guards
     rules: kickside.work.domain:access_rules
-    flow: kickside.work.command:flow
-    consts: kickside.work:consts
+    flow: kickside.work.domain:flow
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
-    store: kickside.work.persist:store
     types: kickside.work.command:types
     document: kickside.work.domain:document
     fields: kickside.work.domain:fields
-    when: kickside.work.command:when
     process: kickside.work.domain:process
     prepare_context: kickside.work.command:prepare_context
 - name: item_tree
   kind: library.lua
-  meta: *id001
   source: file://item_tree.lua
   imports:
+    item_repo: kickside.work.persist:item_repo
+    link_repo: kickside.work.persist:link_repo
+    alias_repo: kickside.work.persist:alias_repo
+    limits: kickside.work.settings:limits
+    plan_rules: kickside.work.domain:plans
+    identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules
     references: kickside.work.command:references
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
-    store: kickside.work.persist:store
     types: kickside.work.command:types
-    tree_rows: kickside.work.persist:tree_rows
     prepare_context: kickside.work.command:prepare_context
 - name: item_comments
   kind: library.lua
-  meta: *id001
   source: file://item_comments.lua
   modules:
   - uuid
   imports:
-    consts: kickside.work:consts
+    comment_repo: kickside.work.persist:comment_repo
+    plan_rules: kickside.work.domain:plans
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
-    store: kickside.work.persist:store
     types: kickside.work.command:types
     prepare_context: kickside.work.command:prepare_context
-- name: command.recorded
-  kind: registry.entry
-  meta:
-    type: kickside.core.threads.event
-    comment: A command records its identity and receipt.
-  schema:
-    type: object
-    required:
-    - command_key
-    - receipt
-    properties:
-      command_key:
-        type: string
-      receipt:
-        type: object
 - name: process_context
   kind: library.lua
   source: file://process_context.lua
   imports:
-    seams: kickside.work.domain:seams
-    store: kickside.work.persist:store
+    search: kickside.work.plugins:search
+    conditions: kickside.work.persist:conditions
+    schema_repo: kickside.work.persist:schema_repo
+    plan_rules: kickside.work.domain:plans
+    guards: kickside.work.plugins:guards
+    operands: kickside.work.plugins:operands
     process: kickside.work.domain:process
-    flow: kickside.work.command:flow
-    when: kickside.work.command:when
+    flow: kickside.work.domain:flow
     prepare_context: kickside.work.command:prepare_context
     types: kickside.work.command:types
     domain: kickside.work:types
@@ -343,7 +334,8 @@ entries:
   modules:
   - funcs
   imports:
-    consts: kickside.work:consts
+    plan_rules: kickside.work.domain:plans
+    consts: kickside.work.domain:consts
     process: kickside.work.domain:process
     approvals: kickside.work.domain:approvals
     prepare_context: kickside.work.command:prepare_context
@@ -354,11 +346,12 @@ entries:
   kind: library.lua
   source: file://process_report.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     canonical_json: kickside.contract:canonical_json
     process: kickside.work.domain:process
-    flow: kickside.work.command:flow
-    read_rows: kickside.work.persist:read_rows
-    consts: kickside.work:consts
+    flow: kickside.work.domain:flow
+    process_repo: kickside.work.persist:process_repo
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     prepare_context: kickside.work.command:prepare_context
     process_context: kickside.work.command:process_context
@@ -368,9 +361,10 @@ entries:
   kind: library.lua
   source: file://process_timer.lua
   imports:
-    flow: kickside.work.command:flow
+    plan_rules: kickside.work.domain:plans
+    flow: kickside.work.domain:flow
     report: kickside.work.command:process_report
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     prepare_context: kickside.work.command:prepare_context
     process_context: kickside.work.command:process_context
     types: kickside.work.command:types
@@ -379,11 +373,13 @@ entries:
   kind: library.lua
   source: file://references.lua
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    plan_rules: kickside.work.domain:plans
     component: kickside.component:component
     fields: kickside.work.domain:fields
     values: kickside.work.domain:values
-    store: kickside.work.persist:store
-    access_rows: kickside.work.persist:access_rows
+    visibility_repo: kickside.work.persist:visibility_repo
     prepare_context: kickside.work.command:prepare_context
     domain: kickside.work:types
     types: kickside.work.command:types
@@ -391,115 +387,113 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
+    operation_status: kickside.work.domain:operations
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     query: kickside.work.read:query
-    store: kickside.work.persist:store
-    rows: kickside.work.persist:operation_rows
-    types: kickside.work.command:types
-- name: operation_events
-  kind: library.lua
-  source: file://operation_events.lua
-  imports:
-    limits: kickside.work.settings:limits
-    commands: kickside.work.command:types
-    domain: kickside.work:types
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    receipts: kickside.work.command:receipts
-    guard: kickside.work.command:guard
-    clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    database: kickside.work.persist:db
+    repository: kickside.work.persist:operation_repo
+    operation_commands: kickside.work.command:operations
 - name: move_plan
   kind: library.lua
   source: file://move_plan.lua
   imports:
+    item_index: kickside.work.persist:item_index
+    link_repo: kickside.work.persist:link_repo
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    plan_rules: kickside.work.domain:plans
+    identifiers: kickside.work.domain:identifiers
     limits: kickside.work.settings:limits
     peers: kickside.work.read:peers
     domain: kickside.work:types
-    store: kickside.work.persist:store
-    tree_rows: kickside.work.persist:tree_rows
+    database: kickside.work.persist:db
     component: kickside.component:component
     principals: kickside.work.read:principals
-    guard: kickside.work.command:guard
-    items: kickside.work.command:items
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
+    prepare_context: kickside.work.command:prepare_context
     fields: kickside.work.domain:fields
     rules: kickside.work.domain:access_rules
     types: kickside.work.command:types
     defaults: kickside.work.settings:defaults
-    snapshot: kickside.work.command:prepare_snapshot
+    prepare: kickside.work.command:prepare
     receipts: kickside.work.command:receipts
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
   modules:
-  - sql
   - uuid
 - name: move
   kind: library.lua
   source: file://move.lua
   imports:
-    peers: kickside.work.read:peers
-    threads: kickside.work.persist:threads
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
+    threads: kickside.work.command:threads
+    operation_status: kickside.work.domain:operations
+    access: kickside.work.read:access
+    component: kickside.component:component
+    failure: kickside.work.domain:failure
+    visibility: kickside.work.persist:visibility_repo
+    storage: kickside.work.persist:types
     domain: kickside.work:types
     planner: kickside.work.command:move_plan
-    rows: kickside.work.persist:operation_rows
-    operations: kickside.work.command:bulk
-    events: kickside.work.command:operation_events
+    operation_commands: kickside.work.command:operations
     receipts: kickside.work.command:receipts
-    store: kickside.work.persist:store
-    types: kickside.work.command:types
-    consts: kickside.work:consts
-    guard: kickside.work.command:guard
+    consts: kickside.work.domain:consts
+    writer: kickside.work.command:writer
   modules:
   - uuid
 - name: update
   kind: library.lua
   source: file://update.lua
   imports:
-    limits: kickside.work.settings:limits
-    guard: kickside.work.command:guard
-    locate: kickside.work.command:locate
-    receipts: kickside.work.command:receipts
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    clock: kickside.work.domain:clock
-    consts: kickside.work:consts
-    domain: kickside.work:types
+    board_repo: kickside.work.persist:board_repo
+    text: kickside.work.domain:text
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
+    boards: kickside.work.read:boards
+    consts: kickside.work.domain:consts
     types: kickside.work.command:types
-    store: kickside.work.persist:store
-    board_meta: kickside.work.persist:board_meta
-    ui_app: kickside.work.command:ui_app
+    domain: kickside.work:types
+    database: kickside.work.persist:db
+    ui_app: kickside.work.plugins:ui_apps
   modules:
   - funcs
+  - logger
 - name: pack_plan
   kind: library.lua
   source: file://pack_plan.lua
   modules: []
   imports:
     commands: kickside.work.command:types
-    catalog: kickside.work.domain:pack_catalog
+    catalog: kickside.work.plugins:packs
+    pack_catalog: kickside.work.domain:pack_catalog
     merge: kickside.work.domain:pack_merge
     schema_commands: kickside.work.command:schema_commands
-    guard: kickside.work.command:guard
-    store: kickside.work.persist:store
-    types: kickside.work.domain:types
+    writer: kickside.work.command:writer
+    database: kickside.work.persist:db
     domain: kickside.work:types
     resources: kickside.work.command:pack_resources
-    views: kickside.work.service:pack_views
+    views: kickside.work.read:views
+    schema_plan: kickside.work.command:schema_plan
 - name: packs
   kind: library.lua
   source: file://packs.lua
   modules:
   - funcs
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
+    work_types: kickside.work:types
     planner: kickside.work.command:pack_plan
     receipts: kickside.work.command:receipts
-    rows: kickside.work.persist:operation_rows
-    store: kickside.work.persist:store
-    guard: kickside.work.command:guard
+    operation_commands: kickside.work.command:operations
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     jobs: kickside.core.jobs:jobs
-    types: kickside.work.domain:types
     operations: kickside.work.command:types
 - name: pack_resources
   kind: library.lua
@@ -511,5 +505,348 @@ entries:
     identifiers: kickside.work.domain:identifiers
     declaration: kickside.work.domain:declaration
     merge: kickside.work.domain:pack_merge
-    types: kickside.work.domain:types
     domain: kickside.work:types
+- name: threads
+  kind: library.lua
+  source: file://threads.lua
+  modules: [json]
+  imports:
+    consts: kickside.work.domain:consts
+    failure: kickside.work.domain:failure
+    read_threads: kickside.work.read:threads
+    codec: kickside.work.persist:codec
+    types: kickside.work:types
+- name: prefix_registry
+  kind: library.lua
+  source: file://prefix_registry.lua
+  imports:
+    autoinit: kickside.component:autoinit
+    consts: kickside.work.domain:consts
+    domain: kickside.work:types
+- name: publish_meta
+  kind: function.lua
+  meta:
+    private: true
+    comment: Writes caller-independent board metadata.
+  source: file://board_meta.lua
+  method: publish
+  security:
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:board_kind_update
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:board_meta_write
+  imports:
+    component: kickside.component:component
+    database: kickside.work.persist:db
+    board_meta: kickside.work.read:board_meta
+    storage: kickside.work.persist:types
+- name: operations
+  kind: library.lua
+  source: file://operations.lua
+  modules: [funcs, uuid, time]
+  imports:
+    board_repo: kickside.work.persist:board_repo
+    defaults: kickside.work.settings:defaults
+    clock: kickside.work.domain:clock
+    work_types: kickside.work:types
+    storage: kickside.work.persist:types
+    jobs: kickside.core.jobs:jobs
+    identity: kickside.execution:execution_identity
+    database: kickside.work.persist:db
+    repository: kickside.work.persist:operation_repo
+    policy: kickside.work.domain:policy
+    writer: kickside.work.command:writer
+- name: stages
+  kind: library.lua
+  source: file://stages.lua
+  modules: &stage_modules [contract, funcs, hash, security, uuid]
+  imports: &stage_command_imports
+    board_repo: kickside.work.persist:board_repo
+    values: kickside.work.domain:values
+    identifiers: kickside.work.domain:identifiers
+    identity: kickside.execution:execution_identity
+    writable_sink: kickside.data:writable_sink
+    database: kickside.work.persist:db
+    principals: kickside.work.read:principals
+    prepare: kickside.work.command:prepare_context
+    report: kickside.work.command:process_report
+    limits: kickside.work.settings:limits
+    receipts: kickside.work.command:receipts
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
+    outcomes: kickside.work.domain:outcomes
+    data_error: kickside.work.domain:data_error
+    types: kickside.work.command:types
+    admission: kickside.workflows.runs:admission
+    apply_ops: kickside.work.command:apply_ops
+    component: kickside.component:component
+    domain: kickside.work:types
+- name: stage_completion_principal
+  kind: function.lua
+  meta: {private: true}
+  source: file://stages.lua
+  method: completion_principal
+  modules: *stage_modules
+  imports: *stage_command_imports
+  security: &stage_component_security
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:execution_component_read
+- name: stage_binding
+  kind: function.lua
+  source: file://stage_binding.lua
+  method: admit
+  modules: &stage_binding_modules [funcs]
+  meta: { private: true }
+  imports: &stage_binding_imports
+    component: kickside.component:component
+    component_types: kickside.component:types
+    execution_identity: kickside.execution:execution_identity
+    identifiers: kickside.work.domain:identifiers
+    values: kickside.work.domain:values
+    automations: kickside.automation:automation
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
+    command_types: kickside.work.command:types
+    types: kickside.work:types
+  security:
+    policies:
+    - kickside.work.security:stage_binding_defer
+    - kickside.work.security:stage_binding_actor
+    - kickside.work.security:stage_binding_frame
+    - kickside.work.security:stage_binding_selected_call
+- name: stage_binding_preflight
+  kind: function.lua
+  source: file://stage_binding.lua
+  method: preflight
+  modules: *stage_binding_modules
+  meta: { private: true }
+  imports: *stage_binding_imports
+- name: stage_binding_selected
+  kind: function.lua
+  source: file://stage_binding.lua
+  method: selected
+  modules: *stage_binding_modules
+  meta: { private: true }
+  imports: *stage_binding_imports
+  security:
+    policies: [kickside.work.security:stage_launcher_call]
+- name: stage_launcher
+  kind: function.lua
+  meta: {private: true}
+  source: file://stage_binding.lua
+  method: launcher
+  modules: *stage_binding_modules
+  imports: *stage_binding_imports
+  security: *stage_component_security
+- name: launcher_ownership
+  kind: library.lua
+  source: file://stage_binding.lua
+  meta: { private: true }
+  modules: *stage_binding_modules
+  imports: *stage_binding_imports
+- name: board_delete
+  kind: library.lua
+  source: file://board_delete.lua
+  imports:
+    component: kickside.component:component
+    envelope: kickside.component:envelope
+    component_types: kickside.component:types
+    identifiers: kickside.work.domain:identifiers
+    automations: kickside.automation:automation
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
+    ownership: kickside.work.command:launcher_ownership
+- name: schema_plan
+  kind: library.lua
+  source: file://schema_plan.lua
+  modules: [funcs, time]
+  imports:
+    board_repo: kickside.work.persist:board_repo
+    item_repo: kickside.work.persist:item_repo
+    schema_repo: kickside.work.persist:schema_repo
+    item_index: kickside.work.persist:item_index
+    link_repo: kickside.work.persist:link_repo
+    attachment_identity: kickside.work.domain:identity
+    storage: kickside.work.persist:types
+    consts: kickside.work.domain:consts
+    clock: kickside.work.domain:clock
+    graph_repo: kickside.work.persist:graph_repo
+    schema: kickside.work.domain:schema
+    declaration: kickside.work.domain:declaration
+    changes: kickside.work.domain:changes
+    field_removals: kickside.work.command:field_removals
+    failure: kickside.work.domain:failure
+    domain: kickside.work:types
+    types: kickside.work.command:types
+    plugin_schema: kickside.work.domain:plugin_schema
+    guards: kickside.work.plugins:guards
+    preparers: kickside.work.plugins:preparers
+    predicates: kickside.work.domain:predicates
+    operands: kickside.work.plugins:operands
+    search: kickside.work.plugins:search
+    scopes: kickside.work.plugins:scopes
+    plugins: kickside.work.plugins:catalog
+    defaults: kickside.work.settings:defaults
+    plugin_rows: kickside.work.persist:plugin_repo
+    fields: kickside.work.domain:fields
+    peers: kickside.work.read:peers
+    values: kickside.work.domain:values
+    layout: kickside.work.domain:layout
+    limits: kickside.work.settings:limits
+- name: views
+  kind: library.lua
+  source: file://views.lua
+  modules: &view_modules [funcs, security]
+  imports: &view_command_imports
+    child_registration: kickside.component.binding:child_registration
+    values: kickside.work.domain:values
+    consts: kickside.work.domain:consts
+    component: kickside.component:component
+    component_envelope: kickside.component:envelope
+    views: kickside.work.read:views
+    access: kickside.work.read:access
+    domain: kickside.work:types
+    component_types: kickside.component:types
+    identity: kickside.execution:execution_identity
+    types: kickside.work.command:types
+- name: view_anchor
+  kind: function.lua
+  meta: {private: true}
+  source: file://views.lua
+  method: anchor
+  modules: *view_modules
+  imports: *view_command_imports
+  security:
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:execution_component_read
+- name: view_mutation
+  kind: function.lua
+  meta: {private: true}
+  source: file://views.lua
+  method: mutate
+  modules: *view_modules
+  imports: *view_command_imports
+  security:
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:view_mutation_write
+- name: process_commands
+  kind: library.lua
+  source: file://process_commands.lua
+  imports:
+    apply_ops: kickside.work.command:apply_ops
+    process_report: kickside.work.command:process_report
+    boards: kickside.work.read:boards
+    commands: kickside.work:types
+- name: attachments
+  kind: library.lua
+  source: file://attachments.lua
+  modules: [contract]
+  imports:
+    child_registration: kickside.component.binding:child_registration
+    values: kickside.work.domain:values
+    domain: kickside.work:types
+    component: kickside.component:component
+    component_envelope: kickside.component:envelope
+    component_types: kickside.component:types
+- name: migration
+  kind: library.lua
+  source: file://migration.lua
+  modules: [time, security]
+  imports:
+    storage: kickside.work.persist:types
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    limits: kickside.work.settings:limits
+    process: kickside.work.domain:process
+    flow: kickside.work.domain:flow
+    prepare_context: kickside.work.command:prepare_context
+    process_context: kickside.work.command:process_context
+    principals: kickside.work.read:principals
+    component: kickside.component:component
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    types: kickside.work.command:types
+    domain: kickside.work:types
+    item_repo: kickside.work.persist:item_repo
+    deadline: kickside.work.command:deadline
+    receipts: kickside.work.command:receipts
+    writer: kickside.work.command:writer
+- name: maintenance
+  kind: library.lua
+  source: file://maintenance.lua
+  imports:
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+    registry: kickside.work.command:prefix_registry
+    retention: kickside.work.persist:retention_repo
+    threads: kickside.work.command:threads
+    consts: kickside.work.domain:consts
+    types: kickside.work:types
+    writer: kickside.work.command:writer
+- name: deadline
+  kind: library.lua
+  source: file://deadline.lua
+  modules:
+  - time
+  imports:
+    limits: kickside.work.settings:limits
+    clock: kickside.work.domain:clock
+    types: kickside.work:types
+- name: plugin_lifecycle
+  kind: library.lua
+  source: file://plugin_lifecycle.lua
+  modules: &plugin_lifecycle_modules [json, logger, uuid]
+  imports: &plugin_lifecycle_imports
+    plugins: kickside.work.read:plugins
+    attachments: kickside.work.command:attachments
+    catalog: kickside.work.plugins:catalog
+    component: kickside.component:component
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    local_types: kickside.work.command:types
+    jobs: kickside.core.jobs:jobs
+    plugin_call: kickside.work.plugins:call
+    plugin_rows: kickside.work.persist:plugin_repo
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    types: kickside.work:types
+    values: kickside.work.domain:values
+- name: plugin_rebuild
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin_lifecycle.lua
+  method: rebuild
+  modules: *plugin_lifecycle_modules
+  imports: *plugin_lifecycle_imports
+  security:
+    policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
+- name: transitions
+  kind: library.lua
+  source: file://transitions.lua
+  imports:
+    access: kickside.work.read:access
+    failure: kickside.work.domain:failure
+    item_view: kickside.work.read:item_view
+    operation_batch: kickside.work.domain:operation_batch
+    plugin_access: kickside.work.read:plugin_access
+    preparers: kickside.work.plugins:preparers
+    schema_repo: kickside.work.persist:schema_repo
+    shape: kickside.work.domain:shape
+    storage: kickside.work.persist:types
+    types: kickside.work.command:types
+    work: kickside.work:types

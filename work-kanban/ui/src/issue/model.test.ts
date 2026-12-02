@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { WorkError } from '../work/client'
 import { checkedWrite, KeyedWrite, transitionInputs, visibleFields, fieldChanges, statusChoices } from './model'
+import { completeItemPage } from './work'
 import type { Detail, Schema } from './types'
 
 const schema: Schema = {
@@ -28,6 +29,9 @@ const detail: Detail = {
 }
 
 describe('issue field and command mapping', () => {
+  it('refuses an incomplete page for issue reads', () => {
+    expect(() => completeItemPage({ items: [], after: 'cursor', incomplete: true })).toThrow(WorkError)
+  })
   it('shows only the caller-visible fields and orders summary and common fields first', () => {
     expect(visibleFields(schema, detail.item).map(field => field.code)).toEqual(['title', 'assignee', 'resolution'])
   })
@@ -51,6 +55,14 @@ describe('issue field and command mapping', () => {
       { edge: { id: 'accept' }, reason: 'Finish the required review before moving this issue.' },
     ])
     expect(statusChoices(workflow, { ...detail, access: { ...detail.access, write: false }, transitions })).toEqual([])
+  })
+  it('keeps prepared routes out of the ordinary status menu', () => {
+    const workflow: Schema = { ...schema, processes: [{
+      ...schema.processes[0], transitions: [{
+        id: 'complete', name: 'Complete', from: ['todo'], to: 'done', require: [], preparer: 'plugin:complete',
+      }],
+    }] }
+    expect(statusChoices(workflow, detail)).toEqual([])
   })
   it('patches only editable fields, keeps false and zero and explicitly clears a typed set', () => {
     expect(fieldChanges({ title: 'A', labels: ['old'], priority: 7, flag: true, private: 'before' },

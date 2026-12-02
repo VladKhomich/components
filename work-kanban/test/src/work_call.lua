@@ -22,10 +22,8 @@ local function run(input: { op: string, board_id: string?, request: Map }): (unk
     if method == "run_view" then
         contract_id = "kickside.work:view"
         method = "run"
-    elseif method == "plan_close" or method == "close" then
-        contract_id = "kickside.work.planning:sprints"
     end
-    if method ~= "close" and method ~= "run" then request.board_id = input.board_id end
+    if method ~= "run" then request.board_id = input.board_id end
     local def, err = contract.get(contract_id)
     if err or not def then return nil, err end
     local client, open_err = def:open()

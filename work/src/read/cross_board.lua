@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 -- Cross-board pages merge at most one bounded keyset page from each board.
 local component = require("component")
 local security = require("security")
 local hash = require("hash")
 local access = require("access")
-local access_rows = require("access_rows")
 local principals = require("principals")
-local store = require("store")
+local database = require("database")
+local storage = require("storage")
 local consts = require("consts")
-local locate = require("locate")
+local boards = require("boards")
 local query = require("query")
 local predicates = require("predicates")
 local domain = require("domain")
@@ -22,9 +23,9 @@ local function invalid(message: string, boards: { string }?): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_query", cap = 50, boards = boards } })
 end
 
-function M.selection(selection: types.BoardSelection): ({ string }?, error?)
+function M.selection(selection: domain.BoardSelection): ({ string }?, error?)
     if selection == "readable" then
-        local boards, err = locate.readable(51)
+        local boards, err = boards.readable(51)
         if err or not boards then return nil, err end
         if #boards > 50 then return nil, invalid("cross-board query cap is 50 boards") end
         local ids: { string } = {}
@@ -54,11 +55,11 @@ function M.selection(selection: types.BoardSelection): ({ string }?, error?)
     return result, nil
 end
 
-local function admit(request: types.QueryRequest, context: types.ReadContext, columns: { string }?): (types.CrossAdmission?, error?)
+local function admit(request: domain.QueryRequest, context: types.ReadContext, columns: { string }?): (types.CrossAdmission?, error?)
     if request.group_by or request.sub_group_by or request.group_after or request.group_limit or request.measures then
         return nil, invalid("cross-board queries do not support grouping")
     end
-    local ids, err = M.selection(request.boards :: types.BoardSelection)
+    local ids, err = M.selection(request.boards :: domain.BoardSelection)
     if err or not ids then return nil, err end
     local limit = request.limit or 50
     if limit < 1 or limit > 200 then return nil, invalid("limit must be 1..200") end
@@ -96,64 +97,63 @@ local function admit(request: types.QueryRequest, context: types.ReadContext, co
     local origins: { [string]: string } = {}
     local admissions: { [string]: types.BoardAdmission } = {}
     local reference = false
-    local db, db_err = store.open()
-    if db_err or not db then return nil, db_err end
-    local function admit_board(id: string): error?
-        local board, err = store.board(db, id)
-        if err then return err end
-        if not board then
-            return errors.new({ kind = errors.NOT_FOUND, message = "board has no schema", details = { code = "board_schema_missing" } })
-        end
-        local perr = principals.resolve(board, context)
-        if perr then return perr end
-        local resolve = access_rows.resolver(board, predicates.targets(board.compiled))
-        for code, indexed in pairs(used) do
-            local field = board.model.fields[code]
-            local target: domain.ColumnTarget? = nil
-            if indexed or not field then
-                local terr: error?
-                target, terr = resolve(code, code == sort.field and sort.ctx or nil)
-                if terr and terr:kind() == errors.PERMISSION_DENIED then return terr end
-                if terr or not target then return invalid("field " .. code .. " is unavailable on board " .. id, { id }) end
-                if code == sort.field then
-                    if target.set then return invalid(code .. " holds several values and cannot sort", { id }) end
-                    reference = field ~= nil and field.type == "item"
-                end
-            elseif not rules.field(board, field, "read") then
-                return rules.denied(code)
+    return database.with_db(function(db: storage.Database, dialect: string): (types.CrossAdmission?, error?)
+        local function admit_board(id: string): error?
+            local board, err = board_repo.get(db, id)
+            if err then return err end
+            if not board then
+                return errors.new({ kind = errors.NOT_FOUND, message = "board has no schema", details = { code = "board_schema_missing" } })
             end
-            local options: { [string]: integer } = {}
-            for _, option in ipairs(field and field.options or {}) do options[option.id] = option.order end
-            local form = values.canonical({ form = field and field.form or (target and target.shape.form), cardinality = field and field.cardinality or "one",
-                kind = target and target.kind, config = field and field.config or (target and target.shape.config), options = options,
-                reference = field ~= nil and field.type == "item" })
-            if forms[code] and forms[code] ~= form then return invalid("field " .. code .. " has different forms on boards " .. origins[code] .. " and " .. id, { origins[code] :: string, id }) end
-            forms[code], origins[code] = form, id
+            local perr = principals.resolve(board, context)
+            if perr then return perr end
+            local resolve = rules.resolver(board, predicates.targets(board.compiled))
+            for code, indexed in pairs(used) do
+                local field = board.model.fields[code]
+                local target: domain.ColumnTarget? = nil
+                if indexed or not field then
+                    local terr: error?
+                    target, terr = resolve(code, code == sort.field and sort.ctx or nil)
+                    if terr and terr:kind() == errors.PERMISSION_DENIED then return terr end
+                    if terr or not target then return invalid("field " .. code .. " is unavailable on board " .. id, { id }) end
+                    if code == sort.field then
+                        if target.set then return invalid(code .. " holds several values and cannot sort", { id }) end
+                        reference = field ~= nil and field.type == "item"
+                    end
+                elseif not rules.field(board, field, "read") then
+                    return rules.denied(code)
+                end
+                local options: { [string]: integer } = {}
+                for _, option in ipairs(field and field.options or {}) do options[option.id] = option.order end
+                local form = values.canonical({ form = field and field.form or (target and target.shape.form), cardinality = field and field.cardinality or "one",
+                    kind = target and target.kind, config = field and field.config or (target and target.shape.config), options = options,
+                    reference = field ~= nil and field.type == "item" })
+                if forms[code] and forms[code] ~= form then return invalid("field " .. code .. " has different forms on boards " .. origins[code] .. " and " .. id, { origins[code] :: string, id }) end
+                forms[code], origins[code] = form, id
+            end
+            if columns then
+                local definition_err = query.validate_admitted(db, board, dialect, {
+                    board_id = id, where = request.where, scopes = request.scopes, order = sort,
+                })
+                if definition_err then return definition_err end
+            end
+            context.admitted[id] = true
+            admissions[id] = { generation = board.generation, digest = board.digest, caller = board.caller }
+            return nil
         end
-        if columns then
-            local definition_err = query.validate_admitted(db, board, db:type(), {
-                board_id = id, where = request.where, scopes = request.scopes, order = sort,
-            })
-            if definition_err then return definition_err end
+        for _, id in ipairs(ids) do
+            local aerr = admit_board(id)
+            if aerr then return nil, aerr end
         end
-        context.admitted[id] = true
-        admissions[id] = { generation = board.generation, digest = board.digest, caller = board.caller }
-        return nil
-    end
-    for _, id in ipairs(ids) do
-        local aerr = admit_board(id)
-        if aerr then db:release(); return nil, aerr end
-    end
-    db:release()
-    return { ids = ids, boards = admissions, sort = sort, reference = reference }, nil
+        return { ids = ids, boards = admissions, sort = sort, reference = reference }, nil
+    end)
 end
 
-function M.validate(request: types.QueryRequest, columns: { string }): error?
+function M.validate(request: domain.QueryRequest, columns: { string }): error?
     local _, err = admit(request, { admitted = {}, holders = {} }, columns)
     return err
 end
 
-local function run(request: types.QueryRequest, columns: { string }?): (types.QueryResult?, error?)
+local function run(request: domain.QueryRequest, columns: { string }?): (domain.QueryResult?, error?)
     local allowance, allowance_err = budget.start(request.budget)
     if allowance_err or not allowance then return nil, allowance_err end
     local context: types.ReadContext = { admitted = {}, holders = {}, allowance = allowance }
@@ -193,7 +193,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
         return a.id < b.id
     end
 
-    local next_cursor: types.CrossCursor = { id = admission, boards = table.create(0, 1),
+    local next_cursor: domain.CrossCursor = { id = admission, boards = table.create(0, 1),
         frontiers = table.create(0, 1), selection = ids }
     for id, held in pairs(cursor and cursor.boards or {}) do next_cursor.boards[id] = held end
     for id, held in pairs(cursor and cursor.frontiers or {}) do next_cursor.frontiers[id] = held end
@@ -210,7 +210,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
 
     local candidates: { types.CrossCandidate } = {}
     local pages: { [string]: types.QueryPage } = {}
-    local positions: { [string]: types.ReadStamp } = table.create(0, 1)
+    local positions: { [string]: domain.ReadStamp } = table.create(0, 1)
     local incomplete = false
     for i, id in ipairs(active) do
         if budget.expired(allowance) then incomplete = true; break end
@@ -251,7 +251,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
         end
     end
     table.sort(candidates, function(a: types.CrossCandidate, b: types.CrossCandidate): boolean return less(a.key, a.board, b.key, b.board) end)
-    local out: { types.ItemView } = {}
+    local out: { domain.ItemView } = {}
     local emitted: { [string]: integer } = {}
     if not blocked then
         for _, candidate in ipairs(candidates) do
@@ -281,10 +281,13 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
     return { incomplete = incomplete, items = out, cross_after = more and next_cursor or nil, positions = positions, reindexing = false }, nil
 end
 
-function M.query(request: types.QueryRequest, columns: { string }?): (types.QueryResult?, error?)
-    if request.boards ~= nil then return run(request, columns) end
+function M.query(request: domain.QueryRequest, columns: { string }?): (domain.QueryResult?, error?)
+    if request.boards ~= nil then
+        if request.require_complete then return nil, invalid("require_complete needs a single board_id") end
+        return run(request, columns)
+    end
     if request.cross_after ~= nil then return nil, access.invalid("cross_after requires boards") end
-    local id, err = locate.resolve(request.board_id)
+    local id, err = boards.resolve(request.board_id)
     if err or not id then return nil, err end
     request.board_id = id
     return query.query(request)

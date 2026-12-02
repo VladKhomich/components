@@ -11,12 +11,18 @@ local schema_commands = require("schema_commands")
 local security = require("security")
 local M = {}
 function M.run(input)
-    if input.op == nil then return {} end
     if input.op == "grant_flow_read" then
         local granted, err = assert(component.get_service()):grant_subtree({ root_component_id = input.ref.id,
-            subject = { subject_type = "user", subject_id = input.subject_id }, access_mask = component.ACCESS.READ })
+            subject = { subject_type = "user", subject_id = input.subject_id }, access_mask = input.mask or component.ACCESS.READ })
         if err then return nil, err end
         assert(granted.success, json.encode(granted))
+        return true, nil
+    end
+    if input.op == "revoke_flow_read" then
+        local revoked, err = assert(component.get_service()):revoke_subtree({ root_component_id = input.ref.id,
+            subject = { subject_type = "user", subject_id = input.subject_id } })
+        if err then return nil, err end
+        assert(revoked.success, json.encode(revoked))
         return true, nil
     end
     if input.op == "flow_read" then
@@ -25,10 +31,10 @@ function M.run(input)
         return true, nil
     end
     if input.op == "pack" then
-        local entry = assert(registry.get("app:binding_pack"))
+        local entry = assert(registry.get("app.pack_catalog:binding_pack"))
         local d = input.declaration
         local changes = assert(registry.snapshot()):changes()
-        changes:update({ id = "app:binding_pack", kind = entry.kind, meta = entry.meta, data = {
+        changes:update({ id = "app.pack_catalog:binding_pack", kind = entry.kind, meta = entry.meta, data = {
             schema = { key_prefix = d.key_prefix, fields = d.fields, item_types = d.item_types }, processes = d.processes,
             views = {}, automations = {}, traits = {}, requires = {}, starter = { items = {}, default = false },
         } })
@@ -37,7 +43,7 @@ function M.run(input)
         return true, nil
     end
     if input.op == "frozen" then
-        local request = { board_id=input.board_id, declaration=input.declaration, expected_generation=0 }
+        local request = { board_id=input.board_id, declaration=input.declaration, expected_generation=1 }
         local plan, err = schema_commands.prepare_schema(request)
         if err then return nil,err end
         local service = assert(component.get_service())
@@ -95,8 +101,14 @@ function M.run(input)
     if input.op == "occupy" then
         return assert(component.get_service()):register({ component_id = id, impl_id = "app:pack_automation", parent_id = input.board_id })
     end
+    if input.op == "move_launcher" then
+        local result, err = assert(component.get_service()):set_placement({ component_id = id, parent_id = input.parent_id })
+        if err then return nil, err end
+        assert(result.success, json.encode(result))
+        return true
+    end
     if input.op == "delete_flow" then return repo.delete(input.id) end
-    if input.op == "block" then return input end
     return nil, errors.new({ kind = errors.INVALID, message = "unknown binding fixture operation" })
 end
+
 return M

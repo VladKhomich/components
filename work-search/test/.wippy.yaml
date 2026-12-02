@@ -9,11 +9,6 @@ registry:
   - security.scope
   enable_history: true
   history_type: memory
-override:
-  kickside.work.settings:read_deadline_ms:default: 10000
-  kickside.work.settings:command_deadline_ms:default: 10000
-  kickside.work.settings:plugin_discovery_batch:default: 2
-  kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
     kickside/work-search: ..
@@ -39,3 +34,10 @@ profiles:
       app:db:options.sslmode: disable
       app:db:pool.max_open: 16
       app:db:pool.max_idle: 8
+      app:search_db:kind: db.sql.postgres
+      app:search_db:host: ${pg_host}
+      app:search_db:port: ${pg_port}
+      app:search_db:database: ${pg_database}
+      app:search_db:username: ${pg_username}
+      app:search_db:password: ${pg_password}
+      app:search_db:options.sslmode: disable

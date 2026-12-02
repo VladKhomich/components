@@ -9,160 +9,59 @@ entries:
 - name: dep.work
   kind: ns.dependency
   component: kickside/work
-  version: '>=0.1.52'
+  version: '>=0.1.53'
 - name: dep.migration
   kind: ns.dependency
   component: wippy/migration
   version: '>=0.3.26'
+- name: dep.contract
+  kind: ns.dependency
+  component: kickside/contract
+  version: '>=0.3.13'
 - name: target_db
   kind: ns.requirement
   meta:
     value_kind: db.sql
-    comment: Bind to the same SQL database as kickside.work:target_db when it differs from the application migration database.
-  default: app:db
+    comment: Bind to the same SQL database as kickside.work:target_db.
   targets:
-  - entry: kickside.work.planning.capacity:initial_storage
+  - entry: kickside.work.planning:db_config
+    path: .meta.db_id
+  - entry: kickside.work.planning.migrations:01_planning
     path: .meta.target_db
-  - entry: kickside.work.planning.api:storage_access
+  - entry: kickside.work.planning.security:db_access
     path: .policy.resources
+- name: db_config
+  kind: registry.entry
+  meta: {private: true, db_id: ''}
 - name: types
   kind: library.lua
   source: file://types.lua
   imports:
-    reads: kickside.work.read:types
     work: kickside.work:types
-- name: pack
-  kind: registry.entry
-  meta:
-    type: kickside.work.pack
-    title: Planning
-    version: '1.0.0'
-    icon: tabler:calendar
-    description: Plan sprints and milestones and track issue membership.
-  data:
-    additive: true
-    schema:
-      fields:
-      - {code: title, form: text}
-      - {code: name, form: text, title: Name}
-      - {code: planning_start, form: time, index: key, title: Start date}
-      - {code: planning_end, form: time, index: key, title: End date}
-      - {code: planning_goal, form: text, title: Goal}
-      - {code: current_sprint, type: item, config: {item_type: sprint, item_states: [planned, active]}, index: key, track: true, title: Current sprint}
-      - {code: milestone, type: item, config: {item_type: milestone}, index: key, track: true, title: Milestone}
-      item_types:
-      - {id: issue, title: Issue, process: planning_issue, fields: [title, current_sprint, milestone]}
-      - {id: sprint, title: Sprint, process: planning_sprint, fields: [name, planning_start, planning_end, planning_goal]}
-      - {id: milestone, title: Milestone, process: planning_period, fields: [name, planning_start, planning_end, planning_goal]}
-    processes:
-    - id: planning_period
-      initial: planned
-      states: &period_states
-      - {id: planned, name: Planned, category: unstarted, require: [name]}
-      - {id: active, name: Active, category: started, require: [name, planning_start, planning_end]}
-      - {id: closed, name: Closed, category: completed, require: [name]}
-      transitions:
-      - &start_period {id: start, from: [planned], to: active, guards: ['kickside.work.planning:date_order']}
-      - {id: close, from: [active], to: closed}
-    - id: planning_sprint
-      initial: planned
-      states: *period_states
-      transitions:
-      - *start_period
-      - {id: close, from: [active], to: closed, prepare_command: 'kickside.work.planning:prepare_close'}
-    - id: planning_issue
-      initial: open
-      states:
-      - {id: open, name: Open, category: backlog}
-      - {id: done, name: Done, category: completed}
-      - {id: canceled, name: Canceled, category: canceled}
-      transitions:
-      - {id: complete, from: [open], to: done}
-      - {id: cancel, from: [open], to: canceled}
-    requires: ['kickside.work.planning:plugin']
-    views: []
-    automations: []
-    traits: []
-    starter: {items: [], default: false}
-- name: plugin
-  kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Planning
-    description: Adds sprints and milestones so people can plan items into time-boxed cycles.
-    icon: tabler:calendar
-    category: Planning and tracking
-    attachment: kickside.work.planning:attachment
-    seams: ['kickside.work.planning:date_order']
-    tools:
-    - kickside.work.planning:plan_close
-    - kickside.work.planning:close
-    - kickside.work.planning.api:plan_sprint
-    - kickside.work.planning.api:move_dates
-    - kickside.work.planning.api:check_capacity
-    - kickside.work.planning.api:set_capacity
-    - kickside.work.planning.api:workload
-    - kickside.work.planning.api:roadmap
-    projections:
-    - kind: kickside.work.planning:capacity_lifecycle
-      worker_ref: func://kickside.work.planning.capacity:project
-      input: state
-    schema:
-      provider: kickside.work.planning:schema_provider
-    config_schema:
-      type: object
-      properties:
-        issue_types:
-          type: array
-          title: Plan these item types
-          description: Selected item types get Current sprint and Milestone fields.
-          maxItems: 49
-          uniqueItems: true
-          items:
-            type: string
-            pattern: '^[a-z][a-z0-9_]{0,39}$'
-            not: {enum: [issue, sprint, milestone]}
-            x-choices: board_item_types
-        epic_types:
-          type: array
-          description: Existing epic types to extend with the Planning start date.
-          maxItems: 49
-          uniqueItems: true
-          items: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
-        epic_due_field:
-          type: string
-          description: Existing indexed date field on configured epic types. Omit to use Planning end.
-          pattern: '^[a-z][a-z0-9_]{0,39}$'
-        points_field:
-          type: string
-          description: Indexed numeric estimate field for points planning. Omit to use story_points where declared.
-          pattern: '^[a-z][a-z0-9_]{0,39}$'
-      additionalProperties: false
-- name: date_order
-  kind: function.lua
-  meta:
-    type: kickside.work.guard
-    plugin: kickside.work.planning:plugin
-    reads: [planning_start, planning_end]
-    cost: interactive
-    enforce: write
-  source: file://pack.lua
-  method: date_order
-  imports: &pack_imports
+- name: client
+  kind: library.lua
+  source: file://client.lua
+  modules: [contract, security]
+  imports:
     types: kickside.work.planning:types
-    work: kickside.work:types
-    mapping: kickside.work.planning.capacity:mapping
+- name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.planning.binding:plugin_describe', validate_config: 'kickside.work.planning.binding:plugin_validate_config', attached: 'kickside.work.planning.binding:plugin_attached', detached: 'kickside.work.planning.binding:plugin_detached'}
+- name: attachment_manifest
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: kickside.work.planning:attachment}
+- name: date_order
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'kickside.work.planning.binding:date_order'}
 - name: schema_provider
   kind: contract.binding
   contracts:
   - contract: kickside.work:schema_provider
-    methods: {resolve: 'kickside.work.planning:adopt_fields'}
-- name: adopt_fields
-  kind: function.lua
-  source: file://pack.lua
-  method: adopt_fields
-  imports: *pack_imports
+    methods: {resolve: 'kickside.work.planning.binding:resolve_schema'}
 - name: attachment
   kind: contract.binding
   meta:
@@ -175,13 +74,209 @@ entries:
     methods: {get_status: 'kickside.core.threads:thread_status'}
   - contract: kickside.contract:deletable
     context_required: [component_id]
-    methods: {delete: 'kickside.work.planning:delete'}
-- name: delete
-  kind: function.lua
-  meta: {private: true}
-  source: file://capacity/teardown.lua
-  method: delete
-  modules: [ctx]
-  imports:
-    component: kickside.component:component
-    storage: kickside.work.planning.capacity:storage
+    methods: {delete: 'kickside.work.planning.binding:delete_attachment'}
+
+- name: close_preparer
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:transition_preparer
+    methods: {prepare: 'kickside.work.planning.binding:prepare_close'}
+
+- name: ui_server
+  kind: ns.requirement
+  default: app:gateway
+  meta:
+    value_kind: http.service
+    comment: HTTP service that serves the Planning board panel bundle.
+  targets:
+  - {entry: 'kickside.work.planning:ui_static', path: .meta.server}
+- name: ui_fs
+  kind: fs.directory
+  meta:
+    comment: Built board panel components from ui/.
+  directory: ./static
+  auto_init: true
+- name: ui_static
+  kind: http.static
+  meta:
+    comment: Serves the board panel bundle at /kickside-work-planning.
+  path: /kickside-work-planning
+  fs: kickside.work.planning:ui_fs
+  options:
+    mime_types:
+      .js: application/javascript
+- name: sprints_panel
+  kind: registry.entry
+  meta:
+    type: view.component
+    title: Sprints
+    announced: true
+    auto_register: true
+    tag_name: kickside-work-planning-sprints
+    base_path: kickside-work-planning
+    entry_point: sprints.js
+    icon: tabler:calendar
+    description: Show a board's active, upcoming and closed sprints and its backlog with issue counts and story points.
+      Board editors close an active sprint and choose where unfinished issues go.
+  props:
+    type: object
+    properties:
+      board-id:
+        type: string
+        description: Work board ID.
+      can-write:
+        type: boolean
+        default: false
+        description: Whether the viewer can edit the board.
+      sequence:
+        type: integer
+        description: Lowest committed board sequence the panel reads at.
+  events:
+    issue-open:
+      type: object
+      properties:
+        itemId:
+          type: string
+      required: [itemId]
+    board-changed:
+      type: object
+      properties:
+        seq:
+          type: integer
+    error:
+      type: object
+      properties:
+        message:
+          type: string
+
+# BEGIN GENERATED CONTRACTS AND ROUTER
+- name: api_router
+  kind: ns.requirement
+  meta: {value_kind: http.router, comment: Bind to the authenticated Work router.}
+  targets:
+  - {entry: 'kickside.work.planning.api:plan_close.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:close.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:plan_sprint.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:move_dates.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:check_capacity.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:set_capacity.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:workload.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:roadmap.endpoint', path: .meta.router}
+- name: planning
+  kind: contract.definition
+  methods:
+  - name: plan_sprint
+    description: 'Plan sprint membership'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"key":{"type":"string","minLength":1,"maxLength":255},"changes":{"type":"array","items":{"type":"object","properties":{"item":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1,"maximum":9007199254740991},"sprint_id":{"anyOf":[{"type":"string","minLength":1,"maxLength":255},{"type":"null"}],"description":"The sprint being planned. Null or an omitted assignment sends the item to the backlog."}},"required":["item","expected_version"],"additionalProperties":false},"minItems":1,"maxItems":200}},"required":["board_id","sprint_id","key","changes"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object"},"minItems":0,"maxItems":200},"applied":{"type":"boolean"},"seq":{"type":"integer","minimum":0},"as_of":{"type":"integer","minimum":0},"replayed":{"type":"boolean"}},"required":["outcomes","applied"],"additionalProperties":false}'
+  - name: move_dates
+    description: 'Move Planning dates'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"key":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1,"maximum":9007199254740991},"start":{"type":"string","minLength":10,"maxLength":30},"finish":{"type":"string","minLength":10,"maxLength":30}},"required":["board_id","item","key","expected_version","start","finish"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object"},"minItems":0,"maxItems":200},"applied":{"type":"boolean"},"seq":{"type":"integer","minimum":0},"as_of":{"type":"integer","minimum":0},"replayed":{"type":"boolean"}},"required":["outcomes","applied"],"additionalProperties":false}'
+  - name: check_capacity
+    description: 'Check sprint capacity'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","sprint_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"unit":{"type":"string","enum":["minutes","points"]},"version":{"type":"integer","minimum":1,"maximum":9007199254740991},"rows":{"type":"array","items":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"person":{"type":"string","minLength":1,"maxLength":255},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates","person"],"additionalProperties":false}},"total":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0}},"required":["load","items","missing_estimates"],"additionalProperties":false},"unassigned":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates"],"additionalProperties":false},"estimates_available":{"type":"boolean"},"caller_visible":{"type":"boolean","const":true},"incomplete":{"type":"boolean"},"as_of":{"type":"integer","minimum":0}},"required":["rows","total","unassigned","estimates_available","caller_visible","incomplete","as_of"],"additionalProperties":false}'
+  - name: set_capacity
+    description: 'Set sprint capacity'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":0,"maximum":9007199254740990,"description":"Use zero when capacity has never been set for this sprint."},"unit":{"type":"string","enum":["minutes","points"]},"rows":{"type":"array","items":{"type":"object","properties":{"person":{"type":"string","minLength":1,"maxLength":255},"amount":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["person","amount"],"additionalProperties":false},"minItems":0,"maxItems":200}},"required":["board_id","sprint_id","expected_version","unit","rows"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"version":{"type":"integer","minimum":1,"maximum":9007199254740991},"unit":{"type":"string","enum":["minutes","points"]}},"required":["version","unit"],"additionalProperties":false}'
+  - name: workload
+    description: 'Read sprint workload'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","sprint_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"unit":{"type":"string","enum":["minutes","points"]},"version":{"type":"integer","minimum":1,"maximum":9007199254740991},"rows":{"type":"array","items":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"person":{"type":"string","minLength":1,"maxLength":255},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates","person"],"additionalProperties":false}},"total":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0}},"required":["load","items","missing_estimates"],"additionalProperties":false},"unassigned":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates"],"additionalProperties":false},"estimates_available":{"type":"boolean"},"caller_visible":{"type":"boolean","const":true},"incomplete":{"type":"boolean"},"as_of":{"type":"integer","minimum":0}},"required":["rows","total","unassigned","estimates_available","caller_visible","incomplete","as_of"],"additionalProperties":false}'
+  - name: roadmap
+    description: 'Read roadmap field mappings'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"types":{"type":"object","additionalProperties":{"type":"object","properties":{"start":{"type":"string","minLength":1,"maxLength":255},"finish":{"type":"string","minLength":1,"maxLength":255},"progress_field":{"type":"string","minLength":1,"maxLength":255},"membership":{"type":"string","minLength":1,"maxLength":255}},"required":["start","finish"],"additionalProperties":false}}},"required":["types"],"additionalProperties":false}'
+- name: planning_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work.planning:planning
+    default: true
+    methods:
+      plan_sprint: kickside.work.planning.binding:handle_plan_sprint
+      move_dates: kickside.work.planning.binding:handle_move_dates
+      check_capacity: kickside.work.planning.binding:handle_check_capacity
+      set_capacity: kickside.work.planning.binding:handle_set_capacity
+      workload: kickside.work.planning.binding:handle_workload
+      roadmap: kickside.work.planning.binding:handle_roadmap
+- name: sprints
+  kind: contract.definition
+  methods:
+  - name: plan_close
+    description: 'Preview sprint closure'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"rollover_id":{"type":"string","minLength":1,"maxLength":255,"description":"Another planned or active sprint on this board. Omit to return unfinished issues to the backlog."}},"required":["board_id","sprint_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"snapshot":{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"rollover_id":{"type":"string","minLength":1,"maxLength":255},"head":{"type":"integer","minimum":0},"generation":{"type":"integer","minimum":1},"sprint_version":{"type":"integer","minimum":1},"members":{"type":"array","maxItems":199,"items":{"type":"object","properties":{"item_id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1}},"required":["item_id","version"],"additionalProperties":false}}},"required":["board_id","sprint_id","head","generation","sprint_version","members"],"additionalProperties":false},"token":{"type":"string","minLength":1,"maxLength":512}},"required":["snapshot","token"],"additionalProperties":false}'
+  - name: close
+    description: 'Commit the exact sprint closure preview'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"key":{"type":"string","minLength":1,"maxLength":240},"snapshot":{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"rollover_id":{"type":"string","minLength":1,"maxLength":255},"head":{"type":"integer","minimum":0},"generation":{"type":"integer","minimum":1},"sprint_version":{"type":"integer","minimum":1},"members":{"type":"array","maxItems":199,"items":{"type":"object","properties":{"item_id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1}},"required":["item_id","version"],"additionalProperties":false}}},"required":["board_id","sprint_id","head","generation","sprint_version","members"],"additionalProperties":false},"token":{"type":"string","minLength":1,"maxLength":512}},"required":["key","snapshot","token"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object"}},"applied":{"type":"boolean"},"seq":{"type":"integer","minimum":0},"as_of":{"type":"integer","minimum":0},"replayed":{"type":"boolean"}},"required":["outcomes","applied"],"additionalProperties":false}'
+- name: sprints_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work.planning:sprints
+    default: true
+    methods:
+      plan_close: kickside.work.planning.binding:handle_plan_close
+      close: kickside.work.planning.binding:handle_close
+- name: sprint_reference
+  kind: contract.definition
+  methods:
+  - name: resolve
+    description: 'Resolve a work date to a readable sprint'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"sprint_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","item","work_date"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"sprint_id":{"type":"string","minLength":1,"maxLength":255}},"required":[],"additionalProperties":false}'
+  - name: report
+    description: 'Read bounded sprint membership for a time report'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"limit":{"type":"integer","minimum":1,"maximum":4096}},"required":["board_id","sprint_id","limit"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"available":{"type":"boolean"},"items":{"type":"array","items":{"type":"string","minLength":1,"maxLength":255},"minItems":0,"maxItems":4096},"as_of":{"type":"integer","minimum":0},"coverage":{"type":"string","enum":["complete","limited"]},"unit":{"type":"string","enum":["minutes","points"]},"points_field":{"type":"string","minLength":1,"maxLength":255}},"required":["available"],"anyOf":[{"properties":{"available":{"const":true}},"required":["items","as_of","coverage","unit"]},{"properties":{"available":{"const":false}},"maxProperties":1}],"additionalProperties":false}'
+- name: sprint_reference_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work.planning:sprint_reference
+    default: true
+    methods:
+      resolve: kickside.work.planning.binding:handle_resolve
+      report: kickside.work.planning.binding:handle_report
+# END GENERATED CONTRACTS AND ROUTER

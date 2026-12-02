@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.binding
+entries:
+- name: plugin_describe
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: describe
+  modules: [ctx]
+  imports: &plugin_imports
+    db: kickside.work.templates.persist:db
+    repo: kickside.work.templates.persist:catalog_repo
+- name: plugin_validate_config
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: validate_config
+  modules: [ctx]
+  imports: *plugin_imports
+- name: plugin_attached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: attached
+  modules: [ctx]
+  imports: *plugin_imports
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]}
+- name: plugin_detached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: detached
+  modules: [ctx]
+  imports: *plugin_imports
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]}
+- name: delete
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: delete
+  modules: [ctx]
+  imports: *plugin_imports
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]}
+- name: list
+  kind: function.lua
+  meta: {private: true}
+  source: file://service.lua
+  method: list
+  imports: &service_imports
+    catalog: kickside.work.templates.command:catalog
+    reads: kickside.work.templates.read:catalog
+    schemas: kickside.work.templates.domain:schemas
+    types: kickside.work.templates:types
+    work: kickside.work:types
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]}
+- name: publish
+  kind: function.lua
+  meta: {private: true}
+  source: file://service.lua
+  method: publish
+  imports: *service_imports
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access, kickside.work.templates.security:threads_call]}
+- name: archive
+  kind: function.lua
+  meta: {private: true}
+  source: file://service.lua
+  method: archive
+  imports: *service_imports
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access, kickside.work.templates.security:threads_call]}
+- name: instantiate
+  kind: function.lua
+  meta: {private: true}
+  source: file://service.lua
+  method: instantiate
+  imports: *service_imports
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access, kickside.work.templates.security:threads_call]}
+- name: write
+  kind: function.lua
+  meta: {private: true}
+  source: file://action.lua
+  method: write
+  imports:
+    catalog: kickside.work.templates.command:catalog
+    types: kickside.work.templates:types
+    schemas: kickside.work.templates.domain:schemas
+    writable: kickside.data:writable_sink
+    delivery_identity: kickside.automation:delivery_identity
+    canonical: kickside.contract:canonical_json
+    envelope: kickside.contract:error_envelope
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access,
+    kickside.work.templates.security:threads_call]}

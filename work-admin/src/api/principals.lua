@@ -1,32 +1,24 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Display names resolve only after the caller reads this board through its contract.
-local http = require("http")
 local json = require("json")
 local contract = require("contract")
 local security = require("security")
-local board_client = require("board_client")
-local http_errors = require("http_errors")
+local request = require("request")
 local component = require("component")
 local types = require("types")
 local M = {}
-local function fail(res: http.Response, err: error)
-    res:set_status(http_errors.classify(err))
-    res:write_json(http_errors.response(err))
-end
+local fail = request.fail
+
 local function invalid_refs(): error
     return errors.new({ kind = errors.INVALID, message = "refs must be an array of at most 200 user or group references",
         details = { code = "invalid_principal_refs" } })
 end
 function M.post()
-    local req, res = http.request(), http.response()
-    if not req or not res then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "HTTP context required" }) end
-    res:set_content_type(http.CONTENT.JSON)
-    if not security.actor() then res:set_status(401); res:write_json({ success = false, error = "authentication required" }); return end
-    local id = tostring(req:param("id") or "")
-    if id == "" then return fail(res, errors.new({ kind = errors.INVALID, message = "board id required" })) end
-    local board, err = board_client.open()
+    local req, res, id = request.begin()
+    if not req or not res or not id then return end
+    local board, err = request.board()
     if err or not board then return fail(res, err :: error) end
-    local _, access_err = (board :: types.Board):get_schema({ board_id = id })
+    local _, access_err = board:get_schema({ board_id = id })
     if access_err then return fail(res, access_err) end
     local _, admin_err = component.validate_access(id, component.ACCESS.ADMIN)
     if admin_err then return fail(res, admin_err) end
@@ -36,7 +28,8 @@ function M.post()
     if method_err then return fail(res, method_err) end
     local schemas = method.input_schemas
     if not schemas or not schemas[1] then
-        return fail(res, errors.new({ kind = errors.INTERNAL, message = "directory resolve declares no input schema" }))
+        return fail(res, errors.new({ kind = errors.INTERNAL, message = "directory resolve declares no input schema",
+            details = { code = "directory_schema_missing" } }))
     end
     local schema = schemas[1].definition :: unknown
     if type(schema) == "table" then

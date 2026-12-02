@@ -2,6 +2,15 @@
 version: '1.0'
 namespace: app
 entries:
+- name: retention_installed_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 90s}
+  source: file://retention_installed_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
 - name: aa_retention_fleet_test
   kind: function.lua
   meta:
@@ -10,8 +19,65 @@ entries:
     timeout: 120s
   source: file://retention_fleet_test.lua
   method: run
+  modules: [sql]
   imports:
     test: wippy.test:test
     fixture: app:fixture
-    store: kickside.work.persist:store
+    retention: kickside.work.persist:retention_repo
+    scoped: app:scoped
+- name: retention_instant_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 120s}
+  source: file://retention_instant_test.lua
+  method: run
+  modules: [channel, funcs, sql, time]
+  security:
+    policies: [app:retention_at_call, kickside.work.security:database_config]
+  imports:
+    test: wippy.test:test
+    clock: kickside.work.domain:clock
+    fixture: app:fixture
+    items: kickside.work.persist:item_repo
+    policy: kickside.work.domain:policy
+    race: app:retention_append
+    retention: kickside.work.persist:retention_repo
+    rules: kickside.work.domain:retention
     steps: app:steps
+- name: retention_selection_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 120s}
+  source: file://retention_selection_test.lua
+  method: run
+  modules: [json, sql, time]
+  imports:
+    test: wippy.test:test
+    clock: kickside.work.domain:clock
+    fixture: app:fixture
+    operation_steps: app:operation_steps
+    items: kickside.work.persist:item_repo
+    operations: kickside.work.persist:operation_repo
+    receipts: kickside.work.persist:receipt_repo
+    retention: kickside.work.persist:retention_repo
+    steps: app:steps
+- name: retention_at
+  kind: function.lua
+  source: file://retention_at.lua
+  method: run
+  modules: [sql, time]
+  security:
+    actor: {id: 'system:kickside.work.retention'}
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:subject_retirement
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:retention_output_publish
+  imports:
+    defaults: kickside.work.settings:defaults
+    limits: kickside.work.settings:limits
+    owner: kickside.work.jobs:retention
+- name: retention_at_call
+  kind: security.policy
+  policy:
+    resources: [app:retention_at]
+    actions: [funcs.call]
+    effect: allow

@@ -7,44 +7,24 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 300s }
   source: file://hardening_test.lua
   method: run
-  modules: [sql, json, registry, security, uuid]
+  modules: [sql, json, time, uuid]
   imports:
+    clock: kickside.work.domain:clock
+    item_repo: kickside.work.persist:item_repo
     policy: kickside.work.domain:policy
-    tables: kickside.work.domain:layout
     identifiers: kickside.work.domain:identifiers
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     operations: app:operation_steps
-    prepare: kickside.work.command:prepare_context
+    receipts: kickside.work.persist:receipt_repo
+    reindex: app:reindex_threads
+    schema_guard: app:schema_guard_probe
+    retention: kickside.work.persist:retention_repo
+    plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
-    store: kickside.work.persist:store
 
-- name: hardening_probe
-  kind: function.lua
-  source: file://hardening_probe.lua
-  method: run
-  imports:
-    receipts: kickside.work.command:receipts
-    move: kickside.work.jobs:move_commands
-
-- name: keyed_append
-  kind: library.lua
-  source: file://keyed_append.lua
-  modules: [sql]
-  imports:
-    delivery_probe: app:stage_delivery_probe
-    append: kickside.work.persist:append
-    apply_ack_probe: app:apply_ack_probe
-    schema_guard_probe: app:schema_guard_probe
-- name: apply_ack_probe
-  kind: library.lua
-  source: file://apply_ack_probe.lua
-  modules: [sql]
-  imports:
-    materializer: kickside.work.persist:materializer
-    types: kickside.work:types
 - name: placement_folder
   kind: contract.binding
   contracts:
@@ -62,14 +42,4 @@ entries:
 - name: retirement_threads
   kind: library.lua
   source: file://retirement_threads.lua
-  imports:
-    threads: kickside.work.persist:threads
-    store: kickside.work.persist:store
-
-- name: operation_retirement_call
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:work_call]}
-  policy:
-    resources: [kickside.work.retention:retire_operation]
-    actions: [registry.get, funcs.call]
-    effect: allow
+  modules: [sql, json]

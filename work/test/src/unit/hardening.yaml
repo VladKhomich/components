@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: hardening_unit_test
+  kind: function.lua
+  meta: { type: test, suite: kickside_work, timeout: 300s }
+  source: file://hardening_test.lua
+  method: run
+  modules: [security, uuid]
+  imports:
+    actors: app:actors
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    operations: app:operation_steps
+- name: hardening_probe
+  kind: function.lua
+  source: file://hardening_probe.lua
+  method: run
+  security:
+    policies: [kickside.work.security:database_config]
+  imports:
+    move: kickside.work.jobs:move_commands
+- name: hardening_probe_call
+  kind: security.policy
+  policy: {resources: ['app:hardening_probe'], actions: funcs.call, effect: allow}

@@ -1,31 +1,91 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+# Generated from src/domain/vocabulary.json.
 version: '1.0'
 namespace: kickside.work.planning.api
 entries:
-- name: handlers
+- name: request
   kind: library.lua
-  source: file://handlers.lua
+  source: file://request.lua
+  modules: [http, json, registry]
   imports:
-    capacity: kickside.work.planning.commands:capacity
-    capacity_reads: kickside.work.planning.capacity:reads
-    edits: kickside.work.planning.commands:edits
-    reference: kickside.work.planning.commands:sprint_reference
-    schemas: kickside.work.planning.contracts:schemas
-    shape: kickside.work.domain:shape
-    work: kickside.work:types
-- name: storage_access
-  kind: security.policy
-  meta: {private: true, service_only: true}
-  groups: []
-  policy:
-    resources: [app:db]
-    actions: [db.get]
-    effect: allow
-- name: user_security_scope
-  kind: ns.requirement
-  meta: {value_kind: security.scope}
-  default: kickside.security.groups:members
-  targets:
-  - {entry: 'kickside.work.planning.api:contract_access', path: '.groups +='}
-  - {entry: 'kickside.work.planning.api:tool_access', path: '.groups +='}
-  - {entry: 'kickside.work.planning.api:endpoint_access', path: '.groups +='}
+    http_errors: kickside.contract:http_errors
+- name: http_plan_close
+  kind: function.lua
+  source: file://handlers.lua
+  method: plan_close
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: plan_close.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_plan_close
+  path: /work/sprints/plan_close
+- name: http_close
+  kind: function.lua
+  source: file://handlers.lua
+  method: close
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: close.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_close
+  path: /work/sprints/close
+- name: http_plan_sprint
+  kind: function.lua
+  source: file://handlers.lua
+  method: plan_sprint
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: plan_sprint.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_plan_sprint
+  path: /work/planning/plan_sprint
+- name: http_move_dates
+  kind: function.lua
+  source: file://handlers.lua
+  method: move_dates
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: move_dates.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_move_dates
+  path: /work/planning/move_dates
+- name: http_check_capacity
+  kind: function.lua
+  source: file://handlers.lua
+  method: check_capacity
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: check_capacity.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_check_capacity
+  path: /work/planning/check_capacity
+- name: http_set_capacity
+  kind: function.lua
+  source: file://handlers.lua
+  method: set_capacity
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: set_capacity.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_set_capacity
+  path: /work/planning/set_capacity
+- name: http_workload
+  kind: function.lua
+  source: file://handlers.lua
+  method: workload
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: workload.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_workload
+  path: /work/planning/workload
+- name: http_roadmap
+  kind: function.lua
+  source: file://handlers.lua
+  method: roadmap
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
+- name: roadmap.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_roadmap
+  path: /work/planning/roadmap

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.dispatch.traits
+entries:
+- name: normalize_code
+  kind: function.lua
+  meta:
+    type: tool
+    title: Normalize dispatch code
+    llm_alias: NormalizeDispatchCode
+    llm_description: Normalize code text to lowercase for a Dispatch lookup.
+    mcp: {required_scopes: [state.read]}
+    input_schema: '{"type":"object","properties":{"code":{"type":"string","minLength":1,"maxLength":64}},"required":["code"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"code":{"type":"string"}},"required":["code"],"additionalProperties":false}'
+  source: file://normalize_code.lua
+  method: run

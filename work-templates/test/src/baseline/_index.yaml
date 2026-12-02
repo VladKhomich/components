@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: app.security
+
+# The application baseline every installation composes for its users: the
+# group of the core module access policies and the runtime grants of the
+# trusted product runtime. Entries mirror the application's own declarations so
+# the scopes the real-scope suite builds equal the ones an installation resolves.
+
+entries:
+  - name: core_access
+    kind: registry.entry
+    meta: {type: kickside.security.group_composition}
+    group_id: app.security:user
+    policies:
+      - kickside.core.jobs.security:module_access
+      - kickside.component.security:module_access
+      - kickside.contract.security:module_access
+      - kickside.core.security:module_access
+      - kickside.execution.security:module_access
+
+  - name: member_access
+    kind: registry.entry
+    meta: {type: kickside.security.group_composition}
+    group_id: kickside.security.groups:members
+    groups: [app.security:user]
+
+  - name: user
+    kind: security.scope
+    meta:
+      comment: Application baseline group of every signed-in user.
+    policies: []
+
+  - name: user.contract_methods
+    kind: security.policy
+    meta: {comment: Call admitted public contracts using the runtime's method-name resources.}
+    groups: [app.security:user]
+    policy:
+      resources:
+      - approve
+      - apply
+      - apply_schema
+      - append_event
+      - append_events
+      - attached
+      - bulk
+      - bulk_status
+      - broadcast
+      - cancel_bulk
+      - catch_up_projection
+      - complete
+      - configure_plugin
+      - count
+      - create
+      - delete
+      - deliver
+      - describe
+      - detached
+      - ensure_thread
+      - evaluate
+      - explain
+      - find
+      - find_event_by_external
+      - get
+      - get_access_context
+      - get_access_context_by_meta
+      - get_namespace
+      - get_projection_cursor
+      - get_schema
+      - get_status
+      - get_time_in_state
+      - grant_subtree
+      - groups
+      - install
+      - list
+      - list_access
+      - list_changes
+      - list_children
+      - list_classes
+      - list_comments
+      - list_edges
+      - list_events
+      - list_history
+      - list_links
+      - list_owner_jobs
+      - list_packs
+      - list_projections
+      - list_stage_runs
+      - match
+      - members
+      - move
+      - move_status
+      - notify
+      - pack_apply
+      - pack_plan
+      - pause_projection
+      - plan_move
+      - plan_schema
+      - plugin_context
+      - plugin_feed
+      - prepare
+      - prepare_install
+      - prune_boundary
+      - pull
+      - query
+      - reconfigure
+      - register
+      - register_projection
+      - remove_projection
+      - rename
+      - report
+      - resolve
+      - resolve_ids
+      - resume_migration
+      - resume_projection
+      - retire_subjects
+      - revoke_subtree
+      - run
+      - save
+      - schedule
+      - schema_options
+      - search
+      - set
+      - set_meta
+      - set_placement
+      - status
+      - unset
+      - update
+      - validate_access
+      - validate_config
+      - verify_identity_command
+      - write
+      - archive
+      - control
+      - install_type
+      - publish
+      - instantiate
+      actions: contract.call
+      effect: allow
+
+  - name: user.context_runtime
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources: [context]
+      actions: [contract.context, funcs.context]
+      effect: allow
+
+  - name: user.runtime_data_access
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime.data, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources: [app:db, app:uploads, kickside.models:cache, app:cache]
+      actions: [db.get, fs.get, store.get, store.info, store.key.get, store.key.list, store.key.set, store.key.delete, store.key.has]
+      effect: allow
+
+  - name: user.runtime_contracts
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime.contracts, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources: [security]
+      actions: [contract.get, contract.open, contract.call, contract.implementations, contract.security, funcs.call, funcs.security]
+      effect: allow
+
+  - name: user.identity_resolution
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources: [kickside.users:scope_resolver_binding]
+      actions: [contract.get, contract.open, funcs.call]
+      effect: allow
+
+  - name: user.runtime_process_context
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime.process, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources: [context, security]
+      actions: [process.context, process.security]
+      effect: allow
+
+  - name: user.runtime_process_host
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime.process, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources: [app:processes]
+      actions: [process.host]
+      effect: allow
+
+  - name: user.environment_runtime
+    kind: security.policy
+    meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
+    groups: [app.security:user]
+    policy:
+      resources:
+        - ENCRYPTION_KEY
+        - KICKSIDE_COMPONENT_DB_ID
+        - KICKSIDE_CORE_JOB_DB_ID
+        - KICKSIDE_PROJECTION_DB_ID
+        - KICKSIDE_PROJECTION_PROC_HOST
+        - KICKSIDE_THREADS_DB_ID
+        - KICKSIDE_THREAD_HYDRATION_DB_ID
+        - kickside.users.env:admin_group_id
+        - kickside.users.env:baseline_group_id
+        - kickside.users.env:database_resource
+        - kickside.users.env:default_group_id
+      actions: env.get
+      effect: allow

@@ -1,0 +1,361 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app.pack_catalog
+entries:
+- name: list_view_type
+  kind: registry.entry
+  meta:
+    type: kickside.work.ui.view
+    id: list
+    config_schema: {type: object, additionalProperties: false}
+- name: kanban_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Kanban
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data: &kanban_data
+    schema: &id009
+      fields: &id015
+      - &id016
+        code: title
+        form: text
+        title: Title
+      - &id001
+        code: note
+        form: text
+        title: Note
+      item_types: &id002
+      - id: task
+        title: Task
+        process: delivery
+        fields:
+        - title
+        - note
+    processes: &id003
+    - id: delivery
+      initial: todo
+      migration: follow
+      states:
+      - id: todo
+        name: To do
+        category: unstarted
+      - &id010
+        id: done
+        name: Done
+        category: completed
+      transitions: &id013
+      - id: finish
+        from:
+        - todo
+        to: done
+    views: &id011
+    - id: all
+      title: All tasks
+      view: &id004
+        type: list
+        columns:
+        - title
+    automations: &id005
+    - id: stages
+      type: app:pack_automation
+      input: &id017
+        board_id: $board
+    traits: &id006
+    - app:pack_trait
+    requires: &id007 []
+    starter: &id008
+      items:
+      - op: create
+        type: task
+        values:
+          title: First task
+      - op: create
+        type: task
+        values:
+          title: Second task
+      default: false
+- name: tracker_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Tracker
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks in a tracker board
+  data:
+    <<: *kanban_data
+    ui_app: app:tracker_ui
+- name: kanban_next_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: kanban next pack
+    version: 2.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema:
+      fields:
+      - code: title
+        form: text
+        title: Task title
+      - *id001
+      - code: estimate
+        form: int
+        title: Estimate
+      item_types: *id002
+    processes: *id003
+    views:
+    - id: all
+      title: Work items
+      view: *id004
+    automations: *id005
+    traits: *id006
+    requires: *id007
+    starter: *id008
+- name: renamed_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: renamed pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema: *id009
+    processes: &id012
+    - id: delivery
+      initial: ready
+      migration: follow
+      states:
+      - id: ready
+        name: To do
+        category: unstarted
+      - *id010
+      transitions:
+      - id: finish
+        from:
+        - ready
+        to: done
+    views: *id011
+    automations: *id005
+    traits: *id006
+    requires: *id007
+    starter: *id008
+- name: invalid_form_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: invalid form pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema:
+      fields:
+      - code: title
+        form: int
+        title: Title
+      - *id001
+      item_types: *id002
+    processes: *id012
+    views: *id011
+    automations: *id005
+    traits: *id006
+    requires: *id007
+    starter: *id008
+- name: pipeline_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: pipeline pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema: *id009
+    processes:
+    - id: delivery
+      initial: todo
+      migration: follow
+      states:
+      - id: todo
+        category: unstarted
+      - id: review
+        category: started
+        kind: gate
+        release_when:
+          wait: P1D
+      - id: build
+        category: started
+        kind: automated
+        run:
+          stage: build
+      - id: done
+        category: completed
+      transitions: *id013
+    views: *id011
+    automations: *id005
+    traits: *id006
+    requires:
+    - app:schema_template
+    starter: *id008
+- name: missing_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: missing pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema: *id009
+    processes: *id003
+    views: *id011
+    automations: *id007
+    traits: *id007
+    requires:
+    - app:absent_plugin
+    starter: *id008
+- name: hidden_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: hidden pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema: *id009
+    processes: *id003
+    views: *id011
+    automations: *id007
+    traits: *id007
+    requires: *id007
+    starter: *id008
+- name: policy_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: policy pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema:
+      fields: *id015
+      item_types: *id002
+      policy:
+        audit_days: 7
+    processes: *id003
+    views: *id011
+    automations: *id005
+    traits: *id006
+    requires: *id007
+    starter: *id008
+- name: visibility_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: visibility pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema:
+      fields:
+      - *id016
+      - *id001
+      - code: level
+        form: text
+        index: key
+      item_types:
+      - id: task
+        title: Task
+        process: delivery
+        fields:
+        - title
+        - note
+        - level
+      visibility:
+        field: level
+        bypass: admin
+        levels:
+        - id: internal
+          holders:
+          - group: app.security:work_admin
+    processes: *id003
+    views: *id011
+    automations: *id005
+    traits: *id006
+    requires: *id007
+    starter: *id008
+- name: automation_type_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: automation type pack
+    version: 1.0.0
+    icon: tabler:layout-kanban
+    description: Tasks across a delivery flow
+  data:
+    schema: *id009
+    processes: *id003
+    views: *id011
+    automations:
+    - id: stages
+      type: app:replacement_automation
+      input: *id017
+    traits: *id006
+    requires: *id007
+    starter: *id008
+- name: numeric_pack
+  kind: registry.entry
+  meta:
+    type: kickside.work.pack
+    title: Counted pipeline
+    version: 1.0.0
+    icon: tabler:route
+    description: A pipeline with declared counts and ordering
+  data:
+    schema:
+      fields:
+      - code: priority
+        type: option
+        options:
+        - {id: normal, order: 1}
+        - {id: high, order: 2}
+      item_types:
+      - {id: task, process: delivery, fields: [priority]}
+      policy:
+        wip:
+          review: {limit: 5, hard: false}
+    processes:
+    - id: delivery
+      initial: todo
+      states:
+      - {id: todo, category: unstarted}
+      - id: review
+        category: started
+        kind: gate
+        release_when:
+          approvals: {min: 1, from: {group: 'kickside.security.groups:members'}}
+      - id: build
+        category: started
+        kind: automated
+        run: {stage: build, retry: {max: 3, backoff: PT1S}, on_fail: failed}
+      - {id: failed, category: canceled}
+      - {id: done, category: completed}
+      transitions:
+      - {id: submit, from: [todo], to: review, order: 1}
+      - {id: approved, from: [review], to: build, auto: true, default: true}
+      - {id: passed, from: [build], to: done}
+      - {id: failed, from: [build], to: failed}
+    views: []
+    automations: []
+    traits: []
+    requires: []
+    starter: {items: [], default: false}

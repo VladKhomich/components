@@ -4,17 +4,17 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
-const apiOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_FIRE_HTTP_PORT ?? process.env.KANBAN_FIRE_PORT)
-const { board, issues } = JSON.parse(await readFile(process.env.KANBAN_FIRE_FIXTURE, 'utf8'))
-const { after: release } = JSON.parse(await readFile(new URL('../.run/visual.json', import.meta.url), 'utf8'))
-const artifacts = process.env.KANBAN_FIRE_EVIDENCE
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
+const apiOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_BROWSER_HTTP_PORT ?? process.env.KANBAN_BROWSER_PORT)
+const { board, issues } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_FIXTURE, 'utf8'))
+const { after: release } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_VISUAL, 'utf8'))
+const artifacts = process.env.KANBAN_BROWSER_EVIDENCE
 const phase = process.env.KANBAN_BENCH_BASELINE ? 'before' : 'after'
 let browser
 
 beforeAll(async () => {
-  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
-  browser = await chromium.connect(process.env.KANBAN_FIRE_WS)
+  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
+  browser = await chromium.connect(process.env.KANBAN_BROWSER_WS)
 }, 20_000)
 afterAll(async () => { await browser?.close() })
 
@@ -25,7 +25,7 @@ async function open({ width = 1440, reducedMotion = 'no-preference', boardId = b
     if (window.top === window && location.pathname === '/login') {
       localStorage.setItem('@wippy_token_info', JSON.stringify({ token: marker }))
     }
-  }, process.env.KANBAN_FIRE_OWNER)
+  }, process.env.KANBAN_BROWSER_OWNER)
   await page.goto(origin + '/login', { waitUntil: 'domcontentloaded' })
   await page.goto(origin + '/work-kanban/board/' + boardId, { waitUntil: 'domcontentloaded' })
   const shell = page.frameLocator('iframe').first()
@@ -124,7 +124,7 @@ test('keyboard pickup previews a destination and Escape restores the handle with
 test('keyboard drop keeps the destination position after Work commits and restores handle focus', async () => {
   const write = async (path, data) => {
     const response = await fetch(apiOrigin + '/api/v1/work/boards' + path, {
-      method: 'POST', headers: { authorization: 'Bearer ' + process.env.KANBAN_FIRE_OWNER, 'content-type': 'application/json' },
+      method: 'POST', headers: { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_OWNER, 'content-type': 'application/json' },
       body: JSON.stringify(data),
     })
     expect(response.ok).toBe(true)

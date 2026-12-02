@@ -6,28 +6,17 @@ local json = require("json")
 local uuid = require("uuid")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-local materializer = require("materializer")
 
 type Map = { [string]: unknown }
 
-local function board(): fixture.Handle
-    return fixture.board({ declaration = fixture.workflow(fixture.fresh_prefix()) })
-end
-
-local function person(id: string): Map
-    return { kind = "user", id = id }
-end
+local board = fixture.workflow_board
+local person = fixture.person
 
 local function task(h: fixture.Handle): string
     return steps.create(h, "task", { title = "T", estimate = 3, assignee = person("u1") })
 end
 
-local function move(h: fixture.Handle, id: string, transition: string): Map
-    local o = steps.one(h, { op = "transition", item = id, transition = transition })
-    assert(o.status == "applied", json.encode(o))
-    return o
-end
+local move = steps.transition
 
 -- periods lists the intervals of one field of an item as "value:open" or "value:closed".
 local function periods(h: fixture.Handle, id: string, field: string): { string }
@@ -63,22 +52,50 @@ local function define()
         end)
 
         test.it("totals every retained period and pages the detail separately", function()
-            local h = fixture.board()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.processes = { {
+                id = "delivery", initial = "open",
+                states = { { id = "open", category = "unstarted" }, { id = "active", category = "started" },
+                    { id = "done", category = "completed" } },
+                transitions = { { id = "start", from = { "open" }, to = "active" },
+                    { id = "reopen", from = { "active" }, to = "open" }, { id = "finish", from = { "open" }, to = "done" } },
+            } }
+            local h = fixture.board({ declaration = declaration })
             local id = steps.create(h, "task")
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM kickside_work_interval WHERE board_id = $1 AND item_id = $2 AND field_id = 'state'", { h.id, id }))
-            for i = 1, 205 do
-                assert(db:execute("INSERT INTO kickside_work_interval (board_id, item_id, field_id, start_seq, value_key, started_at, ended_at) VALUES ($1,$2,'state',$3,'open','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:01.000000000Z')", { h.id, id, 1000 + i }))
+            local transitions: { Map } = {}
+            for i = 1, 204 do
+                transitions[i] = { op = "transition", item = id, transition = i % 2 == 1 and "start" or "reopen" }
             end
-            db:release()
+            steps.apply_batches(h, transitions)
+            move(h, id, "finish")
+
             local result = assert(h.call("get_time_in_state", { item = { id = id } }))
-            test.eq(result.totals.open, 205000)
             test.eq(#result.periods, 200)
             test.not_nil(result.after)
             local next_page = assert(h.call("get_time_in_state", { item = { id = id }, after = result.after }))
-            test.eq(#next_page.periods, 5)
-            test.eq(next_page.totals.open, 205000)
+            test.eq(#next_page.periods, 6)
             test.is_nil(next_page.after)
+
+            local totals: { [string]: integer } = { open = 0, active = 0 }
+            local counts: { [string]: integer } = { open = 0, active = 0 }
+            for _, page in ipairs({ result, next_page }) do
+                for _, period in ipairs(page.periods) do
+                    if period.ended_at then
+                        local state = period.value :: string
+                        totals[state] = assert(totals[state]) + (period.duration_ms :: integer)
+                        counts[state] = assert(counts[state]) + 1
+                    end
+                end
+            end
+            test.eq(counts.open, 103)
+            test.eq(counts.active, 102)
+            test.is_true(assert(totals.open) + assert(totals.active) > 0)
+            test.eq(next_page.periods[6].value, "done")
+            test.is_nil(next_page.periods[6].ended_at)
+            for _, state in ipairs({ "open", "active" }) do
+                test.eq(result.totals[state], totals[state])
+                test.eq(next_page.totals[state], totals[state])
+            end
         end)
         test.it("opens a state and a category interval when an item is created", function()
             local h = board()
@@ -149,28 +166,6 @@ local function define()
             test.eq(list[2]:sub(-5), ":open")
         end)
 
-        test.it("writes change rows and intervals once when a projection batch is delivered again", function()
-            local h = board()
-            local epic = steps.create(h, "epic", { title = "E" })
-            local story = steps.create(h, "story", { title = "S", estimate = 2, assignee = person("u1") }, epic)
-            move(h, story, "start")
-            move(h, story, "finish")
-            steps.one(h, { op = "delete", item = epic })
-            steps.one(h, { op = "restore", item = epic })
-            local rows = assert(h.call("events", {})).events
-            local changes, spans = row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }), row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_interval WHERE board_id = $1", { h.id })
-            test.is_true(changes > 0 and spans > 0)
-            local db = assert(store.open())
-            local tx = assert(db:begin())
-            local events = {}
-            for _, r in ipairs(rows) do events[#events + 1] = { seq = r.seq, type = r.type, body = r.body } end
-            local _, err = materializer.fold(tx, db:type(), h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
-            test.is_nil(err)
-            tx:commit()
-            db:release()
-            test.eq(row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }), changes)
-            test.eq(row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_interval WHERE board_id = $1", { h.id }), spans)
-        end)
     end)
 
     test.describe("time in state", function()

@@ -3,19 +3,17 @@ local funcs = require("funcs")
 local json = require("json")
 local sql = require("sql")
 local domain = require("domain")
+local gates = require("gates")
 local M = {}
 
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
-    assert(db:execute([[CREATE TABLE IF NOT EXISTS work_schema_guard_probe (
-        board_id TEXT PRIMARY KEY, action TEXT NOT NULL, calls TEXT NOT NULL
-    )]]))
     return db
 end
 
 function M.arm(board_id: string, action: domain.Row?)
     local db = open()
-    assert(db:execute("INSERT INTO work_schema_guard_probe VALUES ($1,$2,'[]')",
+    assert(db:execute("INSERT INTO work_schema_guard_probe (board_id, action, calls) VALUES ($1,$2,'[]')",
         { board_id, action and assert(json.encode(action)) or "" }))
     db:release()
 end
@@ -29,7 +27,7 @@ end
 
 -- Run the competing command after Work has released its prepare snapshot and
 -- before it takes Core's append lock. Record the actual Core write requests.
-function M.interleave(client: domain.ThreadClient, board_id: string): domain.ThreadClient
+function M.interleave(client: domain.ThreadClient, board_id: string, record: boolean?): domain.ThreadClient
     local db = open()
     local rows = assert(db:query("SELECT action FROM work_schema_guard_probe WHERE board_id=$1", { board_id }))
     local row = rows[1]
@@ -40,16 +38,18 @@ function M.interleave(client: domain.ThreadClient, board_id: string): domain.Thr
     if not row then return client end
     if row.action ~= "" then
         local action = assert(json.decode(row.action)) :: domain.Row
-        if action.rank_item then
-            local result, err = client:append_events({ writes = { { thread_id = board_id, events = {
-                { type = "kickside.work.events:item.ranked", subject = "rank", body = { item = action.rank_item } },
-            } } } })
-            assert(result, tostring(err))
+        if action.wait then
+            local db = open()
+            assert(db:execute("UPDATE work_schema_guard_probe SET arrived=1 WHERE board_id=$1", { board_id }))
+            db:release()
+            gates.arrived()
+            assert(gates.wait_for_release(board_id, "work_schema_guard_probe"))
         else
             local result, err = funcs.call("app:work_call", { board_id = board_id, op = action.method, request = action.request })
             assert(result, tostring(err))
         end
     end
+    if record == false then return client end
     return ({
         append_events = function(_self: domain.ThreadClient, request: domain.ThreadRequest): (unknown, error?)
             local calls = M.calls(board_id)

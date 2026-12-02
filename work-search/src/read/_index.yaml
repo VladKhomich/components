@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.search.read
+entries:
+- name: resolve
+  kind: library.lua
+  source: file://resolve.lua
+  modules: [time]
+  imports:
+    board_client: kickside.work:client
+    db: kickside.work.search.persist:db
+    index_repo: kickside.work.search.persist:index_repo
+    work: kickside.work:types
+    types: kickside.work.search:types

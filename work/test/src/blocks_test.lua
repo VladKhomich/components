@@ -2,6 +2,7 @@
 local test = require("test")
 local blocks = require("blocks")
 local funcs = require("funcs")
+local registry = require("registry")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -10,6 +11,24 @@ local WAIT = "kickside.work.blocks:wait_for_item"
 
 local function define()
     test.describe("Work Blocks", function()
+        local execution = assert(assert(blocks.plan({ block_id = WAIT, config = {} })).config.func_id)
+        test.it("registers the Work execution principal for board reads and publication", function()
+            local owner = scoped.admin()
+            local h = scoped.board(owner)
+            local grants = assert(owner.call("contract_request", {
+                contract = "kickside.component:component_service", method = "list_access",
+                value = { component_id = h.id },
+            }))
+            test.is_true(grants.success)
+            local mask
+            for _, grant in ipairs(grants.access) do
+                if grant.subject_type == "service" and grant.subject_id == "kickside.work.execution" then
+                    mask = grant.access_mask
+                end
+            end
+            test.eq(mask, 1 | 2 | 8)
+        end)
+
         test.it("offers public tools as virtual Blocks", function()
             local catalog = assert(blocks.catalog())
             for _, name in ipairs({"find_items","get_item","apply","transition","comment","report",
@@ -30,7 +49,7 @@ local function define()
             test.not_nil(catalog[WAIT])
             local plan, err = blocks.plan({ block_id = WAIT, config = { timeout_ms = 2000 } })
             assert(plan, tostring(err))
-            test.eq(plan.config.func_id, "kickside.work.blocks:wait")
+            test.eq(assert(registry.get(assert(plan.config.func_id))).kind, "function.lua")
             test.eq(plan.config.args.config.timeout_ms, 2000)
         end)
 
@@ -42,12 +61,15 @@ local function define()
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local client = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
             local input = { board_id = h.id, item = item, state = "todo" }
-            local first, err = client:call("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 5000 } })
+            local first, err = client:call(execution, { input = input, config = { timeout_ms = 5000 } })
             assert(first, steps.detail(err)); test.eq(first.status, "matched")
             test.eq(first.item.id, item); test.eq(first.item.state, "todo")
+            local point = assert(reader.call("get", { item = { id = item } }, h.id))
+            test.eq(point.item.id, first.item.id)
+            test.eq(point.item.version, first.item.version)
 
             input.state, input.cursor = "canceled", first.cursor
-            local pending = assert(client:async("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 5000 } }))
+            local pending = assert(client:async(execution, { input = input, config = { timeout_ms = 5000 } }))
             test.eq(steps.one(h, { op = "transition", item = other, transition = "cancel" }).status, "applied")
             test.eq(steps.one(h, { op = "transition", item = item, transition = "cancel" }).status, "applied")
             assert(pending:response():receive())
@@ -61,12 +83,12 @@ local function define()
             input.state, input.cursor = "doing", matched.cursor
             local access_stamp = input.cursor.access
             input.cursor.access = "outdated-access"
-            local timed = assert(client:call("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 100 } }))
+            local timed = assert(client:call(execution, { input = input, config = { timeout_ms = 100 } }))
             test.eq(timed.status, "timed_out"); test.is_nil(timed.item)
             test.eq(timed.cursor.access, access_stamp)
             local outsider = scoped.member()
             local denied, denial = funcs.new():with_actor(outsider.actor):with_scope(outsider.scope):call(
-                "kickside.work.blocks:wait", { input = input, config = { timeout_ms = 100 } })
+                execution, { input = input, config = { timeout_ms = 100 } })
             test.is_nil(denied); test.not_nil(denial)
         end)
 
@@ -82,7 +104,7 @@ local function define()
             local reader = scoped.member()
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local result, err = funcs.new():with_actor(reader.actor):with_scope(reader.scope):call(
-                "kickside.work.blocks:wait", { input = { board_id = h.id, item = item, state = "open" } })
+                execution, { input = { board_id = h.id, item = item, state = "open" } })
             test.is_nil(result)
             test.eq(err:kind(), errors.NOT_FOUND)
             test.eq(err:details().code, "item_not_found")
@@ -94,7 +116,7 @@ local function define()
             local item = steps.create(h, "task", { title = "Idle" })
             local client = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
             local input = { board_id = h.id, item = item, state = "todo" }
-            local first = assert(client:call("kickside.work.blocks:wait", { input = input }))
+            local first = assert(client:call(execution, { input = input }))
 
             local ops = {}
             for i = 1, 30 do ops[i] = { op = "create", type = "task", values = { title = "Unrelated " .. i } } end
@@ -104,14 +126,14 @@ local function define()
             test.is_true(head > first.cursor.seq)
 
             input.cursor, input.state = first.cursor, "canceled"
-            local timed, err = client:call("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 200 } })
+            local timed, err = client:call(execution, { input = input, config = { timeout_ms = 200 } })
             assert(timed, steps.detail(err))
             test.eq(timed.status, "timed_out")
             test.eq(timed.cursor.seq, head)
             test.eq(timed.cursor.item_id, "", "a point wait returns the unfiltered feed head")
             test.is_nil(timed.cursor.position)
 
-            local pending = assert(client:async("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 5000 } }))
+            local pending = assert(client:async(execution, { input = input, config = { timeout_ms = 5000 } }))
             test.eq(steps.one(h, { op = "transition", item = item, transition = "cancel" }).status, "applied")
             assert(pending:response():receive())
             local result, wait_err = pending:result()
@@ -142,7 +164,7 @@ local function define()
             local item = steps.create(h, "task")
             test.eq(steps.one(h, { op = "transition", item = item, transition = "start" }).status, "applied")
             local client = funcs.new():with_actor(owner.actor):with_scope(owner.scope)
-            local result, err = client:call("kickside.work.blocks:wait", {
+            local result, err = client:call(execution, {
                 input = { board_id = h.id, item = item, state = "review" }, config = { timeout_ms = 200 },
             })
             test.is_nil(result)

@@ -2,20 +2,31 @@
 version: '1.0'
 namespace: kickside.work.binding
 entries:
+- name: types
+  kind: library.lua
+  meta:
+    comment: Types for Work collection sources.
+  source: file://types.lua
+  imports:
+    domain: kickside.work:types
 - name: delete_func
   kind: function.lua
   meta:
+    private: true
     comment: Removes a board's rows from the fixed work tables; its key prefixes are released by the retention owner.
   source: file://delete_func.lua
   method: handle
   modules:
   - ctx
   imports:
-    lifecycle: kickside.work.persist:lifecycle
+    database: kickside.work.persist:db
+    limits: kickside.work.settings:limits
+    lifecycle: kickside.work.persist:retention_repo
     lifecycle_report: kickside.core.lifecycle:report
     types: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:board_delete_report
 - name: registry
   kind: contract.binding
@@ -49,11 +60,11 @@ entries:
   meta:
     owned_child_producers:
       kickside.work.binding:view:
-      - kickside.work.service:create_view
+      - kickside.work.binding:create_view
       - kickside.work.jobs:operation_batch
     root_attachment_producers:
-      kickside.work.plugin:
-      - kickside.work.extensions:plugin_batch
+      kickside.work.attachment:
+      - kickside.work.jobs:plugins_batch
     mutation: closed
     thread: {class: work.board}
     class:
@@ -68,13 +79,15 @@ entries:
       read: admin
       input: []
       output:
-      - type: kickside.work.command:command.recorded
+      - type: kickside.work.events:command.recorded
         system_only: true
       - type: kickside.work.events:schema.applied
         system_only: true
       - type: kickside.work.events:item.created
         system_only: true
       - type: kickside.work.events:item.changed
+        system_only: true
+      - type: kickside.work.events:item.checked
         system_only: true
       - type: kickside.work.events:item.transitioned
         system_only: true
@@ -85,8 +98,6 @@ entries:
       - type: kickside.work.events:rank.rebalanced
         system_only: true
       - type: kickside.work.events:rollups.recomputed
-        system_only: true
-      - type: kickside.work.events:index.rebuilt
         system_only: true
       - type: kickside.work.events:item.parented
         system_only: true
@@ -136,16 +147,16 @@ entries:
       input_mode: prefetch_events
       events:
         input:
-        - type: kickside.work.command:command.recorded
+        - type: kickside.work.events:command.recorded
         - type: kickside.work.events:schema.applied
         - type: kickside.work.events:item.created
         - type: kickside.work.events:item.changed
+        - type: kickside.work.events:item.checked
         - type: kickside.work.events:item.transitioned
         - type: kickside.work.events:item.migrated
         - type: kickside.work.events:item.ranked
         - type: kickside.work.events:rank.rebalanced
         - type: kickside.work.events:rollups.recomputed
-        - type: kickside.work.events:index.rebuilt
         - type: kickside.work.events:item.parented
         - type: kickside.work.events:item.linked
         - type: kickside.work.events:item.unlinked
@@ -179,7 +190,7 @@ entries:
   - contract: kickside.workflows:run_completion
     context_required: [component_id]
     methods:
-      complete: kickside.work.service:complete_stage
+      complete: kickside.work.binding:complete_stage
 - name: view
   kind: contract.binding
   meta:
@@ -195,3 +206,674 @@ entries:
   - contract: kickside.contract:component
     methods:
       get_status: kickside.core.threads:thread_status
+- name: items
+  kind: contract.binding
+  meta:
+    title: Work items
+    group: Work
+    class: kickside.work
+    icon: tabler:layout-kanban
+  contracts:
+  - contract: kickside.data:pullable
+    methods:
+      pull: kickside.work.binding:pull_items
+- name: items_port
+  kind: registry.entry
+  meta:
+    type: kickside.automation.port
+    title: Work items
+    group: Work
+    class: kickside.work
+    icon: tabler:layout-kanban
+  binding: kickside.work.binding:items
+  config_schema:
+    board_id:
+      type: string
+      required: true
+      picker: wc-component-picker
+      class: work_board
+      role: primary
+      title: Board
+    where:
+      type: object
+      title: Filter
+      description: Item-local indexed-field filter tree. Actor operands use the calling principal; nonmatches produce deletes.
+  output_schema: '{"type": "object", "required": ["item_id", "updated_seq", "op"], "properties": {"item_id": {"type":
+    "string"}, "key": {"type": "string"}, "updated_seq": {"type": "integer"}, "op": {"type": "string"}, "values":
+    {"type": "object"}, "state": {"type": "string"}, "category": {"type": "string"}, "type": {"type": "string"},
+    "version": {"type": "integer"}, "parent": {"type": "string"}}}'
+- name: changes
+  kind: contract.binding
+  meta:
+    title: Work changes
+    group: Work
+    class: kickside.work
+    icon: tabler:layout-kanban
+  contracts:
+  - contract: kickside.data:pullable
+    methods:
+      pull: kickside.work.binding:pull_changes
+- name: changes_port
+  kind: registry.entry
+  meta:
+    type: kickside.automation.port
+    title: Work changes
+    group: Work
+    class: kickside.work
+    icon: tabler:layout-kanban
+  binding: kickside.work.binding:changes
+  config_schema:
+    board_id:
+      type: string
+      required: true
+      picker: wc-component-picker
+      class: work_board
+      role: primary
+      title: Board
+  output_schema: '{"type": "object", "required": ["item_id", "updated_seq", "op"], "properties": {"item_id": {"type":
+    "string"}, "key": {"type": "string"}, "updated_seq": {"type": "integer"}, "op": {"type": "string"}, "values":
+    {"type": "object"}, "state": {"type": "string"}, "category": {"type": "string"}, "type": {"type": "string"},
+    "version": {"type": "integer"}, "parent": {"type": "string"}}}'
+- name: pull_items
+  kind: function.lua
+  source: file://sources.lua
+  method: items
+  imports:
+    local_types: kickside.work.binding:types
+    board_client: kickside.work:client
+    data_error: kickside.work.domain:data_error
+- name: pull_changes
+  kind: function.lua
+  source: file://sources.lua
+  method: changes
+  imports:
+    local_types: kickside.work.binding:types
+    board_client: kickside.work:client
+    data_error: kickside.work.domain:data_error
+- name: write
+  kind: function.lua
+  source: file://write.lua
+  method: write
+  modules: [hash, registry, security]
+  imports:
+    outcomes: kickside.work.domain:outcomes
+    local_types: kickside.work.binding:types
+    identifiers: kickside.work.domain:identifiers
+    domain: kickside.work:types
+    values: kickside.work.domain:values
+    board_client: kickside.work:client
+    data_error: kickside.work.domain:data_error
+    writable_sink: kickside.data:writable_sink
+- name: projection_committed
+  kind: function.lua
+  meta:
+    type: projection.worker
+    comment: Publishes metadata and relation hints after the board projection commits.
+  source: file://board_meta.lua
+  method: after_commit
+  security:
+    policies: [kickside.work.security:board_meta_call]
+  modules: [funcs, logger]
+  imports:
+    component: kickside.component:component
+    storage: kickside.work.persist:types
+    consts: kickside.work.domain:consts
+    board_fold: kickside.work.persist:board_fold
+- name: wait
+  kind: function.lua
+  source: file://wait.lua
+  method: run
+  modules: [json]
+  imports:
+    shape: kickside.work.domain:shape
+    types: kickside.work.binding:types
+    wait: kickside.work.read:wait
+  security:
+    policies: [kickside.work.security:projection_cursor_call, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
+- name: stage_launch
+  kind: function.lua
+  source: file://stage.lua
+  method: write
+  modules: [ctx]
+  imports: &stage_imports
+    failure: kickside.work.domain:failure
+    requests: kickside.work.read:requests
+    stages: kickside.work.command:stages
+    types: kickside.work.command:types
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+    - kickside.work.security:stage_launcher_call
+    - kickside.work.security:stage_completion_principal_call
+- name: complete_stage
+  kind: function.lua
+  source: file://stage.lua
+  method: complete
+  modules: [ctx]
+  imports: *stage_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+    - kickside.work.security:stage_completion_principal_call
+- name: delete
+  kind: function.lua
+  source: file://delete.lua
+  method: delete
+  imports:
+    requests: kickside.work.read:requests
+    commands: kickside.work.command:board_delete
+- name: create_view
+  kind: function.lua
+  source: file://views.lua
+  method: create
+  imports: &view_imports
+    requests: kickside.work.read:requests
+    views: kickside.work.read:views
+    commands: kickside.work.command:views
+    domain: kickside.work:types
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+
+- name: save_view
+  kind: function.lua
+  source: file://views.lua
+  method: save
+  imports: *view_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config, kickside.work.security:view_anchor_call]
+
+- name: rename_view
+  kind: function.lua
+  source: file://views.lua
+  method: rename
+  imports: *view_imports
+  security:
+    policies: &view_mutation_policies [kickside.work.security:view_anchor_call, kickside.work.security:view_mutation_call]
+- name: delete_view
+  kind: function.lua
+  source: file://views.lua
+  method: delete
+  security:
+    policies: *view_mutation_policies
+  imports: *view_imports
+- name: run_view
+  kind: function.lua
+  source: file://views.lua
+  method: run
+  imports: *view_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
+
+
+- name: get_view
+  kind: function.lua
+  source: file://views.lua
+  method: get
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *view_imports
+- name: list_views
+  kind: function.lua
+  source: file://views.lua
+  method: list
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *view_imports
+- name: view_service
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:view
+    default: true
+    methods:
+      create: kickside.work.binding:create_view
+      save: kickside.work.binding:save_view
+      rename: kickside.work.binding:rename_view
+      delete: kickside.work.binding:delete_view
+      run: kickside.work.binding:run_view
+      get: kickside.work.binding:get_view
+      list: kickside.work.binding:list_views
+- name: create
+  kind: function.lua
+  source: file://board.lua
+  method: create
+  imports: &board_imports
+    schema_commands: kickside.work.command:schema_commands
+    apply_ops: kickside.work.command:apply_ops
+    query: kickside.work.read:query
+    cross_board: kickside.work.read:cross_board
+    schema: kickside.work.read:schema
+    items: kickside.work.read:items
+    history: kickside.work.read:history
+    stage_runs: kickside.work.read:stage_runs
+    plugin_access: kickside.work.read:plugin_access
+    feeds: kickside.work.read:feeds
+    feed: kickside.work.read:feed
+    work: kickside.work:types
+    create: kickside.work.command:create
+    boards: kickside.work.read:boards
+    requests: kickside.work.read:requests
+    related: kickside.work.read:related
+    configure: kickside.work.command:configure
+    update: kickside.work.command:update
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    process: kickside.work.command:process_commands
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:operation_job_declarations
+    - kickside.work.security:stage_binding_call
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:operation_retirement_call
+    - kickside.work.security:board_kind_create
+    - kickside.work.security:board_kind_update
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:schema_output_publish
+    - kickside.work.security:pack_batch_call
+- name: update
+  kind: function.lua
+  meta:
+    comment: Update board component metadata under board ADMIN.
+  source: file://board.lua
+  method: update
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:board_output_publish
+- name: list
+  kind: function.lua
+  source: file://board.lua
+  method: list
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: get_schema
+  kind: function.lua
+  source: file://board.lua
+  method: get_schema
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+- name: plan_schema
+  kind: function.lua
+  source: file://board.lua
+  method: plan_schema
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config, kickside.work.security:stage_binding_call]
+- name: apply_schema
+  kind: function.lua
+  source: file://board.lua
+  method: apply_schema
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:stage_binding_call
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:schema_output_publish
+    - kickside.work.security:schema_drop_output_publish
+- name: resume_migration
+  kind: function.lua
+  source: file://board.lua
+  method: resume_migration
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_describe
+    - kickside.work.security:plugin_job_declaration
+  imports: *board_imports
+- name: apply
+  kind: function.lua
+  source: file://board.lua
+  method: apply
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+- name: get
+  kind: function.lua
+  source: file://board.lua
+  method: get
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+- name: plugin_feed
+  kind: function.lua
+  source: file://board.lua
+  method: plugin_feed
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:plugin_feed_db, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
+- name: list_changes
+  kind: function.lua
+  source: file://board.lua
+  method: list_changes
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
+- name: list_history
+  kind: function.lua
+  source: file://board.lua
+  method: list_history
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: get_time_in_state
+  kind: function.lua
+  source: file://board.lua
+  method: get_time_in_state
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: query
+  kind: function.lua
+  source: file://board.lua
+  method: query
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: &search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
+- name: count
+  kind: function.lua
+  source: file://board.lua
+  method: count
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: *search_policies
+- name: board_service
+  kind: contract.binding
+  meta:
+    title: Work board service
+    comment: Default implementation of kickside.work:board.
+  contracts:
+  - contract: kickside.work:board
+    default: true
+    methods:
+      create: kickside.work.binding:create
+      list: kickside.work.binding:list
+      get_schema: kickside.work.binding:get_schema
+      plan_schema: kickside.work.binding:plan_schema
+      apply_schema: kickside.work.binding:apply_schema
+      resume_migration: kickside.work.binding:resume_migration
+      apply: kickside.work.binding:apply
+      get: kickside.work.binding:get
+      query: kickside.work.binding:query
+      count: kickside.work.binding:count
+      list_changes: kickside.work.binding:list_changes
+      plugin_feed: kickside.work.binding:plugin_feed
+      list_history: kickside.work.binding:list_history
+      get_time_in_state: kickside.work.binding:get_time_in_state
+      list_links: kickside.work.binding:list_links
+      list_comments: kickside.work.binding:list_comments
+      list_stage_runs: kickside.work.binding:list_stage_runs
+      explain: kickside.work.binding:explain
+      plugin_context: kickside.work.binding:plugin_context
+      schema_options: kickside.work.binding:schema_options
+      configure_plugin: kickside.work.binding:configure_plugin
+      approve: kickside.work.binding:approve
+      report: kickside.work.binding:report
+      bulk: kickside.work.binding:bulk
+      bulk_status: kickside.work.binding:bulk_status
+      cancel_bulk: kickside.work.binding:cancel_bulk
+      plan_move: kickside.work.binding:plan_move
+      move: kickside.work.binding:move
+      move_status: kickside.work.binding:move_status
+      update: kickside.work.binding:update
+      delete: kickside.work.binding:delete
+      list_packs: kickside.work.binding:list_packs
+      pack_plan: kickside.work.binding:pack_plan
+      pack_apply: kickside.work.binding:pack_apply
+- name: list_links
+  kind: function.lua
+  source: file://board.lua
+  method: list_links
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: list_comments
+  kind: function.lua
+  source: file://board.lua
+  method: list_comments
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: explain
+  kind: function.lua
+  source: file://board.lua
+  method: explain
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: *search_policies
+- name: configure_plugin
+  kind: function.lua
+  meta:
+    comment: Configure an active board plugin under board ADMIN.
+  source: file://board.lua
+  method: configure_plugin
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:stage_binding_call
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:schema_output_publish
+    - kickside.work.security:plugin_output_publish
+    - kickside.work.security:plugin_rebuild_call
+- name: list_packs
+  kind: function.lua
+  source: file://packs.lua
+  method: list_packs
+  imports: &pack_imports
+    requests: kickside.work.read:requests
+    catalog: kickside.work.plugins:packs
+    planner: kickside.work.command:pack_plan
+    packs: kickside.work.command:packs
+    read: kickside.work.read:packs
+    types: kickside.work:types
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+- name: pack_plan
+  kind: function.lua
+  source: file://packs.lua
+  method: pack_plan
+  imports: *pack_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config, kickside.work.security:stage_binding_call]
+- name: pack_apply
+  kind: function.lua
+  source: file://packs.lua
+  method: pack_apply
+  imports: *pack_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:operation_job_declarations
+    - kickside.work.security:stage_binding_call
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:operation_retirement_call
+    - kickside.work.security:pack_batch_call
+- name: pack_fleet
+  kind: function.lua
+  source: file://packs.lua
+  method: fleet
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+  imports: *pack_imports
+- name: packs_service
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:packs
+    default: true
+    methods:
+      list: kickside.work.binding:pack_fleet
+- name: plugin_context
+  kind: function.lua
+  source: file://board.lua
+  method: plugin_context
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+- name: schema_options
+  kind: function.lua
+  source: file://board.lua
+  method: schema_options
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+- name: list_stage_runs
+  kind: function.lua
+  meta:
+    comment: Stage-run pages under board READ and item visibility.
+  source: file://board.lua
+  method: list_stage_runs
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: bulk
+  kind: function.lua
+  source: file://board.lua
+  method: bulk
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:operation_job_declarations
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:operation_retirement_call
+    - kickside.work.security:sync_call
+    - kickside.work.security:projection_cursor_call
+- name: bulk_status
+  kind: function.lua
+  source: file://board.lua
+  method: bulk_status
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: cancel_bulk
+  kind: function.lua
+  source: file://board.lua
+  method: cancel_bulk
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_describe
+    - kickside.work.security:plugin_job_declaration
+  imports: *board_imports
+- name: plan_move
+  kind: function.lua
+  source: file://board.lua
+  method: plan_move
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+- name: move
+  kind: function.lua
+  source: file://board.lua
+  method: move
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:operation_job_declarations
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:operation_retirement_call
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:operations_output_publish
+- name: move_status
+  kind: function.lua
+  source: file://board.lua
+  method: move_status
+  security:
+    policies: [kickside.work.security:database_config]
+  imports: *board_imports
+- name: approve
+  kind: function.lua
+  source: file://board.lua
+  method: approve
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+- name: report
+  kind: function.lua
+  source: file://board.lua
+  method: report
+  imports: *board_imports
+  security:
+    groups: [kickside.work.security:plugins]
+    policies:
+    - kickside.work.security:plugin_job_declaration
+    - kickside.work.security:database_config
+    - kickside.work.security:plugin_dispatch
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish

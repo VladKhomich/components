@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { KanbanRoute } from '../route'
-import { planningPlugin, WorkError } from '../work/client'
+import { WorkError } from '../work/client'
 import type { BoardOption, BoardSchema } from '../work/types'
 import { availableTabs, usePage } from './usePage'
 
@@ -12,7 +12,11 @@ const option = (board_id: string): BoardOption => ({
 })
 const snapshot: BoardSchema = {
   generation: 1, as_of: 1, key_prefix: 'KB', compiled: {}, declaration: {},
-  plugins: [{ plugin: planningPlugin, active: true }],
+  plugins: [{ plugin: 'acme.reports:plugin', active: true }],
+  extensions: [{
+    id: 'acme.reports:panel', title: 'Reports', slot: 'board_panel', target: 'board:reports',
+    plugin: 'acme.reports:plugin', tag: 'acme-reports', access: 'read', order: 1,
+  }],
 }
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 const saved = { view_id: 'view', board_id: 'linked', view: { type: 'kanban_board', group_by: 'state' } }
@@ -47,8 +51,8 @@ describe('the Kanban page controller', () => {
     } finally { scope.stop() }
   })
 
-  it('skips saved view reads on a Sprints deep link', async () => {
-    const route = ref<KanbanRoute>({ tab: 'sprints', board: 'linked' })
+  it('skips saved view reads on a board panel deep link', async () => {
+    const route = ref<KanbanRoute>({ tab: 'reports', board: 'linked' })
     const boards = vi.fn().mockResolvedValue({ boards: [option('linked')] })
     const schema = vi.fn().mockResolvedValue(snapshot)
     const reads = viewReads()
@@ -92,19 +96,30 @@ describe('the Kanban page controller', () => {
     } finally { scope.stop() }
   })
 
-  it('offers a supported tab for a caller-visible board panel', () => {
+  it('offers a tab for each caller-visible board panel of an active plugin', () => {
     const schema: BoardSchema = {
       ...snapshot,
-      plugins: [...snapshot.plugins!, { plugin: 'plugin:manifest', active: true }],
-      extensions: [{
+      plugins: [...snapshot.plugins!, { plugin: 'plugin:manifest', active: true }, { plugin: 'idle:plugin', active: false }],
+      extensions: [...snapshot.extensions!, {
         id: 'plugin:search_panel', title: 'Search', slot: 'board_panel', target: 'board:search',
-        plugin: 'plugin:manifest', tag: 'plugin-search', access: 'write', order: 1,
+        plugin: 'plugin:manifest', tag: 'plugin-search', access: 'write', order: 2,
+      }, {
+        id: 'idle:panel', title: 'Idle', slot: 'board_panel', target: 'board:idle',
+        plugin: 'idle:plugin', tag: 'idle-panel', access: 'read', order: 3,
+      }, {
+        id: 'plugin:backlog_panel', title: 'Backlog', slot: 'board_panel', target: 'board:backlog',
+        plugin: 'plugin:manifest', tag: 'plugin-backlog', access: 'read', order: 4,
       }],
     }
     const reader = option('linked').access
-    expect(availableTabs(schema, reader)).toEqual(['board', 'backlog', 'sprints'])
-    expect(availableTabs(schema, { ...reader, write: true })).toEqual(['board', 'backlog', 'sprints', 'search'])
-    expect(availableTabs(snapshot, { ...reader, write: true })).toEqual(['board', 'backlog', 'sprints'])
+    expect(availableTabs(schema, reader)).toEqual(['board', 'backlog', 'reports'])
+    expect(availableTabs(schema, { ...reader, write: true })).toEqual(['board', 'backlog', 'reports', 'search'])
+    expect(availableTabs({ ...snapshot, extensions: [] }, reader)).toEqual(['board', 'backlog'])
+  })
+
+  it('offers no tab for an active plugin without a board panel', () => {
+    const schema: BoardSchema = { ...snapshot, plugins: [...snapshot.plugins!, { plugin: 'plugin:headless', active: true }] }
+    expect(availableTabs(schema, option('linked').access)).toEqual(['board', 'backlog', 'reports'])
   })
 
   it('revalidates the selected board without replacing its issue deep link', async () => {
@@ -143,7 +158,7 @@ describe('the Kanban page controller', () => {
     try {
       const page = scope.run(() => usePage(route, { boards, schema, ...viewReads() }, vi.fn(), subscribe))!
       await flush()
-      route.value = { tab: 'sprints', board: 'second' }
+      route.value = { tab: 'reports', board: 'second' }
       await flush()
       finish({ ...snapshot, generation: 2 })
       await flush()

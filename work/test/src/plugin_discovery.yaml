@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: plugin_discovery_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://plugin_discovery_test.lua
+  method: run
+  modules: [contract, funcs, registry]
+  imports:
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    test: wippy.test:test
+- name: discovery_custody
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
+- name: discovery_describe
+  kind: function.lua
+  source: file://plugin_discovery_fixture.lua
+  method: describe
+- name: discovery_validate
+  kind: function.lua
+  source: file://plugin_discovery_fixture.lua
+  method: validate_config
+- name: discovery_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:discovery_describe', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: unjoined_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:discovery_unjoined', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: discovery_unjoined
+  kind: function.lua
+  source: file://plugin_discovery_fixture.lua
+  method: unjoined
+- name: foreign_type_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:discovery_foreign', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: discovery_foreign
+  kind: function.lua
+  source: file://plugin_discovery_fixture.lua
+  method: foreign
+- name: discovery_plugin_open
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy: {resources: ['app:discovery_plugin', 'app:foreign_type_plugin'], actions: [contract.open], effect: allow}
+- name: plugin_revision
+  kind: library.lua
+  source: file://plugin_revision.lua
+  modules: [contract, json, registry]

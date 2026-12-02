@@ -13,54 +13,5 @@ entries:
     timestamp: '2026-11-03T00:00:01Z'
   source: file://01_work.lua
   imports:
-    operation_expiry: kickside.work.persist:operation_expiry
-    migration: wippy.migration:migration
-  method: migrate
-- name: 02_board_ui_app
-  kind: function.lua
-  meta:
-    type: migration
-    tags:
-    - work
-    - board
-    comment: Adds the optional UI binding to existing Work board metadata.
-    timestamp: '2026-11-20T00:00:02Z'
-  source: file://02_board_ui_app.lua
-  imports:
-    migration: wippy.migration:migration
-  method: migrate
-- name: 03_move_alias_indexes
-  kind: function.lua
-  meta:
-    type: migration
-    tags:
-    - work
-    - board
-    comment: Indexes move alias resolution and redirection by item identity.
-    timestamp: '2026-11-21T00:00:03Z'
-  source: file://03_move_alias_indexes.lua
-  imports:
-    migration: wippy.migration:migration
-  method: migrate
-- name: 04_plugin_attachments
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work, board]
-    comment: Indexes active attachment discovery by plugin.
-    timestamp: '2026-11-24T00:00:04Z'
-  source: file://04_plugin_attachments.lua
-  imports:
-    migration: wippy.migration:migration
-  method: migrate
-- name: 05_snapshot_seq
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work, board]
-    comment: Adds the retained snapshot checkpoint used by Planning reads.
-    timestamp: '2026-11-24T00:00:05Z'
-  source: file://05_snapshot_seq.lua
-  imports:
     migration: wippy.migration:migration
   method: migrate

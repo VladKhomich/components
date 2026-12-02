@@ -11,8 +11,8 @@ function M.named_refusal(state: types.State, transition: types.Transition): type
     return nil
 end
 
-function M.eligible(transition: types.Transition, state: string, auto: boolean?): boolean
-    if transition.command or transition.prepare_command then return false end
+function M.eligible(transition: types.Transition, state: string, auto: boolean?, prepared: boolean?): boolean
+    if transition.preparer and not prepared then return false end
     if auto ~= nil and transition.auto ~= auto then return false end
     if transition.any then return true end
     for _, source in ipairs(transition.from) do
@@ -22,12 +22,12 @@ function M.eligible(transition: types.Transition, state: string, auto: boolean?)
 end
 
 -- leaving lists the transitions that leave state, in declared order.
-function M.leaving(p: types.Process, state: string, auto: boolean?): { types.Transition }
+function M.leaving(p: types.Process, state: string, auto: boolean?, prepared: boolean?): { types.Transition }
     local out: { types.Transition } = {}
     local positions: { [string]: integer } = {}
     for i, t in ipairs(p.transitions) do
         positions[t.id] = i
-        if M.eligible(t, state, auto) then out[#out + 1] = t end
+        if M.eligible(t, state, auto, prepared) then out[#out + 1] = t end
     end
     table.sort(out, function(a: types.Transition, b: types.Transition): boolean
         return a.order < b.order or (a.order == b.order and positions[a.id] < positions[b.id])
@@ -45,7 +45,7 @@ function M.people(p: types.Process, state: string): { types.Transition }
         end
     end
     local out: { types.Transition } = {}
-    for _, transition in ipairs(M.leaving(p, state, nil)) do
+    for _, transition in ipairs(M.leaving(p, state, nil, true)) do
         if transition.people == true or (transition.people ~= false and not transition.auto and not targets[transition.id]) then
             out[#out + 1] = transition
         end

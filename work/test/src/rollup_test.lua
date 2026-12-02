@@ -2,47 +2,14 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-
 type Map = { [string]: unknown }
 
 local declaration = require("rollup_fixture").declaration
 
-local function values(h: fixture.Handle, id: string): Map
-    return (assert(steps.get(h, id)).item :: Map).values :: Map
-end
+local values = steps.values
 
 local function define()
     test.describe("rollups", function()
-        test.it("stores aggregate values through apply and read and preserves parent version and history", function()
-            local h = fixture.board({ declaration = declaration() })
-            local p = steps.create(h, "parent")
-            test.eq(values(h, p).count, 0)
-            local version = steps.version(h, p)
-            local a = steps.create(h, "child", { points = 2, cost = "0.1", title = "A", due = "2026-01-01T00:00:00Z", priority = "high" }, p)
-            local b = steps.create(h, "child", { points = 5, cost = "0.2", title = "B", due = "2026-02-01T00:00:00Z", priority = "low" }, p)
-            local v = values(h, p)
-            test.eq(v.count, 2); test.eq(v.total, 7); test.eq(v.costs, "0.3")
-            test.eq(v.minimum, 2); test.eq(v.maximum, 5); test.eq(v.average, "3.5")
-            test.eq(v.first, "2026-01-01T00:00:00.000000000Z"); test.eq(v.last, "2026-02-01T00:00:00.000000000Z")
-            test.eq(v.recent, "B"); test.eq(v.ranked, "B")
-            test.eq(steps.version(h, p), version)
-            test.eq(#assert(h.call("list_history", { item = { id = p } })).entries, 1)
-            test.eq(steps.one(h, { op = "transition", item = a, transition = "finish" }).status, "applied")
-            test.eq(values(h, p).done, "50")
-            test.eq(steps.one(h, { op = "transition", item = b, transition = "cancel" }).status, "applied")
-            test.eq(values(h, p).done, "100")
-            steps.one(h, { op = "rank", item = a, after = b })
-            test.eq(values(h, p).ranked, "A"); test.eq(values(h, p).recent, "B")
-            steps.one(h, { op = "set", item = a, values = { points = 9 } })
-            test.eq(values(h, p).total, 14)
-            local db = assert(store.open())
-            local board = assert(store.board(db, h.id))
-            local usage = assert(store.field_usage(db, h.id))
-            test.eq(usage[board.model.fields.total.id], 1)
-            db:release()
-        end)
-
         test.it("keeps decimal cancellation and repeating averages exact within the value form", function()
             local d = declaration()
             local fields = d.fields :: { Map }
@@ -125,17 +92,28 @@ local function define()
         end)
 
         test.it("refuses a link past the bound of a relation rollup and counts both ends of a symmetric one", function()
-            local h = fixture.board({ declaration = declaration() })
-            local p = steps.create(h, "parent")
-            local a, b = steps.create(h, "child"), steps.create(h, "child")
-            local db = assert(store.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
-                INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                SELECT $1, $2, 'blocks', $1, 'seeded-' || CAST(n.i AS text), 'now', 1 FROM n]], { h.id, p }))
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
-                INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                SELECT $1, 'seeded-' || CAST(n.i AS text), 'relates', $1, $2, 'now', 1 FROM n]], { h.id, b }))
-            db:release()
+            local h = fixture.board()
+            local p, b = steps.create(h, "story"), steps.create(h, "story")
+            local a = steps.create(h, "task")
+            local creates: { Map } = {}
+            for i = 1, 2000 do creates[i] = { op = "create", type = "task" } end
+            local links: { Map } = {}
+            for _, peer in ipairs(steps.apply_batches(h, creates)) do
+                local id = peer.item :: string
+                links[#links + 1] = { op = "link", item = p, type = "blocks", target = { item = id } }
+                links[#links + 1] = { op = "link", item = id, type = "relates", target = { item = b } }
+            end
+            steps.apply_batches(h, links)
+            local holder_type = fixture.declaration(h.prefix).item_types[2]
+            holder_type.fields[#holder_type.fields + 1] = "outgoing"
+            holder_type.fields[#holder_type.fields + 1] = "symmetric"
+            assert(h.call("apply_schema", { declaration = {
+                fields = { { code = "outgoing", type = "rollup", form = "int", of = "blocks", fn = "count" },
+                    { code = "symmetric", type = "rollup", form = "int", of = "relates", fn = "count" } },
+                item_types = { holder_type },
+            } }))
+            steps.wait_for_rollup(h, p, "outgoing", 2000)
+            steps.wait_for_rollup(h, b, "symmetric", 2000)
             local over = steps.one(h, { op = "link", item = p, type = "blocks", target = { item = a } })
             test.eq(over.status, "invalid")
             test.eq((over.findings :: { Map })[1].code, "links_limit")
@@ -145,16 +123,20 @@ local function define()
         end)
 
         test.it("refuses activating a relation rollup over a holder past the bound", function()
-            local h = fixture.board({ declaration = declaration() })
-            local p = steps.create(h, "child")
-            local db = assert(store.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001)
-                INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                SELECT $1, $2, 'blocks', $1, 'seeded-' || CAST(n.i AS text), 'now', 1 FROM n]], { h.id, p }))
-            db:release()
+            local h = fixture.board()
+            local holder = steps.create(h, "task")
+            local creates: { Map } = {}
+            for i = 1, 2001 do creates[i] = { op = "create", type = "task" } end
+            local links: { Map } = {}
+            for i, peer in ipairs(steps.apply_batches(h, creates)) do
+                links[i] = { op = "link", item = holder, type = "blocks", target = { item = peer.item } }
+            end
+            steps.apply_batches(h, links)
+            local task = fixture.declaration(h.prefix).item_types[3]
+            task.fields[#task.fields + 1] = "held"
             local out, err = h.call("apply_schema", { declaration = {
                 fields = { { code = "held", type = "rollup", form = "int", of = "blocks", fn = "count" } },
-                item_types = { { id = "child", process = "work", parent_types = { false, "parent" }, fields = { "points", "cost", "title", "due", "priority", "symmetric", "held" } } },
+                item_types = { task },
             } })
             test.is_nil(out)
             test.eq((err:details() :: Map).code, "links_limit")

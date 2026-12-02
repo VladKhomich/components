@@ -25,8 +25,9 @@ local function by_id(list): { [string]: { [string]: unknown } }
 end
 
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work consumer placements", function()
-        test.it("admits visible declarations by board ACL and active manifest, and hides historical placements", function()
+        extension_case("admits visible declarations by board ACL and active plugin, and hides historical placements", function()
             local owner = scoped.admin()
             local writer, reader, stranger = scoped.member(), scoped.member(), scoped.member()
             local declaration = fixture.declaration(fixture.fresh_prefix())
@@ -40,16 +41,15 @@ local function define()
             test.eq(stranger.http("POST", route, { include_extensions = true }).status, 403)
             local anonymous = assert(http_client.request("POST", gateway.url("/api/work/boards" .. route),
                 { headers = { ["Content-Type"] = "application/json" }, body = '{"include_extensions":true}' }))
-            test.is_true(anonymous.status_code == 401 or anonymous.status_code == 403)
+            test.eq(anonymous.status_code, 401)
             test.is_nil(data(reader.http("POST", route, {})).extensions)
             test.is_nil(data(reader.http("POST", route, { include_extensions = false })).extensions)
             test.eq(reader.http("POST", route, { include_extensions = "true" }).status, 400)
-            local _, agent_err = reader.call("get_schema", { include_extensions = true }, board.id)
-            test.eq(assert(agent_err):kind(), errors.INVALID)
-            local native = assert(reader.call("contract_request", {
-                contract = "kickside.work:consumer_board", method = "get_schema",
-                value = { board_id = board.id, include_extensions = true },
-            }))
+            local native = assert(reader.call("get_schema", { include_extensions = true }, board.id))
+            local refused, denial = stranger.call("get_schema", { include_extensions = true }, board.id)
+            test.is_nil(refused)
+            test.eq(assert(denial):kind(), errors.PERMISSION_DENIED)
+            test.is_nil(assert(reader.call("get_schema", { generation = 1, include_extensions = true }, board.id)).extensions)
             local list = extensions(reader, board)
             test.eq(#native.extensions, #list)
             for i, placement in ipairs(native.extensions) do test.eq(placement.id, list[i].id) end
@@ -74,8 +74,8 @@ local function define()
             test.is_nil(editable["app:consumer_admin"])
             local managed = by_id(extensions(owner, board))
             test.not_nil(managed["app:consumer_admin"])
-            test.not_nil(managed["app:consumer_unauthorized_manifest"], "owner can discover a manifest hidden from the reader")
-            test.is_nil(visible["app:consumer_unauthorized_manifest"])
+            test.not_nil(managed["app:consumer_private_placement"], "owner can see the admin placement")
+            test.is_nil(visible["app:consumer_private_placement"])
             test.is_nil(visible["app:consumer_duplicate"])
             test.not_nil(managed["app:consumer_private_field"], "owner can query the restricted field")
             test.is_nil(managed["app:consumer_writer"].data)
@@ -89,7 +89,7 @@ local function define()
             test.is_true(empty.raw:find('"extensions":%[%]') ~= nil, "the wire result holds an empty array")
         end)
 
-        test.it("bounds placements after admission and resolves tied orders by registry ID", function()
+        extension_case("bounds placements after admission and resolves tied orders by placement ID", function()
             local owner = scoped.admin()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.plugins = { { use = "app:work_plugin" }, { use = "app:model_plugin" } }
@@ -112,7 +112,7 @@ local function define()
             local path = "/api/work/packs"
             test.is_true(data(owner.http("GET", path)).can_create_board)
             test.is_false(data(member.http("GET", path)).can_create_board)
-            local input = { title = "Consumer packed create", pack = "app:tracker_pack", starter = false, idempotency_key = uuid.v4() }
+            local input = { title = "Consumer packed create", pack = "app.pack_catalog:kanban_pack", starter = false, idempotency_key = uuid.v4() }
             local created = data(owner.http("POST", "/api/work/boards", input))
             test.eq(data(owner.http("POST", "/api/work/boards", input)).board_id, created.board_id)
             test.eq(member.http("POST", "/api/work/boards", input).status, 403)

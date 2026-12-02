@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.security
+entries:
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['example.shelf:plugin', 'example.shelf:schema', 'example.shelf:require_label', 'example.shelf:shelved']
+    actions: [contract.open]
+    effect: allow
+- name: user_security_scope
+  kind: ns.requirement
+  meta: {value_kind: security.scope}
+  default: kickside.security.groups:members
+  targets:
+  - {entry: 'example.shelf.security:module_access', path: '.groups +='}
+  - {entry: 'example.shelf.security:tool_access', path: '.groups +='}
+  - {entry: 'example.shelf.security:summary_access', path: '.groups +='}
+- name: module_access
+  kind: security.policy
+  groups: []
+  meta: {title: Example Shelf, surface: example.shelf, intent: module_access}
+  policy:
+    resources: ['example.shelf:definition', 'example.shelf:plugin', 'example.shelf:custody', 'example.shelf:attachment', 'example.shelf.ui:badge']
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: tool_access
+  kind: security.policy
+  groups: []
+  policy:
+    resources: ['example.shelf.traits:suggest_label']
+    actions: [registry.get, registry.find, funcs.call]
+    effect: allow
+- name: summary_access
+  kind: security.policy
+  groups: []
+  policy:
+    resources: ['example.shelf.api:summary.endpoint']
+    actions: [access]
+    effect: allow
+- name: db_config_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['example.shelf:db_config'], actions: [registry.get], effect: allow}
+- name: db_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [], actions: [db.get], effect: allow}

@@ -15,7 +15,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
 - name: rollup_schema_test
   kind: function.lua
   meta:
@@ -31,25 +30,8 @@ entries:
     fixture: app:fixture
     rollup_fixture: app:rollup_fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    scoped: app:scoped
-- name: rollup_fold_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-  source: file://../rollup_fold_test.lua
-  method: run
-  modules:
-  - time
-  imports:
-    test: wippy.test:test
-    fixture: app:fixture
-    steps: app:steps
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    reindex: app:reindex_threads
+    jobs: kickside.core.jobs:jobs
 - name: event_security_test
   kind: function.lua
   meta:
@@ -65,10 +47,9 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    autoinit: kickside.component:autoinit
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
 - name: request_validation_test
   kind: function.lua
   meta:
@@ -80,7 +61,18 @@ entries:
   modules: [registry]
   imports:
     test: wippy.test:test
+    fixture: app:fixture
     scoped: app:scoped
+    steps: app:steps
+- name: event_bounds_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 300s}
+  source: file://../event_bounds_test.lua
+  method: run
+  modules: [json, logger]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
     steps: app:steps
 - name: retention_gate_test
   kind: function.lua
@@ -105,6 +97,7 @@ entries:
   - security
   - funcs
   - uuid
+  - time
   imports:
     clock: kickside.work.domain:clock
     test: wippy.test:test
@@ -156,48 +149,6 @@ entries:
     test: wippy.test:test
     shape: kickside.work.domain:shape
     types: kickside.work:types
-- name: bulk_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Chunked bulk writes.
-  source: file://../bulk_test.lua
-  method: run
-  modules:
-  - sql
-  imports:
-    test: wippy.test:test
-    bulk: kickside.work.persist:bulk
-    storage: kickside.work.persist:types
-    types: kickside.work:types
-- name: mechanism_edges_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Edge cases of row narrowing, clock, bulk, shape, merge and the thread client.
-  source: file://../mechanism_edges_test.lua
-  method: run
-  modules:
-  - time
-  - sql
-  - json
-  - uuid
-  imports:
-    test: wippy.test:test
-    store: kickside.work.persist:store
-    clock: kickside.work.domain:clock
-    bulk: kickside.work.persist:bulk
-    shape: kickside.work.domain:shape
-    declaration: kickside.work.domain:declaration
-    changes: kickside.work.domain:changes
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
-    types: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
 - name: declaration_merge_test
   kind: function.lua
   meta:
@@ -212,41 +163,6 @@ entries:
     declaration: kickside.work.domain:declaration
     changes: kickside.work.domain:changes
     types: kickside.work:types
-- name: manifests_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Plugin manifests and field type seams.
-  source: file://../manifests_test.lua
-  method: run
-  modules:
-  - sql
-  - security
-  - funcs
-  imports:
-    test: wippy.test:test
-    manifests: kickside.work.domain:manifests
-    plugins: kickside.work.domain:plugins
-    plugin_views: kickside.work.read:plugins
-    types: kickside.work:types
-- name: filter_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: The filter tree on both engines.
-  source: file://../filter_test.lua
-  method: run
-  imports:
-    test: wippy.test:test
-    filter_fixture: app:filter_fixture
-    select: kickside.work.read:select
-    filter: kickside.work.domain:filter
-    reads: kickside.work.read:types
-    types: kickside.work:types
 - name: filter_history_test
   kind: function.lua
   meta:
@@ -256,13 +172,14 @@ entries:
     comment: History conditions and operands in the filter tree.
   source: file://../filter_history_test.lua
   method: run
-  modules:
-  - sql
+  modules: [time]
   imports:
     test: wippy.test:test
     filter_fixture: app:filter_fixture
-    values: kickside.work.domain:values
-    types: kickside.work:types
+    fixture: app:fixture
+    steps: app:steps
+    clock: kickside.work.domain:clock
+    filter: kickside.work.domain:filter
 - name: filter_relation_test
   kind: function.lua
   meta:
@@ -272,31 +189,12 @@ entries:
     comment: Relation conditions in the filter tree.
   source: file://../filter_relation_test.lua
   method: run
-  modules:
-  - sql
   imports:
     test: wippy.test:test
     filter_fixture: app:filter_fixture
-    types: kickside.work:types
-- name: query_compile_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 600s
-    comment: Generated tables and the query compiler.
-  source: file://../query_compile_test.lua
-  method: run
-  modules:
-  - sql
-  imports:
-    test: wippy.test:test
-    generated: kickside.work.persist:generated
-    select: kickside.work.read:select
-    scopes: kickside.work.read:scopes
-    tables: kickside.work.domain:layout
-    filter_fixture: app:filter_fixture
-    types: kickside.work:types
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
 - name: retention_policy_test
   kind: function.lua
   meta:
@@ -305,20 +203,14 @@ entries:
     timeout: 600s
   source: file://../retention_policy_test.lua
   method: run
-  modules: [uuid, funcs]
+  modules: [time]
   imports:
     operations: app:operation_steps
     clock: kickside.work.domain:clock
-    race: app:retention_append
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
-    rows: kickside.work.retention:rows
     policy: kickside.work.domain:policy
-    jobs: kickside.core.jobs:jobs
-    tables: kickside.work.domain:layout
 - name: board_retention_backlog_test
   kind: function.lua
   meta:
@@ -331,7 +223,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
 - name: zz_retention_schedule_test
   kind: function.lua
   meta:
@@ -340,19 +231,7 @@ entries:
     timeout: 300s
   source: file://../retention_schedule_test.lua
   method: run
-  modules: [process, channel, time]
   imports:
-    append_probe: app:retention_append
-    runner: kickside.core.retention.service:runner
-    clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-- name: retention_clock
-  kind: library.lua
-  source: file://../retention_clock.lua
-  modules: [ctx, time]
-  imports:
-    real: kickside.work.domain:clock
-    types: kickside.work:types

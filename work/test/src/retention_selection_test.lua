@@ -1,0 +1,148 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local test = require("test")
+local time = require("time")
+local json = require("json")
+local sql = require("sql")
+local clock = require("clock")
+local fixture = require("fixture")
+local items = require("items")
+local operation_steps = require("operation_steps")
+local operations = require("operations")
+local receipts = require("receipts")
+local retention = require("retention")
+local steps = require("steps")
+
+local function define()
+    test.describe("retention selection", function()
+        test.it("pages terminal operations by committed age and key", function()
+            local board = fixture.board()
+            local started: { steps.Map } = {}
+            for _, key in ipairs({ "first", "second" }) do
+                local operation = steps.call(board, "bulk", { key = key, query = {},
+                    ops_template = { { op = "set", values = { title = key } } } })
+                steps.wait_for_slot(operation.job_id :: string)
+                test.eq(steps.call(board, "bulk_status", { bulk_id = operation.bulk_id }).status, "done")
+                started[#started + 1] = operation
+            end
+
+            local db = assert(sql.get("app:db"))
+            local dialect = db:type()
+            local future = clock.offset(1, time.now())
+            local first = assert(operations.retirement_candidate(db, dialect, board.id, future))
+            local second = assert(operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
+                assert(json.encode({ at = first.retention_at, id = first.operation_id }))))
+            local selected = { [first.operation_id :: string] = true, [second.operation_id :: string] = true }
+            test.eq(first.eligible, 1)
+            test.eq(second.eligible, 1)
+            test.is_true(selected[started[1].bulk_id :: string])
+            test.is_true(selected[started[2].bulk_id :: string])
+            local premature, premature_err = operations.retirement_candidate(db, dialect, board.id, first.retention_at :: string)
+            test.is_nil(premature_err)
+            test.is_nil(premature)
+            local named = assert(operations.retirement_candidate(db, dialect, board.id, future, "bulk", "second"))
+            test.eq(named.operation_id, started[2].bulk_id)
+            local exhausted, exhausted_err = operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
+                assert(json.encode({ at = second.retention_at, id = second.operation_id })))
+            test.is_nil(exhausted_err)
+            test.is_nil(exhausted)
+            db:release()
+        end)
+
+        test.it("collects a receipt only when the supplied sequence reaches its committed fact", function()
+            local board = fixture.board()
+            local ops = { { op = "create", type = "task" } }
+            local key = "retained"
+            local first = assert(steps.apply(board, ops, { key = key }))
+            local seq = first.seq :: integer
+            test.is_true(assert(steps.apply(board, ops, { key = key })).replayed)
+            local live_boundary = steps.call(board, "events", {}).max_pruned_seq :: integer
+            test.is_true(live_boundary < seq)
+            local fact = steps.events(board, seq)[1]
+            test.eq(fact.type, "kickside.work.events:command.recorded")
+            local stored_key = assert(fact.body.command_key) :: string
+
+            local db = assert(sql.get("app:db"))
+            local tx = assert(db:begin())
+            local old = "2000-01-01T00:00:00.000000000Z"
+            local cuts = { trash = old, tombstone = old, audit = old, interval = old }
+            local principal = board.actor:id()
+            local pending = assert(retention.prune_page(tx, db:type(), board.id, 20, nil, cuts, seq - 1))
+            test.is_false(pending.more)
+            test.eq(assert(receipts.get(tx, board.id, stored_key, principal, live_boundary)).seq, seq)
+            local expired, expired_err = receipts.get(tx, board.id, stored_key, principal, seq)
+            test.is_nil(expired_err)
+            test.is_nil(expired)
+            local due = assert(retention.prune_page(tx, db:type(), board.id, 2, nil, cuts, seq))
+            test.eq(due.removed, 1)
+            test.eq(due.spent, 2)
+            test.is_true(due.more)
+            local found, err = receipts.get(tx, board.id, stored_key, principal, live_boundary)
+            test.is_nil(err)
+            test.is_nil(found)
+            assert(tx:rollback())
+            db:release()
+            test.eq(assert(steps.apply(board, ops, { key = key })).seq, seq)
+        end)
+
+        test.it("includes a retained purged item in the rank replay population", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0 }
+            local board = fixture.board({ declaration = declaration })
+            local live = steps.create(board, "task")
+            local retired = steps.create(board, "task")
+            steps.one(board, { op = "delete", item = retired })
+            steps.wait_for_meta(board.id, "purged rank identity", function(): boolean
+                return steps.call(board, "count", { include_trashed = true }).total == 1
+            end)
+            local db = assert(sql.get("app:db"))
+            test.eq(assert(items.count(db, board.id)), 2)
+            local rank = assert(items.rank_page(db, board.id, 2, 0))
+            db:release()
+            test.eq(#rank, 2)
+            local present = { [rank[1].item_id :: string] = true, [rank[2].item_id :: string] = true }
+            test.is_true(present[live])
+            test.is_true(present[retired])
+        end)
+
+        test.it("retires an eventless cancelled operation by its audit cutoff", function()
+            local board = fixture.board()
+            steps.create(board, "task", { estimate = 1 })
+            local before = steps.call(board, "events", {})
+            operation_steps.gate(board, false)
+            local started = operation_steps.bulk(board, "cancelled-before-write")
+            local id = assert(started.bulk_id)
+            test.eq(steps.call(board, "cancel_bulk", { bulk_id = id }).status, "cancelled")
+            operation_steps.gate(board, true)
+            steps.wait_for_slot(started.job_id)
+            local after = steps.call(board, "events", {})
+            test.eq(#after.events, #before.events)
+            test.eq(after.max_pruned_seq, before.max_pruned_seq)
+
+            local db = assert(sql.get("app:db"))
+            local tx = assert(db:begin())
+            local future = clock.offset(1, time.now())
+            local row = assert(operations.retirement_candidate(tx, db:type(), board.id, future, "bulk", "cancelled-before-write"))
+            test.eq(row.operation_id, id)
+            test.eq(row.eligible, 1)
+            local early, early_err = operations.delete_retirable(tx, db:type(), board.id, id, row.retention_at :: string)
+            test.is_nil(early_err)
+            test.is_false(early)
+            test.is_true(assert(operations.delete_retirable(tx, db:type(), board.id, id, future)))
+            assert(tx:rollback())
+            db:release()
+            test.eq(steps.call(board, "bulk_status", { bulk_id = id }).status, "cancelled")
+        end)
+
+        test.it("does not query the next row class when its allowance is exhausted", function()
+            local db = assert(sql.get("app:db"))
+            local removed, more, err = retention.page(db, "unused_retention_fixture_table", "id",
+                "board_id = $1", { "unused" }, 0)
+            db:release()
+            test.is_nil(err)
+            test.eq(removed, 0)
+            test.is_true(more)
+        end)
+    end)
+end
+
+return { run = test.run_cases(define) }

@@ -5,7 +5,6 @@ local contract = require("contract")
 local M = {}
 local function db()
     local db=assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_delivery_probe (board_id TEXT PRIMARY KEY, mode TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, request TEXT)"))
     return db
 end
 function M.set(board,mode)
@@ -21,15 +20,15 @@ end
 function M.write(request)
     local board=request.input.board_id
     local row=M.read(board)
-    if not row or row.mode=="real" then
-        local target=assert(assert(contract.get("kickside.data:writable")):open("kickside.workflows:run"))
+    if not row or row.mode=="real" or row.mode == "replay_ack" then
+        local target=assert(assert(contract.get("kickside.data:writable")):open("app:real_workflow_run"))
         return target:write(request)
     end
     local d=db()
     assert(d:execute("UPDATE work_delivery_probe SET calls=calls+1,request=$1 WHERE board_id=$2",{assert(json.encode(request)),board}))
     d:release()
     if row.mode == "lose_ack" then
-        local target = assert(assert(contract.get("kickside.data:writable")):open("kickside.workflows:run"))
+        local target = assert(assert(contract.get("kickside.data:writable")):open("app:real_workflow_run"))
         local result, err = target:write(request)
         assert(result and result.success, tostring(err or result and result.error))
         return nil, nil
@@ -38,7 +37,7 @@ function M.write(request)
     if row.mode=="uncertain" then return {success=false,error={code="provider_unavailable",scope="flow",retriable=true,message="admission acknowledgement lost"}} end
     if row.mode=="no_verdict" then return {success=false} end
     if row.mode=="no_ack" then return nil,nil end
-    if row.mode=="reject" or row.mode=="reject_reserved" then return {success=false,error={code="not_found",scope="flow",retriable=false,message="Flow unavailable"}} end
+    if row.mode=="reject" then return {success=false,error={code="not_found",scope="flow",retriable=false,message="Flow unavailable"}} end
     return {success=true,result="created",dest_ref={run_id="00000000-0000-4000-8000-000000000001"}}
 end
 -- Inject at the existing append boundary, never in production command logic.
@@ -56,7 +55,7 @@ function M.before_append(client, board, writes)
         end
     end
     if not row then return nil end
-    local hold = row.mode == "lose_ack" or row.mode == "reject_reserved"
+    local hold = row.mode == "lose_ack" or row.mode == "replay_ack"
     if not hold and row.mode ~= "crash_before_report" and row.mode ~= "cas_report" then return nil end
     local reported=false
     for _,w in ipairs(writes) do
@@ -71,5 +70,4 @@ function M.before_append(client, board, writes)
     assert(client:report({board_id=board,item=reported.item,visit=reported.visit,attempt=reported.attempt,outcome="passed",outputs={answer=42}}))
     return nil
 end
-function M.find(flow,launcher,key) return require("admission").find(flow,launcher,key) end
 return M

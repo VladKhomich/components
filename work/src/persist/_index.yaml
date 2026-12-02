@@ -6,68 +6,130 @@ entries:
   kind: registry.entry
   meta:
     comment: Host-selected database id for work persistence.
+- name: db
+  kind: library.lua
+  source: file://db.lua
+  modules: [registry, sql, time]
+  imports:
+    types: kickside.work:types
 - name: bulk
   kind: library.lua
   meta:
     comment: Multi-row INSERT and DELETE in chunks under the bind-parameter limits of SQLite and PostgreSQL.
   source: file://bulk.lua
   imports:
-    limits: kickside.work.settings:limits
     storage: kickside.work.persist:types
-    types: kickside.work:types
-- name: threads
-  kind: library.lua
-  meta:
-    comment: Typed Core threads client - open as the caller, catch up, find receipts.
-  source: file://threads.lua
-  modules:
-  - contract
-  - security
-  - json
-  imports:
-    limits: kickside.work.settings:limits
-    store: kickside.work.persist:store
-    types: kickside.work:types
 - name: generated
   kind: library.lua
   meta:
     comment: Generated item tables - DDL for a layout and its system columns, in-place alter, and bulk row writes.
   source: file://generated.lua
-  modules:
-  - sql
+  modules: [hash, sql]
   imports:
+    layout: kickside.work.domain:layout
     bulk: kickside.work.persist:bulk
     storage: kickside.work.persist:types
     types: kickside.work:types
-- name: store
+- name: alias_repo
   kind: library.lua
-  meta:
-    comment: Row access over the fixed work tables.
-  source: file://store.lua
-  modules:
-  - sql
-  - time
-  - registry
+  source: file://alias_repo.lua
   imports:
-    limits: kickside.work.settings:limits
-    consts: kickside.work:consts
-    schema: kickside.work.domain:schema
-    values: kickside.work.domain:values
-    types: kickside.work:types
+    codec: kickside.work.persist:codec
+    identifiers: kickside.work.domain:identifiers
+    item_repo: kickside.work.persist:item_repo
     storage: kickside.work.persist:types
-    read_rows: kickside.work.persist:read_rows
-    row_decode: kickside.work.persist:row_decode
+    types: kickside.work:types
+- name: board_repo
+  kind: library.lua
+  source: file://board_repo.lua
+  modules: [json, sql]
+  imports:
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+    types: kickside.work:types
+- name: comment_repo
+  kind: library.lua
+  source: file://comment_repo.lua
+  imports:
+    codec: kickside.work.persist:codec
+    domain: kickside.work:types
+    storage_types: kickside.work.persist:types
+- name: interval_repo
+  kind: library.lua
+  source: file://interval_repo.lua
+  modules: [sql]
+  imports:
+    bulk: kickside.work.persist:bulk
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+- name: item_index
+  kind: library.lua
+  source: file://item_index.lua
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    generated: kickside.work.persist:generated
+    bulk: kickside.work.persist:bulk
+    visibility_repo: kickside.work.persist:visibility_repo
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
     tables: kickside.work.domain:layout
-- name: intervals
+    types: kickside.work:types
+- name: item_repo
+  kind: library.lua
+  source: file://item_repo.lua
+  modules: [json, sql]
+  imports:
+    bulk: kickside.work.persist:bulk
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+    types: kickside.work:types
+- name: process_repo
+  kind: library.lua
+  source: file://process_repo.lua
+  modules: [sql]
+  imports:
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+    types: kickside.work:types
+- name: query_sql
+  kind: library.lua
+  source: file://query_sql.lua
+  modules: [json, sql]
+  imports:
+    query_plan: kickside.work.domain:query_plan
+    generated: kickside.work.persist:generated
+    codec: kickside.work.persist:codec
+    item_repo: kickside.work.persist:item_repo
+    schema_repo: kickside.work.persist:schema_repo
+    approvals: kickside.work.domain:approvals
+    predicates: kickside.work.domain:predicates
+    declaration: kickside.work.domain:declaration
+    document: kickside.work.domain:document
+    formula: kickside.work.domain:formula
+    values: kickside.work.domain:values
+    storage: kickside.work.persist:types
+    types: kickside.work:types
+    rules: kickside.work.domain:access_rules
+    tables: kickside.work.domain:layout
+- name: schema_repo
+  kind: library.lua
+  source: file://schema_repo.lua
+  modules: [json]
+  imports:
+    bulk: kickside.work.persist:bulk
+    codec: kickside.work.persist:codec
+    schema: kickside.work.domain:schema
+    storage: kickside.work.persist:types
+    types: kickside.work:types
+- name: fold_intervals
   kind: library.lua
   meta:
     comment: Value intervals - the periods an item held a state, a category or a tracked value.
-  source: file://intervals.lua
+  source: file://fold_intervals.lua
   modules:
   - sql
   imports:
-    limits: kickside.work.settings:limits
-    bulk: kickside.work.persist:bulk
+    repository: kickside.work.persist:interval_repo
     values: kickside.work.domain:values
     types: kickside.work:types
     storage: kickside.work.persist:types
@@ -80,11 +142,11 @@ entries:
   - json
   - sql
   imports:
-    consts: kickside.work:consts
-    bulk: kickside.work.persist:bulk
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
     document: kickside.work.domain:document
-    intervals: kickside.work.persist:intervals
-    store: kickside.work.persist:store
+    intervals: kickside.work.persist:fold_intervals
+    codec: kickside.work.persist:codec
     types: kickside.work:types
     storage: kickside.work.persist:types
 - name: fold_schema
@@ -96,18 +158,22 @@ entries:
   - json
   - sql
   imports:
-    consts: kickside.work:consts
-    jobs: kickside.core.jobs:jobs
+    board_repo: kickside.work.persist:board_repo
+    job_repo: kickside.work.persist:job_repo
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    storage_types: kickside.work.persist:types
+    consts: kickside.work.domain:consts
     schema: kickside.work.domain:schema
     generated: kickside.work.persist:generated
     tables: kickside.work.domain:layout
-    store: kickside.work.persist:store
+    codec: kickside.work.persist:codec
     types: kickside.work:types
     fold_batch: kickside.work.persist:fold_batch
     rollup: kickside.work.domain:rollup
     fold_rollup: kickside.work.persist:fold_rollup
-    index_rows: kickside.work.persist:index_rows
-    plugin_rows: kickside.work.persist:plugin_rows
+    index_rows: kickside.work.persist:fold_index
+    plugin_rows: kickside.work.persist:plugin_repo
     values: kickside.work.domain:values
 - name: fold_items
   kind: library.lua
@@ -118,104 +184,70 @@ entries:
   - json
   - sql
   imports:
-    schema: kickside.work.domain:schema
+    link_repo: kickside.work.persist:link_repo
+    comment_repo: kickside.work.persist:comment_repo
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    identifiers: kickside.work.domain:identifiers
+    plans: kickside.work.domain:plans
     rules: kickside.work.domain:access_rules
     fold_rank: kickside.work.persist:fold_rank
     fold_process: kickside.work.persist:fold_process
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     rank: kickside.work.domain:rank
-    store: kickside.work.persist:store
-    tree_rows: kickside.work.persist:tree_rows
+    codec: kickside.work.persist:codec
     types: kickside.work:types
     fold_batch: kickside.work.persist:fold_batch
     document: kickside.work.domain:document
-    intervals: kickside.work.persist:intervals
+    intervals: kickside.work.persist:fold_intervals
     process: kickside.work.domain:process
     fold_rollup: kickside.work.persist:fold_rollup
     storage: kickside.work.persist:types
-- name: materializer
+- name: board_fold
   kind: library.lua
   meta:
     comment: Folds board events into the fixed tables, dispatching each event family to its fold.
-  source: file://materializer.lua
+  source: file://board_fold.lua
   modules:
   - json
   - sql
+  - time
   imports:
-    clock: kickside.work.domain:clock
+    fold_rank: kickside.work.persist:fold_rank
+    receipt_repo: kickside.work.persist:receipt_repo
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     fold_process: kickside.work.persist:fold_process
-    consts: kickside.work:consts
-    bulk: kickside.work.persist:bulk
+    consts: kickside.work.domain:consts
+    history_repo: kickside.work.persist:history_repo
     storage: kickside.work.persist:types
-    index_rows: kickside.work.persist:index_rows
-    store: kickside.work.persist:store
+    index_rows: kickside.work.persist:fold_index
+    codec: kickside.work.persist:codec
     types: kickside.work:types
     fold_batch: kickside.work.persist:fold_batch
     fold_schema: kickside.work.persist:fold_schema
     fold_items: kickside.work.persist:fold_items
     fold_rollup: kickside.work.persist:fold_rollup
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     fold_moves: kickside.work.persist:fold_moves
-    board_meta: kickside.work.persist:board_meta
 - name: projection
   kind: function.lua
   meta:
     type: projection.worker
-    post_commit_ref: func://kickside.work.persist:projection_committed
+    post_commit_ref: func://kickside.work.binding:projection_committed
     comment: Board projection worker; one transaction per prefetched batch.
   source: file://projection.lua
   method: run
-  modules: [funcs]
-  imports:
-    principals: kickside.work.read:principals
-    consts: kickside.work:consts
-    jobs: kickside.core.jobs:jobs
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    types: kickside.work:types
-    storage: kickside.work.persist:types
-- name: projection_committed
-  kind: function.lua
-  meta:
-    type: projection.worker
-    comment: Publishes board public meta and relation invalidations after the projection commit.
-  source: file://public_meta.lua
-  method: after_commit
-  modules:
-  - funcs
-  - security
-  imports:
-    component: kickside.component:component
-    store: kickside.work.persist:store
-    storage: kickside.work.persist:types
-    job_rows: kickside.work.persist:job_rows
-    board_meta: kickside.work.persist:board_meta
-    consts: kickside.work:consts
-    materializer: kickside.work.persist:materializer
-    types: kickside.work:types
-- name: publish_meta
-  kind: function.lua
-  meta:
-    private: true
-    comment: Writes caller-independent board metadata.
-  source: file://public_meta.lua
-  method: publish
-  modules:
-  - funcs
-  - security
   security:
-    policies:
-    - kickside.work.security:board_kind_update
-    - kickside.work.security:board_public_meta
+    policies: [kickside.work.security:database_config, kickside.work.security:projection_job_declarations]
+  modules: [logger, sql]
   imports:
-    component: kickside.component:component
-    store: kickside.work.persist:store
+    limits: kickside.work.settings:limits
+    consts: kickside.work.domain:consts
+    jobs: kickside.core.jobs:jobs
+    database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
     storage: kickside.work.persist:types
-    job_rows: kickside.work.persist:job_rows
-    board_meta: kickside.work.persist:board_meta
-    consts: kickside.work:consts
-    materializer: kickside.work.persist:materializer
-    types: kickside.work:types
 - name: fold_rollup
   kind: library.lua
   source: file://fold_rollup.lua
@@ -223,171 +255,137 @@ entries:
   - json
   - sql
   imports:
-    seams: kickside.work.domain:seams
+    job_repo: kickside.work.persist:job_repo
+    link_repo: kickside.work.persist:link_repo
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    storage_types: kickside.work.persist:types
     process: kickside.work.domain:process
     values: kickside.work.domain:values
     formula: kickside.work.domain:formula
     fold_process: kickside.work.persist:fold_process
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
-    store: kickside.work.persist:store
+    codec: kickside.work.persist:codec
     fold_batch: kickside.work.persist:fold_batch
-    conditions: kickside.work.persist:predicate_rows
+    conditions: kickside.work.persist:conditions
     rollup: kickside.work.domain:rollup
     document: kickside.work.domain:document
-    jobs: kickside.core.jobs:jobs
-    rollup_rows: kickside.work.persist:rollup_rows
-- name: index_rows
+    graph_repo: kickside.work.persist:graph_repo
+- name: fold_index
   kind: library.lua
-  source: file://index_rows.lua
+  source: file://fold_index.lua
   modules:
   - json
   - sql
   imports:
-    limits: kickside.work.settings:limits
-    bulk: kickside.work.persist:bulk
-    generated: kickside.work.persist:generated
-    tables: kickside.work.domain:layout
-    store: kickside.work.persist:store
+    item_index: kickside.work.persist:item_index
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    codec: kickside.work.persist:codec
     types: kickside.work:types
-    access_rows: kickside.work.persist:access_rows
-    jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
-    fold_batch: kickside.work.persist:fold_batch
-- name: rollup_rows
-  kind: library.lua
-  source: file://rollup_rows.lua
-  modules:
-  - sql
-  imports:
-    limits: kickside.work.settings:limits
-    local_types: kickside.work.persist:types
-    working_rows: kickside.work.persist:working_rows
-    store: kickside.work.persist:store
-    types: kickside.work:types
-    consts: kickside.work:consts
-- name: registry
-  kind: library.lua
-  meta:
-    comment: The installation prefix registry - claims and releases of board key prefixes.
-  source: file://registry.lua
-  imports:
-    autoinit: kickside.component:autoinit
-    consts: kickside.work:consts
-    domain: kickside.work:types
+    job_repo: kickside.work.persist:job_repo
     storage: kickside.work.persist:types
-- name: append
+    consts: kickside.work.domain:consts
+- name: graph_repo
   kind: library.lua
-  meta:
-    comment: Appends writes on one or more threads in a single atomic call.
-  source: file://append.lua
+  source: file://graph_repo.lua
+  modules: [sql]
   imports:
-    domain: kickside.work:types
-- name: lifecycle
-  kind: library.lua
-  source: file://lifecycle.lua
-  modules:
-  - sql
-  imports:
-    limits: kickside.work.settings:limits
+    codec: kickside.work.persist:codec
+    query_sql: kickside.work.persist:query_sql
+    consts: kickside.work.domain:consts
     local_types: kickside.work.persist:types
-    store: kickside.work.persist:store
-    generated: kickside.work.persist:generated
-    tables: kickside.work.domain:layout
     types: kickside.work:types
-- name: predicate_rows
+- name: retention_repo
   kind: library.lua
-  source: file://predicate_rows.lua
+  source: file://retention_repo.lua
   modules:
-  - security
   - sql
+  - time
   imports:
-    limits: kickside.work.settings:limits
-    guard: kickside.work.command:guard
-    store: kickside.work.persist:store
+    board_repo: kickside.work.persist:board_repo
+    local_types: kickside.work.persist:types
+    codec: kickside.work.persist:codec
     domain: kickside.work:types
-    component: kickside.component:component
+    operation_expiry: kickside.work.persist:operation_repo
+    generated: kickside.work.persist:generated
+- name: conditions
+  kind: library.lua
+  source: file://conditions.lua
+  imports:
+    alias_repo: kickside.work.persist:alias_repo
+    item_index: kickside.work.persist:item_index
+    query_sql: kickside.work.persist:query_sql
     predicates: kickside.work.domain:predicates
-    access_rows: kickside.work.persist:access_rows
-    tables: kickside.work.domain:layout
-    working_rows: kickside.work.persist:working_rows
-- name: job_rows
+    storage_types: kickside.work.persist:types
+    domain: kickside.work:types
+    rules: kickside.work.domain:access_rules
+    generated: kickside.work.persist:generated
+- name: job_repo
   kind: library.lua
-  source: file://job_rows.lua
+  source: file://job_repo.lua
   modules:
   - sql
-  - funcs
   imports:
-    clock: kickside.work.domain:clock
-    store: kickside.work.persist:store
+    jobs: kickside.core.jobs:jobs
+    codec: kickside.work.persist:codec
     domain: kickside.work:types
     storage: kickside.work.persist:types
-- name: read_rows
+- name: history_repo
   kind: library.lua
-  source: file://read_rows.lua
-  modules:
-  - sql
+  source: file://history_repo.lua
   imports:
-    row_decode: kickside.work.persist:row_decode
-    domain: kickside.work:types
-- name: tree_rows
-  kind: library.lua
-  source: file://tree_rows.lua
-  modules:
-  - sql
-  imports:
-    domain: kickside.work:types
-    store: kickside.work.persist:store
-    tables: kickside.work.domain:layout
+    bulk: kickside.work.persist:bulk
     storage: kickside.work.persist:types
+    domain: kickside.work:types
+- name: link_repo
+  kind: library.lua
+  source: file://link_repo.lua
+  imports:
+    codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+    domain: kickside.work:types
 - name: types
   kind: library.lua
+  meta:
+    comment: Database executors, SQL plans and storage shapes.
   source: file://types.lua
   modules:
   - sql
-- name: plugin_rows
+  imports:
+    domain: kickside.work:types
+- name: plugin_repo
   kind: library.lua
-  source: file://plugin_rows.lua
+  source: file://plugin_repo.lua
   modules:
   - sql
   - json
   imports:
     values: kickside.work.domain:values
-    store: kickside.work.persist:store
-    row_decode: kickside.work.persist:row_decode
+    row_decode: kickside.work.persist:codec
     domain: kickside.work:types
     storage: kickside.work.persist:types
     jobs: kickside.core.jobs:jobs
-- name: access_rows
+- name: visibility_repo
   kind: library.lua
-  source: file://access_rows.lua
-  modules:
-  - sql
+  source: file://visibility_repo.lua
   imports:
+    codec: kickside.work.persist:codec
+    query_sql: kickside.work.persist:query_sql
     values: kickside.work.domain:values
-    store: kickside.work.persist:store
     rules: kickside.work.domain:access_rules
-    predicates: kickside.work.domain:predicates
+    storage: kickside.work.persist:types
     domain: kickside.work:types
-- name: working_rows
+- name: codec
   kind: library.lua
-  source: file://working_rows.lua
-  modules:
-  - sql
-  imports:
-    declaration: kickside.work.domain:declaration
-    document: kickside.work.domain:document
-    formula: kickside.work.domain:formula
-    tables: kickside.work.domain:layout
-    values: kickside.work.domain:values
-    domain: kickside.work:types
-- name: row_decode
-  kind: library.lua
-  source: file://row_decode.lua
+  source: file://codec.lua
   modules:
   - sql
   - json
   imports:
+    schema: kickside.work.domain:schema
+    values: kickside.work.domain:values
     types: kickside.work:types
     error_envelope: kickside.contract:error_envelope
 - name: fold_process
@@ -396,14 +394,16 @@ entries:
   modules:
   - sql
   imports:
+    process_repo: kickside.work.persist:process_repo
+    schema_repo: kickside.work.persist:schema_repo
+    storage_types: kickside.work.persist:types
     canonical_json: kickside.contract:canonical_json
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
-    store: kickside.work.persist:store
+    consts: kickside.work.domain:consts
+    codec: kickside.work.persist:codec
     process: kickside.work.domain:process
     durations: kickside.work.domain:process_time
     fold_batch: kickside.work.persist:fold_batch
-    limits: kickside.work.settings:limits
     types: kickside.work:types
 - name: fold_rank
   kind: library.lua
@@ -412,66 +412,48 @@ entries:
   - sql
   - json
   imports:
-    jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    job_repo: kickside.work.persist:job_repo
+    item_repo: kickside.work.persist:item_repo
+    storage_types: kickside.work.persist:types
+    consts: kickside.work.domain:consts
     rank: kickside.work.domain:rank
-    store: kickside.work.persist:store
+    codec: kickside.work.persist:codec
     types: kickside.work:types
     fold_batch: kickside.work.persist:fold_batch
-- name: operation_rows
+- name: operation_repo
   kind: library.lua
-  source: file://operation_rows.lua
+  source: file://operation_repo.lua
+  modules: [sql]
   imports:
-    store: kickside.work.persist:store
-    identity: kickside.execution:execution_identity
-    jobs: kickside.core.jobs:jobs
-    types: kickside.work.command:types
-    expiry: kickside.work.persist:operation_expiry
-    policy: kickside.work.domain:policy
-  modules:
-  - funcs
-  - sql
-  - uuid
-- name: operation_expiry
+    work_types: kickside.work:types
+    storage: kickside.work.persist:types
+    codec: kickside.work.persist:codec
+- name: receipt_repo
   kind: library.lua
-  source: file://operation_expiry.lua
+  source: file://receipt_repo.lua
   imports:
-    types: kickside.work:types
-    threads: kickside.work.persist:threads
-    policy: kickside.work.domain:policy
-    store: kickside.work.persist:store
-    jobs: kickside.core.jobs:jobs
+    domain: kickside.work:types
+    storage: kickside.work.persist:types
+    codec: kickside.work.persist:codec
+    operations: kickside.work.persist:operation_repo
 - name: fold_moves
   kind: library.lua
   source: file://fold_moves.lua
   imports:
+    alias_repo: kickside.work.persist:alias_repo
+    link_repo: kickside.work.persist:link_repo
+    board_repo: kickside.work.persist:board_repo
+    codec: kickside.work.persist:codec
+    identifiers: kickside.work.domain:identifiers
+    storage_types: kickside.work.persist:types
     rules: kickside.work.domain:access_rules
-    rollup_rows: kickside.work.persist:rollup_rows
+    graph_repo: kickside.work.persist:graph_repo
     rollups: kickside.work.persist:fold_rollup
-    store: kickside.work.persist:store
     batch_rows: kickside.work.persist:fold_batch
     items: kickside.work.persist:fold_items
-    intervals: kickside.work.persist:intervals
+    intervals: kickside.work.persist:fold_intervals
     types: kickside.work:types
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
   modules:
   - sql
-- name: board_meta
-  kind: library.lua
-  source: file://board_meta.lua
-  imports:
-    store: kickside.work.persist:store
-    storage: kickside.work.persist:types
-    types: kickside.work:types
-- name: memberships
-  kind: library.lua
-  source: file://memberships.lua
-  modules: [funcs, security]
-  imports:
-    clock: kickside.work.domain:clock
-    store: kickside.work.persist:store
-    tables: kickside.work.domain:layout
-    predicates: kickside.work.domain:predicates
-    domain: kickside.work:types
-    storage: kickside.work.persist:types

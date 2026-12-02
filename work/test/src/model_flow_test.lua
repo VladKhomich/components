@@ -2,8 +2,8 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-local directory_probe = require("directory_probe")
+local reindex = require("reindex")
+local admission = require("admission")
 
 local function with_field(field: { [string]: unknown }): { [string]: unknown }
     local d = fixture.declaration(fixture.fresh_prefix())
@@ -41,13 +41,20 @@ local function define()
         test.it("checks peer visibility in the shared schema snapshot", function()
             local h = fixture.board({ declaration = with_field({ code = "peer", type = "item", index = "key" }) })
             local d = fixture.declaration(fixture.fresh_prefix())
-            d.fields[2].access = { read = { { group = "app.security:work_test" } } }
+            d.fields[2].access = { read = { { group = "kickside.security.groups:members" } } }
             local foreign = fixture.board({ declaration = d })
             local target = steps.create(foreign, "task")
             assert(foreign.call("grant", { subject_id = h.actor:id(), mask = 1 }))
             local id = steps.create(h, "task", { peer = { board = foreign.id, item = target } })
-            directory_probe.change_digest(h.actor:id(), foreign.id)
-            local result, err = steps.get(h, id)
+            admission.arm(foreign.id, h.actor:id(), 8)
+            local pending = assert(h.executor:async("app:work_call", {
+                op = "get", board_id = h.id, request = { item = { id = id } },
+            }))
+            steps.wait_for("peer schema admission", function(): boolean return admission.arrived(foreign.id) end)
+            steps.call(foreign, "apply_schema", { declaration = { fields = {
+                { code = "title", form = "text", track = true, title = "Changed during admission" },
+            } } })
+            local result, err = admission.finish(foreign.id, pending)
             test.is_nil(result)
             test.not_nil(err)
             test.eq(err:kind(), errors.UNAVAILABLE)
@@ -147,19 +154,22 @@ local function define()
             test.eq(#item.findings, 0)
         end)
         test.it("withholds formula-index queries until their recompute finishes", function()
-            local d = with_field({ code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" })
-            local h = fixture.board({ declaration = d })
+            local h = fixture.board()
             steps.create(h, "task", { estimate = 3 })
-            local db = assert(store.open())
-            assert(db:execute([[INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status)
-                VALUES ($1,'pending-formula','recompute','{}','pending')]], { h.id }))
-            db:release()
+            reindex.hold(h.id)
+            local task = fixture.declaration(h.prefix).item_types[3]
+            table.insert(task.fields, "double")
+            steps.call(h, "apply_schema", { declaration = {
+                fields = { { code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" } },
+                item_types = { task },
+            } })
             for _, method in ipairs({ "query", "count" }) do
                 local page = assert(h.call(method, { where = { field = "double", op = "eq", value = 6 } }))
                 test.is_true(page.reindexing, method)
                 test.is_nil(page.total)
                 if method == "query" then test.eq(#page.items, 0) end
             end
+            reindex.release()
         end)
         test.it("backfills an existing formula when an item type starts carrying it", function()
             local d = with_field({ code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" })

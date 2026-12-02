@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: kickside.work_search
+namespace: kickside.work.search
 entries:
 - name: definition
   kind: ns.definition
@@ -17,53 +17,30 @@ entries:
   kind: ns.requirement
   meta: { value_kind: db.sql }
   targets:
-  - { entry: 'kickside.work_search:storage_config', path: .meta.db_id }
-  - { entry: 'kickside.work_search:01_search', path: .meta.target_db }
-  - { entry: 'kickside.work_search:02_streaming_matches', path: .meta.target_db }
-  - { entry: 'kickside.work_search:storage_db_access', path: .policy.resources }
-- name: user_security_scope
-  kind: ns.requirement
-  meta: { value_kind: security.scope }
-  default: kickside.security.groups:members
-  targets:
-  - { entry: 'kickside.work_search:worker_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work_search:member_access', path: '.groups +=' }
-  - { entry: 'kickside.work_search:pack_trait_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work_search:resolver_method', path: '.groups +=' }
-- name: storage_config
+  - { entry: 'kickside.work.search:db_config', path: .meta.db_id }
+  - { entry: 'kickside.work.search.migrations:01_search', path: .meta.target_db }
+  - { entry: 'kickside.work.search.security:db_access', path: .policy.resources }
+- name: db_config
   kind: registry.entry
   meta: { private: true }
 - name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.search.binding:plugin_describe', validate_config: 'kickside.work.search.binding:plugin_validate_config', attached: 'kickside.work.search.binding:plugin_attached', detached: 'kickside.work.search.binding:plugin_detached'}
+- name: attachment_manifest
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Search
-    description: Lets people find items by key, title or description.
-    icon: tabler:search
-    category: Search
-    attachment: kickside.work_search:attachment
-    seams: [kickside.work_search:text, kickside.work_search:key]
-    projections:
-    - kind: kickside.work_search:items
-      worker_ref: func://kickside.work_search:project
-      input: state
+  meta: {type: kickside.work.attachment, attachment: kickside.work.search:attachment}
 - name: text
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: kickside.work_search:plugin
-    resolve_ids: kickside.work_search:resolver
-    projection: kickside.work_search:items
-    reads: [title, description]
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'kickside.work.search.binding:resolve_text'}
 - name: key
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: kickside.work_search:plugin
-    resolve_ids: kickside.work_search:resolver
-    projection: kickside.work_search:items
-    reads: []
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'kickside.work.search.binding:resolve_key'}
 - name: attachment
   kind: contract.binding
   meta:
@@ -76,149 +53,68 @@ entries:
   - contract: kickside.contract:deletable
     context_required: [component_id]
     methods:
-      delete: kickside.work_search:delete_attachment
-- name: resolver
-  kind: contract.binding
-  contracts:
-  - contract: kickside.work:search_resolver
-    methods: { resolve_ids: 'kickside.work_search:resolve_ids' }
-- name: resolve_ids
-  kind: function.lua
-  source: file://resolver.lua
-  method: resolve_ids
-  modules: [ctx, security, time]
-  imports:
-    access: kickside.work.read:access
-    board_client: kickside.work:client
-    reads: kickside.work.read:types
-    storage: kickside.work_search:storage
-    types: kickside.work_search:types
-    work: kickside.work:types
-    work_store: kickside.work.persist:store
-  security:
-    policies: &storage_policies [kickside.work_search:storage_config_access, kickside.work_search:storage_db_access]
-- name: project
-  kind: function.lua
-  meta: { type: projection.worker }
-  source: file://projection.lua
-  method: run
-  modules: [sql, uuid]
-  imports:
-    board_client: kickside.work:client
-    projection_feed: kickside.work.extensions:plugin_feed
-    reads: kickside.work.read:types
-    storage: kickside.work_search:storage
-    types: kickside.work_search:types
-  security:
-    policies: *storage_policies
-- name: delete_attachment
-  kind: function.lua
-  meta: { private: true }
-  source: file://teardown.lua
-  method: delete
-  modules: [ctx, sql]
-  imports:
-    component: kickside.component:component
-    storage: kickside.work_search:storage
-  security:
-    policies: *storage_policies
-- name: storage_config_access
-  kind: security.policy
-  meta: { private: true, service_only: true }
-  groups: []
-  policy: { resources: [kickside.work_search:storage_config], actions: [registry.get], effect: allow }
-- name: storage_db_access
-  kind: security.policy
-  meta: { private: true, service_only: true }
-  groups: []
-  policy: { resources: [], actions: [db.get], effect: allow }
-- name: worker_discovery
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources:
-    - kickside.work_search:project
-    - kickside.work_search:storage_config_access
-    - kickside.work_search:storage_db_access
-    - kickside.search_index:index
-    actions: [registry.get]
-    effect: allow
-- name: worker_access
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: [kickside.work_search:project]
-    actions: [registry.get, funcs.call]
-    effect: allow
+      delete: kickside.work.search.binding:delete_attachment
+- name: ui_server
+  kind: ns.requirement
+  default: app:gateway
+  meta:
+    value_kind: http.service
+    comment: HTTP service that serves the Search board panel bundle.
+  targets:
+  - { entry: 'kickside.work.search:ui_static', path: .meta.server }
+- name: ui_fs
+  kind: fs.directory
+  meta:
+    comment: Built board panel component from ui/.
+  directory: ./static
+  auto_init: true
+- name: ui_static
+  kind: http.static
+  meta:
+    comment: Serves the board panel bundle at /kickside-work-search.
+  path: /kickside-work-search
+  fs: kickside.work.search:ui_fs
+  options:
+    mime_types:
+      .js: application/javascript
+- name: search_panel
+  kind: registry.entry
+  meta:
+    type: view.component
+    title: Search
+    announced: true
+    auto_register: true
+    tag_name: kickside-work-search-panel
+    base_path: kickside-work-search
+    entry_point: search.js
+    icon: tabler:search
+    description: Search a board's issues by key, title or description, or run one of its saved searches.
+      Opening a result opens the issue in the host.
+  props:
+    type: object
+    properties:
+      board-id:
+        type: string
+        description: Work board ID.
+      can-write:
+        type: boolean
+        default: false
+        description: Whether the viewer can edit the board.
+      sequence:
+        type: integer
+        description: Lowest committed board sequence the panel reads at.
+  events:
+    issue-open:
+      type: object
+      properties:
+        itemId:
+          type: string
+      required: [itemId]
+    error:
+      type: object
+      properties:
+        message:
+          type: string
 - name: types
   kind: library.lua
   source: file://types.lua
-- name: storage
-  kind: library.lua
-  source: file://storage.lua
-  modules: [sql, registry, json]
-  imports:
-    index: kickside.search_index:index
-    access_rows: kickside.work.persist:access_rows
-    work: kickside.work:types
-- name: 01_search
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work-search]
-    timestamp: '2026-11-19T03:00:00Z'
-  source: file://01_search.lua
-  method: migrate
-  imports:
-    migration: wippy.migration:migration
-- name: 02_streaming_matches
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work-search]
-    timestamp: '2026-11-21T03:00:00Z'
-  source: file://02_streaming_matches.lua
-  method: migrate
-  imports:
-    migration: wippy.migration:migration
-- name: member_access
-  kind: security.policy
-  groups: []
-  meta: { title: Work Search, surface: kickside.work_search, intent: module_access }
-  policy:
-    resources:
-    - kickside.work_search:plugin
-    - kickside.work_search:text
-    - kickside.work_search:key
-    - kickside.work_search:attachment
-    - kickside.work_search:issue_board
-    - kickside.work_search:resolver
-    - kickside.work_search:resolve_ids
-    actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
-    effect: allow
-- name: pack_trait_discovery
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [kickside.work_search:search]
-    actions: [registry.get]
-    effect: allow
-- name: tool_access
-  kind: security.policy
-  groups: []
-  meta:
-    title: Work Search tools
-    surface: kickside.work_search
-    intent: tool_access
-    includes: [kickside.work.security:work_tools]
-  policy:
-    resources: [kickside.work_search:search, kickside.work_search:admin]
-    actions: [registry.get, registry.find]
-    effect: allow
-- name: resolver_method
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [resolve_ids]
-    actions: [contract.call]
-    effect: allow

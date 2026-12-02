@@ -66,9 +66,11 @@ local function deadline_state(h: fixture.Handle, item: string)
     return assert(steps.get(h, item)).item.state
 end
 
-local function process_jobs(h: fixture.Handle, predicate: string): integer
-    return rows.scalar("SELECT COUNT(*) AS n FROM kickside_job WHERE owner_id = $1 AND job_type = $2 AND " .. predicate,
-        { h.id, "kickside.work.jobs:process" })
+local function await_timer_completion(id: string): integer
+    -- The trashed timer settles through complete_tx without a release notice.
+    return steps.wait_for_job(id, function(job): boolean
+        return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+    end)
 end
 
 local function waiting_timer(decl, field: string)
@@ -123,14 +125,14 @@ local function define()
 
         test.it("accepts a live group holder at a pinned gate after its declaration changes", function()
             local h = fixture.board({ bare = true })
-            local reviewer, reviewer_id = fixture.user(h, nil, true)
+            local reviewer, reviewer_id = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = reviewer_id, mask = 3 }))
             local d = definition()
             d.key_prefix = h.prefix
             local p = d.processes[1]
             p.migration = "pin"
             p.states[2] = { id = "doing", category = "started", kind = "gate", release_when = {
-                approvals = { min = 1, from = { group = "app.security:work_test" }, prevent_self = true },
+                approvals = { min = 1, from = { group = "kickside.security.groups:members" }, prevent_self = true },
             } }
             p.transitions[2].auto, p.transitions[2].default = true, true
             assert(h.call("apply_schema", { declaration = d }))
@@ -238,26 +240,17 @@ local function define()
             steps.one(h, { op = "transition", item = id, transition = "start" })
             steps.wait_for("repeated escalation", function() return event_count(h, "timer.fired") >= 2 end)
             test.eq(steps.one(h, { op = "transition", item = id, transition = "finish" }).status, "applied")
-            local count, last = 0, nil
+            local fired: { Map } = {}
             for _, event in ipairs(steps.events(h)) do
-                if event.type == "kickside.work.events:timer.fired" then
-                    count, last = count + 1, event.body :: Map
-                end
+                if event.type == "kickside.work.events:timer.fired" then fired[#fired + 1] = event.body :: Map end
             end
-            local fired = assert(last)
-            local scheduled = assert(time.parse(time.RFC3339, fired.scheduled_at :: string)):utc():add(50 * time.MILLISECOND)
-            local remaining = scheduled:unix_nano() - time.now():unix_nano()
-            if remaining > 0 then
-                local tick = time.after(remaining):receive()
-                assert(tick)
-            end
-            local result, err = h.call("worker_batch", { worker = "process", item = id, state = fired.state,
-                visit = fired.visit, timer = fired.timer, scheduled_at = scheduled:format("2006-01-02T15:04:05.000000000Z") })
-            assert(result, steps.detail(err))
-            test.eq(result.record.status, "completed")
-            test.is_nil(result.rearm)
+            local first = assert(time.parse(time.RFC3339, fired[1].scheduled_at :: string))
+            local next_at = assert(time.parse(time.RFC3339, fired[2].scheduled_at :: string))
+            test.eq(next_at:unix_nano() - first:unix_nano(), 50 * time.MILLISECOND)
+            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
+            await_timer_completion(slot)
             test.eq(view(h, id).state, "done")
-            test.eq(event_count(h, "timer.fired"), count)
+            test.eq(event_count(h, "timer.fired"), #fired)
         end)
 
         test.it("advances a parent when a projected child category satisfies its guard", function()
@@ -390,7 +383,7 @@ local function define()
             local output, err = steps.apply(h, { { op = "transition", item = item, transition = "start" } })
             test.eq(assert(output, steps.detail(err)).outcomes[1].status, "applied")
             test.eq(deadline_state(h, item), "build")
-            test.eq(process_jobs(h, "status = 'pending'"), 1)
+            test.eq(#steps.process_jobs(h, { pending = true }), 1)
             test.eq(rows.scalar([[SELECT COUNT(*) AS n FROM kickside_work_item
                 WHERE board_id = $1 AND item_id = $2 AND process_data LIKE $3]],
                 { h.id, item, '%"deadline":"2035-01-01T00:00:00.000000000Z"%' }), 1)
@@ -425,7 +418,7 @@ local function define()
             timers[1].at_field, timers[2].by = "deadline", "estimate"
             assert(h.call("apply_schema", { declaration = decl }))
             test.eq(steps.one(h, { op = "transition", item = item, transition = "start" }).status, "applied")
-            test.eq(process_jobs(h, "status = 'pending'"), 2)
+            test.eq(#steps.process_jobs(h, { pending = true }), 2)
         end)
 
         test.it("fires a stage deadline that elapsed in trash at its original scheduled instant", function()
@@ -435,10 +428,13 @@ local function define()
             local item = start(h)
             local started = assert(time.parse(time.RFC3339, runs(h, item)[1].started_at))
             local expected = started:utc():add(8 * time.SECOND):format("2006-01-02T15:04:05.000000000Z")
+            local enrolled = steps.process_jobs(h, { pending = true, running = true })
+            test.eq(#enrolled, 1)
+            local timer_id = enrolled[1].id :: string
             test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
-            steps.wait_for("the native deadline to settle while the item is trashed", function()
-                return process_jobs(h, "status IN ('done','dead','cancelled')") == 1
-            end)
+            await_timer_completion(timer_id)
+            test.eq(await_timer_completion(timer_id), 1)
+            test.eq(#steps.process_jobs(h, { done = true, dead = true, cancelled = true }), 1)
             test.eq(event_count(h, "timer.fired"), 0)
             test.eq(steps.one(h, { op = "restore", item = item }).status, "applied")
             steps.wait_for("the restored deadline to fire", function() return deadline_state(h, item) == "stopped" end)
@@ -457,12 +453,12 @@ local function define()
             decl.processes[1].states[2].timers = { { id = "reminder", after = "PT2H", ["then"] = { emit = "sla.breached" } } }
             local h = fixture.board({ declaration = decl })
             local item = start(h)
-            test.eq(process_jobs(h, "status IN ('pending', 'running')"), 2)
+            test.eq(#steps.process_jobs(h, { pending = true, running = true }), 2)
             for _ = 1, 3 do
                 test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
                 test.eq(steps.one(h, { op = "restore", item = item }).status, "applied")
             end
-            test.eq(process_jobs(h, "status IN ('pending', 'running')"), 2)
+            test.eq(#steps.process_jobs(h, { pending = true, running = true }), 2)
             test.eq(event_count(h, "timer.fired"), 0)
         end)
 
@@ -534,8 +530,8 @@ local function define()
             assert(h.call("report", { item = id, visit = 2, attempt = 1, outcome = "passed" }))
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1", { h.id }), 1)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id=$1", { h.id }), 1)
-            assert(h.call("delete", {}))
-            steps.deleted(h.id)
+            local deletion = steps.call(h, "delete", {})
+            steps.deleted(h.id, nil, deletion.job_id :: string)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1", { h.id }), 0)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id=$1", { h.id }), 0)
         end)
@@ -621,7 +617,8 @@ local function define()
             d.processes[1].transitions[2] = { id = "passed", from = { "build" }, to = "done" }
             d.processes[1].map = { doing = "build" }
             assert(h.call("apply_schema", { declaration = d }))
-            steps.wait_for("stage migration", function() return rows.stale(h.id) == 0 end)
+            steps.migrated(h)
+            test.eq(rows.stale(h.id), 0)
             test.eq(event_count(h, "stage.entered"), 1)
             test.eq(assert(h.call("report", { item = id, visit = 3, attempt = 1, outcome = "passed" })).outcomes[1].status, "applied")
             test.eq(view(h, id).state, "done")
@@ -684,7 +681,8 @@ local function define()
             d.processes[1].migration = "follow"
             d.processes[1].transitions[1].id = "begin"
             assert(h.call("apply_schema", { declaration = d }))
-            steps.wait_for("new follow migration", function() return rows.job(h.id).status == "done" end)
+            steps.migrated(h)
+            test.is_nil(steps.call(h, "get_schema", {}).migration_error)
             test.eq(view(h, old).process_generation, 1)
             test.eq(steps.one(h, { op = "transition", item = old, transition = "start" }).status, "applied")
             local fresh = steps.create(h, "task")

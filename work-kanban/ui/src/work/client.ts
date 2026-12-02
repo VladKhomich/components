@@ -4,8 +4,6 @@ import type { BoardPage, BoardSchema, CreateBoardRequest, CreateBoardResult, Pac
 const base = '/api/v1/work'
 export const kanbanPack = 'kickside.work.kanban:pack'
 export const kanbanUiApp = 'kickside.work.kanban:board_app'
-export const planningPlugin = 'kickside.work.planning:plugin'
-export const searchPlugin = 'kickside.work_search:plugin'
 
 type Request = (options: { method: 'get' | 'post', url: string, data?: unknown }) => Promise<{ data: unknown }>
 
@@ -43,7 +41,6 @@ export function newBoardRequest(title: string, prefix: string, version: string, 
     version,
     starter: false,
     idempotency_key: key,
-    plugin_configs: { [planningPlugin]: { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
     ...(keyPrefix ? { declaration: { key_prefix: keyPrefix } } : {}),
   }
 }

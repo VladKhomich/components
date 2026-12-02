@@ -1,59 +1,52 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
+local item_repo = require("item_repo")
+local item_index = require("item_index")
 local changes = require("changes")
 local clock = require("clock")
 local consts = require("consts")
 local document = require("document")
-local guard = require("guard")
-local layout = require("layout")
+local failure = require("failure")
 local limits = require("limits")
-local sql = require("sql")
-local store = require("store")
+local storage = require("storage")
+local codec = require("codec")
 local domain = require("domain")
 local types = require("types")
 
 local M = {}
 local REVIEW_ROWS = 10000
 
--- Restrict the candidate window before loading documents. Type ranges use the
--- generated (type, state, item_id) index. Board ranges use the fixed primary key.
-local function page(db: sql.DB, board_id: string, item_type: string?, state: string, after: string, size: integer): ({ domain.Row }?, error?)
-    if not item_type then
-        return db:query("SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 ORDER BY item_id LIMIT $3",
-            { board_id, after, size })
-    end
-    return db:query("SELECT state, item_id FROM " .. layout.names(board_id).item
-        .. " WHERE type = $1 AND (state, item_id) > ($2, $3) ORDER BY state, item_id LIMIT $4", { item_type, state, after, size })
-end
-
-local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval }, choices: { [string]: string },
-    found: types.FieldRemovalScan, deadline: domain.Deadline, size: integer): error?
+local function scan(db: storage.Database, board_id: string, targets: { domain.FieldRemoval }, choices: { [string]: string },
+    found: types.FieldRemovalScan, deadline: domain.Deadline, size: integer, per: integer): error?
     local state, after = "", ""
     local item_type = targets[1].item_type
     while true do
-        if clock.passed(deadline) then
+        if clock.passed(deadline, time.now()) then
             return errors.new({ kind = errors.TIMEOUT, message = "schema review deadline passed", details = { code = "schema_validation_deadline" } })
         end
         local limit = math.min(size, REVIEW_ROWS - found.checked + 1)
-        local rows, err = page(db, board_id, item_type, state, after, limit)
+        local rows, err
+        if item_type then rows, err = item_index.page_type_state(db, board_id, item_type, state, after, limit)
+        else rows, err = item_repo.page_ids(db, board_id, after, limit) end
         if err or not rows then return err end
         if #rows == 0 then return nil end
         found.checked = found.checked + #rows
         if found.checked > REVIEW_ROWS then
-            return guard.invalid("field removal review exceeds its item budget", { code = "schema_removal_budget" })
+            return failure.invalid("field removal review exceeds its item budget", { code = "schema_removal_budget" })
         end
         local ids: { string } = {}
         for i, row in ipairs(rows) do
-            local id, id_err = store.need(row, "item_id")
+            local id, id_err = codec.need(row, "item_id")
             if id_err or not id then return id_err end
             ids[i] = id
         end
         after = ids[#ids]
         if item_type then
-            local key, key_err = store.need(rows[#rows], "state")
+            local key, key_err = codec.need(rows[#rows], "state")
             if key_err or not key then return key_err end
             state = key
         end
-        local items, item_err = store.items(db, board_id, ids)
+        local items, item_err = item_repo.many(db, board_id, ids, per)
         if item_err or not items then return item_err end
         for _, item in ipairs(items) do
             if item.life ~= "purged" then
@@ -65,7 +58,7 @@ local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval
                         if step then
                             found.steps = found.steps + 1
                             if found.steps > consts.LIMITS.ops then
-                                return guard.invalid("drop exceeds the atomic patch limit; unset the values in batches before removing the field",
+                                return failure.invalid("drop exceeds the atomic patch limit; unset the values in batches before removing the field",
                                     { code = "schema_drop_budget", limit = consts.LIMITS.ops })
                             end
                             local drop = found.drops[item.item_id]
@@ -87,7 +80,7 @@ local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval
     end
 end
 
-function M.review(db: sql.DB, board: domain.Board, proposed: domain.Model, usage: domain.Usage,
+function M.review(db: storage.Database, board: domain.Board, proposed: domain.Model, usage: domain.Usage,
     resolutions: { [string]: string }?, expected_generation: integer?): ({ domain.SchemaChange }?, { types.FieldDrop }?, boolean, error?)
     local choices = resolutions or {}
     local targets = changes.field_removals(board.model, proposed)
@@ -96,12 +89,12 @@ function M.review(db: sql.DB, board: domain.Board, proposed: domain.Model, usage
     local keep = false
     for path, choice in pairs(choices) do
         if not by_path[path] or (choice ~= "keep" and choice ~= "archive" and choice ~= "drop") then
-            return nil, nil, false, guard.invalid("resolution must name a field removal in this draft", { code = "invalid_field_resolution", path = path })
+            return nil, nil, false, failure.invalid("resolution must name a field removal in this draft", { code = "invalid_field_resolution", path = path })
         end
         if choice == "keep" then keep = true end
     end
     if next(choices) and expected_generation == nil then
-        return nil, nil, false, guard.invalid("field removal resolutions need the reviewed generation", { code = "field_resolution_generation_required" })
+        return nil, nil, false, failure.invalid("field removal resolutions need the reviewed generation", { code = "field_resolution_generation_required" })
     end
     if keep then return {}, {}, true, nil end
 
@@ -121,9 +114,9 @@ function M.review(db: sql.DB, board: domain.Board, proposed: domain.Model, usage
     if next(groups) then
         local settings, err = limits.read()
         if err or not settings then return nil, nil, false, err end
-        local deadline = clock.deadline(settings.command_deadline_ms)
+        local deadline = clock.deadline(settings.command_deadline_ms, time.now())
         for _, group in pairs(groups) do
-            local scan_err = scan(db, board.board_id, group, choices, found, deadline, settings.rebuild_batch)
+            local scan_err = scan(db, board.board_id, group, choices, found, deadline, settings.rebuild_batch, settings.storage_batch)
             if scan_err then return nil, nil, false, scan_err end
         end
     end

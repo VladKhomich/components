@@ -3,34 +3,31 @@ local test = require("test")
 local actors = require("actors")
 local gateway = require("gateway")
 local funcs = require("funcs")
+local contract = require("contract")
 local security = require("security")
 local uuid = require("uuid")
 local json = require("json")
 local http_client = require("http_client")
 local time = require("time")
+local job_wait = require("job_wait")
 
 type Map = { [string]: unknown }
 local PACK = "kickside.work.kanban:pack"
 local APP = "kickside.work.kanban:board_app"
+local SEARCH = "kickside.work.search:plugin"
 local PLANNING = "kickside.work.planning:plugin"
 local BOARDS = "/api/v1/work/boards"
 local SCOPE = "?ui_app=kickside.work.kanban%3Aboard_app&include_counts=false"
-local ISSUE_TYPES = { "epic", "story", "task", "bug", "sub_task" }
 
 local function session(role: string)
-    local id = (uuid.v4())
-    local group = role == "admin" and "app.security:work_admin" or actors.PLATFORM_MEMBERS
-    local actor = role == "admin" and actors.admin(id) or role == "member" and actors.member(id) or actors.outsider(id)
-    if role ~= "outsider" then
-        assert(funcs.call("kickside.security.binding:materialize_group_set", { groups = { group } }))
-    end
-    local scope = role == "outsider" and assert(security.new_scope({})) or assert(security.named_scope(group))
+    local actor = role == "admin" and actors.admin() or role == "member" and actors.member() or actors.outsider()
+    local scope = actors.scope(actor)
     local tokens = assert(security.token_store("kickside.users.security:tokens"))
     local token = assert(tokens:create(actor, scope, { expiration = "10m" }))
     tokens:close()
     local executor = funcs.new():with_actor(actor):with_scope(scope:with(assert(security.policy("app:caller_only"))))
     return {
-        id = id,
+        id = actor:id(),
         http = function(method: string, path: string, input: Map?): (number, Map, string)
             local response, err = http_client.request(method, gateway.url(path), {
                 body = input and json.encode(input),
@@ -56,8 +53,7 @@ local function ok(status: number, body: Map): Map
 end
 
 local function draft(title: string): Map
-    return { idempotency_key = (uuid.v4()), title = title, pack = PACK, version = "1.0.0", starter = false,
-        plugin_configs = { [PLANNING] = { issue_types = ISSUE_TYPES } } }
+    return { idempotency_key = (uuid.v4()), title = title, pack = PACK, version = "1.0.0", starter = false }
 end
 
 local function apply(owner, board: string, op: Map): Map
@@ -71,8 +67,49 @@ local function create_item(owner, board: string, issue_type: string, values: Map
     return reply.item :: string
 end
 
+local function await_attachment(owner, board: string, plugin: string): Map
+    local request = { plugin = plugin }
+    local context: Map = {}
+    job_wait.until_ready(board, function(): boolean
+        context = checked(owner.call("plugin_context", request, board))
+        return context.lifecycle.state == "ready"
+    end)
+    test.eq(context.lifecycle.state, "ready", plugin .. " attachment readiness")
+    return context
+end
+
 local function define()
     test.describe("Kanban over Work", function()
+        test.it("uses active passwordless Users accounts for Kanban members", function()
+            local member = session("member")
+            local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+            local found = assert(users:get_user({ identifier = member.id }))
+            test.is_true(found.ok, found.error)
+            test.eq(found.user.status, "active")
+            test.is_false(found.user.has_password)
+            test.is_false(found.user.provisioning_pending)
+        end)
+
+        test.it("creates the Kanban pack without activating plugins or declaring planning periods", function()
+            local owner = session("admin")
+            local board = ok(owner.http("POST", BOARDS, {
+                idempotency_key = (uuid.v4()), title = "Independent Kanban", pack = PACK, version = "1.0.0",
+            })).board_id :: string
+            local schema = ok(owner.http("POST", BOARDS .. "/" .. board .. "/get_schema", {}))
+            for _, kind in ipairs(schema.compiled.item_types) do
+                test.is_true(kind.id ~= "sprint" and kind.id ~= "milestone", kind.id)
+            end
+            for _, plugin in ipairs(schema.plugins) do test.eq(plugin.active, false) end
+        end)
+
+        test.it("serves its bundle on the host-supplied HTTP service", function()
+            local member = session("member")
+            local path = "/kickside-work-kanban/wippy-meta.json"
+            local status, manifest = member.http("GET", path)
+            test.eq(status, 200)
+            test.eq(manifest.wippy.tagName, "kickside-work-kanban")
+        end)
+
         test.it("discovers only authorized registrations and gives board creation its own capability", function()
             local admin = session("admin")
             local member = session("member")
@@ -120,8 +157,7 @@ local function define()
             test.eq(member.http("POST", BOARDS .. "/" .. second .. "/get_schema", {}), 403)
             local schema = ok(member.http("POST", BOARDS .. "/" .. board .. "/get_schema", { include_extensions = true }))
             test.eq(schema.pack.id, PACK)
-            test.eq(#schema.extensions, 1)
-            test.eq(schema.extensions[1].id, "test.kanban:search_panel")
+            test.eq(#schema.extensions, 0)
             local view_page = ok(member.http("POST", BOARDS .. "/" .. board .. "/list_views", {}))
             test.eq(#view_page.views, 4)
             local result = ok(member.http("POST", BOARDS .. "/" .. board .. "/query", {}))
@@ -132,40 +168,16 @@ local function define()
             test.eq(summary.track, true)
         end)
 
-        test.it("runs grouped Work queries and preserves the prepared sprint close contract", function()
+        test.it("runs grouped Work queries and renders search placement changes", function()
             local owner = session("admin")
-            local board = ok(owner.http("POST", BOARDS, draft("Sprints"))).board_id :: string
-            local invalid_sprint = create_item(owner, board, "sprint", {
-                name = "Invalid dates", planning_start = "2026-11-23", planning_end = "2026-11-10",
-            })
-            local refused = apply(owner, board, { op = "transition", item = invalid_sprint, transition = "start" })
-            test.eq(refused.findings[1].code, "planning_dates_out_of_order")
-            local sprint = create_item(owner, board, "sprint", {
-                name = "Sprint A", planning_start = "2026-11-10", planning_end = "2026-11-23",
-            })
-            local next_sprint = create_item(owner, board, "sprint", { name = "Sprint B" })
-            test.eq(apply(owner, board, { op = "transition", item = sprint, transition = "start" }).status, "applied")
+            local board = ok(owner.http("POST", BOARDS, draft("Grouped items"))).board_id :: string
+            ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
+                declaration = { plugins = { { use = PLANNING }, { use = SEARCH }, { use = "test.kanban:search_plugin" } },
+                    scopes = { "kickside.work.search:text" } },
+            }))
             local epic = create_item(owner, board, "epic", { title = "Delivery Epic" })
-            local task = create_item(owner, board, "task", {
-                title = "Kanban Alpha task", current_sprint = { board = board, item = sprint },
-            }, epic)
-            local bug = create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
-            local preview = checked(owner.call("plan_close", { sprint_id = sprint, rollover_id = next_sprint }, board))
-            test.eq(#preview.snapshot.members, 1)
-            test.eq(preview.snapshot.members[1].item_id, task)
-            local denied = apply(owner, board, { op = "transition", item = sprint, transition = "close" })
-            test.eq(denied.status, "denied")
-            test.eq(denied.findings[1].code, "transition_command_required")
-            test.eq(apply(owner, board, { op = "set", item = task, values = { story_points = 3 } }).status, "applied")
-            local _, stale = owner.call("close", { snapshot = preview.snapshot, token = preview.token, key = (uuid.v4()) }, board)
-            test.eq(assert(stale):details().code, "planning_snapshot_stale")
-            preview = checked(owner.call("plan_close", { sprint_id = sprint, rollover_id = next_sprint }, board))
-            local closed = checked(owner.call("close", {
-                snapshot = preview.snapshot, token = preview.token, key = (uuid.v4()),
-            }, board))
-            test.eq(closed.applied, true)
-            local item = ok(owner.http("POST", BOARDS .. "/" .. board .. "/get", { item = { id = task } }))
-            test.eq(item.item.values.current_sprint.item, next_sprint)
+            create_item(owner, board, "task", { title = "Kanban Alpha task" }, epic)
+            create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
             local query_path = BOARDS .. "/" .. board .. "/query"
             local page = ok(owner.http("POST", query_path, {
                 where = { field = "type", op = "in", value = { "task", "bug" } },
@@ -175,32 +187,23 @@ local function define()
             test.eq(page.groups[1].count, 2)
             test.eq(#page.groups[1].items, 1)
             test.not_nil(page.groups[1].after)
-            local search
-            for attempt = 1, 100 do
-                local status, reply = owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1 })
-                if status == 200 then
-                    search = reply.data
-                    break
-                end
-                test.eq(reply.details.code, "search_indexing")
-                time.sleep("100ms")
-            end
-            assert(search, "Work Search did not reach readiness")
-            test.not_nil(search.after)
-            local second = ok(owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1, after = search.after }))
-            local ids = { [search.items[1].id] = true, [second.items[1].id] = true }
-            test.is_true(ids[task])
-            test.is_true(ids[bug])
 
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
-            test.eq(schema.extensions[1].id, "test.kanban:search_panel")
+            test.eq(schema.declaration.scopes[1], "kickside.work.search:text")
+            -- One board panel per role: Search's own placement orders before the fixture's for board:search.
+            test.eq(#schema.extensions, 2)
+            test.eq(schema.extensions[1].id, "kickside.work.planning:sprints_panel")
+            test.eq(schema.extensions[1].target, "board:sprints")
+            test.eq(schema.extensions[2].id, "kickside.work.search:search_panel")
+            test.eq(schema.extensions[2].target, "board:search")
             ok(owner.http("POST", path .. "/apply_schema", {
                 expected_generation = schema.generation,
                 declaration = { scopes = {}, plugins = { { use = PLANNING } } },
             }))
             local deactivated = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
-            test.eq(#deactivated.extensions, 0)
+            test.eq(#deactivated.extensions, 1)
+            test.eq(deactivated.extensions[1].id, "kickside.work.planning:sprints_panel")
             local views = ok(owner.http("POST", path .. "/list_views", {})).views
             for _, view in ipairs(views) do
                 if view.title == "Board" or view.title == "Backlog" then
@@ -208,6 +211,34 @@ local function define()
                     test.not_nil(available.items[1])
                 end
             end
+        end)
+
+        test.it("uses the Time binding in a Kanban scope filter", function()
+            local owner = session("admin")
+            local board = ok(owner.http("POST", BOARDS, draft("Logged time"))).board_id :: string
+            local path = BOARDS .. "/" .. board
+            local plugin = "kickside.work.time:plugin"
+            ok(owner.http("POST", path .. "/apply_schema", {
+                declaration = { plugins = { { use = plugin }, { use = "test.kanban:time_plugin" } } },
+                plugin_configs = { [plugin] = { item_types = { "task" } } },
+            }))
+            local root = create_item(owner, board, "epic", { title = "Time tracker" })
+            local logged = create_item(owner, board, "task", { title = "Logged time" }, root)
+            create_item(owner, board, "task", { title = "Without time" }, root)
+            await_attachment(owner, board, plugin)
+            ok(owner.http("POST", path .. "/time/worklogs", {
+                item = logged, key = (uuid.v4()), minutes = 15, work_date = time.now():utc():format("2006-01-02"),
+            }))
+            local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
+            local target = schema.extensions[1].target :: string
+            test.eq(target, "scope:kickside.work.time:logged_time")
+            local page = ok(owner.http("POST", path .. "/query", {
+                scopes = { { id = target:sub(#"scope:" + 1), where = { minutes = { gt = 0 } } } },
+                group_by = "state", limit = 1,
+            }))
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, logged)
+            test.eq(page.groups[1].count, 1)
         end)
 
         test.it("admits only readable items into counts, cursor pages and linked endpoints", function()

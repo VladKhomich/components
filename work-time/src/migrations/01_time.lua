@@ -1,0 +1,108 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local migration_api = require("migration")
+
+local UP: { string } = {
+    -- Fences outlive empty aggregates and remain available to serialize teardown.
+    [[CREATE TABLE kickside_work_time_attachment (
+        attachment_id TEXT NOT NULL PRIMARY KEY,
+        board_id TEXT NOT NULL,
+        feed_epoch BIGINT NOT NULL DEFAULT 0,
+        item_retirement_seq BIGINT NOT NULL DEFAULT 0,
+        scope_revision BIGINT NOT NULL DEFAULT 0,
+        retired_at_ms BIGINT
+    )]],
+    [[CREATE INDEX kickside_work_time_attachment_retired ON kickside_work_time_attachment (retired_at_ms, attachment_id)
+        WHERE retired_at_ms IS NOT NULL]],
+    [[CREATE TABLE kickside_work_time_item (
+        attachment_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        original_minutes BIGINT,
+        estimate_seq BIGINT,
+        feed_epoch BIGINT NOT NULL DEFAULT 0,
+        retired_at_ms BIGINT,
+        PRIMARY KEY (attachment_id, item_id)
+    )]],
+    [[CREATE INDEX kickside_work_time_item_retired ON kickside_work_time_item (retired_at_ms, attachment_id, item_id)
+        WHERE retired_at_ms IS NOT NULL]],
+    [[CREATE TABLE kickside_work_time_worklog (
+        attachment_id TEXT NOT NULL,
+        board_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        person_id TEXT NOT NULL,
+        entry_id TEXT NOT NULL,
+        version BIGINT NOT NULL CHECK (version > 0),
+        minutes BIGINT NOT NULL CHECK (minutes > 0),
+        work_date TEXT NOT NULL,
+        sprint_id TEXT,
+        note TEXT,
+        request_hash TEXT NOT NULL,
+        created_on TEXT NOT NULL,
+        last_seq BIGINT NOT NULL,
+        PRIMARY KEY (attachment_id, entry_id)
+    )]],
+    [[CREATE INDEX kickside_work_time_worklog_item_date ON kickside_work_time_worklog (attachment_id, item_id, work_date, entry_id)]],
+    [[CREATE INDEX kickside_work_time_worklog_person_date ON kickside_work_time_worklog (attachment_id, person_id, work_date, entry_id)]],
+    [[CREATE INDEX kickside_work_time_worklog_board_date ON kickside_work_time_worklog (attachment_id, work_date, entry_id)]],
+    [[CREATE INDEX kickside_work_time_worklog_expiry ON kickside_work_time_worklog (work_date, attachment_id, entry_id)]],
+    [[CREATE TABLE kickside_work_time_mark (
+        attachment_id TEXT NOT NULL PRIMARY KEY,
+        seq BIGINT NOT NULL
+    )]],
+    [[CREATE TABLE kickside_work_time_total (
+        attachment_id TEXT NOT NULL,
+        board_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        minutes BIGINT NOT NULL CHECK (minutes > 0),
+        entry_count BIGINT NOT NULL CHECK (entry_count > 0),
+        over_estimate INTEGER NOT NULL DEFAULT 0 CHECK (over_estimate IN (0, 1)),
+        PRIMARY KEY (attachment_id, item_id)
+    )]],
+    -- An empty sprint id makes unallocated time a single upsertable bucket.
+    [[CREATE TABLE kickside_work_time_daily (
+        attachment_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        person_id TEXT NOT NULL,
+        sprint_id TEXT NOT NULL DEFAULT '',
+        work_date TEXT NOT NULL,
+        minutes BIGINT NOT NULL CHECK (minutes > 0),
+        entry_count BIGINT NOT NULL CHECK (entry_count > 0),
+        PRIMARY KEY (attachment_id, item_id, work_date, person_id, sprint_id)
+    )]],
+    [[CREATE INDEX kickside_work_time_daily_person_date ON kickside_work_time_daily (attachment_id, person_id, work_date, item_id, sprint_id)]],
+    [[CREATE INDEX kickside_work_time_daily_sprint_date ON kickside_work_time_daily (attachment_id, sprint_id, work_date, item_id, person_id)]],
+    [[CREATE INDEX kickside_work_time_daily_board_date ON kickside_work_time_daily (attachment_id, work_date, item_id, person_id, sprint_id)]],
+}
+
+local function execute(db, statement: string)
+    local _, err = db:execute(statement)
+    if err then error(errors.wrap(err, "Work Time storage migration")) end
+end
+
+local function create(db, sqlite: boolean)
+    for _, statement in ipairs(UP) do
+        if sqlite and statement:find("^CREATE TABLE ") then
+            execute(db, statement:gsub("BIGINT", "INTEGER") .. " STRICT")
+        else
+            execute(db, statement)
+        end
+    end
+end
+
+local function drop(db)
+    for _, name in ipairs({ "daily", "total", "mark", "worklog", "item", "attachment" }) do
+        execute(db, "DROP TABLE kickside_work_time_" .. name)
+    end
+end
+
+return migration_api.define(function()
+    migration("01 create Work Time tables", function()
+        database("sqlite", function()
+            up(function(db) create(db, true) end)
+            down(drop)
+        end)
+        database("postgres", function()
+            up(function(db) create(db, false) end)
+            down(drop)
+        end)
+    end)
+end)

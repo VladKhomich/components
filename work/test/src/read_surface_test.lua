@@ -1,13 +1,38 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local test = require("test")
 local clock = require("clock")
 local scoped = require("scoped")
 local steps = require("steps")
 local fixture = require("fixture")
-local store = require("store")
-
+local authorization = require("authorization")
 local function define()
     test.describe("board read surfaces", function()
+        test.it("stamps schema, key lookup, and item history at the same board position", function()
+            local h = scoped.board(scoped.admin())
+            local id = steps.create(h, "task")
+            local point = assert(h.call("get", { item = { id = id } }))
+            local keyed = assert(h.call("get", { item = { key = point.item.key }, min_seq = point.as_of }))
+            local schema = assert(h.call("get_schema", {}))
+            local history = assert(h.call("list_history", { item = { id = id }, min_seq = point.as_of }))
+            for _, read in ipairs({ keyed, schema, history }) do
+                test.eq(read.as_of, point.as_of)
+                test.eq(read.generation, point.generation)
+            end
+            test.eq(keyed.item.id, id)
+        end)
+
+        test.it("reports a Component contract failure while admitting a search request", function()
+            local h = scoped.board(scoped.admin())
+            authorization.fail(h.id, authorization.ACCESS.WRITE, errors.UNAVAILABLE)
+            local page, err = h.call("query", { where = { match = "search" } })
+            authorization.clear(h.id)
+            test.is_nil(page)
+            test.eq(err:kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "contract_unavailable")
+            test.not_nil(assert(h.call("query", {})))
+        end)
+
         test.it("reports independent READ WRITE and ADMIN grants on board reads", function()
             local owner = scoped.admin()
             local h = scoped.board(owner)
@@ -37,7 +62,7 @@ local function define()
             local h = scoped.board(scoped.admin())
             for i = 1, 3 do steps.create(h, "task", { estimate = i }) end
             local out = assert(h.call("explain", { where = { field = "estimate", op = "eq", value = 2 },
-                order = { field = "estimate" }, budget = { rows = 1, deadline = clock.deadline(10000).at } }))
+                order = { field = "estimate" }, budget = { rows = 1, deadline = clock.deadline(10000, time.now()).at } }))
             test.not_nil(out.plan.indexes)
             test.is_true(#out.plan.indexes > 0)
             local previous = ""
@@ -51,7 +76,7 @@ local function define()
             test.is_true(out.budget.deadline_remaining_ms > 0)
             test.is_true(out.budget.deadline_remaining_ms <= 10000)
             test.is_nil(out.items)
-            local deadline = clock.deadline(1000).at
+            local deadline = clock.deadline(1000, time.now()).at
             out = assert(h.call("explain", { budget = { rows = 7, deadline = deadline } }))
             test.eq(out.budget.rows_remaining, 7)
             test.is_true(out.budget.deadline_remaining_ms <= 1000)
@@ -172,15 +197,14 @@ local function define()
             local a, b = scoped.board(admin), scoped.board(admin)
             local item, other = steps.create(a, "task"), steps.create(b, "task")
             local peer = steps.create(a, "task")
-            steps.one(a, { op = "link", item = item, type = "blocks", target = { item = peer } })
-            steps.one(a, { op = "link", item = peer, type = "blocks", target = { item = item } })
-            steps.one(b, { op = "link", item = other, type = "blocks", target = { board = a.id, item = item } })
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_link SET seq = 1 WHERE from_id IN ($1, $2, $3)", { item, other, peer }))
-            db:release()
-            local expected = { item, peer }
-            table.sort(expected)
-            table.insert(expected, b.id < a.id and 1 or 3, other)
+            steps.create(b, "task")
+            local outgoing = assert(steps.apply(a, { { op = "link", item = item, type = "blocks", target = { item = peer } } }))
+            local incoming = assert(steps.apply(b, { { op = "link", item = other, type = "blocks", target = { board = a.id, item = item } } }))
+            test.eq(outgoing.applied, true)
+            test.eq(incoming.applied, true)
+            test.eq(outgoing.seq, incoming.seq)
+            test.eq(steps.one(a, { op = "link", item = peer, type = "blocks", target = { item = item } }).status, "applied")
+            local expected = a.id < b.id and { item, other, peer } or { other, item, peer }
             local after: string? = nil
             for i, source in ipairs(expected) do
                 local page = assert(a.call("list_links", { item = { id = item }, limit = 1, after = after }))
@@ -231,13 +255,16 @@ local function define()
         test.it("orders equal comment timestamps by id and rejects a malformed continuation", function()
             local board = fixture.board()
             local item = steps.create(board, "task")
+            local ops: { steps.Map } = {}
+            for i = 1, 3 do ops[i] = { op = "comment", item = item, body = tostring(i) } end
+            local result = assert(steps.apply(board, ops, { mode = "atomic" }))
             local ids: { string } = {}
-            for i = 1, 3 do ids[i] = steps.one(board, { op = "comment", item = item, body = tostring(i) }).comment end
+            for _, outcome in ipairs(result.outcomes) do ids[#ids + 1] = outcome.comment end
             table.sort(ids)
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_comment SET created_at=$1 WHERE board_id=$2 AND item_id=$3",
-                { clock.now(), board.id, item }))
-            db:release()
+            local comments = steps.call(board, "list_comments", { item = { id = item } }).comments
+            test.eq(#comments, 3)
+            test.eq(comments[1].created_at, comments[2].created_at)
+            test.eq(comments[2].created_at, comments[3].created_at)
             local cursor: string? = nil
             for i, id in ipairs(ids) do
                 local page = assert(board.call("list_comments", { item = { id = item }, limit = 1, after = cursor }))

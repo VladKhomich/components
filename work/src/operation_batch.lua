@@ -1,6 +1,0 @@
--- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Generated from src/contracts/vocabulary.json.
-return {
-    operations = { "approve", "report", "advance", "timer", "create", "set", "transition", "parent", "rank", "comment", "link", "unlink", "delete", "restore" },
-    max_ops = 200,
-}

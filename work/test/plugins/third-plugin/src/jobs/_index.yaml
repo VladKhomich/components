@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.dispatch.jobs
+entries:
+- name: feed
+  kind: function.lua
+  meta: {type: projection.worker}
+  source: file://feed.lua
+  method: run
+  imports:
+    client: kickside.work:client

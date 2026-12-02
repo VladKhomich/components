@@ -81,7 +81,11 @@ async function fixture(mode: string, missing = false, width = 1500, input: { has
       }
       return reply({ packs: [{ id: 'broken:pack', title: 'Broken installed pack', problem: { code: 'invalid_pack', message: 'Pack data is malformed' } }, { id: 'release:pack', title: 'Release pipeline', version: '1.0.0', icon: 'tabler:route', description: 'Release work', requires: [], plugins: [] }] })
     }
-    if (path.endsWith('/options')) return reply({ access, schema_options: { plugins: [mode === 'plugin-validation' ? requiredPlugin : plugin] }, board_apps: [{ id: 'fixture:tracker', title: 'Tracker' }], installed_types: [{ id: 'fixture:rating', title: 'Rating' }] })
+    if (path.endsWith('/options')) return reply({ access, schema_options: {
+      plugins: [mode === 'plugin-validation' ? requiredPlugin : plugin],
+      ui_apps: [{ id: 'fixture:tracker', title: 'Tracker' }],
+      field_types: [{ id: 'fixture:rating', title: 'Rating' }],
+    } })
     if (path.endsWith('/pack_plan')) return reply({
       pack: 'release:pack', version: '1.0.0', digest: 'pack', generation: 2,
       class: 'cosmetic', declaration: view.declaration, changes: [], refused: [], conflicts: [], maps: {},
@@ -485,12 +489,12 @@ it('creates with the declared body, updates description, and keeps an invalid pa
     await page.getByLabel('Description', { exact: true }).fill('Team delivery')
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await expect.poll(() => page.getByText('Pack data is malformed').isVisible()).toBe(true)
-    await shot(page, 'W07-unavailable-pack')
+    await shot(page, 'unavailable-pack')
     await page.getByRole('dialog', { name: 'New board', exact: true }).getByRole('button', { name: 'Create board', exact: true }).click()
     await expect.poll(() => page.locator('kickside-work-board-settings').getAttribute('board-id')).toBe('new')
     expect(Object.keys(requests.find(r => r.path.endsWith('/boards') && 'idempotency_key' in r.body)!.body).sort()).toEqual(['declaration', 'idempotency_key', 'title'])
     expect(requests.find(r => r.path.endsWith('/update'))?.body).toEqual({ description: 'Team delivery' })
-    await shot(page, 'W01-created-with-description'); expect(errors).toEqual([])
+    await shot(page, 'created-with-description'); expect(errors).toEqual([])
   } finally { await page.close() }
 }, 30000)
 
@@ -681,7 +685,7 @@ it('resets a successful Apply once when its read is superseded by a notification
     await f.release()
     await expect.poll(() => page.getByText('Board changes applied.', { exact: true }).isVisible()).toBe(true)
     expect(await page.getByText('Unsaved changes', { exact: true }).count()).toBe(0)
-    await shot(page, 'W03-applied-generation-reset'); expect(f.errors).toEqual([])
+    await shot(page, 'applied-generation-reset'); expect(f.errors).toEqual([])
   } finally { await page.close() }
 }, 30000)
 it('blocks Review for an invalid item key and permits generation-zero initialization', async () => {
@@ -956,6 +960,6 @@ it.each([1500, 900])('keeps CI/CD transitions available at readable zoom with th
     await expect.poll(() => page.getByLabel('State settings', { exact: true }).isVisible()).toBe(true)
     await canvas.press('0')
     expect(await page.locator('.work-edge-label-bg').count()).toBe(11)
-    await shot(page, `W02-cicd-inspector-${width}`); expect(errors).toEqual([])
+    await shot(page, `cicd-inspector-${width}`); expect(errors).toEqual([])
   } finally { await page.close() }
 }, 30000)

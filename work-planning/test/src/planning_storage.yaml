@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: planning_storage_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work_planning_storage}
+  source: file://planning_storage.lua
+  method: run
+  modules: [registry, sql]
+  imports:
+    test: wippy.test:test

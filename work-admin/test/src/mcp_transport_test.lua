@@ -5,11 +5,15 @@ local fixture = require("fixture")
 local json = require("json")
 local uuid = require("uuid")
 local registry = require("registry")
-local time = require("time")
 local mcp_migration_fault = require("mcp_migration_fault")
+local job_wait = require("job_wait")
 local http_client = require("http_client")
 local gateway = require("gateway")
 local NS = "kickside.work.traits:"
+
+local function wait_for_job(board_id: string, check: () -> boolean)
+    assert(job_wait.until_ready(board_id, check), "timed out waiting for the Work job on " .. board_id)
+end
 
 local function create(owner: session.Session, declaration: unknown?): string
     local created = owner.post("/work/boards", {
@@ -96,7 +100,7 @@ local function cases()
     test.describe("published MCP transport over Work traits", function()
         local exercised = {}
         test.it("lists all static Work tools and invokes reads and board administration under trait context", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local id = create(owner)
             local traits = { NS .. "work", NS .. "work_admin" }
             local rpc = credential(owner, id, traits)
@@ -109,7 +113,7 @@ local function cases()
             test.eq(assert(json.decode(updated.content[1].text)).board_id, id)
         end)
         test.it("runs item and saved-view tools against their advertised output schemas", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local id = create(owner)
             local call = checked_tools(credential(owner, id, { NS .. "work", NS .. "work_admin" }), exercised)
             local item = add_item(call)
@@ -135,7 +139,7 @@ local function cases()
             test.eq(call("WorkDeleteView", { view_id = view }).view_id, view)
         end)
         test.it("keeps direct WorkComment and WorkTransition grants within their advertised operations", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local id = create(owner)
             local read_write = checked_tools(credential(owner, id, { NS .. "work" }), exercised)
             local item = add_item(read_write)
@@ -171,7 +175,7 @@ local function cases()
             test.eq(comments[1].body, "Allowed comment")
         end)
         test.it("reports a genuine mixed WorkApply rollback and commits a corrected batch", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local id = create(owner)
             local call = checked_tools(credential(owner, id, { NS .. "work" }), exercised)
             local first, stale = add_item(call), add_item(call)
@@ -203,7 +207,7 @@ local function cases()
             test.eq(call("WorkGetItem", stale_ref).item.values.title, "Corrected")
         end)
         test.it("runs bulk and cross-board move tools against their advertised output schemas", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local traits = { NS .. "work", NS .. "work_admin" }
             local bulk_call = checked_tools(credential(owner, create(owner), traits), exercised)
             add_item(bulk_call)
@@ -220,17 +224,22 @@ local function cases()
             } }
             test.is_true(call("WorkPlanMove", move).allowed)
             local moved = call("WorkMove", move)
-            local status = call("WorkMoveStatus", { move_id = moved.move_id })
-            for attempt = 1, 40 do
-                if status.status == "done" then break end
-                time.sleep("100ms")
+            local status
+            wait_for_job(id, function()
                 status = call("WorkMoveStatus", { move_id = moved.move_id })
-            end
+                return status.status == "done"
+            end)
             test.eq(status.status, "done", json.encode(status))
+            local reads = 0
+            wait_for_job(id, function()
+                reads = reads + 1
+                return call("WorkMoveStatus", { move_id = moved.move_id }).status == "done"
+            end)
+            test.eq(reads, 1)
             test.eq(call("WorkGetItem", { board_id = target, item = { id = status.item } }).item.id, status.item)
         end)
         test.it("runs schema and pack tools against their advertised output schemas", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local id = create(owner)
             local call = checked_tools(credential(owner, id, { NS .. "work", NS .. "work_admin" }), exercised)
             test.eq(call("WorkListBoards").boards[1].board_id, id)
@@ -243,11 +252,11 @@ local function cases()
             test.not_nil(call("WorkSchemaOptions").plugins[1])
             local found = {}
             for _, pack in ipairs(call("WorkListPacks").packs) do found[pack.id] = pack end
-            local required = found["app:configured_pack"].plugins[1]
+            local required = found["app.pack_catalog:configured_pack"].plugins[1]
             test.eq(required.title, "Board enhancements")
             test.eq(required.config_schema.properties.threshold.type, "integer")
             local empty = call("WorkCreateBoard", { idempotency_key = uuid.v4(), title = "MCP pack target" })
-            local request = { board_id = empty.board_id, pack = "app:configured_pack", expected_generation = empty.generation,
+            local request = { board_id = empty.board_id, pack = "app.pack_catalog:configured_pack", expected_generation = empty.generation,
                 plugin_configs = { ["app:ui_plugin"] = { threshold = 2 } } }
             test.not_nil(call("WorkPackPlan", request).digest)
             request.key = uuid.v4()
@@ -256,7 +265,7 @@ local function cases()
             test.eq(call("WorkListPackBoards", { pack = request.pack }).boards[1].board_id, empty.board_id)
         end)
         test.it("records gate approval and an automated stage report over MCP", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local gate = fixture.declaration()
             gate.processes = { { id = "delivery", initial = "review", states = {
                 { id = "review", category = "started", kind = "gate", release_when = {
@@ -283,7 +292,7 @@ local function cases()
             test.eq(runs.stage_runs[1].outcome, "passed")
         end)
         test.it("resumes a parked migration with a schema-valid WorkResumeMigration response", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local declaration = fixture.declaration()
             declaration.processes[1].migration = "follow"
             local id = create(owner, declaration)
@@ -299,31 +308,29 @@ local function cases()
             })
             test.eq(applied.generation, 2)
             local parked
-            for attempt = 1, 80 do
+            wait_for_job(id, function()
                 parked = call("WorkGetSchema").migration_error
-                if parked then break end
-                time.sleep("100ms")
-            end
+                return parked ~= nil
+            end)
             mcp_migration_fault.clear(id)
             test.not_nil(parked)
             local resumed = call("WorkResumeMigration")
             test.is_true(resumed.resumed)
             test.not_nil(resumed.job_id)
             local state
-            for attempt = 1, 80 do
+            wait_for_job(id, function()
                 state = call("WorkGetItem", { item = { id = item } }).item.state
-                if state == "queued" then break end
-                time.sleep("100ms")
-            end
+                return state == "queued"
+            end)
             test.eq(state, "queued")
         end)
         test.it("executes every published static Work tool with schema-valid output", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local descriptors = aliases(credential(owner, create(owner), { NS .. "work", NS .. "work_admin" }))
             for name in pairs(descriptors) do test.is_true(exercised[name], name) end
         end)
         test.it("keeps board and module access in the credential owner's scope", function()
-            local owner, reader, writer = session.admin(), session.member(true), session.member(true)
+            local owner, reader, writer = session.admin(true), session.member(true), session.member(true)
             local id, other = create(owner), create(owner)
             assert(owner.call("grant", { subject_id = reader.id, mask = 1 }, id))
             assert(owner.call("grant", { subject_id = writer.id, mask = 3 }, id))
@@ -344,7 +351,7 @@ local function cases()
             test.is_true(write("tools/call", { name = "WorkUpdateBoard", arguments = { title = "Writer cannot administer" } }).isError)
         end)
         test.it("withholds Work tools from a credential whose owner lacks the tool capability", function()
-            local owner, member = session.admin(), session.member()
+            local owner, member = session.admin(true), session.member()
             local id = create(owner)
             assert(owner.call("grant", { subject_id = member.id, mask = 1 }, id))
             local rpc = credential(member, id, { NS .. "work" })
@@ -353,7 +360,7 @@ local function cases()
             test.is_true(call.isError)
         end)
         test.it("preserves a typed Work-owned error through JSON-RPC", function()
-            local owner = session.admin()
+            local owner = session.admin(true)
             local rpc = credential(owner, create(owner), { NS .. "work", NS .. "work_admin" })
             local result = rpc("tools/call", { name = "WorkResumeMigration", arguments = table.create(0, 1) })
             test.is_true(result.isError)

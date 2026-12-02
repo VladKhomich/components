@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+organization: example
+module: shelf
+description: A small, independently installed Work plugin for shelving tasks.
+type: plugin
+license: LicenseRef-KickSide-Community-1.0
+embed: [example.shelf.ui:files]

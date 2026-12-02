@@ -1,11 +1,31 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local registry = require("registry")
 
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("contract request validation", function()
+        extension_case("rejects malformed pack requests even when the provider is admitted", function()
+            local admin = scoped.admin()
+            local pack = "kickside.work.agent_queue:pack"
+            local found = false
+            for _, entry in ipairs(assert(admin.call("list_packs", {})).packs) do
+                if entry.id == pack then found = true end
+            end
+            test.is_true(found, "Agent Queue is missing from the pack catalog")
+            local board = scoped.board(admin)
+            local before = #steps.events(board)
+            for _, method in ipairs({ "pack_plan", "pack_apply" }) do
+                local result, err = board.call(method, { pack = pack, expected_generation = "invalid" })
+                test.is_nil(result)
+                test.eq(assert(err):details().code, "invalid_shape")
+            end
+            test.eq(#steps.events(board), before)
+        end)
+
         test.it("returns the specific refusal for item-addressed bulk templates", function()
             local h=scoped.board(scoped.admin())
             for _,item in ipairs({"unselected",false}) do
@@ -68,12 +88,19 @@ local function define()
             test.eq(reply.body.details.code, "invalid_json")
         end)
 
-        test.it("retains native contract-open failures in API responses", function()
-            local outsider = scoped.outsider()
-            local result = assert(outsider.call("api_call", { method = "list" }))
-            test.eq(result.status, 403)
-            test.eq(result.body.kind, errors.PERMISSION_DENIED)
-            test.is_false(result.body.success)
+        test.it("returns a native denial when a caller cannot open the board contract", function()
+            local result, err = scoped.outsider().call("open_board", {})
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+        end)
+
+        test.it("maps native board access denials into HTTP responses", function()
+            local board = scoped.board(scoped.admin())
+            local member = scoped.member()
+            local reply = member.http("POST", member.route(board.id, "get_schema"), {})
+            test.eq(reply.status, 403)
+            test.eq(reply.body.kind, errors.PERMISSION_DENIED)
+            test.is_false(reply.body.success)
         end)
 
         for _, method in ipairs({ "create", "list", "get_schema", "plan_schema", "apply_schema", "resume_migration", "apply", "get", "query", "count", "list_changes", "list_history", "get_time_in_state" }) do

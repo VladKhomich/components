@@ -6,6 +6,26 @@ local fixture = require("fixture")
 local steps = require("steps")
 
 local function define()
+    test.describe("item id filters", function()
+        test.it("accepts 200 ids and refuses oversized membership and unsupported operators", function()
+            local h = fixture.board()
+            local id = steps.create(h, "task")
+            local ids = { id }
+            for i = 2, 200 do ids[i] = string.format("00000000-0000-4000-8000-%012d", i) end
+            local where = { field = "id", op = "in", value = ids }
+            test.eq(assert(h.call("query", { where = where })).items[1].id, id)
+            ids[201] = "00000000-0000-4000-8000-000000000201"
+            for _, method in ipairs({ "query", "count", "explain" }) do
+                local result, err = h.call(method, { where = where })
+                test.is_nil(result)
+                test.eq(err:kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_filter")
+            end
+            local result, err = h.call("query", { where = { field = "id", op = "neq", value = id } })
+            test.is_nil(result)
+            test.eq(err:kind(), errors.INVALID)
+        end)
+    end)
     test.describe("declared query grouping and order", function()
         test.it("continues past 200 distinct lanes with exact counts and missing keys last", function()
             local h = fixture.board()

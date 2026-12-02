@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: plugin_feed_contract_test
+  kind: function.lua
+  meta: { type: test, suite: kickside_work }
+  source: file://plugin_feed_contract_test.lua
+  method: run
+  modules: [contract, ctx, json, security, time]
+  imports: &feed_contract_imports
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    board: kickside.work:client
+    work: kickside.work:types
+- name: feed_contract_worker
+  kind: function.lua
+  meta: {type: projection.worker}
+  source: file://plugin_feed_contract_test.lua
+  method: project
+  modules: [contract, ctx, json, security, time]
+  imports: *feed_contract_imports
+  security:
+    policies: [app:frame_contract_access, app:frame_contract_method]
+- name: inspect_projection_frame
+  kind: function.lua
+  source: file://plugin_feed_contract_test.lua
+  method: inspect
+  modules: [contract, ctx, json, security, time]
+  imports: *feed_contract_imports

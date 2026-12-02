@@ -16,17 +16,26 @@ end
 
 local function cases()
     test.describe("Work board administration boundaries", function()
-        test.it("rejects an object in place of the principal reference array", function()
+        test.it("rejects malformed and oversized principal reference arrays", function()
             local owner = session.admin()
             local id = board(owner)
-            local response = owner.post("/work-admin/boards/" .. id .. "/principal_labels", {
-                refs = { owner = { type = "user", id = owner.id } },
-            })
-            test.eq(response.status, 400, json.encode(response.body))
-            test.eq(response.body.details.code, "invalid_principal_refs")
+            local path = "/work-admin/boards/" .. id .. "/principal_labels"
+            local oversized = {}
+            for i = 1, 201 do oversized[i] = { type = "user", id = owner.id } end
+            for _, refs in ipairs({
+                { owner = { type = "user", id = owner.id } },
+                { { type = "unknown", id = owner.id } },
+                { { type = "user", id = "" } },
+                oversized,
+            }) do
+                local response = owner.post(path, { refs = refs })
+                test.eq(response.status, 400, json.encode(response.body))
+                test.eq(response.body.kind, errors.INVALID)
+                test.eq(response.body.details.code, "invalid_principal_refs")
+            end
         end)
 
-        test.it("requires only board ADMIN for the schema options contract", function()
+        test.it("requires READ on the options endpoint independently of the ADMIN contract", function()
             local owner, administrator = session.admin(), session.admin()
             local id = board(owner)
             assert(owner.call("grant", { subject_id = administrator.id, mask = 8 }, id))
@@ -37,9 +46,9 @@ local function cases()
             test.is_nil(err, tostring(err))
             test.not_nil(options)
             local response = administrator.get("/work-admin/boards/" .. id .. "/options")
-            test.eq(response.status, 200, json.encode(response.body))
-            test.is_true(response.body.data.access.admin)
-            test.is_false(response.body.data.access.read)
+            test.eq(response.status, 403, json.encode(response.body))
+            test.eq(response.body.kind, errors.PERMISSION_DENIED)
+            test.eq(response.body.details.code, "board_access_denied")
             local _, read_err = administrator.call("get_schema", {}, id)
             test.not_nil(read_err)
             test.eq(read_err:kind(), errors.PERMISSION_DENIED)
@@ -48,6 +57,16 @@ local function cases()
             local _, denied = reader.call("schema_options", {}, id)
             test.not_nil(denied)
             test.eq(denied:kind(), errors.PERMISSION_DENIED)
+        end)
+
+        test.it("returns a coded invalid error for a blank board id", function()
+            local owner = session.admin()
+            local base = "/work-admin/boards/%20"
+            for _, response in ipairs({ owner.get(base .. "/options"), owner.post(base .. "/principal_labels", { refs = {} }) }) do
+                test.eq(response.status, 400, json.encode(response.body))
+                test.eq(response.body.kind, errors.INVALID)
+                test.eq(response.body.details.code, "board_id_required")
+            end
         end)
 
         test.it("does not list a board after creation refuses a duplicate prefix", function()
@@ -145,7 +164,11 @@ local function cases()
             local options = owner.get("/work-admin/boards/" .. id .. "/options")
             test.eq(options.status, 200, json.encode(options.body))
             local installed = false
-            for _, field in ipairs(options.body.data.installed_types) do
+            test.eq(type(options.body.data.access), "table")
+            for _, alias in ipairs({ "guards", "filters", "board_apps", "installed_types" }) do
+                test.is_nil(options.body.data[alias], alias)
+            end
+            for _, field in ipairs(options.body.data.schema_options.field_types) do
                 if field.id == "app:settings_integer_field" then installed = true end
             end
             test.is_true(installed)
@@ -181,7 +204,7 @@ local function cases()
             local options = owner.get("/work-admin/boards/" .. id .. "/options")
             test.eq(options.status, 200, json.encode(options.body))
             local types = {}
-            for _, field in ipairs(options.body.data.installed_types) do types[field.id] = field end
+            for _, field in ipairs(options.body.data.schema_options.field_types) do types[field.id] = field end
             local ref, measure = types["app:settings_reference_field"], types["app:settings_quantity_field"]
             test.eq(ref.form, "ref")
             test.eq(ref.config_schema.properties.target.type, "string")

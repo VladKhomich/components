@@ -9,73 +9,43 @@ entries:
   kind: ns.dependency
   component: kickside/work
   version: '>=0.1.52'
+- name: dep.migration
+  kind: ns.dependency
+  component: wippy/migration
+  version: '>=0.3.26'
+- name: dep.contract
+  kind: ns.dependency
+  component: kickside/contract
+  version: '>=0.3.13'
 - name: target_db
   kind: ns.requirement
   meta:
     value_kind: db.sql
     comment: The same SQL target as kickside.work:target_db.
   targets:
-  - {entry: 'kickside.work.time:storage_config', path: .meta.db_id}
-  - {entry: 'kickside.work.time:migrate_storage', path: .meta.target_db}
-  - {entry: 'kickside.work.time:storage_db_access', path: .policy.resources}
-- name: user_security_scope
-  kind: ns.requirement
-  meta: {value_kind: security.scope}
-  default: kickside.security.groups:members
-  targets:
-  - {entry: 'kickside.work.time:module_access', path: '.groups +='}
-  - {entry: 'kickside.work.time:provider_access', path: '.groups +='}
-  - {entry: 'kickside.work.time.worklogs:mutation_access', path: '.groups +='}
-  - {entry: 'kickside.work.time.projection:worker_discovery', path: '.groups +='}
-  - {entry: 'kickside.work.time.api:transport_access', path: '.groups +='}
-  - {entry: 'kickside.work.time.api:endpoint_access', path: '.groups +='}
-- name: plugin
+  - {entry: 'kickside.work.time:db_config', path: .meta.db_id}
+  - {entry: 'kickside.work.time.migrations:01_time', path: .meta.target_db}
+  - {entry: 'kickside.work.time.security:db_access', path: .policy.resources}
+- name: db_config
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Time
-    description: Log time and track original and remaining estimates on Work items.
-    icon: tabler:clock
-    category: Time tracking
-    attachment: kickside.work.time:attachment
-    projections:
-    - kind: kickside.work.time:items
-      input: state
-      worker_ref: func://kickside.work.time.projection:worker
-    seams: ['kickside.work.time.reads:logged_time']
-    tools:
-    - kickside.work.time.api:log_time
-    - kickside.work.time.api:edit_worklog
-    - kickside.work.time.api:delete_worklog
-    - kickside.work.time.api:list_worklogs
-    - kickside.work.time.api:time_totals
-    schema:
-      provider: kickside.work.time:schema_provider
-    config_schema:
-      type: object
-      additionalProperties: false
-      properties:
-        rounding_minutes:
-          title: Rounding increment in minutes
-          description: Round new durations to the nearest increment, with ties rounded up and a minimum of one increment.
-          type: integer
-          enum: [1, 5, 15, 30]
-          default: 1
-        entry_visibility:
-          title: Worklog visibility
-          description: All shows entries on items you can read. Self limits timesheets and CSV to your own entries unless you are a board administrator. Item totals, badges and filters are shared with everyone who can read the item.
-          type: string
-          enum: [all, self]
-          default: all
-        item_types:
-          title: Allowed item types
-          description: IDs of existing board item types that accept worklogs and estimates.
-          type: array
-          items: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
-          maxItems: 50
-          uniqueItems: true
-          default: []
+  meta: {private: true, db_id: ''}
+- name: client
+  kind: library.lua
+  source: file://client.lua
+  modules: [contract, security]
+  imports:
+    types: kickside.work.time:types
+- name: types
+  kind: library.lua
+  source: file://types.lua
+- name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.time.binding:plugin_describe', validate_config: 'kickside.work.time.binding:plugin_validate_config', attached: 'kickside.work.time.binding:plugin_attached', detached: 'kickside.work.time.binding:plugin_detached'}
+- name: attachment_manifest
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'kickside.work.time:attachment'}
 - name: attachment
   kind: contract.binding
   meta:
@@ -90,78 +60,130 @@ entries:
       output:
       - {type: 'kickside.work.time.events:worklog.changed', system_only: true}
       - {type: 'kickside.work.time.events:time.over_estimate', system_only: true}
+      - {type: 'kickside.work.time.events:worklog.created', system_only: true}
+      - {type: 'kickside.work.time.events:worklog.edited', system_only: true}
+      - {type: 'kickside.work.time.events:worklog.deleted', system_only: true}
+    projections:
+    - kind: kickside.work.time:worklogs
+      worker_ref: func://kickside.work.time.persist:worklog_fold
+      input_mode: prefetch_events
+    retention: {event_days: 400}
   contracts:
   - contract: kickside.contract:component
     methods: {get_status: 'kickside.core.threads:thread_status'}
   - contract: kickside.contract:deletable
     context_required: [component_id]
-    methods: {delete: 'kickside.work.time.retention:delete_attachment'}
+    methods: {delete: 'kickside.work.time.binding:delete_attachment'}
 - name: schema_provider
   kind: contract.binding
   contracts:
   - contract: kickside.work:schema_provider
-    methods: {resolve: 'kickside.work.time:resolve_schema'}
-- name: resolve_schema
-  kind: function.lua
-  source: file://schema/provider.lua
-  method: resolve
-  imports:
-    work: kickside.work:types
-    config: kickside.work.time:config
-- name: config
-  kind: library.lua
-  source: file://schema/config.lua
-  imports:
-    work: kickside.work:types
-- name: module_access
-  kind: security.policy
-  meta: {title: Work Time, surface: kickside.work.time, intent: module_access}
-  groups: []
-  policy:
-    resources:
-    - kickside.work.time:plugin
-    - kickside.work.time:attachment
-    - kickside.work.time:schema_provider
-    - kickside.work.time.projection:worker
-    - kickside.work.time.reads:logged_time
-    - kickside.work.time:estimate_fields
-    - kickside.work.time.events:worklog.changed
-    - kickside.work.time.events:time.over_estimate
-    - kickside.work.time.events:worklog_changed_port
-    - kickside.work.time.events:over_estimate_port
-    actions: [registry.get, registry.find]
-    effect: allow
-- name: provider_access
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [kickside.work.time:schema_provider, kickside.work.time:resolve_schema]
-    actions: [contract.get, contract.open, contract.call, funcs.call]
-    effect: allow
-- name: storage_config
-  kind: registry.entry
-  meta: {private: true}
-- name: storage_config_access
-  kind: security.policy
-  meta: {private: true, service_only: true}
-  groups: []
-  policy: {resources: [kickside.work.time:storage_config], actions: [registry.get], effect: allow}
-- name: storage_db_access
-  kind: security.policy
-  meta: {private: true, service_only: true}
-  groups: []
-  policy: {resources: [], actions: [db.get], effect: allow}
-- name: storage
-  kind: library.lua
-  source: file://storage/database.lua
-  modules: [registry, sql]
-- name: migrate_storage
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work-time]
-    timestamp: '2026-11-24T00:00:00Z'
-  source: file://storage/create_tables.lua
-  method: migrate
-  imports:
-    migration: wippy.migration:migration
+    methods: {resolve: 'kickside.work.time.binding:resolve_schema'}
+- name: logged_time
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'kickside.work.time.binding:match_scope'}
+# BEGIN generated from src/domain/vocabulary.json
+- name: api_router
+  kind: ns.requirement
+  meta: {value_kind: http.router, comment: The authenticated router used by Work.}
+  targets:
+  - {entry: 'kickside.work.time.api:create.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:edit.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:delete.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:list.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:totals.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:summary.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:context.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.time.api:export.endpoint', path: .meta.router}
+- name: time
+  kind: contract.definition
+  methods:
+  - name: create
+    description: 'Log time on a Work item'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"minutes":{"type":"integer","minimum":1,"maximum":525600},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192},"key":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","item","minutes","work_date","key"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1},"replayed":{"type":"boolean"}},"required":["id","version","replayed"],"additionalProperties":false}'
+  - name: edit
+    description: 'Edit a versioned worklog'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1},"minutes":{"type":"integer","minimum":1,"maximum":525600},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192}},"required":["board_id","id","expected_version"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1}},"required":["id","version"],"additionalProperties":false}'
+  - name: delete
+    description: 'Delete a versioned worklog'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1}},"required":["board_id","id","expected_version"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1}},"required":["id","version"],"additionalProperties":false}'
+  - name: list
+    description: 'List visible Work time entries'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"from":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"to":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"person":{"type":"string","minLength":1,"maxLength":255},"cursor":{"type":"string","minLength":1,"maxLength":4096},"limit":{"type":"integer","minimum":1,"maximum":100},"sort":{"type":"string","enum":["oldest","newest"],"description":"Sort by work date and entry ID. Defaults to oldest first."}},"required":["board_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"entries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"person":{"type":"string","minLength":1,"maxLength":255},"person_name":{"type":"string"},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"minutes":{"type":"integer","minimum":1},"version":{"type":"integer","minimum":1},"note":{"type":"string","maxLength":8192},"sprint":{"type":"string","minLength":1,"maxLength":255},"can_edit":{"type":"boolean"}},"required":["id","item","person","work_date","minutes","version","can_edit"],"additionalProperties":false}},"cursor":{"type":"string","minLength":1,"maxLength":4096}},"required":["entries"],"additionalProperties":false}'
+  - name: totals
+    description: 'Read Work time totals'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"from":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"to":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"person":{"type":"string","minLength":1,"maxLength":255},"cursor":{"type":"string","minLength":1,"maxLength":4096},"limit":{"type":"integer","minimum":1,"maximum":100},"sprint":{"type":"string","minLength":1,"maxLength":255},"group_by":{"type":"string","enum":["board","person_week","sprint"]}},"required":["board_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint":{"type":"string","minLength":1,"maxLength":255},"person":{"type":"string","minLength":1,"maxLength":255},"person_name":{"type":"string"},"week":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"entry_count":{"type":"integer","minimum":0},"minutes":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"points":{"type":"number"}},"required":["board_id","entry_count","minutes"],"additionalProperties":false}},"cursor":{"type":"string","minLength":1,"maxLength":4096},"coverage":{"type":"string","enum":["complete","limited"]},"direct_minutes":{"type":"integer","minimum":0},"subtree":{"type":"string","enum":["unavailable"]},"subtree_minutes":{"type":"integer","minimum":0},"entry_count":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"remaining_minutes":{"type":"integer"},"over_estimate":{"type":"boolean"}},"required":["coverage"],"additionalProperties":false}'
+  - name: summary
+    description: 'Read direct time and estimates for a batch of items'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"items":{"type":"array","items":{"type":"string","minLength":1,"maxLength":255},"minItems":1,"maxItems":100}},"required":["board_id","items"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"item":{"type":"string","minLength":1,"maxLength":255},"minutes":{"type":"integer","minimum":0},"entry_count":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"remaining_minutes":{"type":"integer"},"over_estimate":{"type":"boolean"}},"required":["item","minutes","entry_count","over_estimate"],"additionalProperties":false}}},"required":["items"],"additionalProperties":false}'
+  - name: context
+    description: 'Read effective time tracking settings and logging eligibility'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"rounding_minutes":{"type":"integer","enum":[1,5,15,30]},"entry_visibility":{"type":"string","enum":["all","self"]},"min_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"max_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"can_log":{"type":"boolean"},"capabilities":{"type":"object","properties":{"sprints":{"type":"boolean"}},"required":["sprints"],"additionalProperties":false}},"required":["rounding_minutes","entry_visibility","min_date","max_date","can_log","capabilities"],"additionalProperties":false}'
+- name: time_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work.time:time
+    default: true
+    methods:
+      create: kickside.work.time.binding:handle_create
+      edit: kickside.work.time.binding:handle_edit
+      delete: kickside.work.time.binding:handle_delete
+      list: kickside.work.time.binding:handle_list
+      totals: kickside.work.time.binding:handle_totals
+      summary: kickside.work.time.binding:handle_summary
+      context: kickside.work.time.binding:handle_context
+- name: estimate_fields
+  kind: contract.definition
+  methods:
+  - name: fields
+    description: 'Discover the active Time estimate field codes'
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"original":{"type":"string","minLength":1,"maxLength":255},"remaining":{"type":"string","minLength":1,"maxLength":255}},"anyOf":[{"required":["original","remaining"]},{"maxProperties":0}],"additionalProperties":false}'
+- name: estimate_fields_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work.time:estimate_fields
+    default: true
+    methods: {fields: kickside.work.time.binding:handle_estimate_fields}
+# END generated

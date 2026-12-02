@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: fixture_append_events
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: append_events
+  modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open, app:realtime_capture_events, app:fixture_gate_signals, app:fixture_gate_registry]
+  imports: &threads_fixture_imports
+    authorization: app:authorization_probe
+    delivery_probe: app:stage_delivery_probe
+    receipt_probe: app:receipt_probe
+    schema_guard_probe: app:schema_guard_probe
+    binding_probe: app:binding_probe
+    retirement_probe: app:retirement_threads
+    retention_probe: app:retention_append
+    reindex_probe: app:reindex_threads
+    move_probe: app:move_phase_probe
+    bulk_fixture: app:bulk_threads_fixture
+    pack_fixture: app:pack_pause_fixture
+    domain: kickside.work:types
+- name: fixture_catch_up_projection
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: catch_up_projection
+  modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open, app:realtime_capture_events, app:fixture_gate_signals, app:fixture_gate_registry]
+  imports: *threads_fixture_imports
+- name: fixture_retire_subjects
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: retire_subjects
+  modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open]
+  imports: *threads_fixture_imports
+- name: real_threads
+  kind: contract.binding
+  contracts:
+  - contract: kickside.core:threads
+    methods:
+      create: kickside.core.threads:create_method
+      ensure_thread: kickside.core.threads:ensure_thread_method
+      emit: kickside.core.threads:emit_method
+      purge: kickside.core.threads:purge_method
+      find: kickside.core.threads:find_method
+      upsert: kickside.core.threads:upsert_method
+      update: kickside.core.threads:update_method
+      delete: kickside.core.threads:delete_method
+      list: kickside.core.threads:list_method
+      list_events: kickside.core.threads:list_events_method
+      retire_subjects: kickside.core.threads:retire_subjects_method
+      prune_boundary: kickside.core.threads:prune_boundary_method
+      find_event_by_external: kickside.core.threads:find_event_by_external_method
+      append_events: kickside.core.threads:append_events_method
+      append_event: kickside.core.threads:append_event_method
+      list_children: kickside.core.threads:list_children_method
+      list_edges: kickside.core.threads:list_edges_method
+      list_classes: kickside.core.threads:list_classes_method
+      register_projection: kickside.core.threads:register_projection_method
+      list_projections: kickside.core.threads:list_projections_method
+      get_projection_cursor: kickside.core.threads:get_projection_cursor_method
+      catch_up_projection: kickside.core.threads:catch_up_projection_method
+      pause_projection: kickside.core.threads:pause_projection_method
+      resume_projection: kickside.core.threads:resume_projection_method
+      remove_projection: kickside.core.threads:remove_projection_method
+- name: fixture_threads_open
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers: [app:fixture_append_events, app:fixture_catch_up_projection, app:fixture_retire_subjects]
+  policy:
+    resources: [app:real_threads]
+    actions: [contract.open, registry.get]
+    effect: allow
+- name: threads_fixture_migration
+  kind: function.lua
+  meta: {type: migration, timestamp: '2026-11-27T00:00:00Z', target_db: app:db}
+  source: file://threads_fixture_migration.lua
+  method: migrate
+  imports: {migration: wippy.migration:migration}

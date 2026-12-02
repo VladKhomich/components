@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.plugins
+entries:
+- name: call
+  kind: library.lua
+  source: file://call.lua
+  modules: [channel, contract, funcs, security, time]
+  imports:
+    types: kickside.work:types
+- name: catalog
+  kind: library.lua
+  source: file://catalog.lua
+  modules: [hash, contract]
+  imports:
+    failure: kickside.work.domain:failure
+    schema: kickside.work.domain:schema
+    consts: kickside.work.domain:consts
+    call: kickside.work.plugins:call
+    plugin_rules: kickside.work.domain:plugin_rules
+    plugin_schema: kickside.contract:plugin_schema
+    values: kickside.work.domain:values
+    types: kickside.work:types
+- name: guards
+  kind: library.lua
+  source: file://guards.lua
+  modules: [contract]
+  imports:
+    call: kickside.work.plugins:call
+    catalog: kickside.work.plugins:catalog
+    failure: kickside.work.domain:failure
+    rules: kickside.work.domain:access_rules
+    fields: kickside.work.domain:fields
+    local_types: kickside.work.plugins:types
+    plugin_rules: kickside.work.domain:plugin_rules
+    types: kickside.work:types
+- name: operands
+  kind: library.lua
+  source: file://operands.lua
+  modules: [contract, time]
+  imports:
+    call: kickside.work.plugins:call
+    catalog: kickside.work.plugins:catalog
+    clock: kickside.work.domain:clock
+    local_types: kickside.work.plugins:types
+    operands: kickside.work.domain:operands
+    predicates: kickside.work.domain:predicates
+    plugin_rules: kickside.work.domain:plugin_rules
+    types: kickside.work:types
+- name: scopes
+  kind: library.lua
+  source: file://scopes.lua
+  modules: [contract]
+  imports:
+    failure: kickside.work.domain:failure
+    search: kickside.work.plugins:search
+    catalog: kickside.work.plugins:catalog
+    local_types: kickside.work.plugins:types
+    types: kickside.work:types
+- name: search
+  kind: library.lua
+  source: file://search.lua
+  modules:
+  - contract
+  imports:
+    domain: kickside.work.domain:search
+    failure: kickside.work.domain:failure
+    local_types: kickside.work.plugins:types
+    catalog: kickside.work.plugins:catalog
+    types: kickside.work:types
+- name: packs
+  kind: library.lua
+  source: file://packs.lua
+  modules: [contract, hash, registry]
+  imports:
+    plugin_rules: kickside.work.domain:plugin_rules
+    registry_values: kickside.work.domain:registry_values
+    types: kickside.work:types
+    local_types: kickside.work.plugins:types
+    values: kickside.work.domain:values
+    catalog: kickside.work.plugins:catalog
+    pack_catalog: kickside.work.domain:pack_catalog
+- name: ui_apps
+  kind: library.lua
+  source: file://ui_apps.lua
+  modules: [contract, registry]
+  imports:
+    catalog: kickside.work.plugins:catalog
+    plugin_rules: kickside.work.domain:plugin_rules
+    types: kickside.work:types
+- name: authoring
+  kind: library.lua
+  source: file://authoring.lua
+  imports:
+    work: kickside.work:types
+    types: kickside.work.plugins:types
+    scopes: kickside.work.plugins:scopes
+    search: kickside.work.plugins:search
+    guards: kickside.work.plugins:guards
+    ui_app: kickside.work.plugins:ui_apps
+- name: types
+  kind: library.lua
+  source: file://types.lua
+  modules: [funcs]
+  imports:
+    work: kickside.work:types
+- name: preparers
+  kind: library.lua
+  source: file://preparers.lua
+  modules: [contract]
+  imports:
+    local_types: kickside.work.plugins:types
+    catalog: kickside.work.plugins:catalog
+    failure: kickside.work.domain:failure
+    types: kickside.work:types

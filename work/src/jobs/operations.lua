@@ -1,33 +1,31 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
+local work_types = require("work_types")
 local jobs = require("jobs")
 local identity = require("identity")
-local rows = require("rows")
-local store = require("store")
+local operation_commands = require("operation_commands")
 local clock = require("clock")
 local deadline = require("deadline")
 local bulk = require("bulk")
 local move = require("move")
 local pack = require("pack")
 local types = require("types")
-local guard = require("guard")
+local writer = require("writer")
 local job_types = require("job_types")
 local limits = require("limits")
 local M = {}
-local function owner(input: types.Locator): (types.Owner?, error?)
-    local db, err = store.open()
-    if not db then return nil, err end
-    local out, oerr = rows.get(db, input.board_id, input.operation_id, nil, nil)
-    db:release()
+local function owner(input: work_types.OperationLocator): (work_types.OperationRow?, error?)
+    local out, oerr = operation_commands.get(input.board_id, input.operation_id, nil, nil)
     if oerr then return nil, oerr end
     if not out then return nil, errors.new({ kind = errors.NOT_FOUND, message = "operation owner is absent", details = { code = "operation_not_found" } }) end
     return out, nil
 end
-function M.batch(input: types.Locator): (boolean?, error?)
+function M.batch(input: work_types.OperationLocator): (boolean?, error?)
     local until_at, derr = deadline.bound(input.deadline)
     if derr or not until_at then return nil, derr end
     local out, err = owner(input)
     if err or not out then return nil, err end
-    if guard.actor_id() ~= out.actor_id then
+    if writer.actor_id() ~= out.actor_id then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "operation executes under its captured identity", details = { code = "operation_identity_mismatch" } })
     end
     out.deadline = until_at
@@ -41,7 +39,7 @@ function M.run(input: types.Input): (unknown, error?)
     local until_at, derr = deadline.bound(input.job.deadline)
     if derr or not until_at then return nil, derr end
     for _ = 1, settings.operation_batches_per_run do
-        if clock.passed(until_at) then break end
+        if clock.passed(until_at, time.now()) then break end
         local valid, lerr = jobs.lease_valid(input.job.id, { token = input.job.lease_token, execution_seq = input.job.execution_seq })
         if lerr then return nil, lerr end
         if not valid then return { self_completed = true }, nil end
@@ -56,13 +54,13 @@ function M.run(input: types.Input): (unknown, error?)
             local permanent = job_types.is_deterministic_kind(berr:kind()) or (berr:kind() == errors.INTERNAL and berr:retryable() == false)
             local current, cerr = owner(input.payload)
             if cerr or not current then return nil, cerr end
-            local rerr = rows.update(current, permanent and "failed" or "running", (berr:details() or {}).code :: string?)
+            local rerr = operation_commands.update(current, permanent and "failed" or "running", (berr:details() or {}).code :: string?)
             if rerr then return nil, rerr end
             return nil, berr :: error
         end
         if done then return { record = { status = "completed" } }, nil end
     end
-    local completion, err = jobs.complete(input.job.id, { token = input.job.lease_token, execution_seq = input.job.execution_seq }, { rearm = clock.now() })
+    local completion, err = jobs.complete(input.job.id, { token = input.job.lease_token, execution_seq = input.job.execution_seq }, { rearm = clock.timestamp(time.now()) })
     if err then return nil, err end
     return { self_completed = true, completion = completion }, nil
 end

@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local interval_repo = require("interval_repo")
+local storage_types = require("storage_types")
 local access = require("access")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local budget = require("budget")
 local consts = require("consts")
 local domain = require("domain")
@@ -8,9 +11,9 @@ local fields = require("fields")
 local interval_views = require("interval_views")
 local item_view = require("item_view")
 local peers = require("peers")
-local read_rows = require("read_rows")
+local history_repo = require("history_repo")
 local rules = require("rules")
-local store = require("store")
+local codec = require("codec")
 local types = require("types")
 
 local M = {}
@@ -29,7 +32,7 @@ local function cursor_of(text: string?): (integer?, integer?, error?)
     return math.tointeger(tonumber(seq)), math.tointeger(tonumber(n)), nil
 end
 
-local function list_history(request: types.HistoryRequest, context: types.ReadContext): (types.HistoryResult?, error?)
+local function list_history(request: domain.HistoryRequest, context: types.ReadContext): (domain.HistoryResult?, error?)
     local unsupported = access.non_item(request)
     if unsupported then return nil, unsupported end
     local limit = request.limit or 50
@@ -37,7 +40,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
     local before_seq, before_n, cerr = cursor_of(request.before)
     if cerr then return nil, cerr end
     local catalog: { [string]: domain.Field } = {}
-    local result, read_err = access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.HistoryResult?, error?)
+    local result, read_err = access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.HistoryResult?, error?)
         local subject: string? = nil
         if request.item then
             local item, err = item_view.find(tx, board, request.item)
@@ -46,16 +49,16 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
             subject = "i:" .. item.item_id
         end
         catalog = peers.catalog(board)
-        local rows, err = read_rows.history(tx, board.board_id, subject, before_seq, before_n, limit + 1)
+        local rows, err = history_repo.page(tx, board.board_id, subject, before_seq, before_n, limit + 1)
         if err then return nil, errors.wrap(err, "history read failed") end
-        local entries: { types.HistoryEntry } = {}
+        local entries: { domain.HistoryEntry } = {}
         for i = 1, math.min(#(rows or {}), limit) do
             local r = rows[i] :: domain.Row
-            local field_id = store.int(r.field_id)
+            local field_id = codec.int(r.field_id)
             local field = field_id and board.model.by_id[field_id] or nil
-            local before, decode_err = store.stored(r.before, nil)
+            local before, decode_err = codec.stored(r.before, nil)
             if decode_err then return nil, decode_err end
-            local after, decode_err = store.stored(r.after, nil)
+            local after, decode_err = codec.stored(r.after, nil)
             if decode_err then return nil, decode_err end
             if field then
                 if before ~= nil then
@@ -69,7 +72,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
                     after = surface :: domain.Json
                 end
             end
-            local subject_text, decode_err = store.need(r, "subject")
+            local subject_text, decode_err = codec.need(r, "subject")
             if decode_err or subject_text == nil then return nil, decode_err end
 
             local item_id = subject_text:match("^i:(.+)$")
@@ -77,11 +80,11 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
             local held: domain.Item? = nil
             if item_id then
                 local herr: error?
-                held, herr = store.item(tx, board.board_id, item_id)
+                held, herr = item_repo.get(tx, board.board_id, item_id)
                 if herr then return nil, herr end
                 visible = held ~= nil
                 if held then
-                    local allowed, aerr = access_rows.permits(tx, board, held.item_id)
+                    local allowed, aerr = visibility_repo.permits(tx, board, held.item_id)
                     if aerr then return nil, aerr end
                     visible = allowed
                 end
@@ -89,7 +92,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
             if field_id and field_id > 0 and not field then visible = false end
             if field then visible = visible and rules.field(board, field, "read", held and held.document) end
             if visible and board.compiled.visibility then
-                local kind, decode_err = store.need(r, "kind")
+                local kind, decode_err = codec.need(r, "kind")
                 if decode_err or kind == nil then return nil, decode_err end
 
                 if kind == "link" or kind == "unlink" then
@@ -97,7 +100,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
                     if type(target) == "table" then
                         local ref = target :: { board: string?, item: string? }
                         if ref.board == board.board_id and ref.item then
-                            local peer, perr = store.item(tx, board.board_id, ref.item)
+                            local peer, perr = item_repo.get(tx, board.board_id, ref.item)
                             if perr then return nil, perr end
                             if not peer or not rules.visible(board, peer.document) then after = nil end
                         end
@@ -106,7 +109,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
                     for _, side in ipairs({ "before", "after" }) do
                         local raw = side == "before" and before or after
                         if type(raw) == "string" then
-                            local parent, perr = store.item(tx, board.board_id, raw)
+                            local parent, perr = item_repo.get(tx, board.board_id, raw)
                             if perr then return nil, perr end
                             if not parent or not rules.visible(board, parent.document) then
                                 if side == "before" then before = nil else after = nil end
@@ -116,48 +119,48 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
                 elseif (kind == "created" or kind == "parent_refused") and type(after) == "table" then
                     local meta = after :: domain.JsonObject
                     if kind == "parent_refused" and type(before) == "string" then
-                        local parent, perr = store.item(tx, board.board_id, before)
+                        local parent, perr = item_repo.get(tx, board.board_id, before)
                         if perr then return nil, perr end
                         if not parent or not rules.visible(board, parent.document) then before = nil end
                     end
                     if type(meta.parent) == "string" then
-                        local parent, perr = store.item(tx, board.board_id, meta.parent)
+                        local parent, perr = item_repo.get(tx, board.board_id, meta.parent)
                         if perr then return nil, perr end
                         if not parent or not rules.visible(board, parent.document) then meta.parent = nil end
                     end
                 end
             end
             if visible then
-                local at, decode_err = store.need(r, "at")
+                local at, decode_err = codec.need(r, "at")
                 if decode_err or at == nil then return nil, decode_err end
 
-                local actor, decode_err = store.need(r, "actor")
+                local actor, decode_err = codec.need(r, "actor")
                 if decode_err or actor == nil then return nil, decode_err end
 
-                local kind, decode_err = store.need(r, "kind")
+                local kind, decode_err = codec.need(r, "kind")
                 if decode_err or kind == nil then return nil, decode_err end
 
-                local subject, decode_err = store.need(r, "subject")
+                local subject, decode_err = codec.need(r, "subject")
                 if decode_err or subject == nil then return nil, decode_err end
 
-                local count, decode_err = store.need_int(r, "n")
+                local count, decode_err = codec.need_int(r, "n")
                 if decode_err or count == nil then return nil, decode_err end
 
-                local seq, decode_err = store.need_int(r, "seq")
+                local seq, decode_err = codec.need_int(r, "seq")
                 if decode_err or seq == nil then return nil, decode_err end
 
                 entries[#entries + 1] = { seq = seq, n = count, subject = subject,
                     kind = kind, field = field and field.code or nil, before = before, after = after,
-                    actor = actor, source = store.text(r.source), at = at }
+                    actor = actor, source = codec.text(r.source), at = at }
             end
         end
         local last = rows and rows[math.min(#rows, limit)]
-        local result: types.HistoryResult = { entries = entries }
+        local result: domain.HistoryResult = { entries = entries }
         if #(rows or {}) > limit and last then
-            local count, decode_err = store.need_int(last, "n")
+            local count, decode_err = codec.need_int(last, "n")
             if decode_err or count == nil then return nil, decode_err end
 
-            local seq, decode_err = store.need_int(last, "seq")
+            local seq, decode_err = codec.need_int(last, "seq")
             if decode_err or seq == nil then return nil, decode_err end
 
             result.next = seq .. ":" .. count
@@ -165,7 +168,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
         if request.item and not request.before and has(request.include, "intervals") then
             local item, err = item_view.find(tx, board, request.item)
             if err or not item then return nil, err end
-            local held, ierr = store.intervals(tx, board.board_id, item.item_id, nil, consts.LIMITS.page)
+            local held, ierr = interval_repo.list(tx, board.board_id, item.item_id, nil, consts.LIMITS.page)
             if ierr or not held then return nil, ierr end
             local views, verr = interval_views.render(board, held, item.document)
             if verr or not views then return nil, verr end
@@ -212,8 +215,8 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
     return result, nil
 end
 
-function M.list_history(request: types.HistoryRequest): (types.HistoryResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.HistoryResult?, error?) return list_history(request, context) end)
+function M.list_history(request: domain.HistoryRequest): (domain.HistoryResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.HistoryResult?, error?) return list_history(request, context) end)
 end
 
 return M

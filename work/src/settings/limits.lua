@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local defaults = require("defaults")
 local clock = require("clock")
 local types = require("types")
@@ -29,7 +30,7 @@ M.DEFINITIONS = {
     bulk_batch_ops = { default = 200, min = 1, max = 200 },
 }
 function M.validate(key: string, value: unknown): error?
-    local rule: types.SettingRule? = M.DEFINITIONS[key]
+    local rule: { default: integer, min: integer, max: integer }? = M.DEFINITIONS[key]
     if not rule or type(value) ~= "number" or math.tointeger(value) == nil or value < rule.min or value > rule.max then
         return errors.new({ kind = errors.INVALID, message = key .. " is an integer in " .. (rule and (rule.min .. ".." .. rule.max) or "a declared range"),
             details = { code = "invalid_setting", key = key } })
@@ -50,6 +51,6 @@ end
 function M.deadline(key: string): (types.Deadline?, error?)
     local values, err = M.read()
     if err or not values then return nil, err end
-    return clock.deadline(values[key] :: integer), nil
+    return clock.deadline(values[key] :: integer, time.now()), nil
 end
 return M

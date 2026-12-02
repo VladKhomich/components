@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.jobs
+entries:
+- name: retire
+  kind: function.lua
+  meta: {type: kickside.retention.owner, private: true}
+  source: file://retire.lua
+  method: run
+  modules: [funcs, time]
+  imports:
+    db: kickside.work.templates.persist:db
+    catalog: kickside.work.templates.persist:catalog_repo
+    requests: kickside.work.templates.persist:request_repo
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access,
+    kickside.work.templates.security:threads_call]}

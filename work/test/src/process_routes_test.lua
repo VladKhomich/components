@@ -46,11 +46,6 @@ local function state(h: fixture.Handle, item: string)
     return assert(steps.get(h, item)).item.state
 end
 
-local function process_jobs(h: fixture.Handle, predicate: string): integer
-    return rows.scalar("SELECT COUNT(*) AS n FROM kickside_job WHERE owner_id = $1 AND job_type = $2 AND " .. predicate,
-        { h.id, "kickside.work.jobs:process" })
-end
-
 local function gate_board(when_reject)
     local h = fixture.board({ bare = true })
     local decl = declaration()
@@ -107,14 +102,16 @@ local function define()
             decl.processes[1].transitions[3].when = { field = "points", op = "gte", value = 1 }
             local h = fixture.board({ declaration = decl })
             local item = start(h, { points = 0 })
-            steps.wait_for("terminal native timeout job", function()
-                return process_jobs(h, "status IN ('done','dead','cancelled')") == 1
+            local jobs = steps.process_jobs(h, { pending = true, running = true, done = true, dead = true, cancelled = true })
+            test.eq(#jobs, 1)
+            steps.wait_for_job(jobs[1].id :: string, function(job): boolean
+                return job.status == "done" or job.status == "dead" or job.status == "cancelled"
             end)
             local run = runs(h, item)[1]
             test.eq(run.outcome, "failed")
             test.eq(run.outputs.error, "stage_timeout")
             test.eq(state(h, item), "build")
-            test.eq(process_jobs(h, "status = 'done'"), 1)
+            test.eq(#steps.process_jobs(h, { done = true }), 1)
             test.eq(facts(h, item, "kickside.work.events:timer.fired"), 1)
             test.eq(facts(h, item, "kickside.work.events:stage.reported"), 1)
         end)
@@ -258,7 +255,8 @@ local function define()
                 end
                 local applied, err = h.call("apply_schema", { declaration = decl })
                 assert(applied, steps.detail(err))
-                steps.wait_for("follow migration", function() return rows.stale(h.id) == 0 end)
+                steps.migrated(h)
+                test.eq(rows.stale(h.id), 0)
 
                 local current = state(h, item)
                 if scenario == "regional" then
@@ -404,23 +402,25 @@ local function define()
             test.eq(facts(h, second, "kickside.work.events:stage.reported"), 1)
         end)
 
-        test.it("replays the final atomic sequence when lookup sees only the first projected group", function()
+        test.it("recovers the final atomic sequence after a post-append catch-up timeout", function()
             local h = fixture.board({ declaration = declaration() })
             local first, second = start(h), start(h)
-            local input = { key = receipt_probe.key, ops = {
+            local input = { key = receipt_probe.key, origin = { fixture = receipt_probe.key }, ops = {
                 { op = "report", item = first, visit = 2, attempt = 1, outcome = "failed" },
                 { op = "report", item = second, visit = 2, attempt = 1, outcome = "passed" },
             } }
-            local result = assert(h.call("apply", input))
-            local prefix
-            for _, event in ipairs(steps.events(h)) do
-                if event.type == "kickside.work.events:item.transitioned" and event.body.item == first and event.body.to == "stopped" then
-                    prefix = event.seq
-                end
-            end
-            test.is_true(prefix and prefix < result.seq)
-            receipt_probe.project_prefix(h.id, prefix)
-            assert_replay(h, "apply", input, result)
+            local out, err = h.call("apply", input)
+            test.is_nil(out)
+            test.eq(assert(err):details().code, "fixture_ack_lost")
+            local events = steps.events(h)
+            local top = events[#events].seq
+            local cursor = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "get_projection_cursor",
+                value = { thread_id = h.id, kind = "kickside.work:board_model" } }).cursor
+            test.eq(cursor.status, "paused")
+            test.is_true(cursor.last_seq < top)
+            local replay = assert(h.call("apply", input))
+            test.is_true(replay.replayed)
+            test.eq(replay.seq, top)
             test.eq(facts(h, first, "kickside.work.events:stage.reported"), 1)
             test.eq(facts(h, second, "kickside.work.events:stage.reported"), 1)
         end)

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.jobs
+entries:
+- name: retention
+  kind: function.lua
+  meta:
+    type: kickside.retention.owner
+    comment: Drains expired worklogs and retired Time scopes.
+  source: file://retention_owner.lua
+  method: run
+  modules: [time]
+  imports:
+    storage: kickside.work.time.persist:db
+    retention: kickside.work.time.jobs:sweep
+  security:
+    actor: {id: 'system:kickside.work.time.retention'}
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: sweep
+  kind: library.lua
+  source: file://retention.lua
+  modules: [time]
+  imports:
+    storage: kickside.work.time.persist:db
+    worklog_repo: kickside.work.time.persist:worklog_repo
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    item_repo: kickside.work.time.persist:item_repo
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    mark_repo: kickside.work.time.persist:mark_repo
+    types: kickside.work.time:types
+    dates: kickside.work.time.domain:dates
+    estimate: kickside.work.time.domain:estimate

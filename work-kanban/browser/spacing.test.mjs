@@ -4,22 +4,22 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
-const { after: release } = JSON.parse(await readFile(new URL('../.run/visual.json', import.meta.url), 'utf8'))
-const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
+const { after: release } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_VISUAL, 'utf8'))
+const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
 let browser
-beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_FIRE_WS) })
+beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_BROWSER_WS) })
 afterAll(async () => { await browser?.close() })
 
-async function spacing(app, selector) {
-  return app.evaluate((element, selector) => {
+async function spacing(app, selector, tag) {
+  return app.evaluate((element, { selector, tag }) => {
     const root = element.shadowRoot
     const find = query => root.querySelector(query)
     const box = el => el?.getBoundingClientRect()
     const px = property => parseFloat(property)
     const head = find('.kanban-head')
     const tabs = find('.kanban-tabs')
-    const current = find(selector)
+    const current = (tag ? find(tag).shadowRoot : root).querySelector(selector)
     const lane = find('.kanban-column')
     const laneHead = box(find('.kanban-column-head'))
     const first = box(lane?.querySelector('.kanban-card'))
@@ -77,7 +77,7 @@ async function spacing(app, selector) {
       result.laneBottomBorder = px(getComputedStyle(lane).borderBlockEndWidth)
     }
     return result
-  }, selector)
+  }, { selector, tag })
 }
 
 test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
@@ -87,14 +87,14 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
       viewport: { width, height: width === 390 ? 844 : 900 },
       colorScheme, reducedMotion: 'reduce',
       storageState: { cookies: [], origins: [{ origin, localStorage: [
-        { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_FIRE_OWNER }) },
+        { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_BROWSER_OWNER }) },
       ] }] },
     })
     const page = await context.newPage()
     const metrics = {}
     const phase = process.env.KANBAN_BENCH_BASELINE ? 'before' : 'after'
     const capture = name => page.screenshot({
-      path: join(process.env.KANBAN_FIRE_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}-${name}.png`),
+      path: join(process.env.KANBAN_BROWSER_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}-${name}.png`),
       animations: 'disabled',
     })
     try {
@@ -136,15 +136,14 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
       metrics.issueBody = await spacing(app, '.kanban-issue-body')
       await page.keyboard.press('Escape')
       await titleInPanel.waitFor({ state: 'hidden' })
-      for (const [tab, selector] of [['Backlog', '.kanban-views'], ['Sprints', '.kanban-sprints'], ['Search', '.kanban-search']]) {
+      for (const [tab, selector, tag] of [
+        ['Backlog', '.kanban-views'],
+        ['Sprints', ...(phase === 'before' ? ['.kanban-sprints'] : ['.planning-panel', 'kickside-work-planning-sprints'])],
+        ['Search', ...(phase === 'before' ? ['.kanban-search'] : ['.search-root', 'kickside-work-search-panel'])],
+      ]) {
         await app.getByRole('tab', { name: tab, exact: true }).click()
-        const view = app.locator(selector)
-        if (!(await view.isVisible())) {
-          const external = app.locator(tab === 'Sprints' ? 'kickside-work-sprints' : 'kickside-work-search')
-          await view.or(external).first().waitFor({ timeout: 10000 }).catch(() => {})
-        }
-        const content = await view.count() ? selector : '.kanban-plugin-content'
-        metrics[tab.toLowerCase()] = await spacing(app, content)
+        await app.locator(tag ? `${tag} ${selector}` : selector).waitFor()
+        metrics[tab.toLowerCase()] = await spacing(app, selector, tag)
         await capture(tab.toLowerCase())
       }
       for (const name of ['board', 'backlog', 'sprints', 'search']) {
@@ -162,7 +161,7 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
         }
       }
     } finally {
-      await writeFile(join(process.env.KANBAN_FIRE_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}.json`),
+      await writeFile(join(process.env.KANBAN_BROWSER_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}.json`),
         JSON.stringify(metrics, null, 2) + '\n')
       await context.close()
     }

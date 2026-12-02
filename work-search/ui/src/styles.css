@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 */
+@import '@kickside/ui-kit/kx-tokens.css';
+@import '@kickside/ui-kit/focus.css';
+@import '@kickside/ui-kit/kx-overlay.css';
+@import '@kickside/ui-kit/kx-state.css';
+@import '@kickside/ui-kit/kx-tag.css';
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  color: var(--p-text-color);
+  font-family: var(--kx-font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  --search-gutter: var(--kickside-system-surface-gutter, 16px);
+  --search-half: calc(var(--search-gutter) / 2);
+  --search-quarter: calc(var(--search-gutter) / 4);
+}
+*, *::before, *::after { box-sizing: border-box; }
+
+.search-root { padding: var(--search-gutter); min-inline-size: 0; }
+.search-root > .kx-notice { align-items: center; }
+.search-skeleton { display: grid; gap: var(--search-half); }
+.search-visually-hidden {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+.search-controls { display: grid; grid-template-columns: minmax(0, 252px) minmax(0, 220px); gap: var(--search-half); }
+.search-controls label { display: block; margin-block-end: var(--search-quarter); font-weight: 600; }
+.search-results { display: grid; justify-items: start; gap: var(--search-half); margin-block-start: var(--search-half); }
+.search-results > * { justify-self: stretch; }
+.search-results > button { justify-self: start; }
+.search-failure { align-items: center; flex-wrap: wrap; }
+.search-failure small { display: block; inline-size: 100%; }
+
+.search-results-table table { inline-size: 100%; table-layout: fixed; }
+.search-results-table .search-result-status { inline-size: 9rem; }
+.search-results-table .search-result-extra { inline-size: 10rem; }
+.search-issue-link {
+  display: flex; align-items: baseline; gap: 6px; min-inline-size: 0; max-inline-size: 100%; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.search-issue-link:hover .search-issue-title { text-decoration: underline; }
+.search-issue-key { flex: none; color: var(--p-text-muted-color); font-variant-numeric: tabular-nums; }
+.search-issue-title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-issue-type { flex: none; color: var(--p-text-muted-color); font-size: 12px; }
+.search-empty-value { color: var(--p-text-muted-color); }
+
+@media (max-width: 36rem) {
+  .search-controls { grid-template-columns: minmax(0, 1fr); }
+  .search-results-table .search-result-extra { display: none; }
+  .search-results-table .search-result-status { inline-size: 6.5rem; }
+  .search-issue-link { display: grid; gap: 2px; }
+  .search-issue-title { white-space: normal; }
+}

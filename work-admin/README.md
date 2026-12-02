@@ -38,14 +38,11 @@ view, asset and helper entry grants into the configured
 administration rights. Its two helper routes are:
 
 - `GET /api/v1/work-admin/boards/{id}/options`: reads the board under the
-  caller's scope and reports independent READ/WRITE/ADMIN access. Only board
-  administrators receive plugin and installed field-type choices. They also
-  receive `guards` and `filters` from installed plugin manifests and
-  `board_apps` from registered Work board UI apps. Registry visibility
-  applies to all choices. Discovery returns an `options_limit` error if a
-  choice category exceeds 200 entries. `installed_types`
-  carries the same descriptors as `schema_options.field_types`. The Fields picker uses
-  each descriptor's value form, index choices and configuration schema.
+  caller's scope and returns `access` and `schema_options`. Board READ is
+  required. Board administrators receive Work's caller-scoped catalog of
+  `plugins`, `field_types`, `guards`, `scopes` and `ui_apps`. Readers without
+  ADMIN receive an empty catalog. The Fields picker uses the type descriptor's
+  value form, index choices and configuration schema.
 - `POST /api/v1/work-admin/boards/{id}/principal_labels`: requires board ADMIN
   and resolves up to 200 user/group references through the scoped Directory
   contract. It accepts `{ "refs": [{ "type": "user", "id": "…" }] }` and returns
@@ -79,8 +76,8 @@ The standalone harness uses the real authenticated platform stack and the
 sibling Work source. It validates `structuredContent` against the advertised
 output schemas for all 41 static Work tools through MCP 0.2.13 or later. The
 published Work probe installs the exact minimum Work release and exercises a
-published Flow binding, ADMIN-only schema options, visibility removal, and
-saved-view rejection.
+published Flow binding, the separate schema options contract and HTTP access
+checks, visibility removal, and saved-view rejection.
 The custom scope probe exercises both helpers with a host-selected group. Each
 harness instance uses its own OS-assigned loopback port for API, asset and MCP
 requests, so variants can run alongside other instances. The harness fails for
@@ -114,3 +111,12 @@ form during pack review. Packed creation uses each required plugin’s declared 
 It submits values under the exact plugin IDs and includes them in the retry
 identity so Work can validate the required configuration. Refresh status explicitly reloads plugin
 lifecycle/projection progress while preserving a schema draft.
+
+## Browser tests
+
+Run `make test-browser` on the browser test VM to run the Playwright cases
+that start their own UI fixture. To run the shell flows against a scratch
+KickSide install, set `WORK_ADMIN_BROWSER_PORT` to the forwarded port and
+pipe the fresh administrator session, scratch board ID and unique fixture ID
+to `make test-browser-shell` on separate lines. The optional fourth line is
+the workflow fixture JSON used by the workflow information flow.

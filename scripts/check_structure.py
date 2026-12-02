@@ -123,6 +123,9 @@ RUNTIME_ACTIONS = {
 }
 OVERLAY_ENTRY_ACTION = re.compile(r"registry\.overlay\.(?:create|update|delete)\.[a-z0-9_]+(?:\.[a-z0-9_]+)*")
 EXACT_OPERATORS = {"eq"}
+# Actors, policy groups and policies are named at run time, so the runtime checks these actions
+# against ids that no manifest can list.
+IDENTITY_ACTIONS = {"security.actor.create", "security.policy.get", "security.policy_group.get"}
 HTTP_URL_PREFIX = re.compile(r"https?://(?:[a-zA-Z0-9.-]+|\[[a-fA-F0-9:.]+\])(?::[0-9]+)?/(?:[^*?#\\\s]*/)?\*")
 TEST_META_TYPES = {"test", "test_helper", "test_support"}
 
@@ -1195,6 +1198,17 @@ def check_s13(m, peers):
             scan(rel, line, s)
 
 
+def identity_policy(m, e, meta, rule, actions):
+    """A private service policy that grants only identity actions to its declared own producers."""
+    producers = as_list(meta.get("producers"))
+    return (rule.get("effect") == "allow"
+            and meta.get("private") is True and meta.get("service_only") is True
+            and bool(actions) and set(actions) <= IDENTITY_ACTIONS
+            and not as_list(e.data.get("groups"))
+            and bool(producers)
+            and all(isinstance(p, str) and REF_RE.fullmatch(p) and m.own(p.split(":", 1)[0]) for p in producers))
+
+
 def check_s14(m):
     """Every policy lists exact resource ids (rulebook I3, I4; PATTERNS rule 24).
 
@@ -1202,6 +1216,8 @@ def check_s14(m):
     registry.get/registry.find, and the private runtime policy it includes with the I2 actions.
     Mail overlay wildcards allow typed overlay actions and draft-set template reads (Q2).
     A '*' resource is exact only when every condition is an eq match on an own entry id.
+    A bare '*' also passes on a private, service-only, ungrouped allow policy that names own producers
+    and grants only run-time identity actions (actor create, policy and policy group reads).
     HTTP URL prefixes may only come from own requirements targeting policy resources."""
     check_requirement_policy_resources(m)
     overlay_namespaces = OVERLAY_NAMESPACES.get(m.root_ns, ())
@@ -1241,6 +1257,8 @@ def check_s14(m):
                 if "*" not in res:
                     continue
                 if res == "*" and exact_conditions:
+                    continue
+                if res == "*" and identity_policy(m, e, meta, rule, actions):
                     continue
                 ns = res[:-2] if res.endswith(":*") else None
                 if ns in overlay_namespaces:
@@ -1411,7 +1429,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="KickSide module structure checker")
     ap.add_argument("module_dir")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--report-only", action="store_true", help="print findings without failing")
     ap.add_argument("--greenfield", action="append", default=[],
                     help="greenfield module name or root namespace (repeatable, comma separated)")
     ap.add_argument("--peer", action="append", default=[],
@@ -1433,7 +1450,7 @@ def main(argv=None):
             counts[f.rule] += 1
         summary = ", ".join(f"{r}={counts[r]}" for r in RULES if counts[r]) or "clean"
         print(f"{m.name} ({m.root_ns}): {len(m.findings)} findings: {summary}")
-    return 1 if m.findings and not args.report_only else 0
+    return 1 if m.findings else 0
 
 
 if __name__ == "__main__":

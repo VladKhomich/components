@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.security
+entries:
+# BEGIN GENERATED TRANSPORT ACCESS
+- name: module_access
+  kind: security.policy
+  meta:
+    title: Work Planning
+    surface: kickside.work.planning
+    intent: module_access
+    includes: ['kickside.work.planning.security:module_runtime', 'kickside.work.planning.security:member_endpoints', 'kickside.work.planning.security:member_ui', 'kickside.work.planning.security:tool_access']
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning:plugin
+    - kickside.work.planning:attachment_manifest
+    - kickside.work.planning:close_preparer
+    - kickside.work.planning:attachment
+    - kickside.work.planning:schema_provider
+    - kickside.work.planning:sprints_panel
+    - kickside.work.planning:planning
+    - kickside.work.planning:planning_binding
+    - kickside.work.planning:sprints
+    - kickside.work.planning:sprints_binding
+    - kickside.work.planning.binding:handle_plan_close
+    - kickside.work.planning.binding:handle_close
+    - kickside.work.planning.binding:handle_plan_sprint
+    - kickside.work.planning.binding:handle_move_dates
+    - kickside.work.planning.binding:handle_check_capacity
+    - kickside.work.planning.binding:handle_set_capacity
+    - kickside.work.planning.binding:handle_workload
+    - kickside.work.planning.binding:handle_roadmap
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: module_runtime
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning:attachment
+    - kickside.work.planning.binding:delete_attachment
+    - kickside.work.planning:schema_provider
+    - kickside.work.planning.binding:resolve_schema
+    - kickside.work.planning:planning
+    - kickside.work.planning:planning_binding
+    - kickside.work.planning:sprints
+    - kickside.work.planning:sprints_binding
+    - kickside.work.planning.binding:handle_plan_close
+    - kickside.work.planning.binding:handle_close
+    - kickside.work.planning.binding:handle_plan_sprint
+    - kickside.work.planning.binding:handle_move_dates
+    - kickside.work.planning.binding:handle_check_capacity
+    - kickside.work.planning.binding:handle_set_capacity
+    - kickside.work.planning.binding:handle_workload
+    - kickside.work.planning.binding:handle_roadmap
+    actions: [contract.get, contract.open, contract.call, contract.security, funcs.call, funcs.security]
+    effect: allow
+- name: member_endpoints
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning.api:plan_close.endpoint
+    - kickside.work.planning.api:close.endpoint
+    - kickside.work.planning.api:plan_sprint.endpoint
+    - kickside.work.planning.api:move_dates.endpoint
+    - kickside.work.planning.api:check_capacity.endpoint
+    - kickside.work.planning.api:set_capacity.endpoint
+    - kickside.work.planning.api:workload.endpoint
+    - kickside.work.planning.api:roadmap.endpoint
+    actions: [access]
+    effect: allow
+- name: member_ui
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning:ui_static
+    - kickside.work.planning:sprints_panel
+    actions: [access]
+    effect: allow
+- name: tool_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning.traits:plan_close
+    - kickside.work.planning.traits:close
+    - kickside.work.planning.traits:plan_sprint
+    - kickside.work.planning.traits:move_dates
+    - kickside.work.planning.traits:check_capacity
+    - kickside.work.planning.traits:set_capacity
+    - kickside.work.planning.traits:workload
+    - kickside.work.planning.traits:roadmap
+    actions: [registry.get, registry.find, funcs.call]
+    effect: allow
+# END GENERATED TRANSPORT ACCESS
+- name: user_security_scope
+  kind: ns.requirement
+  meta: {value_kind: security.scope}
+  default: kickside.security.groups:members
+  targets:
+  - {entry: 'kickside.work.planning.security:module_access', path: '.groups +='}
+  - {entry: 'kickside.work.planning.security:module_runtime', path: '.groups +='}
+  - {entry: 'kickside.work.planning.security:member_endpoints', path: '.groups +='}
+  - {entry: 'kickside.work.planning.security:member_ui', path: '.groups +='}
+  - {entry: 'kickside.work.planning.security:tool_access', path: '.groups +='}
+- name: db_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: []
+    actions: [db.get]
+    effect: allow
+- name: db_config_read
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.planning:db_config]
+    actions: [registry.get]
+    effect: allow
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work.planning:plugin, kickside.work.planning:schema_provider, kickside.work.planning:date_order, kickside.work.planning:close_preparer]
+    actions: [contract.open]
+    effect: allow
+- name: sprint_reference_provider
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.planning.security:sprint_reference_providers]
+  policy:
+    resources: [kickside.work.planning:sprint_reference_binding]
+    actions: [contract.open]
+    effect: allow
+- name: estimate_fields_consumer
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  groups: [kickside.work.time.security:estimate_fields_providers]
+  policy:
+    resources: [kickside.work.time:estimate_fields, fields]
+    actions: [contract.get, contract.call]
+    effect: allow

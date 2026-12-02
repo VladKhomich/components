@@ -4,11 +4,27 @@
 -- table descriptor names the system columns and composite indexes; the layout names
 -- the indexed fields.
 local sql = require("sql")
+local hash = require("hash")
+local layout = require("layout")
 local bulk = require("bulk")
 local storage = require("storage")
 local types = require("types")
 
 local M = {}
+
+-- names returns the table names of a board's generated table set; a layout change
+-- alters the set in place, so a board keeps one set for its lifetime.
+function M.names(board_id: string): types.GeneratedNames
+    local base = "work_" .. tostring(hash.sha256(board_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
+    return { base = base, item = base .. "_item", set = base .. "_set" }
+end
+
+function M.spec(board_id: string, l: types.Layout, relations: { [string]: types.Relation }?): types.GeneratedTable
+    return { names = M.names(board_id), layout = l, system = layout.SYSTEM,
+        indexes = { { "life", "rank", "item_id" }, { "type", "state", "item_id" }, { "parent_id" }, { "number", "item_id" },
+            { "updated_seq" }, { "rank", "item_id" }, { "life", "state", "item_id" } },
+        relations = relations or {} }
+end
 
 local function identifier(name: string): error?
     if not name:match("^[a-z][a-z0-9_]*$") or #name > 63 then
@@ -39,10 +55,6 @@ local function validate(t: types.GeneratedTable, before: types.Layout?): error?
     return nil
 end
 
-local function is_pg(dialect: string): boolean
-    return dialect == sql.type.POSTGRES
-end
-
 local function exec(db: storage.Executor, statement: string): error?
     local _, err = db:execute(statement, {})
     return err
@@ -62,10 +74,11 @@ end
 function M.create(db: storage.Executor, dialect: string, t: types.GeneratedTable): error?
     local verr = validate(t)
     if verr then return verr end
-    local pg = is_pg(dialect)
+    local pg = dialect == sql.type.POSTGRES
     local names, layout = t.names, t.layout
     local text_t = pg and "text" or "TEXT"
-    local cols: { string } = { "item_id " .. text_t .. " NOT NULL PRIMARY KEY" }
+    local item_id_type = column_type("text", pg)
+    local cols: { string } = { "item_id " .. item_id_type .. " NOT NULL PRIMARY KEY" }
     local has_rank = false
     for _, s in ipairs(t.system) do
         cols[#cols + 1] = s.name .. " " .. column_type(s.kind, pg) .. " NOT NULL"
@@ -74,14 +87,12 @@ function M.create(db: storage.Executor, dialect: string, t: types.GeneratedTable
     for _, c in ipairs(layout.columns) do cols[#cols + 1] = c.column .. " " .. column_type(c.kind, pg) end
     local stmts: { string } = {
         "CREATE TABLE " .. names.item .. " (" .. table.concat(cols, ", ") .. ")" .. (pg and "" or " STRICT"),
-        "CREATE TABLE " .. names.set .. " (item_id " .. text_t .. " NOT NULL, col " .. text_t .. " NOT NULL, value_key "
+        "CREATE TABLE " .. names.set .. " (item_id " .. item_id_type .. " NOT NULL, col " .. text_t .. " NOT NULL, value_key "
             .. text_t .. " NOT NULL, PRIMARY KEY (item_id, col, value_key))" .. (pg and "" or " STRICT"),
         "CREATE INDEX " .. names.set .. "_lookup ON " .. names.set .. " (col, value_key, item_id)",
     }
     for n, index in ipairs(t.indexes) do
-        local parts: { string } = {}
-        for i, name in ipairs(index) do parts[i] = name end
-        stmts[#stmts + 1] = "CREATE INDEX " .. (names.item .. "_s" .. n) .. " ON " .. names.item .. " (" .. table.concat(parts, ", ") .. ")"
+        stmts[#stmts + 1] = "CREATE INDEX " .. (names.item .. "_s" .. n) .. " ON " .. names.item .. " (" .. table.concat(index, ", ") .. ")"
     end
     if has_rank then
         stmts[#stmts + 1] = "CREATE INDEX " .. names.item .. "_rank_desc ON " .. names.item
@@ -110,7 +121,7 @@ end
 function M.alter(db: storage.Executor, dialect: string, t: types.GeneratedTable, before: types.Layout): error?
     local verr = validate(t, before)
     if verr then return verr end
-    local pg = is_pg(dialect)
+    local pg = dialect == sql.type.POSTGRES
     local names, after = t.names, t.layout
     local stmts: { string } = {}
     local old, new = by_column(before.columns), by_column(after.columns)
@@ -153,31 +164,27 @@ function M.drop(db: storage.Executor, names: types.GeneratedNames): error?
     return nil
 end
 
--- delete_rows removes the generated rows of the given items.
-function M.delete_rows(db: storage.Executor, t: types.GeneratedTable, ids: { string }): error?
-    local verr = validate(t)
-    if verr then return verr end
-    local names = t.names
-    local err = bulk.delete_in(db, names.item, nil, {}, "item_id", ids)
-    if not err then err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids) end
-    return err
-end
-
--- write_rows replaces the generated rows of a batch of items: one bulk
--- delete, then bulk inserts of item and set rows.
-function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { types.IndexRow }): error?
+-- write_rows upserts item rows and replaces their set memberships.
+function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { types.IndexRow }, per: integer): error?
     local ids: { string } = {}
     for i, row in ipairs(rows) do ids[i] = row.id end
-    local err = M.delete_rows(db, t, ids)
+    local err = validate(t)
     if err then return err end
     local names, layout = t.names, t.layout
+    _, err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids, per)
+    if err then return err end
     local columns: { storage.Column } = { { name = "item_id" } }
     for _, s in ipairs(t.system) do columns[#columns + 1] = { name = s.name } end
     for _, c in ipairs(layout.columns) do columns[#columns + 1] = { name = c.column } end
-    local item_rows: { types.SqlParams } = {}
-    local set_rows: { types.SqlParams } = {}
+    local updates: { string } = {}
+    for i = 2, #columns do
+        local name = columns[i].name
+        updates[#updates + 1] = name .. " = excluded." .. name
+    end
+    local item_rows: { storage.SqlParams } = {}
+    local set_rows: { storage.SqlParams } = {}
     for _, row in ipairs(rows) do
-        local params: types.SqlParams = { row.id }
+        local params: storage.SqlParams = { row.id }
         for _, s in ipairs(t.system) do
             local v = row.system[s.name]
             if v == nil then return errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "generated row lacks system column " .. s.name }) end
@@ -192,8 +199,8 @@ function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { typ
             for _, key in ipairs(keys) do set_rows[#set_rows + 1] = { row.id, column, key } end
         end
     end
-    err = bulk.insert(db, names.item, columns, item_rows)
-    if not err then err = bulk.insert(db, names.set, { { name = "item_id" }, { name = "col" }, { name = "value_key" } }, set_rows) end
+    _, err = bulk.insert(db, names.item, columns, item_rows, per, " ON CONFLICT (item_id) DO UPDATE SET " .. table.concat(updates, ", "))
+    if not err then _, err = bulk.insert(db, names.set, { { name = "item_id" }, { name = "col" }, { name = "value_key" } }, set_rows, per) end
     return err
 end
 

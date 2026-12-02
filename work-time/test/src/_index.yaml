@@ -47,17 +47,27 @@ entries:
 - name: actors
   kind: library.lua
   meta:
-    comment: Persists harness users so deferred projections resolve their principals.
+    comment: Provisions harness users and resolves their installed policies.
   source: file://actors.lua
-  modules:
-  - sql
-  - security
+  modules: [contract, security, uuid]
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
     comment: Harness realtime notify accepts each delivery.
   source: file://realtime_fake.lua
   method: notify
+  modules: [process]
+  security:
+    policies: [app:realtime_notices]
+- name: realtime_notices
+  kind: security.policy
+  meta: {private: true}
+  policy:
+    resources: [app:realtime_notify]
+    actions: [process.send]
+    effect: allow
 - name: realtime_broadcast
   kind: function.lua
   meta:
@@ -126,8 +136,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -239,6 +247,7 @@ entries:
   imports:
     component: kickside.component:component
     component_envelope: kickside.component:envelope
+    time_client: kickside.work.time:client
 - name: dep.workflows
   kind: ns.dependency
   component: kickside/workflows
@@ -277,7 +286,7 @@ entries:
   parameters:
   - name: kickside.work.time:target_db
     value: app:db
-  - name: kickside.work.time.api:api_router
+  - name: kickside.work.time:api_router
     value: app:api
 - name: dep.views
   kind: ns.dependency
@@ -303,8 +312,8 @@ entries:
 - name: steps
   kind: library.lua
   source: file://steps.lua
-  modules: [funcs, json, sql, time]
+  modules: [json, time, process, registry, channel]
   imports:
     domain: kickside.work:types
     fixture: app:fixture
-    lifecycle: kickside.core.lifecycle:consts
+    jobs: kickside.core.jobs:jobs

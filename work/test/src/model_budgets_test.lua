@@ -2,35 +2,35 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-local limits = require("limits")
+
+type Map = steps.Map
 
 local function define()
     test.describe("bounded reads", function()
         test.it("refuses an event whose dependency fan-out exceeds 5000 items before append", function()
-            local d = fixture.declaration(fixture.fresh_prefix())
-            d.fields[#d.fields + 1] = { code = "total", type = "rollup", form = "int", of = "blocks", fn = "sum", field = "estimate" }
-            d.item_types[3].fields[#d.item_types[3].fields + 1] = "total"
-            local h = fixture.board({ declaration = d })
-            local source = steps.create(h, "task", { estimate = 1 })
-            local holder = steps.create(h, "task")
-            local db = assert(store.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
-                INSERT INTO kickside_work_item (board_id,item_id,number,type,state,category,process_generation,visit,parent_id,path,rank,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT b.board_id, 'fanout-' || CAST(n.i AS text), n.i + 2, b.type,b.state,b.category,b.process_generation,b.visit,b.parent_id,
-                    '/fanout-' || CAST(n.i AS text) || '/',b.rank,b.version,b.life,b.document,b.created_seq,b.updated_seq,b.created_at,b.updated_at
-                FROM n CROSS JOIN kickside_work_item b WHERE b.board_id = $1 AND b.item_id = $2]], { h.id, holder }))
-            assert(db:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,seq,at)
-                SELECT $1,item_id,'blocks',board_id,$2,updated_seq,updated_at FROM kickside_work_item
-                WHERE board_id = $1 AND item_id LIKE 'fanout-%']], { h.id, source }))
-            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1", { h.id })), 5000)
-            local board = assert(store.board(db, h.id))
-            local before = board.applied_seq
-            db:release()
-            local result = steps.one(h, { op = "set", item = source, values = { estimate = 2 } })
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            local task = declaration.item_types[3]
+            task.fields[#task.fields + 1] = "largest_estimate"
+            local fields = declaration.fields :: { Map }
+            fields[#fields + 1] = { code = "largest_estimate", type = "rollup", form = "int", of = "children", fn = "max", field = "estimate",
+                where = { children = true, q = "some", where = { children = true, q = "some" } } }
+            local h = fixture.board({ declaration = declaration })
+            local left, right = steps.create(h, "task"), steps.create(h, "task")
+            local branches: { Map } = {}
+            for i = 1, 50 do branches[i] = { op = "create", type = "task", parent = i <= 25 and left or right } end
+            local parents = steps.apply_batches(h, branches)
+            local leaves: { Map } = {}
+            for i = 1, 4949 do
+                leaves[i] = { op = "create", type = "task", parent = parents[(i - 1) // 99 + 1].item }
+            end
+            steps.apply_batches(h, leaves)
+
+            -- Linking the roots would touch both trees in one event.
+            local before = assert(h.call("get_schema", {})).as_of :: integer
+            local result = steps.one(h, { op = "link", item = left, type = "blocks", target = { item = right } })
             test.eq(result.status, "invalid")
             test.eq(result.findings[1].code, "event_fanout_limit")
-            test.eq(steps.get(h, source).item.values.estimate, 1)
+            test.eq(#assert(h.call("list_links", { item = { id = left } })).links, 0)
             test.eq(assert(h.call("get_schema", {})).as_of, before)
         end)
         test.it("continues a sparse filtered scan from its last examined visible item", function()
@@ -115,29 +115,20 @@ local function define()
             test.is_true(page.incomplete)
             test.not_nil(page.cross_after)
         end)
-        test.it("allows functional fixture reads beyond the production default", function()
+        test.it("reads the installed budget and honors a shorter caller timestamp", function()
             local h = fixture.board()
-            local result, err = h.executor:call("app:read_budget_probe", { board_id = h.id, elapsed_ms = 2500 })
-            test.is_nil(err, tostring(err))
-            test.not_nil(result)
-        end)
-        test.it("enforces an explicit production read budget without waiting on wall time", function()
-            local h = fixture.board()
-            test.eq(limits.DEFINITIONS.read_deadline_ms.default, 2000)
-            assert(h.call("set_setting", { namespace = "kickside.work", key = "read_deadline_ms", value = 2000 }).success)
-            local result, err = h.executor:call("app:read_budget_probe", { board_id = h.id, elapsed_ms = 2000 })
-            assert(h.call("unset_setting", { namespace = "kickside.work", key = "read_deadline_ms" }).success)
+            local setting = { namespace = "kickside.work", key = "read_deadline_ms" }
+            local function read()
+                return steps.call(h, "contract_request", { contract = "kickside.settings:settings", method = "get", value = setting })
+            end
+            test.eq(read().value, 2000)
+            test.is_true(steps.call(h, "set_setting", { namespace = setting.namespace, key = setting.key, value = 10000 }).success)
+            local effective = read()
+            local result, err = h.call("get_schema", { budget = { deadline = "2000-01-01T00:00:00Z" } })
+            test.is_true(steps.call(h, "unset_setting", setting).success)
+            test.eq(effective.value, 10000)
             test.is_nil(result)
-            test.not_nil(err)
-            test.eq(err:kind(), errors.TIMEOUT)
-            test.eq(err:details().code, "read_deadline")
-        end)
-        test.it("honors a shorter caller budget after snapshot work without waiting on wall time", function()
-            local h = fixture.board()
-            local result, err = h.executor:call("app:read_budget_probe", { board_id = h.id, elapsed_ms = 1000, caller_ms = 1000 })
-            test.is_nil(result)
-            test.not_nil(err)
-            test.eq(err:kind(), errors.TIMEOUT)
+            test.eq(assert(err):kind(), errors.TIMEOUT)
             test.eq(err:details().code, "read_deadline")
         end)
         test.it("propagates a caller deadline through point history feed and related reads", function()

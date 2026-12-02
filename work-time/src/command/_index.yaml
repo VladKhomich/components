@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.command
+entries:
+- name: worklog
+  kind: library.lua
+  source: file://worklog.lua
+  modules: [funcs, security, time, uuid, json]
+  imports:
+    types: kickside.work.time:types
+    input: kickside.work.time.domain:input
+    worklog_repo: kickside.work.time.persist:worklog_repo
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    item_repo: kickside.work.time.persist:item_repo
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    estimate: kickside.work.time.domain:estimate
+    dates: kickside.work.time.domain:dates
+    rounding: kickside.work.time.domain:rounding
+    canonical_json: kickside.contract:canonical_json
+    board: kickside.work:client
+    component: kickside.component:component
+    identity: kickside.execution:execution_identity
+    facts: kickside.work.time.domain:facts
+    storage: kickside.work.time.persist:db
+    config: kickside.work.time.domain:config
+    sprint_reference: kickside.work.time.read:sprint_reference
+- name: threads
+  kind: function.lua
+  meta: {private: true}
+  source: file://threads.lua
+  method: run
+  modules: [contract, hash, security, time]
+  security:
+    actor: {id: 'system:kickside.work.time.writer'}
+    policies:
+    - kickside.work.time.security:threads_contract
+    - kickside.work.time.security:threads_frame
+    - kickside.work.time.security:threads_write
+    - kickside.work.time.security:publish_worklog
+- name: feed
+  kind: function.lua
+  meta: {type: projection.worker}
+  source: file://feed.lua
+  method: run
+  modules: [time, funcs]
+  imports:
+    client: kickside.work:client
+    storage: kickside.work.time.persist:db
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    item_repo: kickside.work.time.persist:item_repo
+    estimate: kickside.work.time.domain:estimate
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
+- name: attachment
+  kind: library.lua
+  source: file://attachment.lua
+  modules: [time]
+  imports:
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    storage: kickside.work.time.persist:db

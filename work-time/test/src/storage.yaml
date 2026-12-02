@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: work_time_storage_test
+  kind: function.lua
+  meta: {type: test, suite: work_time_storage}
+  source: file://storage_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    test: wippy.test:test

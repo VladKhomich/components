@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: retired_item_budgets_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+  source: file://../retired_item_budgets_test.lua
+  method: run
+  modules:
+  - time
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    clock: kickside.work.domain:clock

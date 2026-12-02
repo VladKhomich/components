@@ -17,7 +17,7 @@
         }
       }
     },
-    "description": "Mount Kanban in the KickSide shell and open the first readable board or select one by its ID. Set route to board/<board-id> and append backlog, sprints, search or issue/<item-id> to deep-link to a view. The component emits navigate with a path relative to the Kanban page.",
+    "description": "Mount Kanban in the KickSide shell and open the first readable board or select one by its ID. Set route to board/<board-id> and append backlog, search, a plugin view or issue/<item-id> to deep-link to a view. The component emits navigate with a path relative to the Kanban page.",
     "events": {
       "type": "object",
       "properties": {
@@ -50,7 +50,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@kickside/ui-kit": "1.7.8",
+    "@kickside/ui-kit": "^1.7.8",
     "@wippy-fe/theme": "0.0.70",
     "@wippy-fe/webcomponent-vue": "0.0.70",
     "sortablejs": "1.15.7"

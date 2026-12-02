@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Module access: exact endpoint identities, the requirement contract and unauthenticated HTTP.
 local test = require("test")
+local fixture = require("fixture")
 local scoped = require("scoped")
-local rows = require("rows")
 local steps = require("steps")
 local registry = require("registry")
 local security = require("security")
@@ -44,14 +44,6 @@ local MEMBER_ENDPOINTS = {
     ["kickside.work.api:get_view.endpoint"] = true,
     ["kickside.work.api:list_views.endpoint"] = true,
 }
-local PLANNING_ENDPOINTS = {
-    ["kickside.work.planning.api:plan_sprint.endpoint"] = true,
-    ["kickside.work.planning.api:move_dates.endpoint"] = true,
-    ["kickside.work.planning.api:check_capacity.endpoint"] = true,
-    ["kickside.work.planning.api:set_capacity.endpoint"] = true,
-    ["kickside.work.planning.api:workload.endpoint"] = true,
-    ["kickside.work.planning.api:roadmap.endpoint"] = true,
-}
 local ADMIN_ENDPOINTS = {
     ["kickside.work.api:pack_plan.endpoint"] = true,
     ["kickside.work.api:pack_apply.endpoint"] = true,
@@ -84,47 +76,40 @@ local function exact(policy_id: string, expected: { [string]: boolean })
             test.eq(policy:evaluate(actor, "access", id), expected[id] and "allow" or "undefined", id)
         end
     end
-    test.eq(seen, 50)
-    test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted"), "undefined")
+    test.eq(seen, 38)
+    test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted.endpoint"), "undefined")
 end
 
-local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work.persist:projection_committed", "kickside.work.service:sync", "kickside.work.service:sync_position",
-                "kickside.work.retention:owner", "kickside.work.binding:delete_func",
-                "kickside.work.jobs:migrate", "kickside.work.jobs:migrate_batch", "kickside.work.jobs:bulk",
-                "kickside.work.jobs:move", "kickside.work.jobs:pack", "kickside.work.jobs:operation_batch",
-                "kickside.work.jobs:reindex", "kickside.work.jobs:reindex_batch", "kickside.work.jobs:recompute",
-                "kickside.work.jobs:recompute_batch", "kickside.work.jobs:rebalance", "kickside.work.jobs:rebalance_batch",
-                "kickside.work.jobs:process", "kickside.work.jobs:advance", "kickside.work.jobs:process_batch", "kickside.work.jobs:advance_batch" }
-
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("module access", function()
-        test.it("does not grant runtime authority to undeclared future resources", function()
-            local policy = assert(security.policy("kickside.work.security:module_runtime"))
-            local actor = security.new_actor("work-member", {})
-            for _, action in ipairs({ "registry.get", "registry.find", "funcs.call", "funcs.security", "contract.call" }) do
-                test.eq(policy:evaluate(actor, action, "kickside.work.service:undeclared_future_resource"), "undefined", action)
-            end
-        end)
-        test.it("refuses direct member callback and barrier invocation before changing the board", function()
-            local h = scoped.board(scoped.admin())
+        extension_case("opens an admitted plugin only in a frame with plugin access", function()
             local member = scoped.member()
-            local before = rows.scalar("SELECT applied_seq AS n FROM kickside_work_board WHERE board_id = $1", { h.id })
-            for _, target in ipairs(FRAMEWORK_CALLBACKS) do
-                local _, err = member.call("direct", { target = target, input = {
-                    board_id = h.id, thread_id = h.id, range = { to_seq = before + 1000000 }, events = {},
-                } }, h.id)
-                test.not_nil(err, target)
-                test.eq(err:kind(), errors.PERMISSION_DENIED, target .. " " .. steps.detail(err))
-                test.eq(rows.scalar("SELECT applied_seq AS n FROM kickside_work_board WHERE board_id = $1", { h.id }), before, target)
+            local h = scoped.board(scoped.admin())
+            assert(h.call("grant", { subject_id = member.id, mask = 9 }))
+            local options = assert(member.call("schema_options", {}, h.id))
+            local joined = false
+            for _, plugin in ipairs(options.plugins) do
+                if plugin.plugin == "app:discovery_plugin" then joined = true end
             end
+            test.is_true(joined)
+            local scope = member.scope:with(assert(security.policy("app:caller_only")))
+                :with(assert(security.policy("app:inspect_plugin_definition")))
+            local executor = funcs.new():with_actor(member.actor):with_scope(scope)
+            local value, err = executor:call("app:work_call", {
+                op = "contract_request", request = {
+                    contract = "kickside.work:plugin", binding = "app:discovery_plugin", method = "describe",
+                },
+            })
+            test.is_nil(value)
+            test.eq((err :: error):kind(), errors.PERMISSION_DENIED)
         end)
-
-        test.it("reserves framework callbacks for the framework invocation frame", function()
-            local policy = assert(security.policy("kickside.work.security:module_runtime"))
-            local actor = security.new_actor("work-member", {})
-            for _, id in ipairs(FRAMEWORK_CALLBACKS) do
-                test.eq(policy:evaluate(actor, "funcs.call", id), "undefined", id)
-            end
+        test.it("lets a resolved execution identity read the private stage sink declaration", function()
+            local member = scoped.member()
+            local port = "kickside.work.sink:stage_launch_port"
+            test.eq(member.scope:evaluate(member.actor, "registry.get", port), "undefined")
+            local selected = assert(security.new_actor(member.id, { execution_identity = { version = 2 } }))
+            test.eq(member.scope:evaluate(selected, "registry.get", port), "allow")
         end)
         test.it("requires the independent tool capability for discovery and invocation", function()
             local actor = security.new_actor("work-member", {})
@@ -179,7 +164,7 @@ local function define()
         test.it("reserves every output for its service-only producer frame", function()
             local holders: { [string]: integer } = {}
             local members = assert(security.named_scope("kickside.security.groups:members"))
-            local names = { "schema", "apply", "migration", "rebalance", "recompute", "reindex", "retention", "plugin", "operations", "board", "plugin_rebuild" }
+            local names = { "schema", "apply", "check", "migration", "rebalance", "recompute", "retention", "plugin", "operations", "board", "plugin_rebuild" }
             for _, name in ipairs(names) do
                 local id = "kickside.work.security:" .. name .. "_output_publish"
                 local entry = assert(registry.get(id))
@@ -201,18 +186,20 @@ local function define()
                     test.is_true(carries, producer)
                 end
                 for _, event in ipairs(entry.data.policy.resources) do
-                    if event ~= "kickside.work.command:command.recorded" then test.is_nil(holders[event], event) end
+                    if event ~= "kickside.work.events:command.recorded" then test.is_nil(holders[event], event) end
                     holders[event] = (holders[event] or 0) + 1
                 end
             end
             local count = 0
             for _, name in ipairs({ "board", "registry" }) do
-                local binding = assert(registry.get("kickside.work.binding:" .. name))
+                local bindings = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work." .. name }))
+                test.eq(#bindings, 1, name)
+                local binding = bindings[1]
                 test.eq(#binding.meta.events.input, 0, name)
                 for _, event in ipairs(binding.meta.events.output) do
                     count = count + 1
                     test.is_true(event.system_only == true, event.type)
-                    test.eq(holders[event.type], event.type == "kickside.work.command:command.recorded" and 3 or 1, event.type)
+                    test.eq(holders[event.type], event.type == "kickside.work.events:command.recorded" and 3 or 1, event.type)
                     holders[event.type] = nil
                 end
             end
@@ -223,17 +210,6 @@ local function define()
         test.it("admits members to exactly the member endpoints and administrators to board creation", function()
             exact("kickside.work.security:member_endpoints", MEMBER_ENDPOINTS)
             exact("kickside.work.security:admin_endpoints", ADMIN_ENDPOINTS)
-            exact("kickside.work.templates:member_endpoints", {
-                ["kickside.work.templates.api:list.endpoint"] = true,
-                ["kickside.work.templates.api:instantiate.endpoint"] = true,
-            })
-            exact("kickside.work.planning:member_endpoints", {
-                ["kickside.work.api.sprints:plan_close.endpoint"] = true,
-                ["kickside.work.api.sprints:close.endpoint"] = true,
-                ["kickside.work.api.sprints:plan_adoption.endpoint"] = true,
-                ["kickside.work.api.sprints:apply_adoption.endpoint"] = true,
-            })
-            exact("kickside.work.planning.api:endpoint_access", PLANNING_ENDPOINTS)
         end)
 
         test.it("publishes a member policy and an administration policy that include private ones", function()
@@ -243,7 +219,7 @@ local function define()
                 test.eq(public.meta.intent, c[2])
                 test.eq(public.meta.surface, "kickside.work")
                 test.is_nil(public.meta.private)
-                test.eq(#public.meta.includes, c[1] == "work_admin" and 3 or 2)
+                test.eq(#public.meta.includes, 3)
                 for _, id in ipairs(public.meta.includes) do
                     test.is_true(assert(registry.get(id)).meta.private == true, id)
                 end
@@ -256,7 +232,7 @@ local function define()
             test.eq(scope.data.default, "kickside.security.groups:members")
             local targets = {}
             for _, t in ipairs(scope.data.targets) do targets[t.entry] = t.path end
-            for _, id in ipairs({ "module_access", "module_runtime", "member_endpoints" }) do
+            for _, id in ipairs({ "module_access", "module_runtime", "member_endpoints", "stage_sink_runtime" }) do
                 test.eq(targets["kickside.work.security:" .. id], ".groups +=", id)
             end
             local expected = { ["kickside.work:api_router"] = "http.router", ["kickside.work:target_db"] = "db.sql" }
@@ -268,7 +244,7 @@ local function define()
         end)
 
         test.it("declares the board retention, projection and cleanup", function()
-            local binding = assert(registry.get("kickside.work.binding:board"))
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             test.eq(binding.meta.retention.event_days, 17)
             test.eq(binding.meta.thread_class, "work.board")
             test.eq(binding.meta.projections[1].kind, "kickside.work:board_model")
@@ -282,44 +258,20 @@ local function define()
             test.is_true(component_contract)
         end)
 
-        test.it("refuses unauthenticated HTTP calls on every endpoint", function()
-            local base = gateway.url("/api/work/boards")
-            local cases = { { "GET", base }, { "POST", base } }
+        test.it("refuses unauthenticated and out-of-scope callers on every Work endpoint", function()
+            local outsider = scoped.outsider()
             local endpoints = assert(registry.find({ [".kind"] = "http.endpoint" }))
             for _, endpoint in ipairs(endpoints) do
                 if tostring(endpoint.id):match("^kickside%.work%.api:") then
-                    local path = endpoint.data.path:gsub("{id}", "00000000-0000-0000-0000-000000000000")
-                    if path ~= "/work/boards" then cases[#cases + 1] = { endpoint.data.method, gateway.url("/api" .. path) } end
+                    local path = "/api" .. endpoint.data.path:gsub("{id}", "00000000-0000-0000-0000-000000000000")
+                    local method = endpoint.data.method
+                    local res, err = http_client.request(method, gateway.url(path), {
+                        body = "{}", headers = { ["Content-Type"] = "application/json" },
+                    })
+                    test.is_nil(err, endpoint.id)
+                    test.eq(res.status_code, 401, endpoint.id)
+                    test.eq(outsider.http(method, path).status, 403, endpoint.id)
                 end
-            end
-            for _, c in ipairs(cases) do
-                local res, err = http_client.request(c[1], c[2], { body = "{}", headers = { ["Content-Type"] = "application/json" } })
-                test.is_nil(err, c[2])
-                test.eq(res.status_code, 401, c[1] .. " " .. c[2])
-            end
-        end)
-
-        test.it("requires authentication and module access for each plugin endpoint", function()
-            local outsider = scoped.outsider()
-            local board = "00000000-0000-0000-0000-000000000000"
-            local templates = "/api/work/boards/" .. board .. "/templates"
-            local cases = {
-                { "GET", templates },
-                { "POST", templates .. "/instantiate" },
-                { "POST", "/api/work/sprints/plan_close" },
-                { "POST", "/api/work/sprints/close" },
-            }
-            for id in pairs(PLANNING_ENDPOINTS) do
-                local endpoint = assert(registry.get(id))
-                cases[#cases + 1] = { endpoint.data.method, "/api" .. endpoint.data.path }
-            end
-            for _, c in ipairs(cases) do
-                local res, err = http_client.request(c[1], gateway.url(c[2]), {
-                    body = "{}", headers = { ["Content-Type"] = "application/json" },
-                })
-                test.is_nil(err, c[2])
-                test.eq(res.status_code, 401, c[2])
-                test.eq(outsider.http(c[1], c[2]).status, 403, c[2])
             end
         end)
     end)

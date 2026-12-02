@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: kickside.work.read
+entries:
+  - name: boards
+    kind: library.lua
+    source: file://boards.lua
+    imports:
+      catalog: kickside.work.plugins:catalog

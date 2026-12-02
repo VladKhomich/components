@@ -20,10 +20,18 @@ local METHODS = {
     pack_plan = "board.pack_plan", pack_apply = "board.pack_apply", configure_plugin = "board.configure_plugin", plan_move = "board.plan_move", move = "board.move",
 }
 local EXCLUDED = {
+    ["transition_preparer.prepare"] = "Work invokes the provider to prepare an atomic transition under the caller.",
     ["board.delete"] = "Administrative lifecycle teardown is called directly through the board contract.",
     ["board.plugin_context"] = "Host service admission adds no agent tool.",
-    ["consumer_board.get_schema"] = "Consumer presentation discovery adds no agent tool.",
+    ["board.plugin_feed"] = "Only registered state projection workers can read the plugin feed.",
+    ["operand.evaluate"] = "Work resolves operands from active plugins while planning predicates.",
+    ["guard.evaluate"] = "Work invokes plugin guards during transition and invariant evaluation.",
+    ["plugin.describe"] = "The host discovers plugin and attachment declarations through this callback.",
+    ["plugin.validate_config"] = "Work calls this provider callback during board plugin configuration.",
+    ["plugin.attached"] = "Only Work's lifecycle job initializes an attachment before feed delivery.",
+    ["plugin.detached"] = "Only Work's lifecycle job fences an attachment before Component teardown.",
     ["schema_provider.resolve"] = "Provider seam resolves declarations during schema preparation.",
+    ["scope.match"] = "Provider seam pages scope candidates for Work to verify.",
     ["search_resolver.resolve_ids"] = "Provider seam resolves search candidates during reads.",
 }
 local function described(node: Map, path: string, shallow: boolean?)
@@ -122,7 +130,7 @@ local function define()
             test.not_nil(methods.plugin_context.properties.config)
             test.not_nil(methods.schema_options.properties.plugins.items.properties.config_schema)
             test.not_nil(methods.list_changes.properties.items.items.properties.comments)
-            local h = fixture.board()
+            local h = fixture.board({ tools = true })
             local result = assert(h.call("get_schema", {}))
             local err = shape.check(shape.tolerant(methods.get_schema), result, "plugin schema output")
             test.is_nil(err, tostring(err))
@@ -185,7 +193,7 @@ local function define()
             test.eq(methods.get_time_in_state.properties.after.description, methods.list_changes.properties.cursor.description)
         end)
         test.it("compiles working and administration traits with each registry tool exactly once", function()
-            local h = fixture.board()
+            local h = fixture.board({ tools = true, policy = "app:agent_fixture_calls" })
             local result, err = h.executor:call("app:compile_work_agent", { board_id = h.id })
             assert(not err, tostring(err))
             local seen = {}
@@ -193,17 +201,18 @@ local function define()
             for name in pairs(METHODS) do test.is_true(seen[NS .. name]) end
         end)
         test.it("executes compiled tools with board context, an explicit override and a native Work error", function()
-            local h = fixture.board()
+            local h = fixture.board({ tools = true, policy = "app:agent_fixture_calls" })
             local explicit = assert(h.call("create", {
                 idempotency_key = "agent-override", declaration = fixture.declaration(fixture.fresh_prefix()),
             }))
             local result, err = h.executor:call("app:call_work_agent_tools", { board_id = h.id, calls = {
-                { name = "WorkGetSchema", arguments = "{}" },
+                { name = "WorkGetSchema", arguments = { include_extensions = true } },
                 { name = "WorkUpdateBoard", arguments = { board_id = explicit.board_id, title = "Agent-selected board" } },
                 { name = "WorkResumeMigration", arguments = "{}" },
             } })
             test.is_nil(err, tostring(err))
             test.eq(result.WorkGetSchema.result.key_prefix, h.prefix)
+            test.eq(#result.WorkGetSchema.result.extensions, 0)
             test.eq(result.WorkUpdateBoard.result.board_id, explicit.board_id)
             test.eq(result.WorkResumeMigration.kind, errors.INVALID)
             test.eq(result.WorkResumeMigration.code, "no_parked_migration")

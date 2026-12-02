@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 */
+@import '@kickside/ui-kit/kx-tokens.css';
+@import '@kickside/ui-kit/focus.css';
+@import '@kickside/ui-kit/kx-modal-head.css';
+@import '@kickside/ui-kit/kx-overlay.css';
+@import '@kickside/ui-kit/kx-state.css';
+@import '@kickside/ui-kit/kx-tag.css';
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  color: var(--p-text-color);
+  font-family: var(--kx-font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  --planning-gutter: var(--kickside-system-surface-gutter, 16px);
+  --planning-half: calc(var(--planning-gutter) / 2);
+}
+*, *::before, *::after { box-sizing: border-box; }
+
+.planning-panel { padding: var(--planning-gutter); min-inline-size: 0; }
+.planning-sprints { display: grid; gap: var(--planning-half); min-inline-size: 0; }
+.planning-sprints .kx-notice, .planning-panel > .kx-notice { align-items: center; }
+.planning-skeleton { display: grid; gap: var(--planning-half); }
+.planning-visually-hidden {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+.planning-sprint-summary { min-inline-size: 0; display: flex; align-items: center; gap: var(--planning-half); flex-wrap: wrap; letter-spacing: normal; }
+.planning-sprint-name { display: grid; gap: 2px; text-align: start; overflow-wrap: anywhere; }
+.planning-sprint-name strong { font-size: 13px; font-weight: 600; line-height: 20px; color: var(--p-text-color); }
+.planning-sprint-summary small { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--p-text-muted-color); }
+.planning-sprint-issues { display: grid; justify-items: start; gap: var(--planning-half); min-inline-size: 0; }
+.planning-sprint-close { justify-self: end; }
+.kx-empty-sub { margin: 0; color: var(--p-text-muted-color); }
+
+.planning-issues { inline-size: 100%; }
+.planning-issues table { inline-size: 100%; table-layout: fixed; }
+.planning-issues .planning-issue-status { inline-size: 9rem; }
+.planning-issues .planning-issue-points { inline-size: 6rem; }
+.planning-issue-link {
+  display: flex; align-items: baseline; gap: 6px; min-inline-size: 0; max-inline-size: 100%; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.planning-issue-link:hover .planning-issue-title { text-decoration: underline; }
+.planning-issue-key { flex: none; color: var(--p-text-muted-color); font-variant-numeric: tabular-nums; }
+.planning-issue-title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planning-issue-type { flex: none; color: var(--p-text-muted-color); font-size: 12px; }
+.planning-empty-value { color: var(--p-text-muted-color); }
+
+.planning-close { display: grid; gap: var(--planning-half); }
+.planning-close p { margin: 0; }
+.planning-failure { flex-wrap: wrap; }
+.planning-failure small { display: block; inline-size: 100%; }
+
+@media (max-width: 36rem) {
+  .planning-issues .planning-issue-status { inline-size: 6.5rem; }
+  .planning-issue-link { display: grid; gap: 2px; }
+  .planning-issue-title { white-space: normal; }
+}

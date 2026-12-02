@@ -9,18 +9,16 @@ local steps = require("steps")
 local test = require("test")
 
 local PLUGIN = "kickside.work.planning:plugin"
-local API = "kickside.work.planning.api:"
+local TRAITS = "kickside.work.planning.traits:"
 
 local function board(admin)
     local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.planning:pack")
-    steps.wait_for("Planning attachment ready", function()
-        return steps.call(h, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
-    end)
+    steps.ready(h)
     return h
 end
 
 local function sprint(h, name, first, last)
-    return steps.create(h, "sprint", { name = name, planning_start = first, planning_end = last })
+    return steps.create(h, "sprint", { planning_name = name, planning_start = first, planning_end = last })
 end
 
 local function post(actor, path, request)
@@ -45,14 +43,12 @@ end
 
 local function capability(actor, method, request)
     local exec = funcs.new():with_actor(actor.actor):with_scope(actor.scope)
-    local reply, err = exec:call("app:planning_capability", { method = method, request = request })
-    assert(reply, steps.detail(err))
-    return reply
+    return exec:call("app:planning_capability", { method = method, request = request })
 end
 
 local function call_capability(input)
     local definition = assert(contract.get("kickside.work.planning:sprint_reference"))
-    local client = assert(definition:open("kickside.work.planning:sprint_reference_binding"))
+    local client = assert(definition:open())
     return client[input.method](client, input.request)
 end
 
@@ -74,14 +70,14 @@ local function define()
             test.eq(stale.body.data.applied, false)
             test.eq(stale.body.data.outcomes[1].rolled_back, true)
             test.eq(stale.body.data.outcomes[2].status, "conflict")
-            test.is_nil(get(h, first).values.current_sprint)
+            test.is_nil(get(h, first).values.planning_sprint)
 
             request.changes[2].expected_version = 1
             local applied = post(admin, "plan_sprint", request)
             test.eq(applied.status, 200, applied.raw)
             test.is_true(applied.body.data.applied)
-            test.eq(get(h, first).values.current_sprint.item, target)
-            test.eq(get(h, second).values.current_sprint.item, target)
+            test.eq(get(h, first).values.planning_sprint.item, target)
+            test.eq(get(h, second).values.planning_sprint.item, target)
             local replay = post(admin, "plan_sprint", request)
             test.eq(replay.status, 200, replay.raw)
             test.is_true(replay.body.data.replayed)
@@ -92,7 +88,7 @@ local function define()
                 body:sub(1, -2) .. ',"changes":[{"item":"' .. first .. '","expected_version":2,"sprint_id":null}]}')
             test.eq(cleared.status, 200, cleared.raw)
             test.is_true(cleared.body.data.applied)
-            test.is_nil(get(h, first).values.current_sprint)
+            test.is_nil(get(h, first).values.planning_sprint)
         end)
 
         test.it("requires a live local sprint and rejects capacity input on a plan", function()
@@ -108,7 +104,7 @@ local function define()
             request.capacity = nil
             local missing = post(admin, "plan_sprint", request)
             test.eq(missing.status, 404, missing.raw)
-            test.is_nil(get(h, item).values.current_sprint)
+            test.is_nil(get(h, item).values.planning_sprint)
             test.eq(get(h, item).version, 1)
         end)
 
@@ -165,12 +161,27 @@ local function define()
             test.eq(get(h, target).version, 1)
         end)
 
+        test.it("reports empty sprint data for an inactive board while enforcing board access", function()
+            local admin, outsider = scoped.admin(), scoped.member()
+            local h = scoped.board(admin)
+            local request = { board_id = h.id, item = "item", work_date = "2026-01-01" }
+            local resolved, resolve_err = capability(admin, "resolve", request)
+            assert(resolved, steps.detail(resolve_err))
+            test.eq(json.encode(resolved), "{}")
+            local report, report_err = capability(admin, "report", { board_id = h.id, sprint_id = "sprint", limit = 1 })
+            assert(report, steps.detail(report_err))
+            test.eq(json.encode(report), '{"available":false}')
+            local denied, err = capability(outsider, "resolve", request)
+            test.is_nil(denied)
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+        end)
+
         test.it("preserves the captured sprint on date correction and reports current visible membership", function()
             local admin = scoped.admin()
             local h = board(admin)
             local original = sprint(h, "Original", "2026-01-01", "2026-01-15")
             local next_sprint = sprint(h, "Next", "2026-01-10", "2026-01-31")
-            local issue = steps.create(h, "issue", { title = "Issue", current_sprint = { board = h.id, item = original } })
+            local issue = steps.create(h, "issue", { title = "Issue", planning_sprint = { board = h.id, item = original } })
             local request = { board_id = h.id, item = issue, work_date = "2026-01-01" }
             test.eq(capability(admin, "resolve", request).sprint_id, original)
             test.eq(steps.one(h, { op = "transition", item = original, transition = "start" }).status, "applied")
@@ -191,6 +202,7 @@ local function define()
             test.eq(json.encode(unallocated), "{}")
             request = { board_id = h.id, sprint_id = next_sprint, limit = 20 }
             local report = capability(admin, "report", request)
+            test.is_true(report.available)
             test.eq(report.coverage, "complete")
             test.eq(report.items[1], issue)
             test.eq(#report.items, 1)
@@ -236,8 +248,8 @@ local function define()
             local h = board(admin)
             local target = sprint(h, "Capacity")
             local exec = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
-            local a = assert(exec:async(API .. "set_capacity", capacity(h, target, "alice", 0, 12)))
-            local b = assert(exec:async(API .. "set_capacity", capacity(h, target, "bob", 0, 20)))
+            local a = assert(exec:async(TRAITS .. "set_capacity", capacity(h, target, "alice", 0, 12)))
+            local b = assert(exec:async(TRAITS .. "set_capacity", capacity(h, target, "bob", 0, 20)))
             local result_a, err_a = complete(a)
             local result_b, err_b = complete(b)
             test.is_true((result_a ~= nil) ~= (result_b ~= nil), steps.detail(err_a) .. " / " .. steps.detail(err_b))
@@ -264,13 +276,13 @@ local function define()
                     { code = "story_points", form = "int", index = "number" },
                 }, item_types = {
                     { id = "issue", process = "planning_issue",
-                        fields = { "title", "current_sprint", "milestone", "visibility_level", "story_points" } },
+                        fields = { "title", "planning_sprint", "planning_milestone", "visibility_level", "story_points" } },
                 }, visibility = { field = "visibility_level", bypass = "admin", levels = { { id = "private", holders = {} } } } },
             }))
             local target = sprint(h, "Report", "2026-01-01", "2026-01-31")
             local assignment = { board = h.id, item = target }
-            local visible = steps.create(h, "issue", { title = "Visible", current_sprint = assignment, story_points = 2 })
-            steps.create(h, "issue", { title = "Private", current_sprint = assignment, story_points = 99, visibility_level = "private" })
+            local visible = steps.create(h, "issue", { title = "Visible", planning_sprint = assignment, story_points = 2 })
+            steps.create(h, "issue", { title = "Private", planning_sprint = assignment, story_points = 99, visibility_level = "private" })
             local written = post(admin, "set_capacity", capacity(h, target, "alice", 0, 6))
             test.eq(written.status, 200, written.raw)
             local input = { board_id = h.id, sprint_id = target, limit = 1 }
@@ -285,22 +297,25 @@ local function define()
 
         test.it("registers the Planning tools with their declared access scopes", function()
             local expected = {
-                [API .. "plan_sprint"] = { "WorkPlanSprint", "state.write" },
-                [API .. "move_dates"] = { "WorkMovePlanningDates", "state.write" },
-                [API .. "check_capacity"] = { "WorkCheckSprintCapacity", "state.read" },
-                [API .. "set_capacity"] = { "WorkSetSprintCapacity", "state.write" },
+                [TRAITS .. "plan_sprint"] = { "WorkPlanSprint", "state.write" },
+                [TRAITS .. "move_dates"] = { "WorkMovePlanningDates", "state.write" },
+                [TRAITS .. "check_capacity"] = { "WorkCheckSprintCapacity", "state.read" },
+                [TRAITS .. "set_capacity"] = { "WorkSetSprintCapacity", "state.write" },
             }
-            local manifest = assert(registry.get(PLUGIN))
-            for _, id in ipairs(manifest.meta.tools) do
+            local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLUGIN))
+            local described = assert(binding:describe(table.create(0, 1)))
+            for _, tool in ipairs(described.capabilities.tools) do
+                local id = tool.id
                 local spec = expected[id]
                 if spec then
                     local entry = assert(registry.get(id))
                     test.eq(entry.meta.llm_alias, spec[1])
                     test.eq(entry.meta.mcp.required_scopes[1], spec[2])
+                    test.eq("state." .. tool.access, spec[2])
                     expected[id] = nil
                 end
             end
-            assert(next(expected) == nil, "Planning command tool is missing from the manifest")
+            assert(next(expected) == nil, "Planning command tool is missing from describe")
         end)
     end)
 end

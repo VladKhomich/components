@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.dispatch
+entries:
+- name: definition
+  kind: ns.definition
+  meta: {title: Dispatch}
+- name: dep.work
+  kind: ns.dependency
+  component: kickside/work
+  version: '>=0.1.52'
+- name: dep.core
+  kind: ns.dependency
+  component: kickside/core
+  version: '>=0.3.47'
+- name: dep.contract
+  kind: ns.dependency
+  component: kickside/contract
+  version: '>=0.3.13'
+- name: dep.security
+  kind: ns.dependency
+  component: kickside/security
+  version: '>=0.2.29'
+- name: ui_server
+  kind: ns.requirement
+  meta: {value_kind: http.service}
+  targets:
+  - {entry: 'example.dispatch.ui:static', path: .meta.server}
+- name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods:
+      describe: example.dispatch.binding:describe
+      validate_config: example.dispatch.binding:validate_config
+      attached: example.dispatch.binding:attached
+      detached: example.dispatch.binding:release
+- name: custody
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'example.dispatch:attachment'}
+- name: attachment
+  kind: contract.binding
+  meta:
+    title: Dispatch attachment
+    class: [example.dispatch]
+    placement: {parents: [root], fixed: true}
+    thread: {class: example.dispatch}
+    thread_class: example.dispatch
+    events:
+      read: admin
+      output:
+      - {type: 'example.dispatch.events:code.recorded', system_only: true}
+  contracts:
+  - contract: kickside.contract:component
+    methods: {get_status: 'kickside.core.threads:thread_status'}
+  - contract: kickside.contract:deletable
+    context_required: [component_id]
+    methods: {delete: 'example.dispatch.binding:release'}
+- name: schema
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:schema_provider
+    methods: {resolve: 'example.dispatch.binding:resolve'}
+- name: has_code
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'example.dispatch.binding:guard'}
+- name: code
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:operand
+    methods: {evaluate: 'example.dispatch.binding:operand'}
+- name: by_code
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'example.dispatch.binding:match'}
+- name: search
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'example.dispatch.binding:resolve_ids'}
+- name: prepare
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:transition_preparer
+    methods: {prepare: 'example.dispatch.binding:prepare'}

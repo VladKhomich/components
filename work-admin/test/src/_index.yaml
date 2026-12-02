@@ -41,18 +41,23 @@ entries:
     resources:
     - app:work_call
     - app:publish_flow
-    - app:register_schemaless_board
     actions:
     - funcs.call
     effect: allow
-- name: actors
+- name: job_wait
   kind: library.lua
   meta:
-    comment: Persists harness users so deferred projections resolve their principals.
+    comment: Waits on a component's work through the public Jobs status.
+  source: file://job_wait.lua
+  modules: [json, time, channel]
+  imports:
+    jobs: kickside.core.jobs:jobs
+- name: actors
+  kind: library.lua
   source: file://actors.lua
-  modules:
-  - sql
-  - security
+  modules: [contract, security, uuid]
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
@@ -101,6 +106,8 @@ entries:
     value: app:api
   - name: kickside.users:ui_server
     value: app:gateway
+  - name: kickside.users:baseline_security_scope
+    value: app.security:user
   - name: kickside.users:user_security_scope
     value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope
@@ -127,8 +134,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -254,11 +259,9 @@ entries:
   modules: &id001
   - security
   - funcs
-  - uuid
   - json
   - http_client
   - contract
-  - time
   imports: &id002
     gateway: app:gateway_url
     actors: app:actors
@@ -272,23 +275,13 @@ entries:
     - app:member_scope_probe
     - kickside.contract:scope_resolver
     - kickside.users:scope_resolver_binding
-    - kickside.users.binding:scope_resolver_func
+    - resolve
     actions:
     - funcs.call
     - contract.get
     - contract.open
     - contract.call
     - contract.security
-    effect: allow
-- name: public_identity_methods
-  kind: security.policy
-  policy:
-    resources: '*'
-    actions:
-    - contract.call
-    - security.policy.get
-    - security.policy_group.get
-    - security.scope.create
     effect: allow
 - name: member_scope_probe
   kind: function.lua
@@ -319,32 +312,13 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: run
-  modules: &work_call_modules
+  modules:
   - contract
   - security
   - registry
   - funcs
-  - uuid
-  imports: &work_call_imports
+  imports:
     component: kickside.component:component
-    envelope: kickside.component:envelope
-    threads: kickside.work.persist:threads
-    prefix_registry: kickside.work.persist:registry
-- name: register_schemaless_board
-  kind: function.lua
-  source: file://work_call.lua
-  method: register_schemaless
-  modules: *work_call_modules
-  imports: *work_call_imports
-  security:
-    policies: [app:schemaless_fixture_create]
-- name: schemaless_fixture_create
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:register_schemaless_board]}
-  policy:
-    resources: [kickside.work.binding:board]
-    actions: [component.kind.create, component.kind.update]
-    effect: allow
 - name: fixture
   kind: library.lua
   source: file://fixture.lua

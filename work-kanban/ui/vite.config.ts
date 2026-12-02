@@ -20,14 +20,7 @@ export default defineConfig({
     rollupOptions: {
       external: Object.keys(importMap.imports),
       preserveEntrySignatures: 'strict',
-      output: {
-        manualChunks(id, graph) {
-          // The host associates define(import.meta.url) with index.js. Keep
-          // exports shared by eager and lazy UI out of the registration entry.
-          if (id.endsWith('/app/KanbanPage.vue')) return 'kanban-page'
-          if (wcRuntimeChunk(id, graph)) return 'kanban-page'
-        },
-      },
+      output: { manualChunks: wcRuntimeChunk },
     },
   },
 })

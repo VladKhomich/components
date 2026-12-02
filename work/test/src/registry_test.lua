@@ -2,13 +2,14 @@
 -- The prefix registry: a system component whose thread holds the claims, writable by
 -- work administrators only, appended atomically with a board write.
 local test = require("test")
-local autoinit = require("autoinit")
+local component = require("component")
 local fixture = require("fixture")
 local scoped = require("scoped")
+local probe = require("probe")
 local steps = require("steps")
 
 local function registry_id(): string
-    return autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "work_registry") :: string
+    return assert(component.singleton_component_id("system", "work_registry")) :: string
 end
 
 local function claim_event(prefix: string, board: string): { [string]: unknown }
@@ -23,7 +24,7 @@ local function define()
             local prefix = fixture.fresh_prefix()
             local out, err = h.call("apply_schema", { declaration = fixture.declaration(prefix) })
             test.is_nil(err, steps.detail(err))
-            test.eq(out.generation, 1)
+            test.eq(out.generation, 2)
         end)
 
         test.it("refuses claims from a member outside the administrator group", function()
@@ -53,19 +54,19 @@ local function define()
             test.eq(current.compiled.key_prefix, h.prefix)
         end)
 
-        test.it("rolls back a registry write when the other thread's write conflicts", function()
-            local h = fixture.board({ bare = true })
+        test.it("rolls back a prefix claim when a competing schema wins", function()
+            local first = fixture.board()
             local prefix = fixture.fresh_prefix()
-            local _, err = h.call("trusted_append", { writes = {
-                { thread_id = registry_id(), events = { claim_event(prefix, h.id) }, expect = { subject = "prefix:" .. prefix, version = 0 } },
-                { thread_id = h.id, events = { { type = "kickside.work.events:comment.deleted", subject = "c:x",
-                    body = { comment = "x", item = "y", actor = "probe", at = "2026-11-03T00:00:00.000Z" } } }, expect = { head = 99 } },
+            probe.arm(first.id, { method = "apply_schema", request = {
+                declaration = { fields = { { code = "competing", form = "text" } } },
             } })
-            test.not_nil(err)
-            test.eq((err :: error):details().reason, "head_mismatch", steps.detail(err))
-            local _, again = h.call("trusted_append", { thread_id = registry_id(),
-                events = { claim_event(prefix, h.id) }, expect = { subject = "prefix:" .. prefix, version = 0 } })
-            test.is_nil(again, steps.detail(again))
+            local _, err = first.call("apply_schema", {
+                expected_generation = 1, declaration = { key_prefix = prefix },
+            })
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(assert(first.call("get_schema", {})).compiled.key_prefix, first.prefix)
+            local second = fixture.board({ declaration = fixture.declaration(prefix) })
+            test.eq(assert(second.call("get_schema", {})).compiled.key_prefix, prefix)
         end)
     end)
 end

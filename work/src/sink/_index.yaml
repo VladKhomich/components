@@ -2,22 +2,6 @@
 version: '1.0'
 namespace: kickside.work.sink
 entries:
-- name: write
-  kind: function.lua
-  source: file://write.lua
-  method: write
-  modules: [hash, registry, security]
-  imports:
-    outcomes: kickside.work.domain:outcomes
-    local_types: kickside.work.sink:types
-    store: kickside.work.persist:store
-    domain: kickside.work:types
-    values: kickside.work.domain:values
-    board_client: kickside.work:client
-    data_error: kickside.work.source:data_error
-    writable_sink: kickside.data:writable_sink
-    types: kickside.work.command:types
-    read_types: kickside.work.read:types
 - name: items
   kind: contract.binding
   meta:
@@ -27,7 +11,7 @@ entries:
   contracts:
   - contract: kickside.data:writable
     methods:
-      write: kickside.work.sink:write
+      write: kickside.work.binding:write
 - name: items_port
   kind: registry.entry
   meta:
@@ -58,48 +42,13 @@ entries:
   input_schema: '{"type": "object", "additionalProperties": false, "properties": {"values": {"type": "object"},
     "clear": {"type": "array", "items": {"type": "string"}}, "unset": {"type": "array", "items": {"type": "string"}}}}'
   output_schema: '{"type":"object","properties":{"item_id":{"type":"string"}}}'
-- name: types
-  kind: library.lua
-  source: file://types.lua
-  imports:
-    domain: kickside.work:types
-    read_types: kickside.work.read:types
-    types: kickside.work.command:types
-- name: stage_launch
-  kind: function.lua
-  source: file://stage_launch.lua
-  method: write
-  modules: [hash, security]
-  imports:
-    values: kickside.work.domain:values
-    identifiers: kickside.work.domain:identifiers
-    identity: kickside.execution:execution_identity
-    automations: kickside.automation:automation
-    writable_sink: kickside.data:writable_sink
-    workflow_sink: kickside.work.sink:stage_workflow
-    completion: kickside.work.service:stage_completion
-    store: kickside.work.persist:store
-    principals: kickside.work.read:principals
-    prepare: kickside.work.command:prepare_context
-    report: kickside.work.command:process_report
-    limits: kickside.work.settings:limits
-    receipts: kickside.work.command:receipts
-    guard: kickside.work.command:guard
-    outcomes: kickside.work.domain:outcomes
-    data_error: kickside.work.source:data_error
-    types: kickside.work.sink:types
-    commands: kickside.work.command:types
-  security:
-    policies:
-    - kickside.work.security:sync_call
-    - kickside.work.security:apply_output_publish
 - name: stage_launcher
   kind: contract.binding
   meta: { title: Work stage launcher, delivery: at_least_once, input_shape: record }
   contracts:
   - contract: kickside.data:writable
     methods:
-      write: kickside.work.sink:stage_launch
+      write: kickside.work.binding:stage_launch
 - name: stage_launch_port
   kind: registry.entry
   meta: { type: kickside.automation.port, title: Work stage launcher, private: true }
@@ -110,11 +59,3 @@ entries:
   config_schema:
     board_id: { type: string, picker: wc-component-picker, class: work_board, role: primary, required: true, title: Board }
   input_schema: { type: object }
-
-- name: stage_workflow
-  kind: library.lua
-  source: file://stage_workflow.lua
-  modules: [contract]
-  imports:
-    admission: kickside.workflows.runs:admission
-    types: kickside.work.sink:types

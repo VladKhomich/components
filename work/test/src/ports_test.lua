@@ -6,21 +6,28 @@ local fixture = require("fixture")
 local steps = require("steps")
 
 type Map = { [string]: unknown }
+local ITEM_CHECKED = "kickside.work.events:item.checked"
+
 local function define()
     test.describe("Work output ports", function()
-        test.it("publishes a board picker port and schema for every board output", function()
-            local binding = assert(registry.get("kickside.work.binding:board"))
+        test.it("declares board event schemas and picker ports for automation outputs", function()
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             for _, output in ipairs(binding.meta.events.output) do
                 local name = output.type:match(":(.+)$"):gsub("%.", "_")
-                local port = assert(registry.get("kickside.work.ports:" .. name))
-                test.eq(port.data.event, output.type)
-                test.eq(port.data.binding, "kickside.work.binding:board")
-                local picker = port.data.config_schema.thread_id
-                test.eq(picker.class, "work_board")
-                test.eq(picker.role, "primary")
-                test.is_true(picker.required)
-                test.is_nil(port.data.config_schema.states)
-                test.is_nil(port.data.config_schema.item_types)
+                local port = registry.get("kickside.work.events:" .. name .. "_port")
+                if output.type == ITEM_CHECKED then
+                    test.is_nil(port)
+                else
+                    local entry = assert(port)
+                    test.eq(entry.data.event, output.type)
+                    test.eq(entry.data.binding, binding.id)
+                    local picker = entry.data.config_schema.thread_id
+                    test.eq(picker.class, "work_board")
+                    test.eq(picker.role, "primary")
+                    test.is_true(picker.required)
+                    test.is_nil(entry.data.config_schema.states)
+                    test.is_nil(entry.data.config_schema.item_types)
+                end
                 test.eq(assert(registry.get(output.type)).data.schema.type, "object")
             end
         end)
@@ -30,15 +37,16 @@ local function define()
             for _, id in ipairs(policy.data.policy.resources) do listed[id] = true end
             local tools: { [string]: boolean } = {}
             for _, id in ipairs(assert(registry.get("kickside.work.security:work_tools")).data.policy.resources) do tools[id] = true end
-            local binding = assert(registry.get("kickside.work.binding:board"))
+            local binding = assert(registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" }))[1]
             for _, output in ipairs(binding.meta.events.output) do
-                test.is_true(listed[output.type] == true, output.type)
                 local name = output.type:match(":(.+)$"):gsub("%.", "_")
-                test.is_true(listed["kickside.work.ports:" .. name] == true, name)
+                local public = output.type ~= ITEM_CHECKED
+                test.eq(listed[output.type] == true, public, output.type)
+                test.eq(listed["kickside.work.events:" .. name .. "_port"] == true, public, name)
             end
             local surfaces = {
-                source = { "items", "changes", "items_port", "changes_port", "pull_items", "pull_changes" },
-                sink = { "items", "items_port", "write" },
+                binding = { "items", "changes", "items_port", "changes_port" },
+                sink = { "items", "items_port" },
                 traits = { "work", "work_readonly", "work_admin", "build_work", "build_readonly", "find_items", "get_item", "apply", "transition", "comment", "get_schema", "explain" },
             }
             for namespace, names in pairs(surfaces) do
@@ -51,6 +59,19 @@ local function define()
                     else test.is_true(listed[id] == true, id) end
                 end
             end
+            local methods = 0
+            for _, port in ipairs(assert(registry.find({ ["meta.type"] = "kickside.automation.port" }))) do
+                if tostring(port.id):find("^kickside%.work[.:]") then
+                    local binding = assert(registry.get(port.data.binding))
+                    for _, implementation in ipairs(binding.data.contracts) do
+                        for _, method in pairs(implementation.methods) do
+                            methods = methods + 1
+                            test.is_nil(listed[method], method)
+                        end
+                    end
+                end
+            end
+            test.is_true(methods >= 4)
         end)
         test.it("emits schema-valid command, schema, item, relation, comment and lifecycle bodies", function()
             local h = fixture.board({ declaration = fixture.workflow(fixture.fresh_prefix()) })

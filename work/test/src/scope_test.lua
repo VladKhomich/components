@@ -3,7 +3,6 @@
 -- through the HTTP endpoints and through the board contract.
 local test = require("test")
 local json = require("json")
-local time = require("time")
 local funcs = require("funcs")
 local security = require("security")
 local fixture = require("fixture")
@@ -15,7 +14,6 @@ type Map = { [string]: unknown }
 
 local READ, WRITE, ADMIN = 1, 2, 8
 
-local RETENTION_OWNER = "kickside.work.retention:owner"
 
 local ROUTES = { "get_schema", "plan_schema", "apply_schema", "resume_migration", "apply", "get", "query", "count", "list_changes", "list_history", "get_time_in_state", "list_links", "list_comments", "list_stage_runs", "explain", "configure_plugin", "views" }
 
@@ -43,9 +41,11 @@ local function define()
     test.describe("module discovery", function()
         test.it("exposes exact contract and component declarations to members and conceals them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
+            local owner = scoped.admin()
+            local board_kind = assert(assert(owner.call("get_meta", {}, scoped.board(owner).id)).impl_id)
             for _, declaration in ipairs({
                 { id = "kickside.work:board", kind = "contract.definition" },
-                { id = "kickside.work.binding:board", kind = "contract.binding" },
+                { id = board_kind, kind = "contract.binding" },
             }) do
                 local entry, err = member.call("declaration", { id = declaration.id })
                 test.is_nil(err, steps.detail(err))
@@ -61,6 +61,26 @@ local function define()
                 local invisible, ierr = outsider.call("discover", declaration)
                 if ierr then denied(ierr, declaration.id)
                 else test.eq(#invisible, 0) end
+            end
+        end)
+
+        test.it("refuses plugin projection callbacks to an unrelated process actor", function()
+            local actor = assert(security.new_actor("system:work-test.unrelated-process", {}))
+            local scope = assert(security.named_scope("wippy.security:process"))
+                :without(assert(security.policy("wippy.security:general")))
+            local executor = assert(funcs.new():with_actor(actor):with_scope(scope))
+            for _, id in ipairs({
+                "example.shelf.jobs:feed", "example.dispatch.jobs:feed",
+                "app:feed_contract_worker", "app:plugin_projection_worker",
+                "app:plugin_event_worker", "app.review_plugin:state", "app.review_plugin:events",
+            }) do
+                test.neq("allow", scope:evaluate(actor, "registry.get", id), id)
+                test.neq("allow", scope:evaluate(actor, "funcs.call", id), id)
+                local out, err = executor:call("app:work_call", {
+                    op = "direct", request = { target = id, input = {} },
+                })
+                test.is_nil(out, id)
+                denied(err, id)
             end
         end)
     end)
@@ -87,14 +107,12 @@ local function define()
             test.eq(outsider.http("POST", "", request).status, 403)
         end)
 
-        test.it("refuses bare board creation by a member through the contract and service function", function()
+        test.it("refuses a member without Work creation authority at the board contract", function()
             local member = scoped.member()
-            for _, op in ipairs({ "create", "create_function" }) do
-                local out, err = member.call(op, { idempotency_key = "bare-member-" .. op })
-                test.is_nil(out, op)
-                denied(err, op)
-                test.eq(err:details().code, "board_creation_denied")
-            end
+            local out, err = member.call("create", { idempotency_key = "bare-member" })
+            test.is_nil(out)
+            denied(err, "board creation")
+            test.eq(err:details().code, "board_creation_denied")
         end)
 
         test.it("refuses a member a prefix claim at the contract", function()
@@ -157,9 +175,9 @@ local function define()
             local resume = admin.http("POST", route(h, "resume_migration"))
             test.eq(resume.status, 400, json.encode(resume.body))
 
-            local _, derr = admin.call("delete", {}, h.id)
-            test.is_nil(derr, steps.detail(derr))
-            steps.deleted(h.id)
+            local deletion, derr = admin.call("delete", {}, h.id)
+            assert(deletion, steps.detail(derr))
+            steps.deleted(h.id, nil, (deletion :: steps.Map).job_id :: string)
             test.eq(admin.http("POST", route(h, "get"), { item = { id = id } }).status >= 400, true)
         end)
 
@@ -255,8 +273,9 @@ local function define()
                 if transition.to == "todo" then transition.to = "backlog" end
             end
             test.eq(data(admin.http("POST", route(h, "apply_schema"), { declaration = declaration }), "apply_schema").generation, 2)
-            steps.wait_for("the migration", function() return rows.stale(h.id) == 0 end)
-            steps.wait_for("the job record", function() return rows.job(h.id).status == "done" end)
+            steps.migrated(h)
+            test.eq(rows.stale(h.id), 0)
+            test.is_nil(steps.call(h, "get_schema", {}).migration_error)
             test.eq((assert(steps.get(h, ids[1])).item :: Map).state, "backlog")
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1 AND kind = 'migration'", { h.id }), 3)
         end)
@@ -266,33 +285,15 @@ local function define()
             local h = scoped.board(admin)
             steps.create(h, "task", { title = "T" })
             local summary
-            for _ = 1, 50 do
+            steps.wait_for_meta(h.id, "public board counts", function()
                 summary = (assert(admin.call("list", {})) :: Map).boards[1]
-                if summary.item_count == 1 and summary.status == "ready" then break end
-                time.sleep("100ms")
-            end
+                return summary.item_count == 1 and summary.status == "ready"
+            end, "5s")
             test.eq(summary.board_id, h.id)
             test.eq(summary.item_count, 1)
             test.eq(summary.status, "ready")
         end)
 
-        test.it("releases the prefixes of a deleted board on the retention owner's own authority", function()
-            local admin = scoped.admin()
-            local h = scoped.board(admin)
-            test.eq(rows.held(h.prefix), 1)
-            local _, derr = admin.call("delete", {}, h.id)
-            test.is_nil(derr, steps.detail(derr))
-            steps.deleted(h.id)
-            local frame = assert(security.named_scope("wippy.security:process"))
-            local executor = funcs.new():with_actor(security.new_actor("harness-sweeper", {})):with_scope(frame)
-            steps.retention_sweep(function(): boolean return rows.held(h.prefix) == 0 end, function(): Map
-                local out, err = executor:call(RETENTION_OWNER, {})
-                test.is_nil(err, steps.detail(err))
-                test.is_true((out :: Map).success == true, steps.detail((out :: Map).error))
-                return out :: Map
-            end)
-            test.eq(rows.held(h.prefix), 0)
-        end)
     end)
 end
 

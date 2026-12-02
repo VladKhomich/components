@@ -6,9 +6,27 @@ local time = require("time")
 
 local SOURCE = "mail.fixture.retention"
 
-local function ready()
+local function ready(input)
+    local change = input.change
+    if change and change.kind == "lease_released" and change.owner_locator and change.owner_locator.kind == "mail-library" then
+        assert(events.send(SOURCE, "lease_released", "/library"))
+    end
     assert(events.send(SOURCE, "ready", "/ready"))
     return {success = true, deleted = 0}
+end
+
+local function observe_release(read)
+    local subscription = assert(events.subscribe(SOURCE, "lease_released"))
+    local inbox = subscription:channel()
+    local deadline = assert(time.after("8s"))
+    local result = read()
+    while not result do
+        local wake = channel.select({inbox:case_receive(), deadline:case_receive()})
+        if wake.channel ~= inbox or not wake.ok then break end
+        result = read()
+    end
+    subscription:close()
+    return result
 end
 
 local function start(state)
@@ -40,4 +58,4 @@ local function start(state)
     assert(started.channel == inbox and started.ok, "Core retention did not start")
 end
 
-return {ready = ready, start = start}
+return {ready = ready, start = start, observe_release = observe_release}

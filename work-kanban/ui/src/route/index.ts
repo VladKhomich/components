@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 export const kanbanRoot = '/work-kanban'
-export const tabs = ['board', 'backlog', 'sprints', 'search'] as const
-export type KanbanTab = typeof tabs[number]
+// Board and Backlog are Kanban's own views; other tabs name a board panel role.
+export type KanbanTab = string
+const reserved = new Set(['board', 'issue'])
+const role = /^[a-z][a-z0-9_-]*$/
 
 export interface KanbanRoute {
   tab: KanbanTab
@@ -29,7 +31,8 @@ export function parseRoute(path: string): KanbanRoute | undefined {
   const [prefix, boardSegment, ...segments] = path.split('/')
   const board = readId(boardSegment)
   if (prefix !== 'board' || !board) return
-  const tab = tabs.find(value => value !== 'board' && value === segments[0]) ?? 'board'
+  const first = segments[0]
+  const tab = first && !reserved.has(first) && role.test(first) ? first : 'board'
   const overlay = tab === 'board' ? segments : segments.slice(1)
   if (!overlay.length) return { board, tab }
   const issue = readId(overlay[1])

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.search.traits
+entries:
+- name: search
+  kind: registry.entry
+  meta:
+    type: agent.trait
+    public: true
+    title: Work Search
+    context_schema:
+      type: object
+      properties: { board_id: { type: string } }
+      additionalProperties: false
+  prompt: Add this guidance alongside the Work trait. Use WorkFindItems on a board with Work Search. Put the search text in where.match and include any other Work filters in the same predicate. Results follow Work order. Preserve the returned cursor when paging. If incomplete is true, report that search returned partial results and suggest a narrower term.
+- name: admin
+  kind: registry.entry
+  meta:
+    type: agent.trait
+    public: true
+    title: Work Search administration
+    context_schema:
+      type: object
+      properties: { board_id: { type: string } }
+      additionalProperties: false
+  prompt: Add this guidance alongside the Work Admin trait. Use WorkSchemaOptions to inspect the Work Search projection. Activate kickside.work.search:plugin and adopt the text or key scope with WorkPlanSchema and WorkApplySchema. Use the key scope if title or description is absent or subject to a read restriction.

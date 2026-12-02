@@ -1,20 +1,17 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local formula = require("formula")
-local seams = require("seams")
 -- Schema declarations compile into the Work model and its indexes.
 local hash = require("hash")
 local consts = require("consts")
 local values = require("values")
 local process = require("process")
 local types = require("types")
+local shape = require("shape")
 local rollup = require("rollup")
 
 local predicates = require("predicates")
-local plugins = require("plugins")
 local policy = require("policy")
 local access_rules = require("access_rules")
-local search = require("search")
-local transition_rules = require("transition_rules")
 
 local fields_validator = require("fields")
 local M = {}
@@ -27,14 +24,6 @@ end
 
 local function valid_id(id: unknown): boolean
     return type(id) == "string" and id:match(consts.ID_PATTERN) ~= nil and #id <= 40
-end
-
-function M.parent_allowed(item_type: types.ItemType, parent_type: string?): boolean
-    if #item_type.parent_types == 0 then return parent_type == nil end
-    for _, allowed in ipairs(item_type.parent_types) do
-        if allowed == (parent_type or false) then return true end
-    end
-    return false
 end
 
 -- model indexes a compiled schema.
@@ -50,21 +39,78 @@ function M.model(compiled: types.Compiled): types.Model
     return m
 end
 
-local function form_of(decl: types.FieldDecl, entries: { types.PluginDecl }?, in_use: boolean?): (string?, string?, error?)
+function M.describe_types(plugin: string, raw: unknown): ({ types.FieldTypeOption }?, error?)
+    if raw == nil then return {}, nil end
+    if type(raw) ~= "table" or #raw > 200 then return nil, invalid("field types must be a bounded list", { code = "unknown_type" }) end
+    local out: { types.FieldTypeOption } = {}
+    local namespace = plugin:match("^([^:]+):")
+    for key, field in pairs(raw) do
+        if type(key) ~= "number" or math.tointeger(key) == nil or key < 1 or key > #raw or type(field) ~= "table" then
+            return nil, invalid("field types must be a list", { code = "unknown_type" })
+        end
+        local id = field.id
+        if type(id) ~= "string" or id:match("^([^:%s]+):[^:%s]+$") ~= namespace then
+            return nil, invalid("field type must belong to its plugin namespace", { code = "plugin_seam_foreign", plugin = plugin })
+        end
+        if field.normalize ~= nil or field.validate ~= nil then
+            return nil, invalid("field types take no normalize or validate callbacks", { code = "plugin_type_callbacks_unsupported" })
+        end
+        if type(field.form) ~= "string" or not consts.FORMS[field.form]
+            or (field.config_schema ~= nil and (type(field.config_schema) ~= "table" or field.config_schema.type ~= "object")) then
+            return nil, invalid("field type needs a valid form and optional object config schema", { code = "unknown_type", type = id })
+        end
+        if field.indexes ~= nil then
+            if type(field.indexes) ~= "table" then return nil, invalid("field type indexes must be a list", { code = "unknown_type" }) end
+            for index, name in pairs(field.indexes) do
+                if type(index) ~= "number" or math.tointeger(index) == nil or index < 1 or index > #field.indexes
+                    or type(name) ~= "string" or not consts.INDEXES[name] then
+                    return nil, invalid("field type indexes name supported indexes", { code = "unknown_type" })
+                end
+            end
+        end
+        out[#out + 1] = { id = id, title = type(field.title) == "string" and field.title or "Custom field type",
+            form = field.form, indexes = field.indexes :: { string }?, config_schema = field.config_schema :: types.JsonObject? }
+    end
+    return out, nil
+end
+
+function M.plugin_types(plugins: { [string]: types.Plugin }): ({ [string]: types.FieldTypeOption }?, error?)
+    local by_id: { [string]: types.FieldTypeOption } = {}
+    for _, plugin in pairs(plugins) do
+        for _, descriptor in ipairs(plugin.field_types) do
+            if by_id[descriptor.id] then
+                return nil, invalid("multiple declarations of field type " .. descriptor.id, { code = "plugin_seam_conflict", type = descriptor.id })
+            end
+            by_id[descriptor.id] = descriptor
+        end
+    end
+    return by_id, nil
+end
+
+local function form_of(decl: types.FieldDecl, in_use: boolean, checks: types.PluginChecks): (string?, string?, error?)
     local kind = decl.type
     if kind ~= nil then
-        if not consts.KINDS[kind] then
+        local form = consts.KINDS[kind]
+        if not form then
             if not kind:find(":", 1, true) then return nil, nil, invalid("unknown field type " .. kind, { field = decl.code }) end
-            local form, err = plugins.field(decl, entries, in_use)
-            if err or not form then return nil, nil, err end
-            if not consts.FORMS[form] then return nil, nil, invalid("plugin field declares an unknown form") end
-            return kind, form, nil
+            local descriptor = checks.field_types[kind]
+            if not descriptor then return nil, nil, checks.inactive_type(kind, in_use) end
+            if decl.form and decl.form ~= descriptor.form then return nil, nil, invalid("field form differs from its declared type") end
+            if decl.index and decl.index ~= "none" and descriptor.indexes then
+                local allowed = false
+                for _, index in ipairs(descriptor.indexes) do if index == decl.index then allowed = true; break end end
+                if not allowed then return nil, nil, invalid("field type refuses this index") end
+            end
+            if descriptor.config_schema then
+                local config_err = shape.check(shape.tolerant(descriptor.config_schema), decl.config or {}, "field config")
+                if config_err then return nil, nil, config_err end
+            end
+            return kind, descriptor.form, nil
         end
         if kind == "rollup" or kind == "formula" then
             if not decl.form or not consts.FORMS[decl.form] then return nil, nil, invalid(kind .. " needs a result form") end
             return kind, decl.form, nil
         end
-        local form = (kind == "option" or kind == "rank" or kind == "rich_text") and "text" or (kind == "principal" or kind == "item") and "ref" or "int"
         if decl.form ~= nil and decl.form ~= form then return nil, nil, invalid("field " .. decl.code .. " of type " .. kind .. " has form " .. form) end
         return kind, form, nil
     end
@@ -93,13 +139,13 @@ end
 
 local NUMBER_FORMS = { int = true, dec = true, quantity = true }
 
-local function compile_field(decl: types.FieldDecl, id: integer, entries: { types.PluginDecl }?, in_use: boolean?): (types.Field?, error?)
+local function compile_field(decl: types.FieldDecl, id: integer, in_use: boolean, checks: types.PluginChecks): (types.Field?, error?)
     if type(decl.code) ~= "string" or not valid_id(decl.code) then return nil, invalid("field code must match " .. consts.ID_PATTERN) end
     if decl.title ~= nil then
         if not decl.title:find("%S") then return nil, invalid("field title must be nonblank", { code = "field_title_blank", field = decl.code }) end
         if #decl.title > 255 then return nil, invalid("field title exceeds 255 bytes", { code = "field_title_too_long", field = decl.code }) end
     end
-    local kind, form, kerr = form_of(decl, entries, in_use)
+    local kind, form, kerr = form_of(decl, in_use, checks)
     if kerr or not kind or not form then return nil, kerr end
     local cardinality = decl.cardinality or "one"
     if not consts.CARDINALITIES[cardinality] then return nil, invalid("field " .. decl.code .. " has unknown cardinality " .. tostring(cardinality), { field = decl.code }) end
@@ -150,7 +196,7 @@ local function compile_field(decl: types.FieldDecl, id: integer, entries: { type
         index = index, track = decl.track == true, intervals = decl.intervals == true, transition_only = decl.transition_only }, nil
 end
 
-local function compile_fields(prev: types.Compiled?, decl: types.Declaration): ({ types.Field }?, integer?, integer?, error?)
+local function compile_fields(prev: types.Compiled?, decl: types.Declaration, checks: types.PluginChecks): ({ types.Field }?, integer?, integer?, error?)
     local sources = (decl.fields or {})
     if #sources > consts.LIMITS.fields then return nil, nil, nil, invalid("a board declares at most " .. consts.LIMITS.fields .. " fields") end
     local prev_by_id: { [integer]: types.Field } = {}
@@ -175,7 +221,8 @@ local function compile_fields(prev: types.Compiled?, decl: types.Declaration): (
             id = next_id
             next_id = next_id + 1
         end
-        local field, ferr = compile_field(fd, id, decl.plugins, prev_by_id[id] ~= nil)
+        local previous = prev_by_id[id]
+        local field, ferr = compile_field(fd, id, previous ~= nil and previous.type == fd.type, checks)
         if ferr or not field then return nil, nil, nil, ferr end
         if ids[field.id] then return nil, nil, nil, invalid("field id " .. field.id .. " is declared twice") end
         ids[field.id] = true
@@ -324,11 +371,11 @@ end
 
 -- compile turns a declaration into the model of the given generation, keeping the ids of the fields prev
 -- already holds. It checks meaning; the contract checked shape.
-function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, configs: { [string]: types.JsonObject }?, defaults: types.JsonObject?): (types.Compiled?, error?)
+function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, chosen: { types.PluginDecl }, checks: types.PluginChecks, defaults: types.JsonObject?): (types.Compiled?, error?)
     if not M.valid_prefix(decl.key_prefix) then
         return nil, invalid("key_prefix must be " .. consts.KEY_PREFIX_MIN .. " to " .. consts.KEY_PREFIX_MAX .. " characters of A-Z and 0-9, starting with a letter")
     end
-    local fields, next_id, counter, ferr = compile_fields(prev, decl)
+    local fields, next_id, counter, ferr = compile_fields(prev, decl, checks)
     if ferr or not fields or not next_id then return nil, ferr end
     local by_key: { [string]: types.Field } = {}
     for _, f in ipairs(fields) do by_key[f.code] = f end
@@ -346,8 +393,6 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
     if formula_err then return nil, formula_err end
     local rollup_err = rollup.compile(fields, decl, relations)
     if rollup_err then return nil, rollup_err end
-    local chosen, activation_err = plugins.compile(decl.plugins, configs)
-    if activation_err then return nil, activation_err end
     local seen_scopes: { [string]: boolean } = {}
     for _, id in ipairs(decl.scopes or {}) do
         if seen_scopes[id] then
@@ -355,8 +400,6 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
                 details = { code = "plugin_scope_duplicate", scope = id } })
         end
         seen_scopes[id] = true
-        local err = plugins.seam(id, chosen, true, "scope")
-        if err then return nil, err end
     end
     local effective_policy, policy_err = policy.effective(defaults or policy.DEFAULTS, decl.policy)
     if policy_err or not effective_policy then return nil, policy_err end
@@ -372,17 +415,17 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
     end
     local compiled: types.Compiled = { visibility = decl.visibility, key_prefix = decl.key_prefix :: string, fields = fields, item_types = item_types, relation_types = relations,
         processes = processes, plugins = chosen, scopes = decl.scopes or {}, policy = effective_policy, policy_overrides = decl.policy or {}, next_field_id = next_id, counter_field = counter }
-    local transition_err = transition_rules.compile(prev, compiled)
+    local transition_err = checks.preparers(compiled)
     if transition_err then return nil, transition_err end
-    local seam_err = seams.validate(compiled)
+    local seam_err = checks.guards(compiled)
     if seam_err then return nil, seam_err end
     local access_err = access_rules.validate(compiled)
     if access_err then return nil, access_err end
     for _, id in ipairs(compiled.scopes or {}) do
-        local err = search.validate_scope(compiled, id)
+        local err = checks.scope(compiled, id)
         if err then return nil, err end
     end
-    local predicate_err = predicates.validate(compiled)
+    local predicate_err = predicates.validate(compiled, checks.predicate)
     if predicate_err then return nil, predicate_err end
     return compiled, nil
 end

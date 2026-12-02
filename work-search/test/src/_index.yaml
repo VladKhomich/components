@@ -12,6 +12,9 @@ entries:
   meta:
     comment: Test database; the postgres profile replaces it.
   file: ./.wippy/work-search-test.sqlite
+- name: search_db
+  kind: db.sql.sqlite
+  file: ./.wippy/work-search-index.sqlite
 - name: env_storage
   kind: env.storage.file
   meta:
@@ -40,17 +43,21 @@ entries:
   policy:
     resources:
     - app:work_call
+    - app:admitted_resolve
     actions:
     - funcs.call
     effect: allow
 - name: actors
   kind: library.lua
   meta:
-    comment: Persists harness users so deferred projections resolve their principals.
+    comment: Provisions Users accounts for Search callers.
   source: file://actors.lua
   modules:
-  - sql
+  - contract
   - security
+  - uuid
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
@@ -125,8 +132,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -235,9 +240,22 @@ entries:
   modules:
   - contract
   - security
-  - registry
   imports:
     component: kickside.component:component
+- name: admitted_resolve
+  kind: function.lua
+  source: file://admitted_resolve.lua
+  method: resolve
+  modules: [contract]
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [app:resolver_dispatch]
+- name: resolver_dispatch
+  kind: security.policy
+  policy:
+    resources: [kickside.work:search_resolver, resolve_ids]
+    actions: [contract.get, contract.call]
+    effect: allow
 - name: dep.workflows
   kind: ns.dependency
   component: kickside/workflows
@@ -274,18 +292,19 @@ entries:
   component: kickside/work-search
   version: '*'
   parameters:
-  - { name: 'kickside.work_search:target_db', value: 'app:db' }
+  - { name: 'kickside.work.search:target_db', value: 'app:search_db' }
+  - { name: 'kickside.work.search:ui_server', value: 'app:gateway' }
 - name: search_test
   kind: function.lua
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
   source: file://search_test.lua
   method: run
-  modules: [contract, funcs, security, time, uuid, sql, json]
+  modules: [funcs, security, time, uuid, sql, json, channel, http_client]
   imports:
     test: wippy.test:test
     actors: app:actors
-    index: kickside.search_index:index
-    storage: kickside.work_search:storage
+    jobs: kickside.core.jobs:jobs
+    gateway: app:gateway_url
 - name: dep.views
   kind: ns.dependency
   version: '*'

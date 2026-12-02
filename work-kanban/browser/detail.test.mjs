@@ -4,15 +4,15 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
-const apiOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_FIRE_HTTP_PORT ?? process.env.KANBAN_FIRE_PORT)
-const { board, fleet: [small], child, story, epic, extreme, off } = JSON.parse(await readFile(process.env.KANBAN_FIRE_FIXTURE, 'utf8'))
-const artifacts = process.env.KANBAN_FIRE_EVIDENCE
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
+const apiOrigin = 'http://127.0.0.1:' + (process.env.KANBAN_BROWSER_HTTP_PORT ?? process.env.KANBAN_BROWSER_PORT)
+const { board, fleet: [small], child, story, epic, extreme, off } = JSON.parse(await readFile(process.env.KANBAN_BROWSER_FIXTURE, 'utf8'))
+const artifacts = process.env.KANBAN_BROWSER_EVIDENCE
 let browser
 
 beforeAll(async () => {
-  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
-  browser = await chromium.connect(process.env.KANBAN_FIRE_WS)
+  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
+  browser = await chromium.connect(process.env.KANBAN_BROWSER_WS)
 }, 20_000)
 afterAll(async () => { await browser?.close() })
 
@@ -27,7 +27,7 @@ async function open({ width = 1440, colorScheme = 'light', reader = false, path 
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(marker => {
     if (window.top === window && location.pathname === '/login') localStorage.setItem('@wippy_token_info', JSON.stringify({ token: marker }))
-  }, reader ? process.env.KANBAN_FIRE_READER : process.env.KANBAN_FIRE_OWNER)
+  }, reader ? process.env.KANBAN_BROWSER_READER : process.env.KANBAN_BROWSER_OWNER)
   await page.goto(origin + '/login', { waitUntil: 'domcontentloaded' })
   await page.goto(origin + path, { waitUntil: 'domcontentloaded' })
   const shell = page.frameLocator('iframe').first()
@@ -41,12 +41,12 @@ async function open({ width = 1440, colorScheme = 'light', reader = false, path 
 test('creates an issue with Work’s root default, patches in the drawer, posts and reads History', async () => {
   const { app, page, context, errors } = await open({ path: route(small) })
   try {
-    const summary = 'Fire create ' + crypto.randomUUID().slice(0, 8)
+    const summary = 'Browser create ' + crypto.randomUUID().slice(0, 8)
     await button(app, 'Create issue').click()
     const form = app.getByRole('dialog', { name: 'Create issue' })
     await form.getByRole('textbox', { name: 'Summary' }).fill(summary)
     expect(await form.getByRole('combobox', { name: 'Issue type' }).textContent()).toContain('Epic')
-    await page.screenshot({ path: join(artifacts, 'fire-create-issue.png') })
+    await page.screenshot({ path: join(artifacts, 'create-issue.png') })
     const request = page.waitForRequest(req => req.url().endsWith('/apply') && req.postDataJSON()?.ops?.[0]?.op === 'create')
     await button(form, 'Create issue').click()
     expect((await request).postDataJSON()?.ops[0]).toMatchObject({ op: 'create', type: 'epic', values: { title: summary } })
@@ -64,9 +64,9 @@ test('creates an issue with Work’s root default, patches in the drawer, posts 
     await menu.getByText('Link an open blocker to use this transition.', { exact: true }).waitFor()
     await button(menu, 'Start work').click()
     await button(issue, 'Status: In Progress').waitFor()
-    await issue.getByRole('textbox', { name: 'Add a comment' }).fill('Fire verifies the drawer comment.')
+    await issue.getByRole('textbox', { name: 'Add a comment' }).fill('The drawer keeps this comment.')
     await button(issue, 'Post comment').click()
-    await issue.getByText('Fire verifies the drawer comment.', { exact: true }).waitFor()
+    await issue.getByText('The drawer keeps this comment.', { exact: true }).waitFor()
     await button(issue, 'History').click()
     await issue.getByRole('listitem').filter({ hasText: summary + ' reviewed' }).getByText(/changed Summary/).first().waitFor()
     expect(errors).toEqual([])
@@ -80,7 +80,7 @@ test('keeps the neighbor rank in the atomic move when the drawer collects Resolu
   try {
     const idempotencyKey = crypto.randomUUID()
     const suffix = idempotencyKey.slice(0, 8)
-    const headers = { authorization: 'Bearer ' + process.env.KANBAN_FIRE_OWNER }
+    const headers = { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_OWNER }
     const created = await page.request.post(apiOrigin + '/api/v1/work/boards', {
       headers,
       data: {
@@ -160,7 +160,7 @@ test('reads parents without card pages and pages an authorized dense Relationshi
     await expect.poll(() => links.count()).toBe(40)
     await button(issue, 'Load more links').click()
     await expect.poll(() => links.count()).toBe(60)
-    await page.screenshot({ path: join(artifacts, 'fire-dense-relationships.png') })
+    await page.screenshot({ path: join(artifacts, 'dense-relationships.png') })
     expect(errors).toEqual([])
   } finally {
     await context.close()
@@ -184,7 +184,7 @@ test.each(['light', 'dark'])('at 390 px Search, keyboard focus and transient dra
     expect(geometry.x).toBeGreaterThanOrEqual(0)
     expect(geometry.x + geometry.width).toBeLessThanOrEqual(390)
     expect(geometry.width).toBe(390)
-    await page.screenshot({ path: join(artifacts, 'fire-drawer-390-' + colorScheme + '.png') })
+    await page.screenshot({ path: join(artifacts, 'drawer-390-' + colorScheme + '.png') })
     await page.keyboard.press('Escape')
     await issue.waitFor({ state: 'hidden' })
     await expect.poll(() => result.evaluate(node => node.getRootNode().activeElement === node)).toBe(true)
@@ -205,7 +205,7 @@ test('a reader can trace an issue while Work rejects a direct write', async () =
     expect(await issue.getByRole('textbox', { name: 'Add a comment' }).count()).toBe(0)
     await issue.getByRole('tab', { name: 'Relationships' }).click()
     const denied = await page.request.post(apiOrigin + '/api/v1/work/boards/' + board + '/apply', {
-      headers: { authorization: 'Bearer ' + process.env.KANBAN_FIRE_READER },
+      headers: { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_READER },
       data: { key: crypto.randomUUID(), mode: 'atomic', ops: [{ op: 'set', item: child, values: { title: 'Unauthorized' } }] },
     })
     expect(denied.status()).toBe(403)
@@ -218,18 +218,26 @@ test('a reader can trace an issue while Work rejects a direct write', async () =
 test('previews and commits the same Planning snapshot and rolls unfinished work forward', async () => {
   const { app, page, context, errors } = await open({ path: route(small) })
   try {
-    const headers = { authorization: 'Bearer ' + process.env.KANBAN_FIRE_OWNER }
+    const headers = { authorization: 'Bearer ' + process.env.KANBAN_BROWSER_OWNER }
     const key = crypto.randomUUID()
     const create = await page.request.post(apiOrigin + '/api/v1/work/boards', {
       headers,
       data: {
         title: 'Sprint close fixture ' + key.slice(0, 8), idempotency_key: key,
         pack: 'kickside.work.kanban:pack', version: '1.0.0', starter: false,
-        plugin_configs: { 'kickside.work.planning:plugin': { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
       },
     })
     expect(create.ok(), 'sprint fixture board creation returned HTTP ' + create.status()).toBe(true)
     const { data: { board_id: sprintBoard } } = await create.json()
+    const planning = 'kickside.work.planning:plugin'
+    const activate = await page.request.post(apiOrigin + '/api/v1/work/boards/' + sprintBoard + '/apply_schema', {
+      headers,
+      data: {
+        declaration: { plugins: [{ use: planning }] },
+        plugin_configs: { [planning]: { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
+      },
+    })
+    expect(activate.ok(), 'Planning activation returned HTTP ' + activate.status()).toBe(true)
     const apply = async ops => {
       const response = await page.request.post(apiOrigin + '/api/v1/work/boards/' + sprintBoard + '/apply', {
         headers, data: { key: crypto.randomUUID(), mode: 'atomic', ops },
@@ -240,12 +248,12 @@ test('previews and commits the same Planning snapshot and rolls unfinished work 
       return data.outcomes.map(row => row.item)
     }
     const [currentSprint, nextSprint] = await apply([
-      { op: 'create', type: 'sprint', values: { name: 'Current sprint fixture', planning_start: '2026-11-01', planning_end: '2026-11-30' } },
-      { op: 'create', type: 'sprint', values: { name: 'Next sprint fixture', planning_start: '2026-12-01', planning_end: '2026-12-31' } },
+      { op: 'create', type: 'sprint', values: { planning_name: 'Current sprint fixture', planning_start: '2026-11-01', planning_end: '2026-11-30' } },
+      { op: 'create', type: 'sprint', values: { planning_name: 'Next sprint fixture', planning_start: '2026-12-01', planning_end: '2026-12-31' } },
     ])
     await apply([{ op: 'transition', item: currentSprint, transition: 'start' }])
     const [sprintMember] = await apply([{
-      op: 'create', type: 'epic', values: { title: 'Sprint rollover issue', current_sprint: { board: sprintBoard, item: currentSprint } },
+      op: 'create', type: 'epic', values: { title: 'Sprint rollover issue', planning_sprint: { board: sprintBoard, item: currentSprint } },
     }])
     await page.goto(origin + route(sprintBoard, 'sprints'), { waitUntil: 'domcontentloaded' })
     await app.getByText('Current sprint fixture', { exact: true }).waitFor()
@@ -255,7 +263,7 @@ test('previews and commits the same Planning snapshot and rolls unfinished work 
     const dialog = app.getByRole('dialog', { name: 'Close sprint' })
     await dialog.getByText('1 unfinished issue will move to Next sprint fixture.').waitFor()
     const preview = (await (await previewAnswer).json()).data
-    await page.screenshot({ path: join(artifacts, 'fire-sprint-preview.png') })
+    await page.screenshot({ path: join(artifacts, 'sprint-preview.png') })
     const commit = page.waitForRequest(request => request.url().endsWith('/sprints/close'))
     await button(dialog, 'Close sprint').click()
     expect((await commit).postDataJSON()).toMatchObject({ snapshot: preview.snapshot, token: preview.token, key: expect.any(String) })
@@ -263,7 +271,7 @@ test('previews and commits the same Planning snapshot and rolls unfinished work 
     const response = await page.request.post(apiOrigin + '/api/v1/work/boards/' + sprintBoard + '/get', {
       headers, data: { item: { id: sprintMember } },
     })
-    expect((await response.json()).data.item.values.current_sprint.item).toBe(nextSprint)
+    expect((await response.json()).data.item.values.planning_sprint.item).toBe(nextSprint)
     expect(errors).toEqual([])
   } finally {
     await context.close()
@@ -274,7 +282,7 @@ test('keeps the board and Backlog available on an inactive Search deep link', as
   expect(off, 'the fixture board has both optional plugins disabled').toBeTruthy()
   const { app, context, errors } = await open({ path: route(off, 'search') })
   try {
-    await app.getByText('Search is not enabled for this board.', { exact: true }).waitFor()
+    await app.getByText('This view is not enabled for this board.', { exact: true }).waitFor()
     expect(await app.getByRole('tab').allTextContents()).toEqual(['Board', 'Backlog'])
     await app.getByRole('tab', { name: 'Board', exact: true }).click()
     await app.getByText('Core Work without plugins', { exact: true }).waitFor()
@@ -301,17 +309,17 @@ test('uses the same tab treatment as System', async () => {
     await kanbanTabs.waitFor()
     const board = await readTab(kanbanTabs.getByRole('tab', { name: 'Board', exact: true }))
     const backlog = await readTab(kanbanTabs.getByRole('tab', { name: 'Backlog', exact: true }))
-    await kanbanTabs.screenshot({ path: join(artifacts, 'fire-kanban-tabs.png') })
+    await kanbanTabs.screenshot({ path: join(artifacts, 'kanban-tabs.png') })
     await button(nav, 'System').click()
     const system = shell.locator('.system-tabs')
     await system.waitFor()
-    await system.screenshot({ path: join(artifacts, 'fire-system-tabs.png') })
+    await system.screenshot({ path: join(artifacts, 'system-tabs.png') })
     const selected = await readTab(system.locator('[role="tab"][aria-selected="true"]').first())
     const unselected = await readTab(system.locator('[role="tab"][aria-selected="false"]').first())
     for (const name of ['Knowledge', 'Automations']) {
       await button(nav, name).click()
       await shell.getByRole('heading', { name, exact: true }).first().waitFor()
-      await page.screenshot({ path: join(artifacts, 'fire-reference-' + name.toLowerCase() + '.png') })
+      await page.screenshot({ path: join(artifacts, 'reference-' + name.toLowerCase() + '.png') })
     }
     expect(board).toEqual(selected)
     expect(backlog).toEqual(unselected)
@@ -358,7 +366,7 @@ test('resizes the non-modal panel, remembers its width, and opens the same URL f
     expect((await full.boundingBox()).width).toBeCloseTo((await app.boundingBox()).width)
     expect(page.url()).toBe(url)
     expect(await boardView.isVisible()).toBe(false)
-    await page.screenshot({ path: join(artifacts, 'fire-issue-full-page.png') })
+    await page.screenshot({ path: join(artifacts, 'issue-full-page.png') })
     await button(full, 'Open side panel').click()
     await issue.waitFor()
     await page.goBack()

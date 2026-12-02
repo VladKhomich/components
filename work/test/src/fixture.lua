@@ -4,9 +4,17 @@ local security = require("security")
 local funcs = require("funcs")
 local uuid = require("uuid")
 local json = require("json")
+local registry = require("registry")
 local actors = require("actors")
-
+local sql = require("sql")
 local M = {}
+
+function M.bare_profile(): boolean
+    local bare, err = registry.get("app:bare_work_test")
+    if bare then return true end
+    assert(errors.is(err, errors.NOT_FOUND), tostring(err))
+    return false
+end
 
 M.DECLARATION = {
     key_prefix = "ENG",
@@ -95,13 +103,29 @@ function M.workflow(prefix: string): { [string]: unknown }
     return d
 end
 
+-- regional_workflow returns a declaration whose parallel state runs qa and security regions from a shared review state.
+function M.regional_workflow(): { [string]: unknown }
+    return { key_prefix = M.fresh_prefix(), fields = { { code = "owner", type = "principal" } },
+        item_types = { { id = "task", process = "flow", fields = { "owner" } } },
+        processes = { { id = "flow", initial = "todo", states = {
+            { id = "todo", category = "unstarted" },
+            { id = "parallel", category = "started", kind = "parallel", join = "all", regions = {
+                { id = "qa", initial = "review" }, { id = "security", initial = "review" },
+            } },
+            { id = "review", category = "started" }, { id = "done", category = "completed" },
+            { id = "canceled", category = "canceled" },
+        }, transitions = {
+            { id = "start", from = { "todo" }, to = "parallel" },
+            { id = "pass", from = { "review" }, to = "done" },
+            { id = "cancel", from = { "review" }, to = "canceled" },
+        } } } }
+end
+
 type Call = (string, unknown) -> (unknown, error?)
-type Handle = { id: string, prefix: string, actor: security.Actor, executor: unknown, call: Call }
+type Handle = { id: string, prefix: string, create_key: string?, actor: security.Actor, executor: unknown, call: Call }
 M.Handle = Handle
 
-local function handle_for(actor: security.Actor, board_id: string, prefix: string): Handle
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+local function handle_for(actor: security.Actor, board_id: string, prefix: string, executor: funcs.Executor): Handle
     return {
         id = board_id, prefix = prefix, actor = actor, executor = executor,
         call = function(op: string, request: unknown): (unknown, error?)
@@ -123,54 +147,81 @@ function M.declaration(prefix: string): { [string]: unknown }
     return copy
 end
 
--- board(opts?) creates a board through the contract's create method as a fresh
--- actor (outside the work administrator group when member_only); returns a handle whose
--- call(op, request) runs as that actor.
-function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boolean?, actor: security.Actor? }?): Handle
-    local actor = opts and opts.actor or actors.make((uuid.v4()), opts and opts.member_only)
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
-    local bare = opts and opts.bare == true
+-- create runs Work's public create as the actor; a work administrator group is lent for the call
+-- when the actor holds none, so a member may own a board it could not create today.
+local function create(actor: security.Actor, policy: string?, declaration: unknown): { [string]: unknown }
+    local meta = actor:meta()
+    local groups = meta.security_groups :: { string }
+    local member = true
+    for _, group in ipairs(groups) do if group == actors.ADMIN then member = false end end
+    local creator = actor
+    if member then
+        local lent = { actors.ADMIN }
+        for _, group in ipairs(groups) do lent[#lent + 1] = group end
+        actors.set_groups(actor:id(), lent)
+        meta.security_groups = lent
+        creator = assert(security.new_actor(actor:id(), meta))
+    end
+    local executor = actors.executor(creator, actors.scope(creator, policy))
+    local key = uuid.v4()
+    local created, err = executor:call("app:work_call", { op = "create",
+        request = { idempotency_key = key, title = "Fixture board", declaration = declaration } })
+    if member then actors.set_groups(actor:id(), groups) end
+    assert(created, tostring(err))
+    assert(created.generation == 1, "schema generation")
+    created.create_key = key
+    return created :: { [string]: unknown }
+end
+
+-- board(opts?) creates a board through the contract's create method as a fresh work administrator,
+-- or as opts.actor; returns a handle whose call(op, request) runs as that actor. A bare board's first
+-- generation declares only its key prefix. A board of a given actor routes apply_schema through a
+-- work administrator it grants full board access.
+function M.board(opts: { bare: boolean?, declaration: unknown?, actor: security.Actor?, policy: string?, tools: boolean? }?): Handle
+    local tools = opts and opts.tools and "app.security:work_tools" or nil
+    local actor = opts and opts.actor or actors.user(true, tools)
     local prefix = M.fresh_prefix()
     local declaration = opts and opts.declaration or M.declaration(prefix)
     if opts and opts.declaration then prefix = (opts.declaration :: { [string]: unknown }).key_prefix :: string end
-    local register_only = bare or opts and opts.actor ~= nil
-    local created, cerr = executor:call("app:work_call", register_only and { op = "register_schemaless" } or {
-        op = "create", request = { idempotency_key = "fixture", title = "Fixture board", declaration = declaration },
-    })
-    assert(created, tostring(cerr))
-    local h = handle_for(actor, created.board_id, prefix)
-    if opts and opts.actor and not bare then
-        local admin = handle_for(actors.real((uuid.v4()), true), h.id, prefix)
-        assert(h.call("grant", { subject_id = admin.actor:id(), mask = 15 }))
-        local applied, err = admin.call("apply_schema", { declaration = declaration })
-        assert(not err, tostring(err))
-        assert(applied.generation == 1, "schema generation")
-        local owner_call = h.call
-        h.call = function(op: string, request: unknown): (unknown, error?)
-            if op == "apply_schema" then return admin.call(op, request) end
-            return owner_call(op, request)
-        end
-        return h
+    if opts and opts.bare then declaration = { key_prefix = prefix } end
+    local created = create(actor, opts and opts.policy, declaration)
+    local h = handle_for(actor, created.board_id :: string, prefix, actors.executor(actor, actors.scope(actor, opts and opts.policy)))
+    h.create_key = created.create_key :: string
+    if not (opts and opts.actor) then return h end
+    local admin_actor = actors.user(true)
+    local admin = handle_for(admin_actor, h.id, prefix, actors.executor(admin_actor, actors.scope(admin_actor)))
+    assert(h.call("grant", { subject_id = admin.actor:id(), mask = 15 }))
+    local owner_call = h.call
+    h.call = function(op: string, request: unknown): (unknown, error?)
+        if op == "apply_schema" then return admin.call(op, request) end
+        return owner_call(op, request)
     end
-    if not bare then assert(created.generation == 1, "schema generation") end
     return h
 end
 
--- user(h, policies?) returns a call function that runs operations on h's board (any board
--- when h is nil) as a new actor, and that actor's id. The caller's scope holds the given policies, by
--- default the permissive harness policy. A member_only actor is outside the work administrator group.
-function M.user(h: Handle?, policies: { string }?, member_only: boolean?): (Call, string)
-    local id = (uuid.v4())
-    local actor = actors.make(id, member_only)
-    local list = {}
-    for _, name in ipairs(policies or { "app:user" }) do list[#list + 1] = assert(security.policy(name)) end
-    local scope = assert(security.new_scope(list))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+-- workflow_board creates a board with the workflow declaration under a fresh prefix.
+function M.workflow_board(): Handle
+    return M.board({ declaration = M.workflow(M.fresh_prefix()) })
+end
+
+-- person is a user principal value.
+function M.person(id: string): { [string]: string }
+    return { kind = "user", id = id }
+end
+
+-- user returns a call against the given board and the persisted caller id.
+function M.user(h: Handle?, role: string?, extra_policy: string?): (Call, string)
+    local actor = role == "outsider" and actors.outsider() or actors.user(role ~= "member")
+    local executor = actors.executor(actor, actors.scope(actor, extra_policy))
     local call = function(op: string, request: unknown): (unknown, error?)
         return executor:call("app:work_call", { op = op, board_id = h and h.id or nil, request = request })
     end
-    return call, id
+    return call, actor:id()
+end
+
+function M.count(db: sql.DB | sql.Transaction, statement: string, params: { unknown }): integer
+    local rows = assert(db:query(statement, params))
+    return assert(math.tointeger(rows[1].n))
 end
 
 return M

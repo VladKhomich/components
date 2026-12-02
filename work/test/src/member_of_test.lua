@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local actors = require("actors")
 local fixture = require("fixture")
 local steps = require("steps")
-local sql = require("sql")
-local tables = require("tables")
 
 type Map = { [string]: unknown }
 local GROUP = "app.security:work_admin"
@@ -20,13 +19,11 @@ local function define()
     test.describe("principal group conditions", function()
         test.it("bounds membership expansion by the enclosing read allowance", function()
             local h = fixture.board({ declaration = declaration() })
-            local db = assert(sql.get("app:db"))
-            local names = tables.names(h.id)
-            local id = steps.create(h, "task")
-            assert(db:execute("INSERT INTO " .. names.item .. " (item_id,type,state,category,path,rank,number,life,version,created_seq,updated_seq,created_at,updated_at,f1_key) " ..
-                "SELECT 'budget-' || n, type,state,category,path,rank,number,life,version,created_seq,updated_seq,created_at,updated_at,'principal:user:' || n FROM " .. names.item ..
-                " CROSS JOIN (SELECT 1 AS n UNION ALL SELECT 2 AS n) numbers WHERE item_id=$1", { id }))
-            db:release()
+            local _, other_id = fixture.user(h, "member")
+            steps.apply_batches(h, {
+                { op = "create", type = "task", values = { author = { kind = "user", id = h.actor:id() } } },
+                { op = "create", type = "task", values = { author = { kind = "user", id = other_id } } },
+            })
             local result, err = h.call("query", { where = { field = "author", op = "member_of", value = GROUP }, budget = { rows = 1 } })
             test.is_nil(result)
             test.not_nil(err)
@@ -35,7 +32,7 @@ local function define()
         end)
         test.it("uses live author memberships in queries views and point transition reads", function()
             local h = fixture.board({ declaration = declaration() })
-            local _, other_id = fixture.user(h, nil, true)
+            local _, other_id = fixture.user(h, "member")
             local own = steps.create(h, "task", { author = { kind = "user", id = h.actor:id() } })
             local other = steps.create(h, "task", { author = { kind = "user", id = other_id } })
             local empty = steps.create(h, "task")
@@ -51,9 +48,7 @@ local function define()
             test.eq(steps.one(h, { op = "transition", item = other, transition = "fast" }).status, "denied")
             test.eq(steps.one(h, { op = "transition", item = empty, transition = "fast" }).status, "denied")
             local feed = assert(h.call("list_changes", { selection = where }))
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("INSERT INTO app_user_groups (user_id,group_id) VALUES ($1,$2)", { other_id, GROUP }))
-            db:release()
+            actors.set_groups(other_id, { actors.MEMBERS, GROUP })
             local resumed = assert(h.call("list_changes", { selection = where, cursor = feed.next }))
             test.not_nil(resumed.gap)
             test.eq(resumed.next.seq, 0)
@@ -68,14 +63,14 @@ local function define()
             d.fields[3] = { code = "watchers", type = "principal", cardinality = "set", index = "key" }
             d.item_types[1].fields[3] = "watchers"
             local h = fixture.board({ declaration = d })
-            local _, other_id = fixture.user(h, nil, true)
+            local _, other_id = fixture.user(h, "member")
             local id = steps.create(h, "task", { author = { kind = "user", id = other_id }, watchers = { { kind = "user", id = other_id }, { kind = "user", id = h.actor:id() } } })
-            local where = { field = "watchers", op = "member_of", value = { GROUP, "app.security:work_test" } }
+            local where = { field = "watchers", op = "member_of", value = { GROUP, "kickside.security.groups:members" } }
             test.eq(#assert(h.call("query", { where = where })).items, 1, "set members")
             test.eq(assert(h.call("count", { where = where })).total, 1, "membership count")
             test.eq(assert(h.call("query", { where = where, group_by = "state" })).groups[1].count, 1)
             test.not_nil(assert(h.call("explain", { where = where })).plan.statement)
-            test.eq(#assert(h.call("query", { where = { field = "author", op = "member_of", value = "app.security:work_test" } })).items, 1, "baseline group")
+            test.eq(#assert(h.call("query", { where = { field = "author", op = "member_of", value = "kickside.security.groups:members" } })).items, 1, "baseline group")
             steps.one(h, { op = "set", item = id, values = { author = { kind = "group", id = GROUP } } })
             test.eq(#assert(h.call("query", { where = { field = "author", op = "member_of", value = GROUP } })).items, 1, "group principal")
         end)

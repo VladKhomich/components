@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.agent_queue.security
+entries:
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work.agent_queue:plugin]
+    actions: [contract.open]
+    effect: allow
+- name: module_access
+  kind: security.policy
+  meta: {title: Work Agent Queue, surface: kickside.work.agent_queue, intent: module_access}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.agent_queue:definition
+    - kickside.work.agent_queue:plugin
+    - kickside.work.agent_queue:attachment_manifest
+    - kickside.work.agent_queue:attachment
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: user_security_scope
+  kind: ns.requirement
+  default: kickside.security.groups:members
+  meta: {value_kind: security.scope}
+  targets:
+  - {entry: 'kickside.work.agent_queue.security:module_access', path: '.groups +='}

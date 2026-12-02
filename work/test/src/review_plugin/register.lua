@@ -3,9 +3,7 @@ local sql = require("sql")
 local ctx = require("ctx")
 local board = require("board")
 local component = require("component")
-local scopes = require("scopes")
 local types = require("types")
-local projection_feed = require("projection_feed")
 local M = {}
 local PLUGIN = "app.review_plugin:plugin"
 local REGISTER = "app.review_plugin:register"
@@ -37,10 +35,9 @@ local function update(tx: sql.Transaction, board_id: string, feed: types.PluginF
             local _, err = tx:execute("DELETE FROM work_test_review_register WHERE board_id = $1 AND item_id = $2", { board_id, item.item_id })
             if err then return err end
         else
-            local err = scopes.write_search(tx, REGISTER, board_id, item.item_id, { title = (value.title or "") :: string })
-            if err then return err end
-            local _, werr = tx:execute("UPDATE work_test_review_register SET risk = $1 WHERE board_id = $2 AND item_id = $3",
-                { value.risk or sql.NULL, board_id, item.item_id })
+            local _, werr = tx:execute([[INSERT INTO work_test_review_register (board_id, item_id, title, risk)
+                VALUES ($1,$2,$3,$4) ON CONFLICT (board_id, item_id) DO UPDATE SET title=excluded.title, risk=excluded.risk]],
+                { board_id, item.item_id, tostring(value.title or ""):lower(), value.risk or sql.NULL })
             if werr then return werr end
             if value.title == "Crash after write" then
                 error(errors.new({ kind = errors.INVALID, message = "review register crashed after an index write" }))
@@ -52,10 +49,13 @@ end
 
 function M.state(input: Worker): (Map?, error?)
     local body = input.projection.body
-    local feed, ferr = projection_feed.page({ board_id = input.thread_id, plugin = PLUGIN,
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local result, ferr = handle:plugin_feed({ board_id = input.thread_id, plugin = PLUGIN,
         attachment_id = body.worker_config.attachment_id, projection_id = input.projection.id,
         kind = REGISTER, token = body.token })
-    if ferr or not feed then return nil, ferr end
+    if ferr or not result then return nil, ferr end
+    local feed = result :: types.PluginFeed
     local db = assert(sql.get("app:db"))
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end
@@ -71,7 +71,9 @@ function M.state(input: Worker): (Map?, error?)
 end
 
 function M.events(input: Worker): (Map?, error?)
-    local _, err = board.call("plugin_context", { board_id = input.thread_id, plugin = PLUGIN })
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local _, err = handle:plugin_context({ board_id = input.thread_id, plugin = PLUGIN })
     if err then return nil, err end
     local body = input.projection.body
     body.created = (body.created or 0) + #(input.events or {})
@@ -88,12 +90,28 @@ function M.delete(): (Map?, error?)
     return { success = true }, nil
 end
 
-function M.resolve_ids(input: { board_id: string, query: string, limit: integer }): (Map?, error?)
-    local title = input.query:match("^change:(.+)$")
-    if not title then return { ids = {} }, nil end
+function M.match(input: types.ScopeRequest): (types.ScopeResult?, error?)
+    local risk = input.params.risk or {}
     local db = assert(sql.get("app:db"))
-    local rows, err = db:query([[SELECT item_id FROM work_test_review_register
-        WHERE board_id = $1 AND title = $2 ORDER BY item_id LIMIT $3]], { input.board_id, title, input.limit })
+    local statement = "SELECT item_id FROM work_test_review_register WHERE board_id = $1 AND item_id > $2"
+    local args: { unknown } = { input.board_id, input.after or "" }
+    if risk.eq ~= nil then args[#args + 1] = risk.eq; statement = statement .. " AND risk = $" .. #args end
+    if risk.gte ~= nil then args[#args + 1] = risk.gte; statement = statement .. " AND risk >= $" .. #args end
+    args[#args + 1] = input.limit + 1
+    local rows, err = db:query(statement .. " ORDER BY item_id LIMIT $" .. #args, args)
+    db:release()
+    if err then return nil, err end
+    local ids: { string } = table.create(1, 0)
+    for i = 1, math.min(#rows, input.limit) do ids[i] = rows[i].item_id :: string end
+    return { ids = ids, after = rows[input.limit + 1] and ids[input.limit] or nil }, nil
+end
+
+function M.resolve_ids(input: { board_id: string, query: string, limit: integer }): (Map?, error?)
+    local title = input.query:lower():match("^change:(.+)$")
+    local db = assert(sql.get("app:db"))
+    local predicate = title and "title = $2" or "title LIKE $2"
+    local rows, err = db:query("SELECT item_id FROM work_test_review_register WHERE board_id = $1 AND "
+        .. predicate .. " ORDER BY item_id LIMIT $3", { input.board_id, title or "%" .. input.query:lower() .. "%", input.limit })
     db:release()
     if err then return nil, err end
     local ids: { string } = {}
@@ -102,8 +120,10 @@ function M.resolve_ids(input: { board_id: string, query: string, limit: integer 
 end
 
 function M.list(input: { board_id: string }): (unknown, error?)
-    local _, err = board.call("plugin_context", { board_id = input.board_id, plugin = PLUGIN })
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local _, err = handle:plugin_context({ board_id = input.board_id, plugin = PLUGIN })
     if err then return nil, err end
-    return board.call("query", { board_id = input.board_id, where = { field = "type", op = "eq", value = "change" }, limit = 20 })
+    return handle:query({ board_id = input.board_id, where = { field = "type", op = "eq", value = "change" }, limit = 20 })
 end
 return M

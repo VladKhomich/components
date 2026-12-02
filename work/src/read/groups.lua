@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local security = require("security")
+local query_sql = require("query_sql")
 local json = require("json")
 local access = require("access")
 local budget = require("budget")
 local cursor_codec = require("cursor_codec")
 local rollup = require("rollup")
 local values = require("values")
-local window = require("window")
 local domain = require("domain")
 local types = require("types")
 
@@ -14,7 +15,7 @@ local M = {}
 local GROUP_CURSOR_LIMIT = 8192
 local GROUP_BATCH = 256
 
-function M.validate(request: types.QueryRequest): error?
+function M.validate(request: domain.QueryRequest): error?
     if request.group_by and request.after then return access.invalid("group detail cursors are used with a query filtered to that group") end
     if not request.group_by and (request.sub_group_by or request.group_after or request.group_limit or request.measures) then
         return access.invalid("sub_group_by, group_after, group_limit and measures require group_by")
@@ -42,11 +43,11 @@ function M.validate(request: types.QueryRequest): error?
     return nil
 end
 
-local function group_less(left: types.GroupKey?, right: types.GroupKey?): boolean
+local function group_less(left: storage_types.GroupKey?, right: storage_types.GroupKey?): boolean
     return left ~= nil and (right == nil or left < right)
 end
 
-local function group_context(board: domain.Board, request: types.QueryRequest): string
+local function group_context(board: domain.Board, request: domain.QueryRequest): string
     local actor = security.actor()
     return "kickside.work.groups.v1\0" .. values.canonical({
         board = board.board_id, actor = actor and actor:id(), generation = board.generation,
@@ -55,7 +56,7 @@ local function group_context(board: domain.Board, request: types.QueryRequest): 
     })
 end
 
-function M.position(board: domain.Board, request: types.QueryRequest): (types.GroupPosition?, error?)
+function M.position(board: domain.Board, request: domain.QueryRequest): (types.GroupPosition?, error?)
     if not request.group_after then return nil, nil end
     local raw, err = cursor_codec.open(request.group_after, group_context(board, request), GROUP_CURSOR_LIMIT)
     if err or not raw then return nil, err end
@@ -64,7 +65,7 @@ function M.position(board: domain.Board, request: types.QueryRequest): (types.Gr
 end
 
 local function add_group(groups: { types.GroupBucket }, by_key: { [domain.ColumnValue]: types.GroupBucket },
-    key: types.GroupKey?, row: domain.Row, limit: integer, measures: { types.MeasureColumn }?): types.GroupBucket
+    key: storage_types.GroupKey?, row: domain.Row, limit: integer, measures: { domain.MeasureColumn }?): types.GroupBucket
     local identity = key or false
     local group: types.GroupBucket? = by_key[identity]
     if not group then
@@ -93,13 +94,13 @@ local function add_group(groups: { types.GroupBucket }, by_key: { [domain.Column
     return held
 end
 
-local function group_rows(rows: { domain.Row }, plan: types.Plan, limit: integer, group_limit: integer,
+local function group_rows(rows: { domain.Row }, plan: storage_types.Plan, limit: integer, group_limit: integer,
     after: types.GroupPosition?): ({ types.GroupBucket }, types.GroupPosition?)
     local parents: { types.GroupBucket } = {}
     local by_key: { [domain.ColumnValue]: types.GroupBucket } = {}
     local children: { [types.GroupBucket]: { [domain.ColumnValue]: types.GroupBucket } } = {}
     for _, row in ipairs(rows) do
-        local key, child = row.group_1 :: types.GroupKey?, row.group_2 :: types.GroupKey?
+        local key, child = row.group_1 :: storage_types.GroupKey?, row.group_2 :: storage_types.GroupKey?
         if not after or group_less(after.parent, key) or (plan.groups == 2 and after.parent == key) then
             local parent = add_group(parents, by_key, key, row, limit, plan.measures)
             if plan.groups == 2 and (not after or after.parent ~= key or group_less(after.child, child)) then
@@ -141,11 +142,11 @@ local function group_rows(rows: { domain.Row }, plan: types.Plan, limit: integer
     return page, nil
 end
 
-local function seek_groups(tx: types.Executor, seek: types.GroupSeek, allowance: types.ReadAllowance,
+local function seek_groups(tx: storage_types.Executor, seek: storage_types.GroupSeek, allowance: types.ReadAllowance,
     position: types.GroupPosition?, order: { domain.Sort }, limit: integer): ({ domain.Row }?, boolean?, error?)
     local rows: { domain.Row } = {}
     if position and position.parent == nil then return rows, false, nil end
-    local current: types.GroupKey? = nil
+    local current: storage_types.GroupKey? = nil
     local groups = 0
     local function walk(nulls: boolean): (boolean, error?)
         local key = not nulls and position and position.parent or nil
@@ -154,12 +155,11 @@ local function seek_groups(tx: types.Executor, seek: types.GroupSeek, allowance:
             local deadline_err = budget.check(allowance)
             if deadline_err then return false, deadline_err end
             local take = math.min(GROUP_BATCH, allowance.remaining)
-            local statement, args = seek(nulls, key, id, take + 1)
-            local batch, err = tx:query(statement, args)
+            local batch, err = query_sql.group_batch(tx, seek, nulls, key, id, take + 1)
             if err or not batch then return false, err end
             allowance.remaining = allowance.remaining - math.min(#batch, take)
             for index, row in ipairs(batch) do
-                local value = row.group_1 :: types.GroupKey?
+                local value = row.group_1 :: storage_types.GroupKey?
                 if row.group_match == 1 and groups == limit and value ~= current then return true, nil end
                 if index > take then
                     if allowance.remaining > 0 then break end
@@ -184,7 +184,7 @@ local function seek_groups(tx: types.Executor, seek: types.GroupSeek, allowance:
     table.sort(rows, function(a: domain.Row, b: domain.Row): boolean
         for i, sort in ipairs(order) do
             local column = i == 1 and "sort_value" or "sort_value_" .. i
-            local x, y = a[column] :: types.GroupKey?, b[column] :: types.GroupKey?
+            local x, y = a[column] :: storage_types.GroupKey?, b[column] :: storage_types.GroupKey?
             if x ~= y then
                 if x == nil then return false end
                 if y == nil then return true end
@@ -197,14 +197,14 @@ local function seek_groups(tx: types.Executor, seek: types.GroupSeek, allowance:
     return rows, more, nil
 end
 
-function M.statement(seek: types.GroupSeek, board: domain.Board, request: types.QueryRequest, allowance: types.ReadAllowance): (string?, { unknown }?, error?)
+function M.statement(seek: storage_types.GroupSeek, board: domain.Board, request: domain.QueryRequest, allowance: types.ReadAllowance): (string?, { unknown }?, error?)
     local position, err = M.position(board, request)
     if err then return nil, nil, err end
     local statement, args = seek(false, position and position.parent, nil, math.min(GROUP_BATCH, allowance.remaining) + 1)
     return statement, args, nil
 end
 
-function M.collect(tx: types.Executor, board: domain.Board, request: types.QueryRequest, plan: types.Plan,
+function M.collect(tx: storage_types.Executor, board: domain.Board, request: domain.QueryRequest, plan: storage_types.Plan,
     allowance: types.ReadAllowance, order: { domain.Sort }, position: types.GroupPosition?,
     rows: { domain.Row }, limited: boolean): (types.GroupPage?, error?)
     local limit = request.limit or 50
@@ -244,14 +244,14 @@ function M.include_rows(page: types.GroupPage, include: ({ domain.Row }) -> ())
     end
 end
 
-function M.render(page: types.GroupPage, board: domain.Board, request: types.QueryRequest, plan: types.Plan,
-    order: { domain.Sort }, views: ({ domain.Row }) -> { types.ItemView }): { types.QueryGroup }?
+function M.render(page: types.GroupPage, board: domain.Board, request: domain.QueryRequest, plan: storage_types.Plan,
+    order: { domain.Sort }, views: ({ domain.Row }) -> { domain.ItemView }): { domain.QueryGroup }?
     local buckets = page.buckets
-    local function detail(bucket: types.GroupBucket, field: string): types.QueryGroup
+    local function detail(bucket: types.GroupBucket, field: string): domain.QueryGroup
         local items = views(bucket.rows)
         local value: unknown = bucket.key
         if board.model.fields[field] then value = items[1].values[field] end
-        local measures: { [string]: types.MeasureValue }? = nil
+        local measures: { [string]: domain.MeasureValue }? = nil
         if bucket.totals then
             measures = {}
             for i, measure in ipairs(plan.measures or {}) do
@@ -261,15 +261,15 @@ function M.render(page: types.GroupPage, board: domain.Board, request: types.Que
             end
         end
         return { field = field, value = value, count = bucket.count, items = items,
-            after = #items < bucket.count and window.cursor(bucket.rows[#items], order) or nil, measures = measures }
+            after = #items < bucket.count and query_sql.cursor_of(bucket.rows[#items], #order) or nil, measures = measures }
     end
-    local groups: { types.QueryGroup }? = nil
+    local groups: { domain.QueryGroup }? = nil
     if buckets then
         groups = {}
         for _, bucket in ipairs(buckets) do
             local group = detail(bucket, request.group_by :: string)
             if bucket.children then
-                local children: { types.QueryGroupRow } = {}
+                local children: { domain.QueryGroupRow } = {}
                 for _, child in ipairs(bucket.children) do children[#children + 1] = detail(child, request.sub_group_by :: string) end
                 group.groups = children
             end

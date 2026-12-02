@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import type { Principal } from './principals'
-export type ComponentProps = Record<string, unknown>
 export type Values = Record<string, unknown>
 export interface BoardAccess { read: boolean; write: boolean; admin: boolean }
 export interface BoardRow { board_id: string; title: string; description?: string; icon?: string; ui_app?: string; key_prefix?: string; item_count?: number; open_count?: number; generation?: number; status?: string; access?: BoardAccess }
@@ -24,7 +23,7 @@ export interface Declaration {
   plugins?: { use: string }[]; scopes?: string[]; visibility?: { field: string; levels: { id: string; holders: Holder[] }[]; bypass?: string }; remove?: Partial<Record<'fields' | 'item_types' | 'processes' | 'relation_types', string[]>> & { visibility?: boolean }
   policy?: { comments_per_item?: number; stage_timeout?: string; stage_max_visits?: number; wip?: Record<string, { limit: number; hard?: boolean }>; audit?: string; audit_days?: number; trash_days?: number; tombstone_days?: number; interval_days?: number }
 }
-export interface Schema { pack?: { id: string; version: string; digest: string }; outdated?: boolean; declaration: Declaration; compiled: Declaration; key_prefix: string; generation: number; as_of: number; migration_error?: string; plugins?: PluginState[] }
+export interface Schema { pack?: { id: string; version: string; digest: string }; outdated?: boolean; declaration: Declaration; compiled: Omit<Declaration, 'fields'> & { fields?: (Field & { plugin?: string })[] }; key_prefix: string; generation: number; as_of: number; migration_error?: string; plugins?: PluginState[] }
 export interface EligibleTransition { id: string; name: string; to: string; region?: string; require: string[] }
 export interface Awaiting { since: string; by?: string; can_act: boolean }
 export interface Gate { entered_by: Principal; entered_at: string; can_approve: boolean; approvals: { principal: Principal; decision: string; at: string }[] }
@@ -50,11 +49,21 @@ export interface Finding { code: string; message?: string; field?: string }
 export interface PluginOption extends PluginState { title?: string; description?: string; config_schema?: Record<string, unknown> }
 export interface FieldTypeOption { id: string; title: string; form: FieldForm; indexes?: string[]; config_schema?: Values }
 export interface BoardApp { id: string; title: string }
-export interface AdminOptions { access: BoardAccess; schema_options: { plugins: PluginOption[]; field_types?: FieldTypeOption[] }; installed_types?: FieldTypeOption[]; guards: InstalledRule[]; filters: InstalledRule[]; board_apps: BoardApp[] }
+export interface AdminOptions {
+  access: BoardAccess
+  schema_options: {
+    plugins: PluginOption[]
+    field_types?: FieldTypeOption[]
+    guards?: InstalledRule[]
+    scopes?: InstalledRule[]
+    ui_apps?: BoardApp[]
+  }
+}
 export const emptyOptions = (): AdminOptions => ({
-  access: { read: false, write: false, admin: false }, schema_options: { plugins: [] }, guards: [], filters: [], board_apps: [],
+  access: { read: false, write: false, admin: false },
+  schema_options: { plugins: [], field_types: [], guards: [], scopes: [], ui_apps: [] },
 })
 
 export interface Timer { id: string; after?: string; at_field?: string; by?: string; table?: Record<string, string>; repeat?: string; interrupting?: boolean; then?: { emit?: string; transition?: string } }
 export interface PluginProjection { last_seq: number; parked: boolean; bootstrapping: boolean; error?: string | { message: string; kind?: string; code?: string } }
-export interface PluginState { plugin: string; interface_version?: number; version?: string; title?: string; icon?: string; category?: string; installed: boolean; active: boolean; config?: Record<string, unknown>; attachment_id?: string; requires: string[]; tools: string[]; lifecycle: { state: 'pending' | 'ready' | 'failed'; error?: { kind: string; code?: string; message: string; floor?: number; source?: 'schema_provider' } }; projections: Record<string, PluginProjection>; problem?: { code: string; message: string; field?: string }; outdated?: boolean }
+export interface PluginState { plugin: string; interface_version?: number; version?: string; title?: string; icon?: string; category?: string; installed: boolean; active: boolean; config?: Record<string, unknown>; attachment_id?: string; requires: string[]; tools: string[]; lifecycle: { state: 'pending' | 'ready' | 'failed' | 'stale'; error?: { kind: string; code?: string; message: string; floor?: number; source?: 'schema_provider' } }; projections: Record<string, PluginProjection>; problem?: { code: string; message: string; field?: string }; outdated?: boolean }

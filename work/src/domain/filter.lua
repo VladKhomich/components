@@ -1,17 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- The filter tree: the canonical JSON form of an item query's predicate, compiled
--- to one SQL fragment over a generated row. A node is exactly one of { and = [node] },
--- { or = [node] }, { not = node }, a leaf { field, ctx?, op, value }, a history
--- condition (kickside.work.domain:filter_history) or a relation condition
--- (kickside.work.domain:filter_relation). Fields go through the board's resolver and
--- every value is bound; a value may be an operand (kickside.work.domain:operands).
---
--- Each operator states which shapes it takes and how it treats an empty value:
--- neq and nin match empty values, and not is the exact complement of its node,
--- so every item lands on one side of a condition.
+local failure = require("failure")
+-- Validate query predicates and normalize their operands.
 local values = require("values")
 local operands = require("operands")
-local search = require("search")
 local filter_history = require("filter_history")
 local filter_relation = require("filter_relation")
 local types = require("types")
@@ -21,18 +12,10 @@ local M = {}
 -- LIMITS bound one tree: nesting, leaves, and values across all leaves.
 M.LIMITS = { depth = 6, leaves = 64, values = 500 }
 
-local RANGE: { [string]: string } = { lt = "<", lte = "<=", gt = ">", gte = ">=" }
+local RANGE: { [string]: boolean } = { lt = true, lte = true, gt = true, gte = true }
 local LEAF_KEYS: { [string]: boolean } = { field = true, ctx = true, op = true, value = true }
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_filter" }, kind = errors.INVALID, message = message })
-end
-
-local function marks(n: integer): string
-    local out: { string } = {}
-    for i = 1, n do out[i] = "?" end
-    return table.concat(out, ", ")
-end
+local invalid = failure.invalid_for("invalid_filter")
 
 -- stored turns a request value into the column's stored form: the order value
 -- for number columns, the key for the others.
@@ -50,7 +33,7 @@ local function stored(target: types.ColumnTarget, raw: unknown): (types.ColumnVa
 end
 
 local function one(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.ColumnValue?, error?)
-    local resolved, oerr = operands.resolve(c.reader, raw)
+    local resolved, oerr = operands.resolve(c.operands, raw)
     if oerr then return nil, oerr end
     if resolved == nil then return nil, invalid(label .. " needs a value") end
     if c.values < 1 then return nil, invalid("a filter tree holds at most " .. M.LIMITS.values .. " values") end
@@ -61,11 +44,12 @@ local function one(c: types.FilterCompilation, target: types.ColumnTarget, label
     return v, nil
 end
 
-local function many(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): ({ unknown }?, error?)
-    local resolved, err = operands.resolve(c.reader, raw)
+local function many(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
+    local resolved, err = operands.resolve(c.operands, raw)
     if err then return nil, err end
     if type(resolved) ~= "table" or #(resolved :: { unknown }) == 0 then return nil, invalid(label .. " needs a list of values") end
-    local out: { unknown } = {}
+    if target.column == "item_id" and #(resolved :: { unknown }) > 200 then return nil, invalid(label .. " takes at most 200 ids") end
+    local out: { types.ColumnValue } = {}
     for i, item in ipairs(resolved :: { unknown }) do
         local v, err = one(c, target, label, item)
         if err or v == nil then return nil, err end
@@ -82,34 +66,6 @@ local function text_operand(c: types.FilterCompilation, target: types.ColumnTarg
     return one(c, target, label, raw)
 end
 
-local function set_leaf(c: types.FilterCompilation, target: types.ColumnTarget, op: string, label: string, raw: unknown): (types.Condition?, error?)
-    local rows = "SELECT 1 FROM " .. c.set_table .. " s WHERE s.item_id = " .. c.alias .. ".item_id AND s.col = ?"
-    if op == "is_null" then
-        if type(raw) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
-        return { sql = ((raw :: boolean) and "NOT EXISTS (" or "EXISTS (") .. rows .. ")", args = { target.column }, residual = true }, nil
-    end
-    local list: { unknown }
-    if op == "has" then
-        local v, err = one(c, target, label, raw)
-        if err or v == nil then return nil, err end
-        list = { v }
-    elseif op == "in" or op == "nin" then
-        local vs, err = many(c, target, label, raw)
-        if err or not vs then return nil, err end
-        list = vs
-    else
-        return nil, invalid(label .. ": sets filter by has, in, nin or is_null")
-    end
-    local args: { unknown } = { target.column }
-    for _, v in ipairs(list) do args[#args + 1] = v end
-    if op == "nin" then
-        return { sql = "NOT EXISTS (" .. rows .. " AND s.value_key IN (" .. marks(#list) .. "))", args = args, residual = true }, nil
-    end
-    local membership = c.alias .. ".item_id IN (SELECT s.item_id FROM " .. c.set_table
-        .. " s WHERE s.col = ? AND s.value_key IN (" .. marks(#list) .. "))"
-    return { sql = membership, args = args }, nil
-end
-
 -- The exclusive upper bound is the next Unicode scalar prefix in binary order.
 local function prefix_end(prefix: string): string?
     local last = #prefix + 1
@@ -123,49 +79,9 @@ local function prefix_end(prefix: string): string?
     return nil
 end
 
-local function column_leaf(c: types.FilterCompilation, target: types.ColumnTarget, op: string, label: string, raw: unknown): (types.Condition?, error?)
-    local col = c.alias .. "." .. target.column
-    if op == "is_null" then
-        if type(raw) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
-        return { sql = col .. ((raw :: boolean) and " IS NULL" or " IS NOT NULL"), args = {} }, nil
-    elseif op == "eq" or op == "neq" then
-        local v, err = one(c, target, label, raw)
-        if err or v == nil then return nil, err end
-        if op == "eq" then return { sql = col .. " = ?", args = { v } }, nil end
-        return { sql = "(" .. col .. " IS NULL OR " .. col .. " <> ?)", args = { v }, residual = true }, nil
-    elseif op == "in" or op == "nin" then
-        local vs, err = many(c, target, label, raw)
-        if err or not vs then return nil, err end
-        if op == "in" then return { sql = col .. " IN (" .. marks(#vs) .. ")", args = vs }, nil end
-        return { sql = "(" .. col .. " IS NULL OR " .. col .. " NOT IN (" .. marks(#vs) .. "))", args = vs, residual = true }, nil
-    elseif RANGE[op] or op == "between" then
-        if target.kind ~= "number" and target.shape.form ~= "time" then return nil, invalid(label .. " applies to ordered fields") end
-        if op ~= "between" then
-            local v, err = one(c, target, label, raw)
-            if err or v == nil then return nil, err end
-            return { sql = col .. " " .. RANGE[op] .. " ?", args = { v } }, nil
-        end
-        local vs, err = many(c, target, label, raw)
-        if err or not vs then return nil, err end
-        if #vs ~= 2 then return nil, invalid(label .. " takes [low, high]") end
-        if (vs[1] :: types.ColumnValue) > (vs[2] :: types.ColumnValue) then return nil, invalid(label .. " takes [low, high] in order") end
-        return { sql = "(" .. col .. " >= ? AND " .. col .. " <= ?)", args = vs }, nil
-    elseif op == "starts_with" or op == "contains" then
-        local v, err = text_operand(c, target, label, raw)
-        if err or v == nil then return nil, err end
-        if op == "starts_with" then
-            local upper = prefix_end(v :: string)
-            if upper then return { sql = "(" .. col .. " >= ? AND " .. col .. " < ?)", args = { v, upper } }, nil end
-            return { sql = col .. " >= ?", args = { v } }, nil
-        end
-        return { sql = c.position .. "(" .. col .. ", ?) > 0", args = { v }, residual = true }, nil
-    end
-    return nil, invalid("unknown filter op " .. op)
-end
-
-local function member_of(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.Condition?, error?)
+local function member_of(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.Predicate?, error?)
     if not target.principal then return nil, invalid(label .. " applies to principal fields") end
-    local resolved, err = operands.resolve(c.reader, raw)
+    local resolved, err = operands.resolve(c.operands, raw)
     if err then return nil, err end
     local groups = type(resolved) == "string" and { resolved } or resolved
     if type(groups) ~= "table" or #(groups :: { unknown }) == 0 then return nil, invalid(label .. " takes a group id or a nonempty list") end
@@ -181,24 +97,17 @@ local function member_of(c: types.FilterCompilation, target: types.ColumnTarget,
     if count > c.values then return nil, invalid("a filter tree holds at most " .. M.LIMITS.values .. " values") end
     c.values = c.values - count
     if not target.memberships then return nil, errors.new({ kind = errors.INTERNAL, message = "predicate memberships are unresolved", details = { code = "memberships_unresolved" } }) end
-    local keys: { unknown } = {}
+    local keys: { string } = {}
     for principal, memberships in pairs(target.memberships) do
         for group in pairs(wanted) do
             if memberships[group] then keys[#keys + 1] = principal; break end
         end
     end
-    if #keys == 0 then return { sql = "1=0", args = {} }, nil end
-    table.sort(keys :: { string })
-    if target.set then
-        local args: { unknown } = { target.column }
-        for _, key in ipairs(keys) do args[#args + 1] = key end
-        return { sql = c.alias .. ".item_id IN (SELECT s.item_id FROM " .. c.set_table
-            .. " s WHERE s.col = ? AND s.value_key IN (" .. marks(#keys) .. "))", args = args }, nil
-    end
-    return { sql = c.alias .. "." .. target.column .. " IN (" .. marks(#keys) .. ")", args = keys }, nil
+    table.sort(keys)
+    return { kind = "member", column = target.column, set = target.set, keys = keys }, nil
 end
 
-local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (types.Condition?, error?)
+local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (types.Predicate?, error?)
     for k in pairs(n) do
         if not LEAF_KEYS[k] then return nil, invalid("filter leaf has unknown key " .. tostring(k)) end
     end
@@ -211,25 +120,50 @@ local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (type
     local target, err = c.resolve(field, n.ctx :: { [string]: string }?)
     if err or not target then return nil, err or invalid("unknown field " .. field) end
     local label = field .. " " .. op
+    if target.column == "item_id" and op ~= "eq" and op ~= "in" then return nil, invalid("id filters by eq or in") end
     if op == "member_of" then return member_of(c, target, label, n.value) end
     if op == "is_state" then
         if not target.state_column then return nil, invalid(label .. " requires a declared indexed field") end
         if n.value ~= "absent" and n.value ~= "cleared" and n.value ~= "provided" then return nil, invalid(label .. " takes absent, cleared or provided") end
-        return { sql = c.alias .. "." .. target.state_column .. " = ?", args = { n.value } }, nil
+        return { kind = "state", column = target.state_column, value = n.value :: string }, nil
     end
     if (RANGE[op] or op == "between") and target.order then target = target.order end
-    if target.set then return set_leaf(c, target, op, label, n.value) end
-    return column_leaf(c, target, op, label, n.value)
+    local list: { types.ColumnValue }
+    if op == "is_null" then
+        if type(n.value) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
+        list = { n.value :: boolean }
+    else
+        if target.set then
+            if op ~= "has" and op ~= "in" and op ~= "nin" then
+                return nil, invalid(label .. ": sets filter by has, in, nin or is_null")
+            end
+        elseif RANGE[op] or op == "between" then
+            if target.kind ~= "number" and target.shape.form ~= "time" then return nil, invalid(label .. " applies to ordered fields") end
+        elseif op ~= "eq" and op ~= "neq" and op ~= "in" and op ~= "nin" and op ~= "starts_with" and op ~= "contains" then
+            return nil, invalid("unknown filter op " .. op)
+        end
+        if op == "in" or op == "nin" or op == "between" then
+            local normalized, err = many(c, target, label, n.value)
+            if err or not normalized then return nil, err end
+            if op == "between" then
+                if #normalized ~= 2 then return nil, invalid(label .. " takes [low, high]") end
+                if normalized[1] > normalized[2] then return nil, invalid(label .. " takes [low, high] in order") end
+            end
+            list = normalized
+        else
+            local value: types.ColumnValue?, err: error?
+            if op == "starts_with" or op == "contains" then value, err = text_operand(c, target, label, n.value)
+            else value, err = one(c, target, label, n.value) end
+            if err or value == nil then return nil, err end
+            list = { value }
+        end
+    end
+    local kind = target.set and "set" or target.column == "item_id" and "id" or "column"
+    return { kind = kind, column = target.column, op = op, values = list,
+        upper = op == "starts_with" and prefix_end(list[1] :: string) or nil }, nil
 end
 
-local function residual(out: types.Condition?, err: error?): (types.Condition?, error?)
-    if err or not out then return nil, err end
-    return { sql = out.sql, args = out.args, item_row = out.item_row, residual = true }, nil
-end
-
-local node: (types.FilterCompilation, unknown, integer) -> (types.Condition?, error?)
-
-function node(c: types.FilterCompilation, raw: unknown, depth: integer): (types.Condition?, error?)
+local function node(c: types.FilterCompilation, raw: unknown, depth: integer, hop: integer): (types.Predicate?, error?)
     if depth > M.LIMITS.depth then return nil, invalid("a filter tree nests at most " .. M.LIMITS.depth .. " levels") end
     if type(raw) ~= "table" then return nil, invalid("a filter node must be an object") end
     local n = raw :: { [string]: unknown }
@@ -247,66 +181,54 @@ function node(c: types.FilterCompilation, raw: unknown, depth: integer): (types.
             if c.leaves < 1 then return nil, invalid("too many filter leaves") end
             c.leaves = c.leaves - 1
             if not c.reader.awaiting then return nil, invalid("awaiting requires an item query") end
-            local out, err = c.reader.awaiting(c.alias)
-            local condition, rerr = residual(out, err)
-            return condition, rerr
+            return { kind = "awaiting" }, nil
         end
         if n.match ~= nil then
             if next(n, next(n)) ~= nil then return nil, invalid("match stands alone in its node") end
             if c.leaves < 1 then return nil, invalid("too many filter leaves") end
             c.leaves = c.leaves - 1
-            return search.compile(c.reader, c.alias, n.match, c.position, c.resolve)
+            if not c.hooks then return nil, invalid("search is unavailable in this predicate") end
+            return c.hooks.search(c.reader, n.match, c.resolve)
         end
         if n.history ~= nil then
             if next(n, next(n)) ~= nil then return nil, invalid("a history condition stands alone in its node") end
             if c.leaves < 1 then return nil, invalid("a filter tree holds at most " .. M.LIMITS.leaves .. " leaves") end
             c.leaves = c.leaves - 1
-            local out, err = filter_history.compile(c.reader, c.alias, c.resolve, n.history, c.dialect)
-            local condition, rerr = residual(out, err)
-            return condition, rerr
+            return filter_history.compile(c.operands, c.resolve, n.history)
         end
         if n.rel ~= nil or n.children ~= nil then
             if c.leaves < 1 then return nil, invalid("a filter tree holds at most " .. M.LIMITS.leaves .. " leaves") end
             c.leaves = c.leaves - 1
-            local alias, hop = c.alias, c.hop
-            local out, err = filter_relation.compile({ reader = c.reader, alias = alias, hop = hop, item_table = c.item_table,
-                relations = c.relations, peer_visibility = c.peer_visibility, nested = function(where: unknown, target: string): (types.Condition?, error?)
-                    c.alias, c.hop = target, hop + 1
-                    local inner, ierr = node(c, where, depth + 1)
-                    c.alias, c.hop = alias, hop
-                    return inner, ierr
-                end }, n)
-            local condition, rerr = residual(out, err)
-            return condition, rerr
+            local relation, err = filter_relation.parse(c.relations, n, hop)
+            if err or not relation then return nil, err end
+            if n.where ~= nil then
+                local inner, ierr = node(c, n.where, depth + 1, hop + 1)
+                if ierr or not inner then return nil, ierr end
+                relation.where = inner
+            end
+            return relation, nil
         end
         return leaf(c, n)
     end
     if connective == "not" then
-        local inner, err = node(c, n["not"], depth + 1)
+        local inner, err = node(c, n["not"], depth + 1, hop)
         if err or not inner then return nil, err end
-        return { sql = "((" .. inner.sql .. ") IS NOT TRUE)", args = inner.args, residual = true }, nil
+        return { kind = "not", child = inner :: types.PredicateChild }, nil
     end
     local list = n[connective]
     if type(list) ~= "table" or #(list :: { unknown }) == 0 then return nil, invalid(connective .. " needs a list of nodes") end
-    local parts: { string } = {}
-    local args: { unknown } = {}
-    local residual = false
+    local children: { types.PredicateChild } = {}
     for i, child in ipairs(list :: { unknown }) do
-        local inner, err = node(c, child, depth + 1)
+        local inner, err = node(c, child, depth + 1, hop)
         if err or not inner then return nil, err end
-        parts[i] = inner.sql
-        for _, a in ipairs(inner.args) do args[#args + 1] = a end
-        if inner.residual then residual = true end
+        children[i] = inner
     end
-    return { sql = "(" .. table.concat(parts, connective == "and" and " AND " or " OR ") .. ")", args = args, residual = residual }, nil
+    return { kind = connective == "and" and "and" or "or", children = children }, nil
 end
 
--- compile turns a tree into a fragment over the supplied row alias, defaulting to i.
-function M.compile(where: unknown, env: types.FilterEnvironment): (types.Condition?, error?)
-    local position = env.dialect == "postgres" and "strpos" or "instr"
-    return node({ reader = env.reader, item_table = env.item_table, set_table = env.set_table, dialect = env.dialect, position = position,
-        relations = env.relations, resolve = env.resolve, leaves = M.LIMITS.leaves, values = M.LIMITS.values,
-        alias = env.alias or "i", hop = 0, peer_visibility = env.peer_visibility }, where, 1)
+function M.compile(where: unknown, env: types.FilterEnvironment, hooks: types.PredicateHooks?): (types.Predicate?, error?)
+    return node({ reader = env.reader, operands = env.operands or { actor = env.reader.actor }, hooks = hooks, relations = env.relations, resolve = env.resolve,
+        leaves = M.LIMITS.leaves, values = M.LIMITS.values }, where, 1, 0)
 end
 
 return M

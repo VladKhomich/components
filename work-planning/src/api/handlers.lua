@@ -1,35 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local capacity = require("capacity")
-local capacity_reads = require("capacity_reads")
-local edits = require("edits")
-local reference = require("reference")
-local schemas = require("schemas")
-local shape = require("shape")
-local work = require("work")
-
-type Handler = (unknown) -> (unknown, error?)
-
-local function validated(method: string, handler: Handler): Handler
-    return function(input: unknown): (unknown, error?)
-        local err = shape.check(schemas[method].input :: work.JsonObject, input, "Planning " .. method .. " request")
-        if err then return nil, err end
-        return handler(input)
-    end
-end
-
-local function roadmap(input: { board_id: string }): (unknown, error?)
-    local types, err = capacity_reads.roadmap(input.board_id)
-    if not types then return nil, err end
-    return { types = types }, nil
-end
+local client = require("client")
+local request = require("request")
 
 return {
-    plan_sprint = validated("plan_sprint", edits.plan_sprint :: Handler),
-    move_dates = validated("move_dates", edits.move_dates :: Handler),
-    check_capacity = validated("check_capacity", capacity_reads.check_capacity :: Handler),
-    set_capacity = validated("set_capacity", capacity.set_capacity :: Handler),
-    workload = validated("workload", capacity_reads.workload :: Handler),
-    roadmap = validated("roadmap", roadmap :: Handler),
-    resolve = validated("resolve", reference.resolve :: Handler),
-    report = validated("report", reference.report :: Handler),
+    plan_close = request.endpoint(client.sprints, function(handle, input) return handle:plan_close(input) end),
+    close = request.endpoint(client.sprints, function(handle, input) return handle:close(input) end),
+    plan_sprint = request.endpoint(client.planning, function(handle, input) return handle:plan_sprint(input) end, "plan_sprint"),
+    move_dates = request.endpoint(client.planning, function(handle, input) return handle:move_dates(input) end, "move_dates"),
+    check_capacity = request.endpoint(client.planning, function(handle, input) return handle:check_capacity(input) end, "check_capacity"),
+    set_capacity = request.endpoint(client.planning, function(handle, input) return handle:set_capacity(input) end, "set_capacity"),
+    workload = request.endpoint(client.planning, function(handle, input) return handle:workload(input) end, "workload"),
+    roadmap = request.endpoint(client.planning, function(handle, input) return handle:roadmap(input) end, "roadmap"),
 }

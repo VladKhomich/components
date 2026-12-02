@@ -19,5 +19,4 @@ entries:
   kind: library.lua
   source: file://receipt_probe.lua
   modules: [sql]
-  imports:
-    receipts: kickside.work.command:receipts
+  imports: {types: 'kickside.work:types'}

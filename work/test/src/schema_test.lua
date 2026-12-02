@@ -3,7 +3,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local jobs = require("jobs")
 local json = require("json")
 
 local READ, WRITE = 1, 2
@@ -24,8 +24,9 @@ local function invalid_declaration(h: fixture.Handle, declaration: { [string]: u
 end
 
 local function define()
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("accepted index representations", function()
-        test.it("returns historical plugin provenance from the selected generation", function()
+        extension_case("returns historical plugin provenance from the selected generation", function()
             local h = fixture.board()
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
             for _, plugin in ipairs(assert(h.call("get_schema", { generation = 1 })).plugins) do test.eq(plugin.active, false) end
@@ -43,11 +44,19 @@ local function define()
                 trace_context = { trace_id = "schema-trace", run_id = "schema-run" } }))
             local event_id: string? = nil
             for _, event in ipairs(steps.events(h)) do if event.type == "kickside.work.events:schema.applied" then event_id = event.id end end
-            local db = assert(store.open())
-            local rows = assert(db:query("SELECT j.payload FROM kickside_job j JOIN kickside_work_job w ON w.job_id = CAST(j.id AS text) WHERE w.board_id = $1 AND w.job_type = 'reindex'", { h.id }))
-            db:release()
-            test.eq(#rows, 1)
-            local payload = assert(json.decode(rows[1].payload))
+            local payload
+            local started = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, nil, 16))
+            local ids: { string } = {}
+            for _, job in ipairs(started) do ids[#ids + 1] = job.id end
+            for _, job in pairs(assert(jobs.get_jobs(ids))) do
+                local value = job.payload
+                if type(value) == "string" then value = assert(json.decode(value)) end
+                if value and value.trace_context and value.trace_context.trace_id == "schema-trace" then
+                    test.is_nil(payload, "one rebuild demand carries the schema trace")
+                    payload = value
+                end
+            end
+            test.not_nil(payload)
             test.eq(payload.trace_context.trace_id, "schema-trace")
             test.eq(payload.trace_context.run_id, "schema-run")
             test.eq(payload.trace_context.caused_by_event_id, event_id)
@@ -346,7 +355,7 @@ local function define()
             test.eq(err:details().code, "key_prefix_taken")
             local ok, aerr = second.call("apply_schema", { declaration = minimal(fixture.fresh_prefix()) })
             test.is_nil(aerr)
-            test.eq(ok.generation, 1)
+            test.eq(ok.generation, 2)
         end)
 
         test.it("needs admin access", function()

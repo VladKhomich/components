@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: model_seams_unit_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 300s}
+  modules: [registry, uuid]
+  source: file://model_seams_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
+    item_repo: kickside.work.persist:item_repo
+    domain: kickside.work:types
+    storage: kickside.work.persist:types

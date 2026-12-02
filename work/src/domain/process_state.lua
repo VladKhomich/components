@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local flow_ref = require("flow_ref")
+local failure = require("failure")
+local text = require("text")
 local consts = require("consts")
 local durations = require("durations")
 local types = require("types")
 local approvals_rules = require("approvals")
 local M = {}
 
-local function invalid(code: string, message: string, details: types.JsonObject?): error
-    local detail = details or {}
-    detail.code = code
-    return errors.new({ kind = errors.INVALID, message = message, details = detail })
-end
+local invalid = failure.invalid_code
 
 local function keys(raw: unknown, allowed: { [string]: boolean }, code: string): error?
     if type(raw) ~= "table" then return invalid(code, "declaration is an object") end
@@ -43,8 +40,13 @@ function M.compile(decl: types.StateDecl, fields: { [string]: types.Field }): er
         if err then return err end
         if type(run.stage) ~= "string" or run.stage == "" then return invalid("stage_required", "automated state declares run.stage") end
         if run.flow_ref ~= nil then
-            local _, ref_err = flow_ref.validate(run.flow_ref)
-            if ref_err then return invalid("stage_flow_ref_invalid", ref_err:message()) end
+            local ref = run.flow_ref
+            local ref_err = keys(ref, { kind = true, id = true, version = true }, "stage_flow_ref_invalid")
+            if ref_err then return ref_err end
+            if ref.kind ~= "flow" or type(ref.id) ~= "string" or ref.id == "" or text.trim(ref.id) ~= ref.id
+                or type(ref.version) ~= "number" or math.tointeger(ref.version) == nil or ref.version < 1 then
+                return invalid("stage_flow_ref_invalid", "flow_ref requires kind flow, a nonempty id and a positive integer version")
+            end
         end
         if run.max_visits ~= nil and (math.type(run.max_visits) ~= "integer" or run.max_visits < 1) then
             return invalid("stage_max_visits_invalid", "max_visits is a positive integer")

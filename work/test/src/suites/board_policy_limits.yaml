@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: board_policy_limits_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://../board_policy_limits_test.lua
+  method: run
+  imports:
+    operations: app:operation_steps
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    durations: kickside.work.domain:process_time

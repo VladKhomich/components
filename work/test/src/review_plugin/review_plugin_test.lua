@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local contract = require("contract")
 local registry = require("registry")
+local revision = require("revision")
 local funcs = require("funcs")
 local json = require("json")
 local time = require("time")
 local sql = require("sql")
-local clock = require("clock")
-local core_prune = require("core_prune")
 local channel = require("channel")
 local http_client = require("http_client")
 local gateway = require("gateway")
@@ -37,14 +37,22 @@ local function create(h: fixture.Handle, title: string, risk: integer): string
     return steps.create(h, "change", { title = title, risk = risk })
 end
 
-local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?)
+local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?): integer
     local expected = kind or REGISTER
-    steps.wait_for("Change Review " .. expected .. " through " .. seq, function(): boolean
-        local plugin = active(h)
-        if ready and plugin.lifecycle.state ~= "ready" then return false end
-        local p = plugin.projections[expected]
-        return p ~= nil and not p.parked and not p.bootstrapping and p.last_seq >= seq
-    end)
+    local deadline = time.now():utc():add(60 * time.SECOND)
+    steps.plugins_settled(h)
+    local registered = active(h)
+    if ready then test.eq(registered.lifecycle.state, "ready") end
+    test.is_nil(assert(registered.projections[expected]).error)
+    local caught = call(h, "contract_request", {
+        contract = "kickside.core:threads", method = "catch_up_projection",
+        value = { thread_id = h.id, kind = expected, projection_key = "kickside.work.plugin:" .. PLUGIN,
+            target_seq = seq, max_ticks = 40, deadline = deadline:format("2006-01-02T15:04:05.000000000Z") },
+    })
+    test.is_true(caught.done)
+    local p = active(h).projections[expected]
+    test.is_true(not p.parked and not p.bootstrapping and p.last_seq >= seq)
+    return caught.ticks :: integer
 end
 
 local function body(h: fixture.Handle, kind: string): Map
@@ -80,19 +88,24 @@ local function define()
             end
         end)
         local function revise(id: string, edit: ((Map) -> ())?)
-            originals[id] = originals[id] or assert(registry.get(id))
+            local entry = assert(registry.get(id))
+            originals[id] = originals[id] or entry
+            if entry.kind == "contract.binding" and edit then
+                revision.revise(id, edit)
+                return
+            end
             local changes = assert(registry.snapshot()):changes()
             if edit then
-                local current = assert(registry.get(id))
-                edit(current.meta :: Map)
-                changes:update(current)
+                local updated = assert(registry.get(id))
+                edit(updated.meta :: Map)
+                changes:update(updated)
             else changes:delete(id) end
             assert(changes:apply())
         end
 
         test.it("installs a pack and exercises the schema, index, queries, workflow, audit, tools and saved presentation", function()
-            local h = fixture.board({ bare = true })
-            local pack = { pack = NS .. "pack", expected_generation = 0 }
+            local h = fixture.board({ bare = true, tools = true, policy = NS .. "tool_access" })
+            local pack = { pack = NS .. "pack", expected_generation = 1 }
             test.eq(call(h, "pack_plan", pack).version, "1.0.0")
             pack.key = "install-change-review"
             call(h, "pack_apply", pack)
@@ -105,6 +118,7 @@ local function define()
             local id = create(h, "Replace the load balancer", 4)
             local seq = call(h, "get", { item = { id = id } }).as_of :: integer
             settled(h, seq)
+            test.eq(settled(h, seq), 0)
             settled(h, seq, AUDIT)
             test.eq(body(h, AUDIT).created, 1)
             test.eq(call(h, "query", { where = operand({ value = 4 }) }).items[1].id, id)
@@ -114,7 +128,9 @@ local function define()
             local view = call(h, "list_views", {}).views[1]
             test.eq(view.view.type, "change_review")
             local wc = assert(registry.get(NS .. "component")).meta
-            test.eq(assert(registry.get(NS .. "table")).meta.component_tag, wc.tag_name)
+            local client = assert(assert(contract.get("kickside.work:plugin")):open(PLUGIN))
+            local description = assert(client:describe(table.create(0, 1)))
+            test.eq(description.placements[1].component_tag, wc.tag_name)
             local asset = assert(http_client.request("GET", gateway.url("/" .. wc.base_path .. "/" .. wc.entry_point)))
             test.eq(asset.status_code, 200)
             test.is_true(asset.body:find(wc.tag_name, 1, true) ~= nil)
@@ -173,15 +189,14 @@ local function define()
             end
             local core = steps.create(h, "task", { title = "Core still writes" })
             local seq = call(h, "get", { item = { id = core } }).as_of :: integer
-            steps.wait_for("other plugin core-item fold", function(): boolean
-                local schema = call(h, "get_schema", {}) :: PluginSchema
-                for _, plugin in ipairs(schema.plugins) do
-                    if plugin.plugin == "app:folding_plugin" then
-                        return plugin.projections["app:item_fold"].last_seq >= seq
-                    end
-                end
-                return false
-            end)
+            steps.plugins_settled(h)
+            test.eq(call(h, "plugin_context", { plugin = "app:folding_plugin" }).lifecycle.state, "ready")
+            local caught = call(h, "contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = "app:item_fold", projection_key = "kickside.work.plugin:app:folding_plugin",
+                    target_seq = seq, max_ticks = 40 },
+            })
+            test.is_true(caught.done)
             test.eq(#call(h, "query", {}).items, 3)
         end)
 
@@ -218,7 +233,7 @@ local function define()
 
         test.it("refuses a scope that names an undeclared projection", function()
             local h = fixture.board()
-            revise(REGISTER, function(meta) meta.projection = NS .. "typo" end)
+            revise(PLUGIN, function(meta) meta.capabilities.scopes[1].projection = NS .. "typo" end)
             local request = { declaration = { plugins = { { use = PLUGIN } }, scopes = { REGISTER } } }
             rejected(h, "plan_schema", request, "plugin_scope_projection_unknown")
             rejected(h, "apply_schema", request, "plugin_scope_projection_unknown")
@@ -245,7 +260,7 @@ local function define()
             local item = create(h, "Roll database", 7)
             local view = call(h, "create_view", { board_id = h.id, title = "Tracked changes", view = VIEW })
             test.eq(#call(h, "run_view", { view_id = view.view_id }).items, 1)
-            revise(NS .. "table")
+            revise(PLUGIN, function(description: Map) description.placements = nil end)
             rejected(h, "run_view", { view_id = view.view_id }, "view_type_unavailable")
             test.eq(call(h, "get_view", { view_id = view.view_id }).view.type, "change_review")
             test.eq(steps.get(h, item).item.values.risk, 7)
@@ -262,10 +277,10 @@ local function define()
             local view = call(h, "create_view", { board_id = h.id, title = "Change register", view = VIEW })
             local unused = fixture.board()
             enable(unused)
+            steps.plugins_settled(unused)
             local attachment = active(unused).attachment_id :: string
-            steps.wait_for("unused attachment", function(): boolean return active(unused).lifecycle.state == "ready" end)
+            test.eq(active(unused).lifecycle.state, "ready")
             revise(PLUGIN)
-            revise(NS .. "table")
             local missing = active(h)
             test.is_true(missing.active)
             test.is_false(missing.installed)
@@ -279,7 +294,12 @@ local function define()
             rejected(h, "apply_schema", removal, "migration_required")
             test.eq(steps.one(h, { op = "create", type = "task", values = { title = "Unrelated work" } }).status, "applied")
             call(unused, "apply_schema", removal)
-            steps.deleted(attachment)
+            steps.plugins_settled(unused)
+            local pending = active(unused)
+            test.is_false(pending.active)
+            test.eq(pending.attachment_id, attachment)
+            test.eq(pending.lifecycle.state, "pending")
+            test.eq(pending.lifecycle.error and pending.lifecycle.error.code, "plugin_cleanup_unavailable")
             for _, projection in ipairs(call(unused, "plugin_projections", {}).projections) do
                 test.is_true(projection.projection_key ~= "kickside.work.plugin:" .. PLUGIN)
             end
@@ -327,13 +347,14 @@ local function define()
             local attachment = active(h).attachment_id
             local prior = body(h, REGISTER).token
             for _, revision in ipairs({ 2, 1 }) do
-                revise(PLUGIN, function(meta) meta.projections[1].revision = revision end)
-                assert(h.call("plugin_sync", {}))
+                revise(PLUGIN, function(meta) meta.capabilities.projections[1].revision = revision end)
+                steps.call(h, "update", {})
                 steps.wait_for("state projection revision " .. revision, function(): boolean
                     local got = body(h, REGISTER)
                     local health = active(h).projections[REGISTER]
-                    return got.worker_config.revision == revision and not health.bootstrapping and not health.parked
+                    return got.worker_config.revision == revision and health.error == nil
                 end)
+                settled(h, call(h, "get_schema", {}).as_of :: integer, REGISTER, true)
                 rejected(h, "projection_feed_probe", { plugin = PLUGIN, kind = REGISTER, token = prior }, "invalid_request")
                 local projected = body(h, REGISTER)
                 test.is_true(projected.pages >= 2)
@@ -345,28 +366,21 @@ local function define()
             end
         end)
 
-        test.it("reports a retained-history gap while the state index and core remain usable", function()
+        test.it("honours a later event projection start while existing board state stays readable", function()
             local h = fixture.board()
-            local old = steps.create(h, "task", {})
-            local db = assert(sql.get("app:db"))
-            local gap = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) }))
-            db:release()
-            local floor = gap.max_pruned_seq + 1
-            revise(PLUGIN, function(meta) meta.projections[2].start_seq = floor - 1 end)
+            local old = steps.create(h, "task", { title = "Existing state" })
+            local old_seq = steps.get(h, old).item.updated_seq :: integer
+            revise(PLUGIN, function(meta) meta.capabilities.projections[2].start_seq = old_seq + 1 end)
             enable(h)
-            steps.wait_for("Change Review retention gap", function(): boolean return active(h).lifecycle.state == "failed" end)
-            local failure = active(h).lifecycle.error
-            test.eq(failure.code, "plugin_projection_gap")
-            test.eq(failure.floor, floor)
-            test.eq(steps.get(h, old).item.id, old)
-            local item = create(h, "Retained change", 3)
+            steps.plugins_settled(h)
+            test.eq(active(h).lifecycle.state, "ready")
+            test.eq(steps.get(h, old).item.values.title, "Existing state")
+
+            local item = create(h, "Later change", 3)
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
             settled(h, seq)
-            test.eq(call(h, "query", { where = { match = "retained" }, min_seq = seq }).items[1].id, item)
-            revise(PLUGIN, function(meta) meta.projections[2].start_seq = floor end)
-            assert(h.call("plugin_sync", {}))
             settled(h, seq, AUDIT, true)
-            test.eq(active(h).lifecycle.state, "ready")
+            test.eq(call(h, "query", { where = { match = "later" }, min_seq = seq }).items[1].id, item)
             test.eq(body(h, AUDIT).created, 1)
         end)
 
@@ -396,19 +410,15 @@ local function define()
             local h = fixture.board()
             local neighbour = "app:folding_plugin"
             call(h, "apply_schema", { declaration = { plugins = { { use = PLUGIN }, { use = neighbour } } } })
+            steps.plugins_settled(h)
             local id = create(h, "Change ahead of the index", 3)
             local seq = call(h, "get", { item = { id = id } }).as_of :: integer
             settled(h, seq)
-            steps.wait_for("neighbour attachment registration", function(): boolean
-                return call(h, "plugin_context", { plugin = neighbour }).lifecycle.state == "ready"
-            end)
-            local db = assert(sql.get("app:db"))
-            local stored = assert(db:query("SELECT config FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { h.id, neighbour }))
-            assert(db:execute("UPDATE kickside_work_plugin SET config = '{' WHERE board_id = $1 AND plugin = $2", { h.id, neighbour }))
+            test.eq(call(h, "plugin_context", { plugin = neighbour }).lifecycle.state, "ready")
+            local removed = assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
+            test.is_true(removed.seq > seq)
             local feed, ferr = h.call("projection_feed_probe", { plugin = PLUGIN, kind = REGISTER })
             local context, cerr = h.call("plugin_context", { plugin = PLUGIN })
-            assert(db:execute("UPDATE kickside_work_plugin SET config = $1 WHERE board_id = $2 AND plugin = $3", { stored[1].config, h.id, neighbour }))
-            db:release()
             test.eq(assert(feed, steps.detail(ferr)).changes[1].item_id, id)
             test.eq(assert(context, steps.detail(cerr)).interface_version, 1)
             test.eq(steps.get(h, id).item.values.risk, 3)
@@ -419,7 +429,7 @@ local function define()
             enable(h)
             local view = call(h, "get_schema", {})
             settled(h, view.as_of :: integer)
-            revise(PLUGIN, function(meta) meta.schema = { provider = NS .. "missing_provider" } end)
+            revise(PLUGIN, function(meta) meta.capabilities.schema = { provider = NS .. "missing_provider" } end)
             local checked = call(h, "get_schema", { check_plugins = true }) :: PluginSchema
             for _, plugin in ipairs(checked.plugins) do
                 if plugin.plugin == PLUGIN then
@@ -440,8 +450,16 @@ local function define()
             local old = body(h, REGISTER)
             local crash = steps.one(h, { op = "set", item = item, values = { risk = 6, title = "Crash after write" } })
             test.eq(crash.status, "applied")
-            steps.wait_for("crashed review projection", function(): boolean return active(h).projections[REGISTER].parked == true end)
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
+            local deadline = time.now():utc():add(60 * time.SECOND)
+            local caught, catch_err = h.call("contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = REGISTER, projection_key = "kickside.work.plugin:" .. PLUGIN,
+                    target_seq = seq, max_ticks = 40, deadline = deadline:format("2006-01-02T15:04:05.000000000Z") },
+            })
+            test.is_nil(caught)
+            test.not_nil(catch_err)
+            test.is_true(active(h).projections[REGISTER].parked)
             rejected(h, "query", { where = { match = "crash" }, min_seq = seq }, "projection_pending")
             test.eq(body(h, REGISTER).token, old.token)
             test.eq(#call(h, "query", { scopes = { { id = REGISTER, where = { risk = { eq = 5 } } } } }).items, 1)

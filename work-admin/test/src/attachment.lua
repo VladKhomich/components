@@ -3,7 +3,7 @@ local M = {}
 function M.delete(): { success: boolean }
     return { success = true }
 end
-function M.guard(): boolean
-    return true
+function M.guard(): { allow: boolean, findings: {} }
+    return { allow = true, findings = {} }
 end
 return M

@@ -1,37 +1,40 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local link_repo = require("link_repo")
+local comment_repo = require("comment_repo")
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
+local identifiers = require("identifiers")
 local storage = require("storage")
 local sql = require("sql")
 local json = require("json")
 local consts = require("consts")
 local rules = require("rules")
 local rank = require("rank")
-local store = require("store")
-local tree_rows = require("tree_rows")
+local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
 local document = require("document")
 local intervals = require("intervals")
 local process = require("process")
-local schema = require("schema")
+local plans = require("plans")
 local fold_rollup = require("fold_rollup")
 local fold_process = require("fold_process")
 
 local M = {}
 
 local fold_rank = require("fold_rank")
-M.apply_ranked, M.apply_rebalanced = fold_rank.apply_ranked, fold_rank.apply_rebalanced
 
 -- Fold of item lifecycle events: creation, field changes, transitions and process migrations.
 
-local function apply_created(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult, dialect: string): error?
+local function apply_created(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, result: storage.FoldResult, dialect: string): error?
     local body = event.body
     local item_id, type_id = body.item, body.type
-    if not item_id or not type_id or not body.state or not body.patch then return fold_batch.corrupt("item.created event is incomplete") end
+    if not item_id or not type_id or not body.state or not body.patch then return codec.corrupt("item.created event is incomplete") end
     local item_type = board.model.item_types[type_id]
-    if not item_type then return fold_batch.corrupt("item.created names unknown item type " .. type_id) end
+    if not item_type then return codec.corrupt("item.created names unknown item type " .. type_id) end
     local proc = board.model.processes[item_type.process]
     local state = proc and process.state_of(proc, body.state)
-    if not state then return fold_batch.corrupt("item.created names unknown state " .. body.state) end
+    if not state then return codec.corrupt("item.created names unknown state " .. body.state) end
     local path = "/" .. item_id .. "/"
     if body.parent then
         local parent, err = fold_batch.load(tx, board.board_id, batch, body.parent)
@@ -70,7 +73,7 @@ local function apply_created(tx: sql.Transaction, board: types.Board, event: typ
     batch.cache[item_id] = item
     batch.dirty[item_id] = true
     fold_batch.record(batch, board.board_id, event, "i:" .. item_id, "created", nil, nil,
-        { key = store.key_of(board.key_prefix, item.number), type = type_id, parent = body.parent, state = state.id })
+        { key = identifiers.key_of(board.key_prefix, item.number), type = type_id, parent = body.parent, state = state.id })
     fold_batch.track(batch, board, event, item, body.patch)
     batch.rows = batch.rows + 1
     local at = body.at or ""
@@ -81,18 +84,18 @@ local function apply_created(tx: sql.Transaction, board: types.Board, event: typ
     return err
 end
 
-local function category_changed(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, item: types.Item, previous: string): error?
+local function category_changed(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, item: types.Item, previous: string): error?
     if item.category == previous then return nil end
     if item.life ~= "live" then return nil end
     return intervals.shift(tx, batch, board.board_id, item.item_id, intervals.CATEGORY, event.seq, item.category, event.body.at or "", event.body.actor :: string, previous)
 end
 
 -- enter moves an item to its recorded process state and updates counts, visits and intervals.
-local function enter(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, item: types.Item, state_id: string, visit: integer): error?
-    local proc, perr = store.process(tx, board, item)
+local function enter(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, item: types.Item, state_id: string, visit: integer): error?
+    local proc, perr = schema_repo.process(tx, board, item)
     if perr or not proc then return perr end
     local target = process.state_of(proc, state_id)
-    if not target then return fold_batch.corrupt("entered state is absent from recorded process") end
+    if not target then return codec.corrupt("entered state is absent from recorded process") end
     local previous, previous_state = item.category, item.state
     item.state = state_id
     if item.visit ~= visit then
@@ -109,16 +112,16 @@ local function enter(tx: storage.Executor, board: types.Board, event: types.Fold
     return err
 end
 
-local function apply_transitioned(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, dialect: string): error?
+local function apply_transitioned(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, dialect: string): error?
     local body = event.body
     local found, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not found then return err end
     local item: types.Item = found
-    if not body.from or not body.to or not body.visit or not body.patch then return fold_batch.corrupt("item.transitioned event is incomplete") end
+    if not body.from or not body.to or not body.visit or not body.patch then return codec.corrupt("item.transitioned event is incomplete") end
     fold_batch.patch(batch, item.document, body.patch)
     if body.region then
-        if not item.work or not item.work.regions or item.work.regions[body.region] ~= body.from then return fold_batch.corrupt("transition names an inactive region state") end
-        local p, perr = store.process(tx, board, item)
+        if not item.work or not item.work.regions or item.work.regions[body.region] ~= body.from then return codec.corrupt("transition names an inactive region state") end
+        local p, perr = schema_repo.process(tx, board, item)
         if perr or not p then return perr end
         local previous = item.category
         item.work.regions[body.region] = body.to
@@ -142,16 +145,16 @@ local function apply_transitioned(tx: sql.Transaction, board: types.Board, event
     return err
 end
 
-local function apply_migrated(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, dialect: string): error?
+local function apply_migrated(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, dialect: string): error?
     local body = event.body
     local found, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not found then return err end
     local item: types.Item = found
-    if not body.from_generation or not body.to_generation or not body.state_map then return fold_batch.corrupt("item.migrated event is incomplete") end
+    if not body.from_generation or not body.to_generation or not body.state_map then return codec.corrupt("item.migrated event is incomplete") end
     item.process_generation = body.to_generation
     local from_state = item.state
     local to_state = body.state_map[from_state] or from_state
-    local definition, perr = store.process(tx, board, item)
+    local definition, perr = schema_repo.process(tx, board, item)
     if perr or not definition then return perr end
     local target = process.state_of(definition, to_state) :: types.State
     local entered: { string } = {}
@@ -175,7 +178,7 @@ local function apply_migrated(tx: sql.Transaction, board: types.Board, event: ty
     return nil
 end
 
-local function apply_changed(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+local function apply_changed(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local item, err = fold_batch.load(tx, board.board_id, batch, event.body.item)
     if not item or err then return err end
     local patch = event.body.patch or {}
@@ -193,7 +196,7 @@ M.apply_changed = apply_changed
 
 -- Fold of item relations: parent moves and typed links.
 
-local function apply_parented(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+local function apply_parented(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
@@ -206,38 +209,25 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: t
     local path = "/" .. item.item_id .. "/"
     local previous = item.parent_id
     local reason: string? = nil
-    local rows, qerr = tx:query([[SELECT COUNT(*) AS n FROM kickside_work_item
-        WHERE board_id = $1 AND path LIKE $2]], { board.board_id, item.path .. "%" })
-    if qerr then return qerr end
-    if not rows or not rows[1] then return fold_batch.corrupt("subtree count has no row") end
-    local decoded_3, decode_err = store.need_int(rows[1], "n")
-    if decode_err then return decode_err end
-    local decoded_3 = decoded_3 :: integer
-    local size = decoded_3
+    local size, size_err = item_repo.subtree_size(tx, board.board_id, item.path)
+    if size_err or size == nil then return size_err end
     if size > consts.LIMITS.subtree_rows then reason = "subtree_too_large" end
     local item_type = board.model.item_types[item.type]
     if body.parent then
-        local parent, perr = store.item(tx, board.board_id, body.parent)
+        local parent, perr = item_repo.get(tx, board.board_id, body.parent)
         if perr then return perr end
         if not parent or parent.life ~= "live" then reason = "parent_trashed"
         else
-            if not item_type or not schema.parent_allowed(item_type, parent.type) then reason = "parent_type" end
+            if not item_type or not plans.parent_allowed(item_type, parent.type) then reason = "parent_type" end
             if parent.path:find("/" .. item.item_id .. "/", 1, true) then reason = "cycle" end
             path = parent.path .. item.item_id .. "/"
         end
-    elseif item_type and not schema.parent_allowed(item_type, nil) then
+    elseif item_type and not plans.parent_allowed(item_type, nil) then
         reason = "parent_required"
     end
     local _, depth = path:gsub("/", "")
-    local rows_deep, derr = tx:query([[SELECT path FROM kickside_work_item WHERE board_id = $1 AND path LIKE $2
-        ORDER BY length(path) DESC LIMIT 1]], { board.board_id, item.path .. "%" })
-    if derr then return derr end
-    local deepest_path = item.path
-    if rows_deep and rows_deep[1] then
-        local decoded_2, decode_err = store.need(rows_deep[1], "path")
-        if decode_err then return decode_err end
-        local decoded_2 = decoded_2 :: string
-        deepest_path = decoded_2 end
+    local deepest_path, depth_err = item_repo.deepest_path(tx, board.board_id, item.path)
+    if depth_err or deepest_path == nil then return depth_err end
     local _, old_depth = item.path:gsub("/", "")
     local _, subtree_depth = deepest_path:gsub("/", "")
     if depth - 1 + subtree_depth - old_depth > consts.LIMITS.depth then reason = "depth" end
@@ -255,33 +245,28 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: t
     batch.cache[item.item_id] = item
     err = fold_batch.flush(tx, batch)
     if err then return err end
-    local affected, uerr = tx:execute([[UPDATE kickside_work_item SET path = $1 || substr(path, $2), updated_seq = $3, updated_at = $4
-        WHERE board_id = $5 AND path LIKE $6 AND item_id <> $7]], { path, #old_path + 1, event.seq, event.body.at or "", board.board_id, old_path .. "%", item.item_id })
-    if uerr then return errors.wrap(uerr, "subtree move failed") end
-    local rewritten = affected and math.tointeger(affected.rows_affected)
-    if not rewritten then return fold_batch.corrupt("subtree update returned no row count") end
+    local rewritten, rewrite_err = item_repo.rewrite_paths(tx, board.board_id, item.item_id, old_path, path, event.seq, body.at or "")
+    if rewrite_err or rewritten == nil then return rewrite_err end
     batch.rows = batch.rows + rewritten
     fold_batch.record(batch, board.board_id, event, "i:" .. item.item_id, "parent", nil, previous, body.parent)
     batch.rows = batch.rows + 1
     return nil
 end
 
-local function apply_link(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, linked: boolean): error?
+local function apply_link(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, linked: boolean): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
     local type_id, target = body.type, body.target
-    if not type_id or not target then return fold_batch.corrupt("link event is incomplete") end
+    if not type_id or not target then return codec.corrupt("link event is incomplete") end
     local relation = board.model.relations[type_id]
     local symmetric = relation ~= nil and relation.symmetric
-    local from, to_board, to_id = tree_rows.link_endpoints(board.board_id, item.item_id, target, symmetric)
+    local from, to_board, to_id = identifiers.link_endpoints(board.board_id, item.item_id, target, symmetric)
+    local _
     if linked then
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-            VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (board_id, from_id, type, to_board_id, to_id) DO NOTHING]],
-            { board.board_id, from, type_id, to_board, to_id, body.at or "", event.seq })
+        _, err = link_repo.insert(tx, board.board_id, from, type_id, to_board, to_id, body.at or "", event.seq)
     else
-        err = fold_batch.exec(tx, "DELETE FROM kickside_work_link WHERE board_id = $1 AND from_id = $2 AND type = $3 AND to_board_id = $4 AND to_id = $5",
-            { board.board_id, from, type_id, to_board, to_id })
+        _, err = link_repo.delete(tx, board.board_id, from, type_id, to_board, to_id)
     end
     if err then return errors.wrap(err, "link write failed") end
     fold_batch.touch(batch, item, event.seq)
@@ -295,7 +280,7 @@ M.apply_link = apply_link
 
 -- Each lifecycle event changes one guarded item; prepare expands the bounded subtree.
 
-local function apply_life(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, deleting: boolean, dialect: string): error?
+local function apply_life(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, deleting: boolean, dialect: string): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
@@ -332,13 +317,13 @@ end
 M.apply_life = apply_life
 
 -- Purge clears one version-guarded trash document; retention collects its owned rows in pages.
-function M.apply_purged(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply_purged(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local item, err = fold_batch.load(tx, board.board_id, batch, event.body.item)
     if err or not item then return err end
-    if item.life ~= "trashed" then return fold_batch.corrupt("purge names an item outside trash") end
+    if item.life ~= "trashed" then return codec.corrupt("purge names an item outside trash") end
     fold_batch.held(batch, item.document, -1)
     item.document = rules.retained(board, item.document)
-    item.work, item.findings = nil, nil
+    item.work, item.findings, item.formula_findings = nil, nil, nil
     item.life = "purged"
     item.life_at = event.body.at
     fold_batch.touch(batch, item, event.seq)
@@ -351,21 +336,17 @@ end
 
 local EV = consts.EVENTS
 
-local function apply_comment(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+local function apply_comment(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local body = event.body
     local id = body.comment
-    if not id or not body.item then return fold_batch.corrupt("comment event is incomplete") end
-    local err: error?
+    if not id or not body.item then return codec.corrupt("comment event is incomplete") end
+    local _, err
     if event.type == EV.COMMENT_ADDED then
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_comment (board_id, comment_id, item_id, body, mentions, author, version, deleted, created_at, edited_at)
-            VALUES ($1, $2, $3, $4, $5, $6, 1, 0, $7, NULL) ON CONFLICT (board_id, comment_id) DO NOTHING]],
-            { board.board_id, id, body.item, body.body or "", json.encode(body.mentions or {}), body.actor or "", body.at or "" })
+        _, err = comment_repo.add(tx, board.board_id, id, body.item, body.body or "", json.encode(body.mentions or {}), body.actor or "", body.at or "")
     elseif event.type == EV.COMMENT_EDITED then
-        err = fold_batch.exec(tx, "UPDATE kickside_work_comment SET body = $1, mentions = $2, version = version + 1, edited_at = $3 WHERE board_id = $4 AND comment_id = $5",
-            { body.body or "", json.encode(body.mentions or {}), body.at or "", board.board_id, id })
+        _, err = comment_repo.edit(tx, board.board_id, id, body.body or "", json.encode(body.mentions or {}), body.at or "")
     else
-        err = fold_batch.exec(tx, "UPDATE kickside_work_comment SET deleted = 1, body = '', mentions = '[]', version = version + 1, edited_at = $1 WHERE board_id = $2 AND comment_id = $3",
-            { body.at or "", board.board_id, id })
+        _, err = comment_repo.remove(tx, board.board_id, id, body.at or "", event.seq)
     end
     if err then return errors.wrap(err, "comment write failed") end
     local item, ierr = fold_batch.load(tx, board.board_id, batch, body.item)

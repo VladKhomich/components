@@ -5,12 +5,12 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const origin = 'http://localhost:18160'
-const tunnel = process.env.WORKFLOW_FIRE_PORT || '18160'
+const tunnel = process.env.WORK_ADMIN_BROWSER_PORT || '18160'
 const candidate = process.env.WORKFLOW_ASSETS
 const output = process.env.WORKFLOW_SHOTS
 const [session, fixtureLine] = (await readFile('/dev/stdin', 'utf8')).trim().split('\n')
 const fixture = fixtureLine ? JSON.parse(fixtureLine) : undefined
-assert.ok(session, 'Pass the Fire session on stdin')
+assert.ok(session, 'Pass an administrator session on stdin')
 const browser = await chromium.launch({
   args: tunnel === '18160' ? [] : ['--host-resolver-rules=MAP localhost 127.0.0.1:' + tunnel],
 })

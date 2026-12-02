@@ -50,7 +50,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    jobs: kickside.core.jobs:jobs
 - name: items_test
   kind: function.lua
   meta:
@@ -61,15 +61,14 @@ entries:
   source: file://../items_test.lua
   method: run
   modules:
-  - sql
+  - time
   - json
+  - registry
   imports:
     test: wippy.test:test
     fixture: app:fixture
+    scoped: app:scoped
     steps: app:steps
-    store: kickside.work.persist:store
-    items: kickside.work.command:items
-    operation_batch: kickside.work:operation_batch
 - name: process_test
   kind: function.lua
   meta:
@@ -102,7 +101,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     schema: kickside.work.domain:schema
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
 - name: interval_test
   kind: function.lua
   meta:
@@ -120,28 +119,25 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
 - name: migration_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
     timeout: 600s
-    comment: Process plans
-    state maps and the follow migration job.: null
+    comment: "Process plans, state maps and the follow migration job."
   source: file://../migration_test.lua
   method: run
   modules:
   - json
-  - time
+  - sql
   imports:
+    scoped: app:scoped
     authorization_probe: app:authorization_probe
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
     process_changes: kickside.work.domain:process_changes
     domain: kickside.work:types
 - name: concurrency_test
@@ -164,38 +160,27 @@ entries:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Idempotency keys - replay
-    conflict and scope.: null
+    comment: "Idempotency keys: replay, conflict and scope."
   source: file://../idempotency_test.lua
   method: run
   imports:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    apply_ack_probe: app:apply_ack_probe
+    schema_guard: app:schema_guard_probe
 - name: history_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Change history
-    the changes feed and fold idempotence under redelivery.: null
+    comment: Change history and the changes feed.
   source: file://../history_test.lua
   method: run
-  modules:
-  - json
-  - uuid
   imports:
-    row_checks: app:rows
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    clock: kickside.work.domain:clock
-    rows: kickside.work.retention:rows
-    core_prune: kickside.core.retention:prune
-    materializer: kickside.work.persist:materializer
 - name: access_test
   kind: function.lua
   meta:
@@ -205,20 +190,20 @@ entries:
     comment: Board ACL levels and callers outside the member group.
   source: file://../access_test.lua
   method: run
+  modules: [contract]
   imports:
     probe: app:authorization_probe
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
 - name: access_policy_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Module access policy
-    requirements and unauthenticated HTTP.: null
+    comment: Module discovery, endpoint scope, and service authority.
   source: file://../access_policy_test.lua
   method: run
   modules:
@@ -229,10 +214,17 @@ entries:
   imports:
     test: wippy.test:test
     scoped: app:scoped
+    fixture: app:fixture
     rows: app:rows
     steps: app:steps
     composition: kickside.security:policy_composition
     gateway: app:gateway_url
+- name: inspect_plugin_definition
+  kind: security.policy
+  policy:
+    resources: kickside.work:plugin
+    actions: [contract.get, contract.implementations, contract.security]
+    effect: allow
 - name: teardown_test
   kind: function.lua
   meta:
@@ -243,15 +235,15 @@ entries:
   source: file://../teardown_test.lua
   method: run
   modules:
-  - sql
-  - time
   - funcs
+  - sql
   imports:
-    observer: app:cleanup_observer
+    component: kickside.component:component
+    boards: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    retention: kickside.work.persist:retention_repo
 - name: registry_test
   kind: function.lua
   meta:
@@ -265,8 +257,9 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    autoinit: kickside.component:autoinit
+    component: kickside.component:component
     scoped: app:scoped
+    probe: app:schema_guard_probe
 - name: prefix_test
   kind: function.lua
   meta:
@@ -285,28 +278,21 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
 - name: retention_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
-    timeout: 600s
-    comment: Prefix release by the retention owner and release authority.
+    timeout: 120s
+    comment: Orphan prefix release after board deletion.
   source: file://../retention_test.lua
   method: run
-  modules:
-  - funcs
-  - uuid
-  - sql
+  modules: [sql]
   imports:
-    clock: kickside.work.domain:clock
-    operation_steps: app:operation_steps
     test: wippy.test:test
+    boards: kickside.work.persist:board_repo
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    autoinit: kickside.component:autoinit
 - name: scope_test
   kind: function.lua
   meta:
@@ -321,7 +307,6 @@ entries:
   - json
   - funcs
   - security
-  - time
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -337,37 +322,31 @@ entries:
     comment: Effective declarations and field usage.
   source: file://../evolve_test.lua
   method: run
-  modules: [json]
+  modules: [json, time]
   imports:
     clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
 - name: rank_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
     timeout: 600s
-    comment: Rank commands, ordered reads, rebalance and fold throughput.
+    comment: Rank commands, ordered reads and rebalance.
   source: file://../rank_test.lua
   method: run
   modules:
   - json
-  - time
   imports:
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    rank: kickside.work.domain:rank
 - name: mentions_test
   kind: function.lua
   meta:
@@ -386,7 +365,7 @@ entries:
     type: test
     suite: kickside_work
     timeout: 600s
-    comment: Hierarchy depth, subtree bounds and fold accounting.
+    comment: Hierarchy depth and subtree bounds.
   source: file://../hierarchy_test.lua
   method: run
   imports:
@@ -394,9 +373,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
 - name: items_related_test
   kind: function.lua
   meta:
@@ -410,7 +386,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
 - name: process_engine_test
   kind: function.lua
   meta:
@@ -419,8 +394,7 @@ entries:
     timeout: 300s
   source: file://../process_engine_test.lua
   method: run
-  modules:
-  - time
+  modules: [time]
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -442,8 +416,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     shape: kickside.work.domain:shape
-    store: kickside.work.persist:store
-    tables: kickside.work.domain:layout
 - name: model_data_test
   kind: function.lua
   meta:
@@ -464,11 +436,13 @@ entries:
     timeout: 300s
   source: file://../model_values_test.lua
   method: run
+  modules: [time]
   imports:
+    clock: kickside.work.domain:clock
+    policy: kickside.work.domain:policy
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
 - name: model_flow_test
   kind: function.lua
   meta:
@@ -478,11 +452,11 @@ entries:
   source: file://../model_flow_test.lua
   method: run
   imports:
-    directory_probe: app:directory_probe
+    admission: app:admission_gate
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    reindex: app:reindex_threads
 - name: pack_test
   kind: function.lua
   meta:
@@ -496,41 +470,27 @@ entries:
   - json
   - registry
   imports:
+    revision: app:plugin_revision
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
-    store: kickside.work.persist:store
     steps: app:steps
     component: kickside.component:component
     provider: app:plugin_provider
-    probe: app:pack_view_probe
-    reconcile: kickside.security:trigger_reconcile
-  security:
-    policies:
-    - kickside.security.service:reconcile_request_access
+    probe: app:pack_pause_fixture
 
 - name: pack_bounds_test
   kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
+  meta: {type: test, suite: kickside_work}
   source: file://../pack_bounds_test.lua
   method: run
+  modules: [registry]
   imports:
     identifiers: kickside.work.domain:identifiers
-    store: kickside.work.persist:store
     test: wippy.test:test
-    reconcile: kickside.security:trigger_reconcile
     scoped: app:scoped
     fixture: app:fixture
-    batch: kickside.work.jobs:pack_commands
-    planner: kickside.work.command:pack_plan
-    component: kickside.component:component
-    views: kickside.work.service:pack_views
-
-  security:
-    policies:
-    - kickside.security.service:reconcile_request_access
+    probe: app:pack_pause_fixture
 
 - name: stage_runs_test
   kind: function.lua
@@ -543,21 +503,21 @@ entries:
   modules:
   - funcs
   - json
-  - time
   imports:
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
+    stage_fixture: app:stage_fixture
 - name: gate_reads_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://../gate_reads_test.lua
   method: run
-  modules: [sql, json]
+  modules: [json]
   imports:
+    actors: app:actors
+    authorization: app:authorization_probe
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
@@ -566,9 +526,8 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://../member_of_test.lua
   method: run
-  modules: [sql]
   imports:
-    tables: kickside.work.domain:layout
+    actors: app:actors
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
@@ -577,8 +536,9 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://../awaiting_test.lua
   method: run
-  modules: [sql, json, registry]
+  modules: [json, registry]
   imports:
+    actors: app:actors
     shape: kickside.work.domain:shape
     test: wippy.test:test
     fixture: app:fixture

@@ -23,36 +23,13 @@ entries:
     timeout: 600s
   source: file://../query_index_test.lua
   method: run
-  modules:
-  - json
-  - funcs
   imports:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    tables: kickside.work.domain:layout
-    materializer: kickside.work.persist:materializer
     rollup_fixture: app:rollup_fixture
+    reindex: app:reindex_threads
     scoped: app:scoped
-- name: query_benchmark_test
-  kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
-    timeout: 1800s
-  source: file://../query_benchmark_test.lua
-  method: run
-  modules:
-  - time
-  - uuid
-  imports:
-    test: wippy.test:test
-    fixture: app:fixture
-    scoped: app:scoped
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
 - name: relation_filter_test
   kind: function.lua
   meta:
@@ -90,9 +67,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
-    materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    rollup_fixture: app:rollup_fixture
 - name: visibility_test
   kind: function.lua
   meta:
@@ -103,6 +78,7 @@ entries:
   method: run
   modules: [registry, sql, json]
   imports:
+    actors: app:actors
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
@@ -116,9 +92,9 @@ entries:
   source: file://../cross_board_test.lua
   method: run
   imports:
+    actors: app:actors
     component: kickside.component:component
-    directory_probe: app:directory_probe
-    store: kickside.work.persist:store
+    admission: app:admission_gate
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture

@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local registry = require("registry")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
+local client = require("client")
 
 local function post(session, board, method, body)
     return session.http("POST", session.route(board.id, method), body)
@@ -14,8 +16,88 @@ local function data(reply)
     return reply.body.data
 end
 
+local function client_openings(request)
+    local board = assert(client.board())
+    test.not_nil(board.apply)
+    test.not_nil(assert(client.view()).run)
+    test.not_nil(assert(client.packs()).list)
+    local schema = assert(board:get_schema(request))
+    local exports = client :: { [string]: unknown }
+    test.is_nil(exports.call)
+    test.is_nil(exports.consumer_board)
+    return schema.key_prefix
+end
+
 local function define()
     test.describe("public Work API", function()
+        test.it("opens the three Work contracts through caller-scoped handles", function()
+            local owner = scoped.admin("app:client_openings_call")
+            local board = scoped.board(owner)
+            local prefix = assert(owner.call("direct", { target = "app:client_openings", input = { board_id = board.id } }))
+            test.eq(prefix, board.prefix)
+        end)
+
+        -- default_binding discovers the one default implementation of a public contract and its namespace.
+        local function default_binding(contract_id: string)
+            local found = {}
+            local namespace = ""
+            for _, entry in ipairs(assert(registry.find({ [".kind"] = "contract.binding" }))) do
+                for _, implementation in ipairs(entry.data.contracts or {}) do
+                    if implementation.contract == contract_id and implementation.default then
+                        found[#found + 1] = implementation
+                        namespace = tostring(entry.id):match("^[^:]+")
+                    end
+                end
+            end
+            test.eq(#found, 1, contract_id)
+            return assert(found[1], contract_id), namespace
+        end
+
+        test.it("binds all board methods to Work binding functions", function()
+            local declaration = assert(registry.get("kickside.work:board"))
+            local implementation, namespace = default_binding(declaration.id)
+            test.eq(#declaration.data.methods, 34)
+            for _, method in ipairs(declaration.data.methods) do
+                local id = namespace .. ":" .. method.name
+                test.eq(implementation.methods[method.name], id, method.name)
+                test.eq(assert(registry.get(id)).kind, "function.lua")
+            end
+        end)
+
+        test.it("binds saved views and pack fleet separately from component kinds", function()
+            local view, namespace = default_binding("kickside.work:view")
+            for _, method in ipairs({ "create", "save", "rename", "delete", "run", "get", "list" }) do
+                local id = namespace .. ":" .. (method == "list" and "list_views" or method .. "_view")
+                test.eq(view.methods[method], id, method)
+                test.eq(assert(registry.get(id)).kind, "function.lua")
+            end
+
+            local packs, packs_namespace = default_binding("kickside.work:packs")
+            test.eq(packs.methods.list, packs_namespace .. ":pack_fleet")
+            test.eq(assert(registry.get(packs.methods.list)).kind, "function.lua")
+        end)
+
+        test.it("keeps shared type libraries free of SQL and private layer imports", function()
+            local root = assert(registry.get("kickside.work:types"))
+            test.is_nil(root.data.imports)
+            for _, layer in ipairs({ "command", "read", "service" }) do
+                local entries = assert(registry.find({ [".id"] = "kickside.work." .. layer .. ":types" }))
+                for _, entry in ipairs(entries) do
+                    for _, module in ipairs(entry.data.modules or {}) do
+                        test.is_true(module ~= "sql", tostring(entry.id))
+                    end
+                end
+            end
+        end)
+
+        test.it("registers merged types only in their destination libraries", function()
+            for _, layer in ipairs({ "domain", "service", "source" }) do
+                local id = "kickside.work." .. layer .. ":types"
+                local entries = assert(registry.find({ [".id"] = id }))
+                test.eq(#entries, 0, id)
+            end
+        end)
+
         test.it("refuses a rank command using a stale item version", function()
             local owner = scoped.admin()
             local board = scoped.board(owner)
@@ -220,4 +302,4 @@ local function define()
     end)
 end
 
-return { run = test.run_cases(define) }
+return { run = test.run_cases(define), client_openings = client_openings }

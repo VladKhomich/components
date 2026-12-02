@@ -1,85 +1,37 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Caller authority resolves the live directory memberships for each operation.
-local security = require("security")
 local funcs = require("funcs")
 local contract = require("contract")
 local component = require("component")
-local identity = require("identity")
 local rules = require("rules")
 local domain = require("domain")
 local types = require("types")
 local approvals = require("approvals")
-local clock = require("clock")
 local M = {}
 
-local function unavailable(message: string): error
+function M.unavailable(message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = message, details = { code = "contract_unavailable" } })
 end
 
-local function groups_of(id: string): ({ string }?, boolean, error?)
+function M.groups_of(id: string): ({ string }?, boolean, error?)
     local definition, err = contract.get("kickside.contract:directory")
     if err then return nil, false, errors.wrap(err, "principal directory cannot resolve") end
-    if not definition then return nil, false, unavailable("principal directory is unavailable") end
+    if not definition then return nil, false, M.unavailable("principal directory is unavailable") end
     local directory, oerr = definition:open()
     if oerr then return nil, false, errors.wrap(oerr, "principal directory cannot open") end
-    if not directory then return nil, false, unavailable("principal directory cannot open") end
+    if not directory then return nil, false, M.unavailable("principal directory cannot open") end
     local answer, gerr = directory:groups({ id = id })
     if gerr then return nil, false, errors.wrap(gerr :: error, "live groups cannot resolve") end
-    if type(answer) ~= "table" then return nil, false, unavailable("live groups cannot resolve") end
+    if type(answer) ~= "table" then return nil, false, M.unavailable("live groups cannot resolve") end
     local result = answer :: { active: boolean?, groups: { unknown }? }
-    if type(result.groups) ~= "table" then return nil, false, unavailable("live groups are malformed") end
-    if #result.groups > rules.MAX_GROUPS then return nil, false, unavailable("live groups exceed the cap of 100") end
+    if type(result.groups) ~= "table" then return nil, false, M.unavailable("live groups are malformed") end
+    if #result.groups > rules.MAX_GROUPS then return nil, false, M.unavailable("live groups exceed the cap of 100") end
     local groups: { string } = {}
     for _, group in ipairs(result.groups) do
-        if type(group) ~= "string" or group == "" then return nil, false, unavailable("live group is malformed") end
+        if type(group) ~= "string" or group == "" then return nil, false, M.unavailable("live group is malformed") end
         groups[#groups + 1] = group
     end
     return groups, result.active == true, nil
-end
-
-function M.resolve_memberships(input: { principals: { string }, deadline: domain.Deadline? }): (domain.Memberships?, error?)
-    local out: domain.Memberships = {}
-    for _, key in ipairs(input.principals) do
-        if input.deadline and clock.passed(input.deadline) then
-            return nil, errors.new({ kind = errors.TIMEOUT, message = "membership resolution deadline passed", details = { code = "membership_deadline" } })
-        end
-        local kind, id = key:match("^principal:([^:]+):(.+)$")
-        local groups: { [string]: boolean } = {}
-        if kind == "user" then
-            local live, active, err = groups_of(id :: string)
-            if err then return nil, err end
-            if active then for _, group in ipairs(live or {}) do groups[group] = true end end
-        elseif kind == "group" then groups[id :: string] = true end
-        out[key] = groups
-    end
-    return out, nil
-end
-
-function M.resolve_principal(input: unknown): (types.PrincipalResult?, error?)
-    if type(input) ~= "table" or type((input :: { [string]: unknown }).groups) ~= "table" then return nil, unavailable("holder groups are required") end
-    local groups = (input :: { groups: { unknown } }).groups
-    for _, id in ipairs(groups) do
-        if type(id) ~= "string" or id == "" then return nil, unavailable("holder group is malformed") end
-        local group, err = security.named_scope(id)
-        if err then return nil, err end
-        if not group then return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = false,
-            message = "holder group " .. id .. " is absent", details = { code = "access_group_missing", group = id } }) end
-    end
-    if (input :: { validate_only: boolean? }).validate_only == true then return true, nil end
-    local actor = security.actor()
-    if not actor then return nil, unavailable("caller principal is unavailable") end
-    local principal, perr = identity.principal_of_key(actor:id())
-    if perr then return nil, perr :: error end
-    if not principal then return nil, unavailable("caller principal cannot resolve") end
-    local caller: domain.AccessCaller = { principal = principal :: domain.PrincipalDecl, groups = {}, admin = false }
-    if principal.kind == "group" then caller.groups[principal.id] = true end
-    if principal.kind == "user" then
-        local groups, active, err = groups_of(caller.principal.id)
-        if err then return nil, err end
-        if not active then return nil, unavailable("caller has no active principal") end
-        for _, group in ipairs(groups or {}) do caller.groups[group] = true end
-    end
-    return caller, nil
 end
 
 function M.for_board(board_id: string, compiled: domain.Compiled, context: types.ReadContext?, approval_groups: { string }?): (domain.AccessCaller?, error?)
@@ -114,13 +66,13 @@ function M.for_board(board_id: string, compiled: domain.Compiled, context: types
         if #unchecked > 0 then
             local checked, err = funcs.call("kickside.work.read:resolve_principal", { groups = unchecked, validate_only = true })
             if err then return nil, err end
-            if checked ~= true then return nil, unavailable("holder groups cannot resolve") end
+            if checked ~= true then return nil, M.unavailable("holder groups cannot resolve") end
             for _, id in ipairs(unchecked) do context.holders[id] = true end
         end
     else
         local result, err = funcs.call("kickside.work.read:resolve_principal", { groups = groups })
         if err then return nil, err end
-        if type(result) ~= "table" then return nil, unavailable("caller authority is unavailable") end
+        if type(result) ~= "table" then return nil, M.unavailable("caller authority is unavailable") end
         caller = result :: domain.AccessCaller
         if context then
             context.caller = caller

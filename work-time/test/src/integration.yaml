@@ -5,7 +5,7 @@ entries:
 - name: work_time_combined_integration_test
   kind: function.lua
   meta: {type: test, suite: work_time_combined_integration, timeout: 120s}
-  source: file://stress_integration.lua
+  source: file://planning_interop.lua
   method: run
   modules: [time]
   imports:
@@ -13,14 +13,26 @@ entries:
     scoped: app:scoped
     steps: app:steps
     test: wippy.test:test
-- name: work_time_combined_stress_test
+- name: work_time_combined_reporting_retention_test
   kind: function.lua
-  meta: {type: test, suite: work_time_combined_stress, timeout: 300s}
-  source: file://stress.lua
+  meta: {type: test, suite: work_time_combined_reporting_retention, timeout: 300s}
+  source: file://reporting_retention_load.lua
   method: run
-  modules: [funcs, logger, sql, time]
+  modules: [time]
   imports:
-    layout: kickside.work.domain:layout
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    storage: kickside.work.time.persist:db
+    retention: kickside.work.time.jobs:sweep
+    test: wippy.test:test
+- name: work_time_without_provider_policies_test
+  kind: function.lua
+  meta: {type: test, suite: work_time_without_provider_policies, timeout: 120s}
+  source: file://planning_interop.lua
+  method: run_without_provider_policies
+  modules: [time]
+  imports:
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
@@ -28,7 +40,7 @@ entries:
 - name: work_time_estimate_failure_test
   kind: function.lua
   meta: {type: test, suite: work_time_estimate_failure, timeout: 120s}
-  source: file://stress_integration.lua
+  source: file://planning_interop.lua
   method: run_failure
   modules: [time]
   imports:
@@ -48,7 +60,7 @@ entries:
 - name: work_time_estimate_malformed_test
   kind: function.lua
   meta: {type: test, suite: work_time_estimate_malformed, timeout: 120s}
-  source: file://stress_integration.lua
+  source: file://planning_interop.lua
   method: run_malformed
   modules: [time]
   imports:
@@ -64,10 +76,15 @@ entries:
     end
     return { run = run }
   method: run
+- name: array_estimate_fields
+  kind: function.lua
+  source: |
+    return { run = function(): { string } return {} end }
+  method: run
 - name: fail_estimate_fields_access
   kind: security.policy
   groups: [kickside.security.groups:members]
   policy:
-    resources: [app:fail_estimate_fields, app:malformed_estimate_fields]
+    resources: [app:fail_estimate_fields, app:malformed_estimate_fields, app:array_estimate_fields]
     actions: [contract.call, funcs.call]
     effect: allow

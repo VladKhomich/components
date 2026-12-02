@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.binding
+entries:
+- name: match_scope
+  kind: function.lua
+  meta: {private: true}
+  source: file://scope.lua
+  method: match
+  imports:
+    scope: kickside.work.time.read:scope
+    work: kickside.work:types
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: resolve_schema
+  kind: function.lua
+  source: file://schema.lua
+  method: resolve
+  imports:
+    work: kickside.work:types
+    config: kickside.work.time.domain:config
+    estimate: kickside.work.time.domain:estimate
+- name: plugin_describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+  imports: &attachment_imports
+    attachment: kickside.work.time.command:attachment
+  modules: [json]
+- name: plugin_validate_config
+  kind: function.lua
+  source: file://plugin.lua
+  method: validate_config
+  imports: *attachment_imports
+  modules: [json]
+# BEGIN generated from src/domain/vocabulary.json
+- name: handle_create
+  kind: function.lua
+  source: file://contracts.lua
+  method: create
+  modules: [json]
+  imports: &handler_imports
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    board: kickside.work.time.read:board
+    context: kickside.work.time.read:context
+    worklog: kickside.work.time.command:worklog
+    worklogs: kickside.work.time.read:worklogs
+    totals: kickside.work.time.read:totals
+    summary: kickside.work.time.read:summary
+    types: kickside.work.time:types
+    names: kickside.work.time.read:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
+    groups: [kickside.work.planning.security:sprint_reference_providers]
+- name: handle_edit
+  kind: function.lua
+  source: file://contracts.lua
+  method: edit
+  modules: [json]
+  imports: *handler_imports
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
+    groups: [kickside.work.planning.security:sprint_reference_providers]
+- name: handle_delete
+  kind: function.lua
+  source: file://contracts.lua
+  method: delete
+  modules: [json]
+  imports: *handler_imports
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
+- name: handle_list
+  kind: function.lua
+  source: file://contracts.lua
+  method: list
+  modules: [json]
+  imports: *handler_imports
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_totals
+  kind: function.lua
+  source: file://contracts.lua
+  method: totals
+  modules: [json]
+  imports: *handler_imports
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    groups: [kickside.work.planning.security:sprint_reference_providers]
+- name: handle_summary
+  kind: function.lua
+  source: file://contracts.lua
+  method: summary
+  modules: [json]
+  imports: *handler_imports
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_context
+  kind: function.lua
+  source: file://contracts.lua
+  method: context
+  modules: [json]
+  imports: *handler_imports
+  security:
+    groups: [kickside.work.planning.security:sprint_reference_providers]
+- name: handle_estimate_fields
+  kind: function.lua
+  source: file://contracts.lua
+  method: estimate_fields
+  modules: [json]
+  imports: *handler_imports
+# END generated
+- name: plugin_attached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: attached
+  modules: [json]
+  security:
+    policies: &attachment_access [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+  imports: *attachment_imports
+- name: plugin_detached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: detached
+  modules: [json]
+  security:
+    policies: *attachment_access
+  imports: *attachment_imports
+- name: delete_attachment
+  kind: function.lua
+  meta: {private: true}
+  source: file://teardown.lua
+  method: delete
+  modules: [ctx]
+  imports: *attachment_imports
+  security:
+    policies: *attachment_access

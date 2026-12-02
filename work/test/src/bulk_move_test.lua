@@ -1,13 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
+local actors = require("actors")
+local admission = require("admission")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local sql = require("sql")
 local registry = require("registry")
 local json = require("json")
-local defaults = require("defaults")
 local jobs = require("jobs")
 local clock = require("clock")
+local operations = require("operations")
+local policy = require("policy")
+local retention = require("retention")
 
 type Map = { [string]: unknown }
 local operation_steps = require("operation_steps")
@@ -18,12 +23,9 @@ local function define()
         test.it("freezes the complete matching key set at bulk start and processes pages of 200", function()
             local h = fixture.board()
             gate(h)
-            for first = 1, 201, 200 do
-                local ops: { Map } = {}
-                for i = first, math.min(first + 199, 201) do ops[#ops + 1] = { op = "create", type = "task", values = { estimate = 1 } } end
-                local out = call(h, "apply", { ops = ops })
-                for _, o in ipairs(out.outcomes) do test.eq(o.status, "applied") end
-            end
+            local population: { steps.Map } = {}
+            for i = 1, 201 do population[i] = { op = "create", type = "task", values = { estimate = 1 } } end
+            steps.apply_batches(h, population)
             local started = bulk(h, "frozen")
             test.eq(started.total, 201)
             local late = steps.create(h, "task", { estimate = 1 })
@@ -48,6 +50,24 @@ local function define()
             test.eq(err:kind(), errors.CONFLICT)
             test.eq(err:details().code, "idempotency_conflict")
         end)
+        test.it("rolls back operation cancellation on the supplied executor", function()
+            test.eq(type(operations.cancel), "function")
+            local h = fixture.board()
+            gate(h)
+            local started = bulk(h, "cancel-rollback")
+            local db = assert(sql.get("app:db"))
+            local tx = assert(db:begin())
+            local cancelled, err = operations.cancel(tx, h.id, started.bulk_id :: string)
+            local changed = assert(tx:query("SELECT status FROM kickside_work_operation WHERE board_id=$1 AND operation_id=$2",
+                { h.id, started.bulk_id }))[1].status
+            assert(tx:rollback())
+            db:release()
+            test.is_nil(err)
+            test.is_true(cancelled)
+            test.eq(changed, "cancelled")
+            test.eq(call(h, "bulk_status", { bulk_id = started.bulk_id }).status, "pending")
+            gate(h, true)
+        end)
         test.it("cancels a durable bulk before a page starts and keeps its progress", function()
             local h = fixture.board()
             gate(h)
@@ -65,11 +85,9 @@ local function define()
             local db = assert(sql.get("app:db"))
             assert(db:execute("UPDATE work_deferred_gate SET stop_after = 1 WHERE board_id = $1", { h.id }))
             db:release()
-            for first = 1, 201, 200 do
-                local ops: { Map } = {}
-                for i = first, math.min(first + 199, 201) do ops[#ops + 1] = { op = "create", type = "task", values = { estimate = 1 } } end
-                call(h, "apply", { ops = ops })
-            end
+            local population: { steps.Map } = {}
+            for i = 1, 201 do population[i] = { op = "create", type = "task", values = { estimate = 1 } } end
+            steps.apply_batches(h, population)
             local started = bulk(h, "partial-cancel")
             steps.wait_for("committed bulk page", function(): boolean
                 return call(h, "bulk_status", { bulk_id = started.bulk_id }).processed == 200
@@ -83,9 +101,9 @@ local function define()
         end)
         test.it("runs bulk as the captured caller and checks live grants on execution", function()
             local h = fixture.board()
-            gate(h)
             local id = steps.create(h, "task", { estimate = 1 })
-            local member, member_id = fixture.user(h, nil, true)
+            local member, member_id = fixture.user(h, "member")
+            gate(h, false, member_id)
             assert(h.call("grant", { subject_id = member_id, mask = 3 }))
             local started, err = member("bulk", { key = "caller", query = {}, ops_template = { { op = "set", values = { estimate = 3 } } } })
             assert(not err and started, steps.detail(err))
@@ -104,40 +122,45 @@ local function define()
             local h = fixture.board()
             gate(h, true)
             local id = steps.create(h, "task", { estimate = 1 })
-            local member, user = fixture.user(h, nil, true)
+            local member, user = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = user, mask = 3 }))
             local started, err = member("bulk", { key = "writer", query = {}, ops_template = { { op = "set", values = { estimate = 3 } } } })
             assert(not err and started, steps.detail(err))
             test.eq(finished(h, started.bulk_id).status, "done")
             test.eq((assert(steps.get(h, id))).item.values.estimate, 3)
         end)
-        test.it("refuses executing another caller's durable bulk under a different identity", function()
+        test.it("protects a durable Bulk from a different caller and records only its owner", function()
             local h = fixture.board()
             gate(h)
             local id = steps.create(h, "task", { estimate = 1 })
             local started = bulk(h, "owner")
-            local member, user = fixture.user(h, nil, true)
-            assert(h.call("grant", { subject_id = user, mask = 3 }))
-            local _, status_err = member("bulk_status", { bulk_id = started.bulk_id })
-            test.not_nil(status_err)
-            test.eq(status_err:kind(), errors.PERMISSION_DENIED)
-            local _, replay_err = member("bulk", { key = "owner", query = { where = { field = "estimate", op = "eq", value = 1 } },
-                ops_template = { { op = "set", values = { estimate = 2 } } } })
-            test.not_nil(replay_err)
-            test.eq(replay_err:kind(), errors.PERMISSION_DENIED)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("CREATE TABLE IF NOT EXISTS work_owner_race (board_id TEXT NOT NULL, actor_id TEXT NOT NULL, PRIMARY KEY (board_id,actor_id))"))
-            assert(db:execute("INSERT INTO work_owner_race (board_id,actor_id) VALUES ($1,$2)", { h.id, user })); db:release()
-            local _, race_err = member("bulk", { key = "owner", query = { where = { field = "estimate", op = "eq", value = 1 } }, ops_template = { { op = "set", values = { estimate = 2 } } } })
-            test.not_nil(race_err)
-            test.eq(race_err:kind(), errors.PERMISSION_DENIED)
-            local _, err = member("operation_batch", { operation_id = started.bulk_id })
-            local estimate = (assert(steps.get(h, id))).item.values.estimate
+            local member = actors.user(false)
+            local executor = actors.executor(member, actors.scope(member))
+            assert(h.call("grant", { subject_id = member:id(), mask = 3 }))
+            local function member_call(op: string, request: unknown): (unknown, error?)
+                return executor:call("app:work_call", { op = op, board_id = h.id, request = request })
+            end
+            local _, status_err = member_call("bulk_status", { bulk_id = started.bulk_id })
+            test.eq(assert(status_err):kind(), errors.PERMISSION_DENIED)
+            local selection = { where = { field = "estimate", op = "eq", value = 1 } }
+            local template = { { op = "set", values = { estimate = 2 } } }
+            local _, replay_err = member_call("bulk", { key = "owner", query = selection, ops_template = template })
+            test.eq(assert(replay_err):kind(), errors.PERMISSION_DENIED)
+            admission.arm(h.id, member:id(), 1)
+            local pending = assert(executor:async("app:work_call", { op = "bulk", board_id = h.id,
+                request = { key = "owner-race", query = selection, ops_template = template } }))
+            steps.wait_for("contender bulk selection", function(): boolean return admission.arrived(h.id) end)
+            local competing = bulk(h, "owner-race")
+            local _, race_err = admission.finish(h.id, pending)
+            test.eq(assert(race_err):kind(), errors.PERMISSION_DENIED)
+            test.eq(bulk(h, "owner-race").job_id, competing.job_id)
             gate(h, true)
-            test.not_nil(err)
-            test.eq(err:kind(), errors.PERMISSION_DENIED)
-            test.eq(err:details().code, "operation_identity_mismatch")
-            test.eq(estimate, 1)
+            test.eq(finished(h, started.bulk_id).status, "done")
+            test.eq(finished(h, competing.bulk_id).status, "done")
+            test.eq(assert(steps.get(h, id)).item.values.estimate, 2)
+            for _, entry in ipairs(call(h, "list_history", { item = { id = id } }).entries) do
+                test.eq(entry.actor, h.actor:id())
+            end
         end)
         test.it("retains independent per-item outcomes and the captured actor in bulk history", function()
             local h = fixture.board()
@@ -187,22 +210,20 @@ local function define()
             local a, b = fixture.board(), fixture.board()
             grant(a, b)
             local root = steps.create(a, "task")
-            local creates = {}
+            local creates: { steps.Map } = {}
             for i = 1, 100 do creates[i] = { op = "create", type = "task", parent = root } end
-            local children = call(a, "apply", { ops = creates }).outcomes
-            local last: string = ""
-            for _, child in ipairs(children) do
-                test.eq(child.status, "applied")
-                if child.item > last then last = child.item end
+            local children = steps.apply_batches(a, creates)
+            local targets: { steps.Map } = {}
+            for i = 1, 51 do targets[i] = { op = "create", type = "task" } end
+            local peers = steps.apply_batches(a, targets)
+            local links: { steps.Map } = {}
+            for _, source in ipairs(children) do
+                for _, peer in ipairs(peers) do
+                    links[#links + 1] = { op = "link", item = source.item, type = "blocks",
+                        target = { item = peer.item } }
+                end
             end
-            local db = assert(sql.get("app:db"))
-            -- A retained projection fixture with a known population even when peer validation fails.
-            for _, source in ipairs({ root, last }) do
-                assert(db:execute([[WITH RECURSIVE edges(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM edges WHERE n < 2501)
-                    INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                    SELECT $1, $2, 'blocks', $3, CAST(n AS TEXT), '', 1 FROM edges]], { a.id, source, b.id }))
-            end
-            db:release()
+            steps.apply_batches(a, links)
             local plan = call(a, "plan_move", move_request(b, root, "edge-limit"))
             test.is_false(plan.allowed)
             test.eq(plan.findings[1].code, "move_edge_limit")
@@ -257,15 +278,21 @@ local function define()
             test.eq(previous.error_code, "head_mismatch")
         end)
         test.it("refuses a source schema that changes after caller admission", function()
-            local a, b = fixture.board(), fixture.board()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.processes[1].migration = "pin"
+            local a, b = fixture.board({ declaration = declaration }), fixture.board()
             grant(a, b)
             gate(a, true)
             local id = steps.create(a, "task", { title = "private" })
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("CREATE TABLE IF NOT EXISTS work_move_schema_race (board_id TEXT PRIMARY KEY)"))
-            assert(db:execute("INSERT INTO work_move_schema_race (board_id) VALUES ($1)", { a.id }))
-            db:release()
-            local _, err = a.call("plan_move", move_request(b, id, "admission"))
+            admission.arm(a.id, a.actor:id(), 8)
+            local pending = assert(a.executor:async("app:work_call", {
+                op = "plan_move", board_id = a.id, request = move_request(b, id, "admission"),
+            }))
+            steps.wait_for("move schema admission", function(): boolean return admission.arrived(a.id) end)
+            steps.call(a, "apply_schema", { declaration = { fields = {
+                { code = "title", form = "text", track = true, title = "Changed during admission" },
+            } } })
+            local _, err = admission.finish(a.id, pending)
             test.not_nil(err)
             test.eq(err:kind(), errors.UNAVAILABLE)
             test.eq(err:details().code, "access_projection_changed")
@@ -274,7 +301,7 @@ local function define()
         test.it("requires source DELETE and target WRITE before either move phase", function()
             local a, b = fixture.board(), fixture.board()
             local id = steps.create(a, "task")
-            local member, user = fixture.user(a, nil, true)
+            local member, user = fixture.user(a, "member")
             assert(a.call("grant", { subject_id = user, mask = 3 }))
             assert(b.call("grant", { subject_id = user, mask = 3 }))
             local _, err = member("move", move_request(b, id, "denied"))
@@ -321,17 +348,26 @@ local function define()
             local request = move_request(c, first.item :: string, "hop2")
             request.board_id = b.id
             local last = moved(a, request)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_key_alias SET at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { b.id }))
-            assert(db:execute("UPDATE kickside_work_item SET life_at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { b.id }))
-            db:release()
-            steps.retention_prune(b.id, assert(defaults.read()), 1000)
+            local tombstone = assert(steps.call(b, "list_changes", {}).items[1])
+            test.eq(tombstone.item_id, first.item)
+            test.eq(tombstone.op, "delete")
+            local instant = clock.deadline(0, time.now():add(366 * 24 * time.HOUR))
+            steps.retention_sweep(function(): boolean
+                local db = assert(sql.get("app:db"))
+                local pending, err = retention.pending_item(db, b.id)
+                db:release()
+                assert(not err, steps.detail(err))
+                return pending == nil
+            end)
+            local page = steps.retention_prune(b.id, policy.DEFAULTS, 500, nil, instant)
+            test.is_false(page.more)
+            test.eq(#steps.call(b, "list_changes", {}).items, 0)
             test.eq(call(a, "get", { item = { key = old } }).item.id, last.item)
         end)
         test.it("coalesces incoming links when old and new move endpoints name the same item", function()
             local a, b = fixture.board(), fixture.board()
             grant(a, b)
-            gate(a)
+            gate(a, false, nil, "move")
             local id = steps.create(a, "task")
             local peer = steps.create(a, "task")
             test.eq(steps.one(a, { op = "link", item = peer, type = "blocks", target = { item = id } }).status, "applied")
@@ -340,29 +376,30 @@ local function define()
             started=call(a,"move_status",{move_id=started.move_id})
             test.eq(steps.one(a, { op = "link", item = peer, type = "blocks", target = { board = b.id, item = started.item } }).status, "applied")
             gate(a, true)
-            local _, err = a.executor:call("kickside.work.jobs:operation_batch", { board_id = a.id, operation_id = started.move_id })
-            test.is_nil(err, steps.detail(err))
+            steps.wait_for_slot(started.job_id :: string)
             local links = call(a, "list_links", { item = { id = peer } }).links
             test.eq(#links, 1)
             test.eq(links[1].target.board, b.id)
             test.eq(links[1].target.item, started.item)
         end)
-        test.it("links and unlinks through two retained aliases without intermediate item rows", function()
-            local h = fixture.board()
-            local from = steps.create(h, "task")
-            local to = steps.create(h, "task")
-            local at = clock.now()
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
-                VALUES ($1,$2,'old',$1,'intermediate',$3), ($1,$4,'intermediate',$1,$5,$3)]],
-                { h.id, h.prefix .. "-1001", at, h.prefix .. "-1002", to }))
-            db:release()
-            test.eq(steps.one(h, { op = "link", item = from, type = "blocks", target = { item = "old" } }).status, "applied")
-            local links = call(h, "list_links", { item = { id = from } }).links
+        test.it("links and unlinks through the original locator after successive moves", function()
+            local a, b, c = fixture.board(), fixture.board(), fixture.board()
+            grant(a, b); grant(a, c)
+            gate(a, true)
+            local from = steps.create(a, "task")
+            local old = steps.create(a, "task")
+            local first = moved(a, move_request(b, old, "alias-first"))
+            local request = move_request(c, first.item :: string, "alias-second")
+            request.board_id = b.id
+            local last = moved(a, request)
+            local target = { item = old }
+            test.eq(steps.one(a, { op = "link", item = from, type = "blocks", target = target }).status, "applied")
+            local links = call(a, "list_links", { item = { id = from } }).links
             test.eq(#links, 1)
-            test.eq(links[1].target.item, to)
-            test.eq(steps.one(h, { op = "unlink", item = from, type = "blocks", target = { item = "old" } }).status, "applied")
-            test.eq(#call(h, "list_links", { item = { id = from } }).links, 0)
+            test.eq(links[1].target.board, c.id)
+            test.eq(links[1].target.item, last.item)
+            test.eq(steps.one(a, { op = "unlink", item = from, type = "blocks", target = target }).status, "applied")
+            test.eq(#call(a, "list_links", { item = { id = from } }).links, 0)
         end)
         test.it("moves a complete subtree and re-resolves internal and external links", function()
             local a, b = fixture.board(), fixture.board()
@@ -415,8 +452,9 @@ local function define()
         test.it("recovers phase two without duplicating target imports or accepting source edits", function()
             local a, b = fixture.board(), fixture.board()
             grant(a, b)
-            gate(a)
+            gate(a, false, nil, "move")
             local parent = steps.create(a, "task")
+            local new_parent = steps.create(a, "task")
             local id = steps.create(a, "task", { title = "frozen" }, parent)
             local started = call(a, "move", move_request(b, id, "interrupt"))
             steps.wait_for("target phase", function(): boolean return call(b, "count", {}).total == 1 end)
@@ -431,6 +469,8 @@ local function define()
             test.eq(edit.findings[1].code, "item_move_pending")
             local deletion = steps.one(a, { op = "delete", item = parent })
             test.eq(deletion.findings[1].code, "item_move_pending")
+            local reparent = steps.one(a, { op = "parent", item = parent, parent = new_parent })
+            test.eq(reparent.findings[1].code, "item_move_pending")
             gate(a, true)
             local status: Map = {}
             steps.wait_for("source finalization", function(): boolean
@@ -439,7 +479,7 @@ local function define()
             end)
             test.eq(call(b, "count", {}).total, 1)
             test.eq(call(b, "query", {}).items[1].id, before.id)
-            test.eq(call(a, "count", {}).total, 1)
+            test.eq(call(a, "count", {}).total, 2)
         end)
         test.it("does not expose an alias destination to a caller without target READ", function()
             local a, b = fixture.board(), fixture.board()
@@ -448,7 +488,7 @@ local function define()
             local id = steps.create(a, "task")
             local old = call(a, "get", { item = { id = id } }).item.key
             moved(a, move_request(b, id, "private"))
-            local member, user = fixture.user(a, nil, true)
+            local member, user = fixture.user(a, "member")
             assert(a.call("grant", { subject_id = user, mask = 1 }))
             local _, err = member("get", { item = { key = old } })
             test.not_nil(err)
@@ -458,9 +498,12 @@ local function define()
             local policy = assert(registry.get("kickside.work.security:module_access")).data.policy.resources
             local resources: { [string]: boolean } = {}
             for _, id in ipairs(policy) do resources[id] = true end
+            local routes = {}
+            for _, endpoint in ipairs(assert(registry.find({ [".kind"] = "http.endpoint" }))) do
+                if resources[tostring(endpoint.id)] then routes[endpoint.data.func] = endpoint end
+            end
             for _, method in ipairs({ "bulk", "bulk_status", "cancel_bulk", "plan_move", "move", "move_status" }) do
-                test.is_true(resources["kickside.work.api:" .. method .. ".endpoint"])
-                local endpoint = assert(registry.get("kickside.work.api:" .. method .. ".endpoint"))
+                local endpoint = assert(routes[method], method)
                 test.eq(endpoint.data.method, "POST")
                 test.eq(endpoint.data.path, "/work/boards/{id}/" .. method)
             end
@@ -491,7 +534,7 @@ local function define()
                 local event_id = "kickside.work.events:" .. name
                 test.is_true(seen[event_id])
                 test.is_true(resources[event_id])
-                test.is_true(resources["kickside.work.ports:" .. name:gsub("%.", "_")])
+                test.is_true(resources["kickside.work.events:" .. name:gsub("%.", "_") .. "_port"])
             end
         end)
         test.it("expires aliases with source tombstones at the declared retention window", function()
@@ -500,18 +543,22 @@ local function define()
             gate(a, true)
             local id = steps.create(a, "task")
             local key = call(a, "get", { item = { id = id } }).item.key
-            moved(a, move_request(b, id, "retained"))
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_key_alias SET at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { a.id }))
-            assert(db:execute("UPDATE kickside_work_item SET life_at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { a.id }))
-            db:release()
-            steps.wait_for("alias retention", function(): boolean
-                steps.retention_prune(a.id, assert(defaults.read()), 1000)
-                local handle = assert(sql.get("app:db"))
-                local rows = assert(handle:query("SELECT COUNT(*) AS n FROM kickside_work_key_alias WHERE board_id = $1", { a.id }))
-                handle:release()
-                return tonumber(rows[1].n) == 0
+            local destination = moved(a, move_request(b, id, "retained"))
+            test.eq(call(a, "get", { item = { key = key } }).item.id, destination.item)
+            local tombstone = assert(steps.call(a, "list_changes", {}).items[1])
+            test.eq(tombstone.item_id, id)
+            test.eq(tombstone.op, "delete")
+            local instant = clock.deadline(0, time.now():add(366 * 24 * time.HOUR))
+            steps.retention_sweep(function(): boolean
+                local db = assert(sql.get("app:db"))
+                local pending, err = retention.pending_item(db, a.id)
+                db:release()
+                assert(not err, steps.detail(err))
+                return pending == nil
             end)
+            local page = steps.retention_prune(a.id, policy.DEFAULTS, 500, nil, instant)
+            test.is_false(page.more)
+            test.eq(#steps.call(a, "list_changes", {}).items, 0)
             local _, err = a.call("get", { item = { key = key } })
             test.not_nil(err)
             test.eq(err:kind(), errors.NOT_FOUND)

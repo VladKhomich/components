@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local actors = require("actors")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-
+local scoped = require("scoped")
+local registry = require("registry")
+local domain = require("domain")
 local function declaration(): { [string]: unknown }
     local d = fixture.declaration(fixture.fresh_prefix())
     d.plugins = { { use = "app:model_plugin" }, { use = "app:work_plugin" } }
@@ -49,7 +51,7 @@ local function define()
             test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "plugin_required")
         end)
-        test.it("requires both board activation and manifest membership for a guard", function()
+        test.it("requires both board activation and plugin declaration for a guard", function()
             local h = fixture.board()
             local d = declaration()
             d.plugins = {}
@@ -74,6 +76,31 @@ local function define()
             test.eq(denied.status, "denied")
             test.eq(denied.findings[1].code, "estimate_required")
             test.eq(steps.one(h, { op = "transition", item = yes, transition = "finish" }).status, "applied")
+        end)
+        test.it("fails closed on reads and writes when the active plugin or its guard loses admission", function()
+            local h = scoped.board(scoped.admin(), declaration())
+            local item = steps.create(h, "task", { estimate = 2 })
+            local include = { "transitions" }
+            for _, id in ipairs({ "app:model_guard_admission", "app:model_plugin_admission" }) do
+                test.eq(#assert(h.call("query", { include = include })).items[1].transitions, 1)
+                local policy = assert(registry.get(id))
+                local changes = assert(registry.snapshot()):changes()
+                changes:delete(id)
+                assert(changes:apply())
+                local page, err = h.call("query", { include = include })
+                local applied, apply_err = h.call("apply", { ops = { { op = "transition", item = item, transition = "finish" } } })
+                changes = assert(registry.snapshot()):changes()
+                changes:create(policy)
+                assert(changes:apply())
+
+                test.is_nil(page)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(assert(err):details().code, "guard_unavailable")
+                local outcome = assert(applied, steps.detail(apply_err)).outcomes[1]
+                test.eq(outcome.status, "unavailable")
+                test.eq(outcome.error.details.code, "guard_unavailable")
+                test.eq(steps.get(h, item).item.state, "open")
+            end
         end)
         test.it("records a passed report when a plugin guard refuses its outcome transition", function()
             local d = declaration()
@@ -105,15 +132,57 @@ local function define()
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 2 } }).status, "applied")
             test.eq(#steps.get(h, id).item.findings, 0)
         end)
+        test.it("writes invariant findings into the item event", function()
+            local d = declaration()
+            d.processes[1].states[1].invariants = { "app:model_guard" }
+            local h = fixture.board({ declaration = d })
+            local item = steps.create(h, "task", { estimate = 1 })
+            local written: { findings: { domain.Finding }? }? = nil
+            for _, event in ipairs(steps.events(h)) do
+                if event.type == "kickside.work.events:item.created" and event.body.item == item then
+                    written = event.body :: { findings: { domain.Finding }? }
+                end
+            end
+            test.not_nil(written and written.findings)
+            test.eq(assert(assert(written).findings)[1].code, "estimate_required")
+        end)
+        test.it("records a rollup-only invariant finding after advance", function()
+            local d = declaration()
+            d.fields[2] = { code = "estimate", type = "rollup", of = "children", fn = "sum", field = "points", form = "int" }
+            d.fields[7] = { code = "points", form = "int" }
+            d.item_types = {
+                { id = "holder", process = "delivery", fields = { "estimate" } },
+                { id = "source", process = "source", fields = { "points" }, parent_types = { false, "holder" } },
+            }
+            d.processes[1].states[1].invariants = { "app:model_guard" }
+            d.processes[2] = { id = "source", initial = "open", states = { { id = "open", category = "started" } } }
+            local h = fixture.board({ declaration = d })
+            local item = steps.create(h, "holder")
+            local version = steps.version(h, item)
+            test.eq(#steps.get(h, item).item.findings, 0)
+            steps.create(h, "source", { points = 1 }, item)
+            test.eq(steps.get(h, item).item.values.estimate, 1)
+            steps.wait_for("the rollup invariant finding", function()
+                return #steps.get(h, item).item.findings == 1
+            end)
+            local checked = false
+            for _, event in ipairs(steps.events(h)) do
+                if event.type == "kickside.work.events:item.checked" and event.body.item == item then
+                    test.eq(event.body.findings[1].code, "estimate_required")
+                    checked = true
+                end
+            end
+            test.is_true(checked)
+            test.eq(steps.get(h, item).item.findings[1].code, "estimate_required")
+            test.eq(steps.version(h, item), version)
+        end)
         test.it("supplies live caller groups to a guard without field or visibility restrictions", function()
             local d = declaration()
             d.processes[1].transitions[1].guards = { "app:model_group_guard" }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 2 })
             test.eq(#assert(steps.get(h, id, { "transitions" })).transitions, 1)
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { h.actor:id(), "app.security:work_test" }))
-            db:release()
+            actors.set_groups(h.actor:id(), { actors.ADMIN })
             test.eq(#steps.get(h, id, { "transitions" }).transitions, 0)
             local denied = steps.one(h, { op = "transition", item = id, transition = "finish" })
             test.eq(denied.status, "denied")
@@ -131,7 +200,7 @@ local function define()
             d.fields[2].access = { read = { { group = "app.security:work_admin" } } }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 2 })
-            local call, member = fixture.user(h, nil, true)
+            local call, member = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = member, mask = 3 }))
             test.is_nil(assert(call("get", { item = { id = id } })).item.values.estimate)
             local _, err = call("get", { item = { id = id }, include = { "transitions" } })
@@ -160,7 +229,7 @@ local function define()
             local id = steps.create(h, "task", { estimate = 2 })
             steps.create(h, "task", { estimate = 3 })
             local page = assert(h.call("query", { where = { field = "estimate", op = "eq",
-                value = { ["$operand"] = { id = "app:model_operand", config = { value = 2, scalar = true } } } } }))
+                value = { ["$operand"] = { id = "app:model_operand", config = { value = 2, scalar = true, require_ref = true } } } } }))
             test.eq(#page.items, 1)
             test.eq(page.items[1].id, id)
         end)
@@ -172,7 +241,7 @@ local function define()
             test.eq(err:kind(), errors.UNAVAILABLE)
             test.eq(err:details().code, "guard_result_invalid")
         end)
-        test.it("searches activated match columns through the shared predicate language", function()
+        test.it("searches activated resolvers through the shared predicate language", function()
             local d = declaration()
             d.scopes = { "app:model_search" }
             local h = fixture.board({ declaration = d })
@@ -192,7 +261,7 @@ local function define()
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
             test.eq(#assert(h.call("query", { where = { match = id } })).items, 1)
-            local call, actor = fixture.user(h, nil, true)
+            local call, actor = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = actor, mask = 1 }))
             test.eq(#assert(call("query", {})).items, 1)
             local _, err = call("query", { where = { match = id } })
@@ -206,7 +275,7 @@ local function define()
             d.scopes = { "app:model_search_field_ids" }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { title = "Unindexed title" })
-            local call, actor = fixture.user(h, nil, true)
+            local call, actor = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = actor, mask = 1 }))
             local page, err = call("query", { where = { match = id } })
             assert(page, steps.detail(err))

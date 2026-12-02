@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local plan_rules = require("plan_rules")
 local flow = require("flow")
 local consts = require("consts")
 local report = require("report")
@@ -8,10 +9,10 @@ local types = require("types")
 local domain = require("domain")
 local H = {}
 
-local function recorded(item: domain.StateItem, op: types.Op): { domain.Event }
+local function recorded(item: domain.StateItem, op: domain.Op): { domain.Event }
     item.work.timer_due[op.timer :: string] = nil
     item.version = item.version + 1
-    return { M.event(consts.EVENTS.TIMER_FIRED, M.item_group(item.item_id), {
+    return { plan_rules.event(consts.EVENTS.TIMER_FIRED, plan_rules.item_group(item.item_id), {
         item = item.item_id, state = item.state, visit = item.work.visit or item.visit,
         timer = op.timer, scheduled_at = op.scheduled_at,
     }) }
@@ -22,9 +23,9 @@ local function declared(state: domain.State, id: string): domain.Timer?
     return nil
 end
 
-local function retry(ctx: types.PrepareContext, item: domain.StateItem, op: types.Op, target: types.ProcessTarget): types.OpPlan
+local function retry(ctx: types.PrepareContext, item: domain.StateItem, op: domain.Op, target: types.ProcessTarget): domain.OpPlan
     local work = item.work :: domain.ProcessData
-    local group = M.item_group(item.item_id)
+    local group = plan_rules.item_group(item.item_id)
     if not work.waiting then return context.done(ctx, item, group, {}) end
     if op.attempt ~= (work.attempt :: integer) + 1 then return context.done(ctx, item, group, {}) end
     local events = recorded(item, op)
@@ -34,11 +35,11 @@ local function retry(ctx: types.PrepareContext, item: domain.StateItem, op: type
     return context.settle(ctx, item, events, target.definition, target.model)
 end
 
-function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function H.plan(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     local target, err = context.locate(ctx, op, true)
-    if not target then return err :: types.OpPlan end
+    if not target then return err :: domain.OpPlan end
     local item = target.item
-    local group = M.item_group(item.item_id)
+    local group = plan_rules.item_group(item.item_id)
     if item.life ~= "live" or item.life_at ~= op.timer_life_at then return context.done(ctx, item, group, {}) end
     local work = item.work :: domain.ProcessData
     if (work.visit or item.visit) ~= op.visit then return context.done(ctx, item, group, {}) end
@@ -47,7 +48,7 @@ function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
     if not deadlines then return context.done(ctx, item, group, {}) end
     local id, scheduled_at = op.timer :: string, op.scheduled_at :: string
     if deadlines[id] ~= scheduled_at then return context.done(ctx, item, group, {}) end
-    if ctx.now < scheduled_at then return M.invalid("timer_not_due", "timer deadline is in the future") end
+    if ctx.now < scheduled_at then return plan_rules.invalid("timer_not_due", "timer deadline is in the future") end
     if id:sub(1, #consts.STAGE_TIMER_PREFIX) == consts.STAGE_TIMER_PREFIX then
         if work.waiting or op.attempt ~= work.attempt then return context.done(ctx, item, group, {}) end
         local events = recorded(item, op)
@@ -62,7 +63,7 @@ function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
         return retry(ctx, item, op, target)
     end
     local timer = declared(target.state, id)
-    if not timer then return M.invalid("timer_unknown", "timer is absent from the recorded process") end
+    if not timer then return plan_rules.invalid("timer_unknown", "timer is absent from the recorded process") end
     local effect = timer["then"] :: domain.TimerEffect
     local events = recorded(item, op)
     events[1].body.emitted = effect.emit

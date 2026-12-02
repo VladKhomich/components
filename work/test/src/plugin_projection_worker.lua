@@ -3,19 +3,62 @@ local sql = require("sql")
 local security = require("security")
 local json = require("json")
 local M = {}
+local types = require("types")
 local function ensure(db: sql.DB): error?
     local _, err = db:execute("CREATE TABLE IF NOT EXISTS work_test_plugin_fold (board_id TEXT NOT NULL, seq BIGINT NOT NULL, item_id TEXT NOT NULL, event_type TEXT NOT NULL, actor_id TEXT NOT NULL, marker TEXT NOT NULL, deliveries BIGINT NOT NULL, PRIMARY KEY (board_id, seq))", {})
     return err
 end
+local function lifecycle(db: sql.DB): error?
+    local _, err = db:execute([[CREATE TABLE IF NOT EXISTS work_test_plugin_lifecycle (
+        board_id TEXT NOT NULL, attachment_id TEXT NOT NULL, phase TEXT NOT NULL)]], {})
+    return err
+end
+
+function M.attached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
+    local db = assert(sql.get("app:db"))
+    assert(not lifecycle(db))
+    local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'attached')", { input.board_id, input.attachment_id })
+    db:release()
+    return not err or nil, err
+end
+
+function M.detached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
+    local component = require("component")
+    local events = require("events")
+    local context = assert(component.get_private_context(input.attachment_id))
+    local hold = context.config.marker == "lifecycle-proof-held"
+    local release = hold and assert(events.subscribe("work.fixture.lifecycle", "release." .. input.attachment_id)) or nil
+    local db = assert(sql.get("app:db"))
+    assert(not lifecycle(db))
+    local params = { input.board_id, input.attachment_id }
+    local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'detached')", params)
+    db:release()
+    if release and not err then
+        assert(events.send("work.fixture.lifecycle", "detached." .. input.attachment_id, input.attachment_id))
+        local channel = require("channel")
+        local time = require("time")
+        local inbox = release:channel()
+        local deadline = assert(time.after("8s"))
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        release:close()
+        assert(selected.channel == inbox, "test releases the leased detach callback")
+    elseif release then
+        release:close()
+    end
+    return not err or nil, err
+end
+
 type Map = { [string]: unknown }
 type Change = { item_id: string, updated_seq: integer, op: string, values: { estimate: integer? }? }
-type Body = { worker_config: { plugin: string, input: string, attachment_id: string }, token: string?, delivered: { unknown }?, patches: { Map }? }
+type Body = { worker_config: { plugin: string, input: string, attachment_id: string, revision: integer }, token: string?, delivered: { unknown }?, patches: { Map }? }
 type Input = { thread_id: string, projection: { id: string, kind: string, body: Body }, range: { from_seq: integer, to_seq: integer }, events: { Map }?, worker_input_mode: string }
 type Feed = { config: { fail: boolean?, marker: string? }, changes: { Change }, token: string, done: boolean }
 function M.run(input: Input): (Map?, error?)
-    local projection_feed = require("projection_feed")
+    local board = require("board")
     local body = input.projection.body
-    local page, ferr = projection_feed.page({ board_id = input.thread_id, plugin = body.worker_config.plugin,
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local page, ferr = handle:plugin_feed({ board_id = input.thread_id, plugin = body.worker_config.plugin,
         attachment_id = body.worker_config.attachment_id, projection_id = input.projection.id,
         kind = input.projection.kind, token = body.token })
     if ferr or not page then return nil, ferr end
@@ -27,6 +70,17 @@ function M.run(input: Input): (Map?, error?)
     if err or not db then return nil, err end
     local derr = ensure(db)
     if derr then db:release(); return nil, derr end
+    if feed.config.marker == "lifecycle-proof" or feed.config.marker == "lifecycle-proof-held" then
+        assert(not lifecycle(db))
+        local proof, perr = db:query([[SELECT phase FROM work_test_plugin_lifecycle
+            WHERE board_id = $1 AND attachment_id = $2 AND phase = 'attached']], { input.thread_id, body.worker_config.attachment_id })
+        if perr then db:release(); return nil, perr end
+        if #proof ~= 1 then
+            db:release()
+            return nil, errors.new({ kind = errors.INVALID, message = "first feed page requires one attached callback",
+                details = { code = "test_attachment_order" } })
+        end
+    end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end
     for _, event in ipairs(feed.changes) do
@@ -69,9 +123,59 @@ function M.delete(): ({ success: boolean }?, error?)
     if derr or not db then return nil, derr end
     local cerr = ensure(db)
     if cerr then db:release(); return nil, cerr end
+    local proof_required = context.config.marker == "lifecycle-proof" or context.config.marker == "lifecycle-proof-held"
+    if proof_required then
+        assert(not lifecycle(db))
+        local attachment = ctx.get("component_id") :: string
+        local proof = assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
+            WHERE board_id = $1 AND attachment_id = $2 AND phase = 'detached']], { context.board_id, attachment }))
+        assert(#proof == 1, "teardown requires one detached callback")
+    end
     local _, werr = db:execute("DELETE FROM work_test_plugin_fold WHERE board_id = $1", { context.board_id })
     local _, rerr = db:release()
     if werr or rerr then return nil, werr or rerr end
+    if proof_required then
+        local attachment = ctx.get("component_id") :: string
+        local events = require("events")
+        local _, notify_err = events.send("work.fixture.lifecycle", "teardown." .. attachment, attachment)
+        if notify_err then return nil, notify_err end
+    end
     return { success = true }, nil
 end
+function M.match(request: types.ScopeRequest): (types.ScopeResult?, error?)
+    local db = assert(sql.get("app:db"))
+    local err = ensure(db)
+    if err then db:release(); return nil, err end
+    local marker = request.params.marker and request.params.marker.eq
+    local seq = request.params.seq and request.params.seq.eq
+    local synthetic = marker == "verification_budget"
+    local rows, err = db:query([[SELECT DISTINCT item_id FROM work_test_plugin_fold
+        WHERE board_id = $1 AND item_id > $2 AND ($3 = '' OR marker = $3) AND ($4 = 0 OR seq = $4)
+        ORDER BY item_id LIMIT $5]], { request.board_id, synthetic and "" or (request.after or ""),
+        synthetic and "" or (marker or ""), seq or 0, request.limit + 1 })
+    db:release()
+    if err then return nil, err end
+    local ids: { string } = table.create(1, 0)
+    if synthetic then
+        local start = tonumber(request.after) or 0
+        for i = 1, request.limit do ids[i] = "fixture-missing-" .. tostring(start + i) end
+        local item = rows[start // request.limit + 1]
+        if item then ids[1] = item.item_id :: string end
+        return { ids = ids, after = tostring(start + request.limit) }, nil
+    end
+    for i = 1, math.min(#rows, request.limit) do ids[i] = rows[i].item_id :: string end
+    return { ids = ids, after = rows[request.limit + 1] and ids[request.limit] or nil }, nil
+end
+
+function M.resolve_ids(request: types.SearchRequest): (types.SearchMatch?, error?)
+    local db = assert(sql.get("app:db"))
+    local rows, err = db:query([[SELECT DISTINCT item_id FROM work_test_plugin_fold
+        WHERE board_id = $1 AND item_id = $2 ORDER BY item_id LIMIT $3]], { request.board_id, request.query, request.limit })
+    db:release()
+    if err then return nil, err end
+    local ids: { string } = table.create(1, 0)
+    for i, row in ipairs(rows) do ids[i] = row.item_id :: string end
+    return { ids = ids }, nil
+end
+
 return M

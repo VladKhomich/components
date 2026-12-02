@@ -2,7 +2,7 @@
 local test = require("test")
 local scoped = require("scoped")
 local steps = require("steps")
-local storage = require("storage")
+local time = require("time")
 
 local PLUGIN = "kickside.work.time:plugin"
 local ORIGINAL = "time_original_minutes"
@@ -142,48 +142,59 @@ local function define()
             test.eq(assert(steps.get(board, epic)).item.values[ORIGINAL], 120)
         end)
 
-        test.it("installs Time tables and their access indexes on the Work database", function()
-            local board = scoped.board(scoped.admin())
-            local db = assert(storage.open())
-            local board_rows, board_err = db:query("SELECT board_id FROM kickside_work_board WHERE board_id = $1", { board.id })
-            local indexes_sql = db:type() == "postgres"
-                and "SELECT indexname AS name FROM pg_indexes WHERE schemaname = current_schema() AND indexname LIKE 'kickside_work_time_%'"
-                or "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'kickside_work_time_%'"
-            local rows, err = db:query(indexes_sql, {})
-            local indexes = {}
-            for _, row in ipairs(rows or {}) do indexes[row.name] = true end
-            local missing_table: string? = nil
-            for _, name in ipairs({ "attachment", "item", "worklog", "receipt", "total", "daily" }) do
-                local _, table_err = db:query("SELECT attachment_id FROM kickside_work_time_" .. name .. " LIMIT 1", {})
-                if table_err then
-                    missing_table = name
-                    break
-                end
-            end
-            db:release()
-            test.is_nil(board_err)
-            test.eq((board_rows or {})[1].board_id, board.id)
+        test.it("persists a signed-in user's worklog on a Work item after a fresh install", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            local route = "/" .. board.id
+            success(admin.http("POST", route .. "/apply_schema", change({ "task" }, true)))
+            local attachment
+            steps.wait_for(board.id, "Time attachment ready", function()
+                local plugin = steps.call(board, "plugin_context", { plugin = PLUGIN })
+                attachment = plugin.attachment_id
+                return plugin.lifecycle.state == "ready"
+            end)
+
+            local item = steps.create(board, "task", { title = "Fresh install" })
+            local worklogs = route .. "/time/worklogs"
+            local result = success(admin.http("POST", worklogs, {
+                item = item, key = "fresh-install", minutes = 1, work_date = time.now():utc():format("2006-01-02"),
+            }))
+            local listing = success(admin.http("GET", worklogs .. "?item=" .. item))
+            test.eq(#listing.entries, 1)
+            test.eq(listing.entries[1].id, result.id)
+            test.eq(listing.entries[1].person, admin.id)
+            test.eq(listing.entries[1].minutes, 1)
+            local events, err = admin.call("events", { event_type = "kickside.work.time.events:worklog.created" }, attachment)
             test.is_nil(err)
-            test.is_nil(missing_table)
-            for _, name in ipairs({
-                "attachment_retired", "item_retired", "worklog_item_date", "worklog_person_date", "worklog_board_date",
-                "worklog_expiry", "receipt_item", "receipt_expiry", "daily_person_date",
-                "daily_sprint_date", "daily_board_date",
-            }) do
-                test.is_true(indexes["kickside_work_time_" .. name] == true, "missing index " .. name)
-            end
+            test.eq(#assert(events).events, 1)
         end)
 
-        test.it("rejects worklogs with fractional or nonpositive minutes at the storage boundary", function()
-            local db = assert(storage.open())
-            local insert = [[INSERT INTO kickside_work_time_worklog
-                (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date)
-                VALUES ('duration-attachment', 'duration-board', 'duration-item', 'duration-person', $1, 1, $2, '2026-11-24')]]
-            local _, fractional = db:execute(insert, { "fractional", "1.5" })
-            local _, zero = db:execute(insert, { "zero", "0" })
-            db:release()
-            test.not_nil(fractional)
-            test.not_nil(zero)
+        test.it("rejects fractional, zero and negative minutes before recording a worklog", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            local route = "/" .. board.id
+            success(admin.http("POST", route .. "/apply_schema", change({ "task" }, true)))
+            steps.wait_for(board.id, "Time attachment ready", function()
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
+            end)
+
+            local item = steps.create(board, "task")
+            local worklogs = route .. "/time/worklogs"
+            local date = time.now():utc():format("2006-01-02")
+            for _, minutes in ipairs({ 1.5, 0, -1 }) do
+                local rejected = admin.http("POST", worklogs, {
+                    item = item, key = "invalid-duration", minutes = minutes, work_date = date,
+                })
+                test.eq(rejected.status, 400, rejected.raw)
+            end
+            test.eq(#success(admin.http("GET", worklogs .. "?item=" .. item)).entries, 0)
+            local created = success(admin.http("POST", worklogs, {
+                item = item, key = "invalid-duration", minutes = 1, work_date = date,
+            }))
+            local listing = success(admin.http("GET", worklogs .. "?item=" .. item))
+            test.eq(#listing.entries, 1)
+            test.eq(listing.entries[1].id, created.id)
+            test.eq(listing.entries[1].minutes, 1)
         end)
     end)
 end

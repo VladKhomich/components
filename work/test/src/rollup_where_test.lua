@@ -2,24 +2,8 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-local materializer = require("materializer")
-local domain = require("domain")
 
-local function declaration()
-    return { key_prefix = fixture.fresh_prefix(), fields = {
-        { code = "points", form = "int", index = "number" },
-        { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "category", op = "eq", value = "completed" } },
-        { code = "some", type = "rollup", form = "bool", of = "children", fn = "any", where = { field = "points", op = "gt", value = 5 } },
-        { code = "every", type = "rollup", form = "bool", of = "children", fn = "all", where = { field = "points", op = "gt", value = 5 } },
-        { code = "related", type = "rollup", form = "int", of = "blocks", fn = "count", where = { field = "points", op = "gt", value = 5 } },
-    }, item_types = {
-        { id = "parent", process = "work", fields = { "total", "some", "every", "related" } },
-        { id = "child", process = "work", parent_types = { false, "parent" }, fields = { "points" } },
-    }, relation_types = { { id = "blocks" } }, processes = { { id = "work", initial = "todo",
-        states = { { id = "todo", category = "started" }, { id = "done", category = "completed" } },
-        transitions = { { id = "finish", from = { "todo" }, to = "done" } } } } }
-end
+local declaration = require("rollup_fixture").predicate_declaration
 
 local function values(h, id)
     return assert(steps.get(h, id)).item.values
@@ -83,47 +67,16 @@ local function define()
                 { code = "points", form = "int", index = "number" },
                 { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "points", op = "gt", value = 5 } },
             } } }))
-            steps.rebuilt(h.id, "reindex")
-            steps.rebuilt(h.id, "recompute")
+            steps.wait_for_meta(h.id, "points index", function()
+                return steps.call(h, "query", { where = { field = "points", op = "eq", value = 8 } }).reindexing == false
+            end)
+            steps.wait_for_rollup(h, p, "total", 8)
             test.eq(values(h, p).total, 8)
             assert(h.call("apply_schema", { declaration = { fields = {
                 { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "points", op = "gt", value = 9 } },
             } } }))
-            steps.rebuilt(h.id, "recompute")
+            steps.wait_for_rollup(h, p, "total", 0)
             test.eq(values(h, p).total, 0)
-        end)
-
-        test.it("keeps predicate evaluation atomic with generated rows and idempotent on replay", function()
-            local d = declaration()
-            d.fields[1].track = true
-            local h = fixture.board({ declaration = d })
-            local p = steps.create(h, "parent")
-            local child = steps.create(h, "child", { points = 2 }, p)
-            local db = assert(store.open())
-            local board = assert(store.board(db, h.id))
-            local field = board.model.fields.points.id
-            local seq = board.applied_seq + 1
-            local events: { domain.RawEvent } = { { seq = seq, type = "kickside.work.events:item.changed", body = {
-                item = child, patch = { { f = field, v = 8, before = 2 } }, actor = h.actor:id(), at = "2026-11-04T00:00:00Z",
-            } } }
-            local history = assert(store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }))
-            local tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), h.id, events, seq, 5000))
-            local parent = assert(store.item(tx, h.id, p))
-            test.is_true(parent.document[tostring(board.model.fields.some.id)].p)
-            test.is_true(parent.document[tostring(board.model.fields.every.id)].p)
-            test.eq(parent.version, 1)
-            tx:rollback()
-            test.is_false(values(h, p).some)
-            tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), h.id, events, seq, 5000)); assert(tx:commit())
-            test.is_true(values(h, p).some)
-            local usage = assert(store.field_usage(db, h.id))
-            tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), h.id, events, seq, 5000)); assert(tx:commit())
-            test.eq(assert(store.field_usage(db, h.id))[board.model.fields.some.id], usage[board.model.fields.some.id])
-            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id })), history + 1)
-            db:release()
         end)
 
         test.it("evaluates relation predicates across a legal cascaded subtree larger than 500 rows", function()

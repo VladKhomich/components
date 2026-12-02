@@ -9,7 +9,7 @@ local time = require("time")
 
 type Call = (string, unknown) -> (unknown, error?)
 type Map = { [string]: unknown }
-local PACK = "app:maintainer_pipeline"
+local PACK = "app.pack_catalog:maintainer_pipeline"
 local EVENT = "kickside.work.events:"
 
 local AUTOMATED = {
@@ -95,16 +95,16 @@ end
 
 local function board(): (fixture.Handle, Call, string)
     local h = fixture.board({ bare = true })
-    local install = { pack = PACK, expected_generation = 0 }
+    local install = { pack = PACK, expected_generation = 1 }
     local plan, err = h.call("pack_plan", install)
     assert(plan, steps.detail(err))
-    test.eq(plan.class, "initial")
+    test.eq(plan.class, "additive")
     local installed, install_err = h.call("pack_apply", {
-        pack = PACK, expected_generation = 0, key = "maintainer-pipeline-pack", starter = false,
+        pack = PACK, expected_generation = 1, key = "maintainer-pipeline-pack", starter = false,
     })
     assert(installed, steps.detail(install_err))
     test.eq(installed.status, "done")
-    local owner, owner_id = fixture.user(h, nil, true)
+    local owner, owner_id = fixture.user(h, "member")
     assert(h.call("grant", { subject_id = owner_id, mask = 3 }))
     return h, owner, owner_id
 end
@@ -171,7 +171,7 @@ local function report(h: fixture.Handle, id: string, state: string, outcome: str
         test.eq(first_route.trace_context.trace_id, command)
 
         local receipt = assert(h.call("events", { from_seq = response.seq })).events[1]
-        test.eq(receipt.type, "kickside.work.command:command.recorded")
+        test.eq(receipt.type, "kickside.work.events:command.recorded")
         test.eq(json.decode(receipt.body).receipt.result.outcomes[2].version, response.outcomes[2].version)
     end
     return response
@@ -264,9 +264,9 @@ local function assert_ports(h: fixture.Handle)
             board_events[kind] = bodies
         end
     end
-    test.eq(#board_events["schema.applied"], 1)
+    test.eq(#board_events["schema.applied"], 2)
     for kind, bodies in pairs(board_events) do
-        local name = "kickside.work.ports:" .. kind:gsub("%.", "_")
+        local name = "kickside.work.events:" .. kind:gsub("%.", "_") .. "_port"
         local port = assert(registry.get(name))
         test.eq(port.data.event, EVENT .. kind)
         local reply = observer.http("POST", "/api/automations/source-samples", {

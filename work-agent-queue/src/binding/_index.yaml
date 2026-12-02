@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.agent_queue.binding
+entries:
+- name: describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+- name: accept
+  kind: function.lua
+  source: file://accept.lua
+  method: run

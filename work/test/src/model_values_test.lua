@@ -2,7 +2,17 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local clock = require("clock")
+local policy = require("policy")
+local time = require("time")
+
+local function retire_audit(board: fixture.Handle)
+    test.is_true(#steps.call(board, "list_history", {}).entries > 0)
+    local now = clock.deadline(0, time.now():add(2 * 24 * time.HOUR))
+    local page = steps.retention_prune(board.id, policy.DEFAULTS, 500, nil, now)
+    test.is_false(page.more)
+    test.eq(#steps.call(board, "list_history", {}).entries, 0)
+end
 
 local function define()
     test.describe("durable field meaning", function()
@@ -35,23 +45,20 @@ local function define()
             check("absent")
             test.eq(steps.one(h, { op = "set", item = id, clear = { "estimate" } }).status, "applied")
             check("cleared")
-            local db = assert(store.open())
-            local held = assert(store.item(db, h.id, id))
-            db:release()
-            test.eq(held.document["2"].c, 1)
+            test.eq(steps.get(h, id).item.value_states.estimate, "cleared")
             test.eq(#assert(h.call("query", { where = { field = "estimate", op = "is_null", value = true } })).items, 1)
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 0 } }).status, "applied")
             check("provided")
             test.eq(steps.get(h, id).item.values.estimate, 0)
         end)
 
-        test.it("retains cleared cells after their source events expire", function()
-            local h = fixture.board()
+        test.it("retains cleared cells after audit retention", function()
+            local d = fixture.declaration(fixture.fresh_prefix())
+            d.policy = { audit_days = 1 }
+            local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 2 })
             test.eq(steps.one(h, { op = "set", item = id, clear = { "estimate" } }).status, "applied")
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM kickside_event WHERE thread_id = $1", { h.id }))
-            db:release()
+            retire_audit(h)
             test.eq(steps.get(h, id).item.value_states.estimate, "cleared")
             test.eq(#assert(h.call("query", { where = { field = "estimate", op = "is_state", value = "cleared" } })).items, 1)
             test.eq(assert(h.call("list_changes", {})).items[1].value_states.estimate, "cleared")
@@ -60,11 +67,10 @@ local function define()
         test.it("keeps interval authors after the audit retention window expires", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[2].intervals = true
+            d.policy = { audit_days = 1 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 2 })
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM kickside_work_change WHERE board_id = $1", { h.id }))
-            db:release()
+            retire_audit(h)
             local page = assert(h.call("query", { where = { history = { field = "estimate", was = 2, by = h.actor:id(),
                 during = { "2020-01-01T00:00:00Z", "2100-01-01T00:00:00Z" } } } }))
             test.eq(#page.items, 1)
@@ -131,9 +137,7 @@ local function define()
                 end
                 test.eq(#assert(h.call("query", { where = { history = { field = "estimate", changed = true, from = 6, to = 3 } } })).items, 0)
                 if intervals then
-                    local db = assert(store.open())
-                    local times = assert(db:query("SELECT started_at FROM kickside_work_interval WHERE board_id = $1 AND item_id = $2 AND field_id = '2' ORDER BY start_seq", { h.id, id }))
-                    db:release()
+                    local times = assert(h.call("get_time_in_state", { item = { id = id }, field = "estimate" })).periods
                     test.eq(#times, 2)
                     test.eq(#times[2].started_at, 30)
                     local at = times[2].started_at
@@ -148,12 +152,11 @@ local function define()
         test.it("answers changed from and to from intervals after audit changes expire", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[2].intervals = true
+            d.policy = { audit_days = 1 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 3 })
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 6 } }).status, "applied")
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM kickside_work_change WHERE board_id = $1", { h.id }))
-            db:release()
+            retire_audit(h)
             local function count(before: integer, after: integer): integer
                 return #assert(h.call("query", { where = { history = { field = "estimate", changed = true, from = before, to = after,
                     by = h.actor:id(), during = { "2020-01-01T00:00:00Z", "2100-01-01T00:00:00Z" } } } })).items
@@ -165,14 +168,16 @@ local function define()
         test.it("keeps the actor and boundary of a cleared interval after audit changes expire", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[2].intervals = true
+            d.policy = { audit_days = 1 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 3 })
             test.eq(steps.one(h, { op = "set", item = id, clear = { "estimate" } }).status, "applied")
-            local db = assert(store.open())
-            local periods = assert(db:query("SELECT ended_at FROM kickside_work_interval WHERE board_id=$1 AND item_id=$2 AND field_id='2'", { h.id, id }))
-            assert(db:execute("DELETE FROM kickside_work_change WHERE board_id=$1", { h.id }))
-            db:release()
-            local at = periods[1].ended_at
+            local closed
+            for _, period in ipairs(assert(h.call("get_time_in_state", { item = { id = id }, field = "estimate" })).periods) do
+                if period.value == 3 then closed = period end
+            end
+            retire_audit(h)
+            local at = assert(assert(closed).ended_at)
             local page = assert(h.call("query", { where = { history = { field = "estimate", changed = true, from = 3,
                 by = h.actor:id(), during = { at, at } } } }))
             test.eq(#page.items, 1)
@@ -183,12 +188,11 @@ local function define()
         test.it("answers was during from intervals after audit changes expire", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[2].intervals = true
+            d.policy = { audit_days = 1 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 3 })
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 6 } }).status, "applied")
-            local db = assert(store.open())
-            assert(db:execute("DELETE FROM kickside_work_change WHERE board_id = $1", { h.id }))
-            db:release()
+            retire_audit(h)
             local page = assert(h.call("query", { where = { history = { field = "estimate", was = 3,
                 during = { "2020-01-01T00:00:00Z", "2100-01-01T00:00:00Z" } } } }))
             test.eq(#page.items, 1)

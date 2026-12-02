@@ -20,84 +20,84 @@ entries:
     session: app:session
     fixture: app:fixture
 - name: ui_plugin
-  kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Board enhancements
-    tools:
-    - kickside.work.traits:get_schema
-    attachment: app:ui_attachment
-    seams: [app:score_type, app:admin_check, app:admin_filter, app:hidden_check, app:hidden_filter]
-    config_schema:
-      type: object
-      properties:
-        threshold:
-          type: integer
-          minimum: 1
-          default: 1
-      additionalProperties: false
-- name: admin_check
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_ui_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_ui_plugin
   kind: function.lua
-  meta:
-    type: kickside.work.guard
-    plugin: app:ui_plugin
-    title: Check release title
-    reads: [title]
-    cost: interactive
-    enforce: write
+  source: file://plugin_descriptions.lua
+  modules: [json]
+  method: ui_plugin
+- name: ui_plugin_custody
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
+- name: forbidden_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_forbidden_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_forbidden_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  modules: [json]
+  method: forbidden_plugin
+- name: forbidden_plugin_custody
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
+- name: admin_check
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_admin_check'}
+- name: evaluate_admin_check
+  kind: function.lua
+  meta: {private: true}
   source: file://attachment.lua
   method: guard
 - name: admin_filter
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:ui_plugin
-    title: Release filter
-    table: release_index
-    board_column: board_id
-    item_column: item_id
-    filters: {release: {column: release, type: text, ops: [eq]}}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_filter'}
 - name: uninstalled_filter
-  kind: registry.entry
-  meta: {type: kickside.work.scope, plugin: 'app:missing_plugin', title: Uninstalled filter}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_filter'}
 - name: unowned_check
-  kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:ui_plugin', title: Undeclared check}
-  source: file://attachment.lua
-  method: guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_admin_check'}
 - name: hidden_check
-  kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:ui_plugin', title: Hidden check}
-  source: file://attachment.lua
-  method: guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_admin_check'}
 - name: hidden_filter
-  kind: registry.entry
-  meta: {type: kickside.work.scope, plugin: 'app:ui_plugin', title: Hidden filter}
-- name: admin_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, title: Release app, icon: 'tabler:rocket', page: /releases}
-- name: invalid_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, title: Invalid app, icon: 'tabler:rocket', page: //external}
-- name: hidden_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, title: Hidden app, icon: 'tabler:rocket', component: hidden-board}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_filter'}
+- name: match_filter
+  kind: function.lua
+  source: |
+    return { match = function() return { ids = {} }, nil end }
+  method: match
 - name: malformed_ui_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_malformed_ui_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_malformed_ui_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  modules: [json]
+  method: malformed_ui_plugin
+- name: malformed_ui_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Invalid enhancement
-    attachment: app:ui_attachment
-    config_schema:
-      type: object
-      properties:
-        amount:
-          type: integer
-    projections:
-    - kind: app:malformed_projection
-      input: unsupported
+  meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
 - name: ui_attachment
   kind: contract.binding
   meta:
@@ -124,12 +124,8 @@ entries:
   policy:
     resources:
     - app:ui_plugin
-    - app:admin_check
     - app:admin_filter
     - app:uninstalled_filter
-    - app:unowned_check
-    - app:admin_board_app
-    - app:invalid_board_app
     - app:malformed_ui_plugin
     - app:ui_attachment
     actions:

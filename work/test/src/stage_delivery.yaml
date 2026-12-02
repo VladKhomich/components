@@ -13,26 +13,76 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
+    jobs: kickside.core.jobs:jobs
+    clock: kickside.work.domain:clock
+    policy: kickside.work.domain:policy
 - name: stage_delivery_actor
   kind: function.lua
   source: file://stage_delivery_actor.lua
   method: run
-  modules: [funcs, contract, security, sql]
+  modules: [funcs, contract, security]
+  security:
+    policies: [app:fixture_actor_metadata, app:real_workflow_fixture_open]
   imports:
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers
     probe: app:stage_delivery_probe
+- name: stage_fixture_calls
+  kind: security.policy
+  policy:
+    resources: [app:stage_delivery_actor, app:flow_binding_actor]
+    actions: [registry.get, funcs.call, funcs.security]
+    effect: allow
+- name: stage_fixture_blocks
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:binding_block, app:delivery_crash_block, app.pack_catalog:binding_pack]
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: stage_fixture_block_runtime
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:binding_block_run, app:delivery_crash]
+    actions: [registry.get, funcs.call, funcs.security]
+    effect: allow
+- name: stage_fixture_node_spawn
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [userspace.dataflow.node.func:node]
+    actions: [process.spawn, process.spawn.monitored, process.spawn.linked]
+    effect: allow
 - name: stage_delivery_probe
   kind: library.lua
   source: file://stage_delivery_probe.lua
   modules: [sql, json, contract]
-  imports:
-    admission: kickside.workflows.runs:admission
+- name: stage_delivery_write
+  kind: function.lua
+  source: file://stage_delivery_probe.lua
+  method: write
+  modules: [sql, json, contract]
+  security:
+    policies: [app:real_workflow_fixture_open]
+- name: real_workflow_fixture_open
+  kind: security.policy
+  policy:
+    resources: [app:real_workflow_run]
+    actions: [registry.get, contract.open]
+    effect: allow
+- name: real_workflow_run
+  kind: contract.binding
+  meta: { delivery: exactly_once, input_shape: record }
+  contracts:
+  - contract: kickside.data:writable
+    methods:
+      write: kickside.workflows.runs:run_write
 - name: delivery_crash
   kind: function.lua
   source: file://stage_delivery_actor.lua
   method: crash
-  modules: [funcs, contract, security, sql]
+  modules: [funcs, contract, security]
   imports:
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers

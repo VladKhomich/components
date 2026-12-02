@@ -1,19 +1,22 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local link_repo = require("link_repo")
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
+local storage_types = require("storage_types")
 local values = require("values")
-local seams = require("seams")
 local process = require("process")
 local formula = require("formula")
 local sql = require("sql")
 local types = require("types")
 local consts = require("consts")
-local store = require("store")
+local codec = require("codec")
 local fold_batch = require("fold_batch")
 local rollup = require("rollup")
 local document = require("document")
 local conditions = require("conditions")
-local rollup_rows = require("rollup_rows")
+local graph_repo = require("graph_repo")
 local json = require("json")
-local jobs = require("jobs")
+local job_repo = require("job_repo")
 local fold_process = require("fold_process")
 
 local M = {}
@@ -31,21 +34,11 @@ function M.filtered(board: types.Board): boolean
     return false
 end
 
-local function checks(tx: sql.DB | sql.Transaction, board: types.Board, item: types.Item): ({ string }?, error?)
-    if item.life == "purged" then return {}, nil end
-    local definition, err = store.process(tx, board, item)
-    if err or not definition then return nil, err end
-    local state = process.state_of(definition, item.state)
-    local ids: { string } = {}
-    local function collect(active: types.State?)
-        for _, id in ipairs(active and active.invariants or {}) do ids[#ids + 1] = id end
-    end
-    collect(state)
-    for _, region in ipairs(state and state.regions or {}) do
-        local active = process.region(item, region.id, definition)
-        collect(process.state_of(definition, active.state))
-    end
-    return ids, nil
+local function checks(tx: sql.DB | sql.Transaction, board: types.Board, item: types.Item): (boolean, error?)
+    if item.life == "purged" then return false, nil end
+    local definition, err = schema_repo.process(tx, board, item)
+    if err or not definition then return false, err end
+    return #process.invariants(definition, item) > 0, nil
 end
 
 function M.active(board: types.Board): boolean
@@ -56,33 +49,30 @@ function M.active(board: types.Board): boolean
     return false
 end
 
-function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: types.FoldBatch, id: string?, seq: integer): error?
+function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, id: string?, seq: integer): error?
     if not id then return nil end
-    local item, err = store.load(tx, board.board_id, batch.cache, id)
-    if err then return err end
-    local invariants: { string } = {}
-    if item and item.life ~= "purged" then
-        local ids, err = checks(tx, board, item)
-        if err or not ids then return err end
-        invariants = ids
+    local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
+    if err or not item or item.life == "purged" then return err end
+    if not carries(board, item.type) and #(item.findings or {}) == 0 then
+        local needed, err = checks(tx, board, item)
+        if err then return err end
+        if not needed then return nil end
     end
-    if item and item.life ~= "purged" and (carries(board, item.type) or #invariants > 0) then
-        batch.affected = batch.affected or {}
-        batch.affected[id] = math.max(batch.affected[id] or 0, seq)
-    end
+    batch.affected = batch.affected or {}
+    batch.affected[id] = math.max(batch.affected[id] or 0, seq)
     return nil
 end
 
 -- observe follows local incoming links and symmetric outgoing links to their holders.
-function M.observe(tx: sql.Transaction, board: types.Board, batch: types.FoldBatch, event: types.FoldEvent): error?
+function M.observe(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, event: storage_types.FoldEvent): error?
     local id = event.body.item
     if not id then return nil end
-    local item, err = store.load(tx, board.board_id, batch.cache, id)
+    local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
     if err or not item then return err end
     if not M.active(board) then
-        local ids, ierr = checks(tx, board, item)
-        if ierr or not ids then return ierr end
-        if #ids == 0 then return nil end
+        local invariants, ierr = checks(tx, board, item)
+        if ierr then return ierr end
+        if not invariants and #(item.findings or {}) == 0 then return nil end
     end
     batch.observed = batch.observed or {}
     batch.observed[id] = event.seq
@@ -94,7 +84,6 @@ function M.observe(tx: sql.Transaction, board: types.Board, batch: types.FoldBat
     if event.type == consts.EVENTS.ITEM_PARENTED then
         err = M.mark(tx, board, batch, event.body.previous, event.seq)
     end
-    local target = event.body.target
     if not err and target and target.board == board.board_id then
         local relation = event.body.type and board.model.relations[event.body.type]
         if relation and relation.symmetric then err = M.mark(tx, board, batch, target.item, event.seq) end
@@ -102,44 +91,39 @@ function M.observe(tx: sql.Transaction, board: types.Board, batch: types.FoldBat
     return err
 end
 
-function M.pending(batch: types.FoldBatch): integer
+function M.pending(batch: storage_types.FoldBatch): integer
     local n = 0
     for _ in pairs(batch.affected or {}) do n = n + 1 end
     return n
 end
 
-local function sources(tx: sql.Transaction, board: types.Board, item: types.Item, r: types.Rollup): ({ types.Item }?, error?)
+local function sources(tx: sql.Transaction, board: types.Board, item: types.Item, r: types.Rollup, per: integer): ({ types.Item }?, error?)
     local rows: { types.Row }?, err: error?
     if r.of == "children" then
-        rows, err = tx:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND parent_id = $2 AND life = 'live'
-            ORDER BY item_id LIMIT $3]], { board.board_id, item.item_id, consts.LIMITS.rollup_children })
+        rows, err = item_repo.children_live(tx, board.board_id, item.item_id, consts.LIMITS.rollup_children)
     else
         local relation = board.model.relations[r.of]
-        local reverse = relation and relation.symmetric and " OR (l.to_id = $2 AND l.from_id = i.item_id)" or ""
-        rows, err = tx:query([[SELECT DISTINCT i.item_id FROM kickside_work_item i JOIN kickside_work_link l ON i.board_id = $1 AND l.board_id = i.board_id
-            AND l.to_board_id = i.board_id AND ((l.from_id = $2 AND l.to_id = i.item_id)]] .. reverse .. [[)
-            WHERE l.type = $3 AND i.life = 'live' ORDER BY i.item_id LIMIT $4]], { board.board_id, item.item_id, r.of, consts.LIMITS.rollup_links })
+        rows, err = link_repo.relation_sources(tx, board.board_id, item.item_id, r.of, relation and relation.symmetric, consts.LIMITS.rollup_links)
     end
     if err then return nil, err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do
-        local decoded_3, decode_err = store.need(row, "item_id")
-        if decode_err then return nil, decode_err end
-        local decoded_3 = decoded_3 :: string
-        ids[#ids + 1] = decoded_3
+        local id, id_err = codec.need(row, "item_id")
+        if id_err or not id then return nil, id_err end
+        ids[#ids + 1] = id
     end
-    return store.items(tx, board.board_id, ids)
+    return item_repo.many(tx, board.board_id, ids, per)
 end
 
-function M.finish(tx: sql.Transaction, board: types.Board, batch: types.FoldBatch, dialect: string): error?
+function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, dialect: string): error?
     local err = fold_batch.flush(tx, batch)
     if err then return err end
     if batch.observed and next(batch.observed) then
-        local expanded, eerr = rollup_rows.expand(tx, board, batch.observed)
+        local expanded, eerr = graph_repo.expand(tx, dialect, board, batch.observed, batch.per)
         if eerr or not expanded then return eerr end
         local ids: { string } = {}
         for id in pairs(expanded) do ids[#ids + 1] = id end
-        local items, ierr = store.items(tx, board.board_id, ids)
+        local items, ierr = item_repo.many(tx, board.board_id, ids, batch.per)
         if ierr then return ierr end
         for _, item in ipairs(items or {}) do
             batch.cache[item.item_id] = item
@@ -164,13 +148,13 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: types.FoldBatc
             if r then
                 local rows = rows_by[r.of]
                 if not rows then
-                    rows, err = sources(tx, board, item, r)
+                    rows, err = sources(tx, board, item, r, batch.per)
                     if err or not rows then return err end
                     rows_by[r.of] = rows
                 end
                 local selected = rows
                 if r.where ~= nil then
-                    local filtered, ferr = conditions.filter(tx, board, rows, r.where, dialect)
+                    local filtered, ferr = conditions.filter(tx, board, rows, r.where, dialect, batch.per)
                     if ferr or not filtered then return ferr end
                     selected = filtered
                 end
@@ -185,24 +169,24 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: types.FoldBatc
             end
         end
         local patches, findings = formula.evaluate(board, item)
-        local ids, ierr = checks(tx, board, item)
-        if ierr or not ids then return ierr end
-        if #ids > 0 then
-            local allowed, declared, err = seams.guard(board, item, nil, ids)
-            if err then findings[#findings + 1] = { code = "guard_unavailable", message = err:message() }
-            elseif not allowed then
-                for _, finding in ipairs(declared or {}) do findings[#findings + 1] = finding end
-            end
-        end
         if #patches > 0 then fold_batch.patch(batch, item.document, patches); changed = true end
-        if not values.equal(item.findings or {}, findings) then item.findings = findings; changed = true end
+        if not values.equal(item.formula_findings or {}, findings) then item.formula_findings = findings; changed = true end
+        local seq = batch.affected[id] :: integer
         if changed then
-            local seq = batch.affected[id] :: integer
             if seq >= item.updated_seq then
                 item.updated_at = (batch.times and batch.times[seq]) or item.updated_at
             end
             item.updated_seq = math.max(item.updated_seq, seq)
             batch.dirty[id] = true
+        end
+        local stamped = batch.stamped and batch.stamped[id] or 0
+        local recheck = changed and stamped <= seq
+        if not recheck and stamped < seq then
+            recheck, err = checks(tx, board, item)
+            if err then return err end
+            recheck = recheck or #(item.findings or {}) > 0
+        end
+        if recheck then
             local aerr = fold_process.advance(tx, dialect, board.board_id, id, batch.trace_context)
             if aerr then return aerr end
         end
@@ -214,48 +198,35 @@ end
 
 -- Schema backfill demands a board slot; range events advance its generation cursor.
 
-function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: types.FoldResult, trace_context: types.TraceContext?): error?
-    local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "recompute", key = board.board_id,
-        owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.RECOMPUTE_JOB,
-        trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
-    if err then return err end
-    local id = job and store.text(job.id)
-    if not id then return fold_batch.corrupt("recompute enqueue returned no job id") end
-    err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
-        VALUES ($1, $2, 'recompute', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
-        key = excluded.key, status = 'pending', error = NULL]],
-        { board.board_id, id, json.encode({ generation = board.generation, after = "" }) })
-    result.recompute_job = id
+function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage_types.FoldResult, trace_context: types.TraceContext?): error?
+    local deferred = result.reindex_job ~= nil
+    local job_id, err = job_repo.demand(tx, dialect, board.board_id, "recompute", consts.RECOMPUTE_JOB,
+        json.encode({ generation = board.generation, after = "" }), trace_context, deferred)
+    if not deferred then result.recompute_job = job_id end
     return err
 end
 
-function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local range = event.body.recompute
-    if not range then return fold_batch.corrupt("recompute event lacks range") end
+    if not range then return codec.corrupt("recompute event lacks range") end
     if range.generation ~= board.generation then return nil end
-    local jobs_rows, jerr = tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'recompute'", { board.board_id })
+    local jobs_rows, jerr = job_repo.state(tx, board.board_id, "recompute")
     if jerr then return jerr end
     local row = jobs_rows and jobs_rows[1]
     if not row then return nil end
-    local decoded_2, decode_err = store.stored(row.key, {} :: types.JsonObject)
-    if decode_err then return decode_err end
-    local decoded_2 = decoded_2 :: types.JsonObject
-    local state = decoded_2
+    local state, decode_err = codec.stored(row.key, {} :: types.JsonObject)
+    if decode_err or not state then return decode_err end
     if state.after ~= range.after or state.generation ~= range.generation then return nil end
     local err = fold_batch.flush(tx, batch)
     if err then return err end
-    local rows, rerr = tx:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND item_id <= $3
-        AND life <> 'purged' ORDER BY item_id LIMIT $4]], { board.board_id, range.after, range.through, consts.MAX_REBUILD_BATCH })
-    if rerr then return rerr end
-    for _, item in ipairs(rows or {}) do
-        local decoded_1, decode_err = store.need(item, "item_id")
-        if decode_err then return decode_err end
-        local decoded_1 = decoded_1 :: string
-        err = M.mark(tx, board, batch, decoded_1, event.seq)
+    local ids, range_err = item_repo.id_range(tx, board.board_id, range.after, range.through, consts.MAX_REBUILD_BATCH)
+    if range_err then return range_err end
+    for _, id in ipairs(ids or {}) do
+        err = M.mark(tx, board, batch, id, event.seq)
         if err then return err end
     end
-    return fold_batch.exec(tx, "UPDATE kickside_work_job SET key = $1 WHERE board_id = $2 AND job_type = 'recompute'",
-        { json.encode({ generation = range.generation, after = range.through }), board.board_id })
+    local _, key_err = job_repo.set_key(tx, board.board_id, "recompute", json.encode({ generation = range.generation, after = range.through }))
+    return key_err
 end
 
 return M

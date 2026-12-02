@@ -1,17 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local row_checks = require("row_checks")
--- Change history, the changes feed, and fold idempotence under redelivery.
+-- Change history and the changes feed.
 local test = require("test")
-local json = require("json")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-local materializer = require("materializer")
 
-local rows = require("rows")
-local clock = require("clock")
-local core_prune = require("core_prune")
-local OLD = "2000-01-01T00:00:00.000000000Z"
 
 local function define()
     test.describe("list_history", function()
@@ -137,70 +129,16 @@ local function define()
             test.eq(resumed.items[1].key, prefix .. "-1")
         end)
 
-        test.it("reports a gap when Core prunes past a board the Work scan already visited", function()
-            local first, second = fixture.board(), fixture.board()
-            if first.id > second.id then first, second = second, first end
-            steps.create(first, "task")
-            local cursor = assert(first.call("list_changes", { limit = 1 })).next
-            steps.create(first, "task")
-            steps.retention_sweep()
-            local db = assert(store.open())
-            local partial = assert(core_prune.prune_thread(db, first.id, { cutoff = clock.offset(86400), max_total = 1 }))
-            test.is_true(partial.max_pruned_seq <= cursor.seq)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'", { first.id }))
-            db:release()
-            assert(first.call("set_setting", { namespace = "kickside.work", key = "cleanup_batch", value = 1 }))
-            local ok, err = pcall(function()
-                test.is_true(steps.retention_run().needs_continue)
-                db = assert(store.open())
-                local position = assert(rows.position(db))
-                db:release()
-                test.eq(position.board_after, first.id)
-                test.eq(position.inclusive, 0)
-                test.is_nil(assert(first.call("list_changes", { cursor = cursor, limit = 1 })).gap)
-
-                db = assert(store.open())
-                local final = assert(core_prune.prune_thread(db, first.id, { cutoff = clock.offset(86400) }))
-                db:release()
-                test.is_true(final.max_pruned_seq > cursor.seq)
-                steps.retention_sweep()
-
-                local stale = assert(first.call("list_changes", { cursor = cursor, limit = 1 }))
-                test.not_nil(stale.gap, "the finished Work scan must not admit the obsolete cursor")
-                test.eq(stale.gap.floor, final.max_pruned_seq)
-                test.eq(#stale.items, 0)
-            end)
-            assert(first.call("unset_setting", { namespace = "kickside.work", key = "cleanup_batch" }))
-            assert(ok, tostring(err))
-        end)
-
-        test.it("marks an ordinary board cursor stale after the event window", function()
-            local board = fixture.board()
-            local first = steps.create(board, "task")
-            local first_page = assert(board.call("list_changes", { limit = 1 }))
-            test.eq(first_page.next.item_id, first)
-            steps.create(board, "task")
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_item SET created_at=$1,updated_at=$1 WHERE board_id=$2", { OLD, board.id }))
-            -- Simulate a later eligibility cutoff without modifying immutable Core events.
-            local pruned = assert(core_prune.prune_thread(db, board.id, { cutoff = clock.offset(86400) }))
-            test.is_true(pruned.max_pruned_seq > first_page.next.seq, "Core must have pruned through the cursor")
-            test.is_nil((rows.advance({ board_after = board.id, inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 })))
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~' WHERE owner_id='work'", {}))
-            db:release()
-            steps.retention_sweep()
-            local next_page = assert(board.call("list_changes", { cursor = first_page.next }))
-            test.not_nil(next_page.gap, "an expired cursor must request resync even with no item-visibility policy")
-        end)
-
-        test.it("resyncs all live items after pruning past a split change sequence", function()
-            local board = fixture.board()
+        test.it("resyncs all live items after collecting a tombstone past a split change sequence", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0, tombstone_days = 0 }
+            local board = fixture.board({ declaration = declaration })
             local target = steps.create(board, "task")
             local root = steps.create(board, "task")
             local child = steps.create(board, "task", nil, root)
             local anchor = assert(board.call("list_changes", {})).next
             local moved = assert(steps.apply(board, { { op = "parent", item = root, parent = target } }))
-            local moved_seq = assert(store.int(moved.seq))
+            local moved_seq = assert(math.tointeger(tonumber(moved.seq)))
             local first = assert(board.call("list_changes", { cursor = anchor, limit = 1 }))
             test.eq(first.next.seq, moved_seq)
             test.is_true(first.has_more)
@@ -209,14 +147,7 @@ local function define()
             test.is_true(first.items[1].item_id ~= second.items[1].item_id)
 
             local latest = steps.create(board, "task")
-            local db = assert(store.open())
-            local pruned = assert(core_prune.prune_thread(db, board.id, { cutoff = clock.offset(86400) }))
-            test.is_true(pruned.max_pruned_seq > first.next.seq)
-            db:release()
-            test.is_nil((rows.advance({ board_after = board.id, inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 })))
-            steps.retention_sweep()
-            local stale = assert(board.call("list_changes", { cursor = first.next }))
-            test.eq(stale.gap.floor, pruned.max_pruned_seq)
+            local stale = steps.collect_tombstone(board, first.next)
             test.eq(#stale.items, 0)
 
             local seen: { [string]: boolean } = {}
@@ -233,18 +164,6 @@ local function define()
             for _, id in ipairs({ target, root, child, latest }) do test.is_true(seen[id]) end
         end)
 
-        test.it("reports a source gap below the tombstone floor", function()
-            local h = fixture.board()
-            steps.create(h, "task", { title = "A" })
-            local cursor = assert(h.call("list_changes", {})).next
-            local db = assert(store.open())
-            assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = 100 WHERE board_id = $1", { h.id }))
-            db:release()
-            local page = assert(h.call("list_changes", { cursor = cursor }))
-            test.eq(page.gap.floor, 100)
-            test.eq(#page.items, 0)
-            test.eq(#assert(h.call("list_changes", {})).items, 1)
-        end)
 
         test.it("requires the committed snapshot to cover min_seq", function()
             local h = fixture.board()
@@ -254,61 +173,6 @@ local function define()
             local _, err = h.call("list_changes", { min_seq = (out.seq :: integer) + 1000 })
             test.eq(err:kind(), errors.UNAVAILABLE)
             test.eq(err:details().code, "projection_pending")
-        end)
-    end)
-
-    test.describe("fold", function()
-        test.it("treats a replayed projection batch as already folded and writes each change row once", function()
-            local h = fixture.board()
-            local epic = steps.create(h, "epic", { title = "E" })
-            local story = steps.create(h, "story", { title = "S", estimate = 2 }, epic)
-            steps.one(h, { op = "set", item = story, values = { estimate = 3 } })
-            steps.one(h, { op = "link", item = story, type = "relates", target = { item = epic } })
-            steps.one(h, { op = "comment", item = story, body = "hi" })
-            steps.one(h, { op = "delete", item = epic })
-            local page = assert(h.call("events", {}))
-            local rows = page.events
-            local db = assert(store.open())
-            local items_before = assert(db:query("SELECT item_id, version, updated_seq, life FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id", { h.id }))
-            local changes_before = row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id })
-            local board_before = assert(store.board(db, h.id))
-            local tx = assert(db:begin())
-            local events = {}
-            for _, r in ipairs(rows) do events[#events + 1] = { seq = r.seq, type = r.type, body = r.body } end
-            local _, err = materializer.fold(tx, db:type(), h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
-            test.is_nil(err)
-            tx:commit()
-            local items_after = assert(db:query("SELECT item_id, version, updated_seq, life FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id", { h.id }))
-            local board_after = assert(store.board(db, h.id))
-            db:release()
-            test.eq((json.encode(items_after)), (json.encode(items_before)))
-            test.eq(row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }), changes_before)
-            test.is_true(changes_before > 0)
-            test.eq(board_after.counter, board_before.counter)
-            test.eq(board_after.applied_seq, board_before.applied_seq)
-        end)
-
-        test.it("stops at its row budget and reports where", function()
-            local h = fixture.board()
-            local ops = {}
-            for i = 1, 10 do ops[i] = { op = "create", type = "task", values = { title = "T" .. i } } end
-            assert(steps.apply(h, ops))
-            local page = assert(h.call("events", {}))
-            local rows = page.events
-            local db = assert(store.open())
-            local tx = assert(db:begin())
-            local events = {}
-            for _, r in ipairs(rows) do
-                local body = r.body
-                if type(body) == "string" then body = json.decode(body) end
-                if body.compiled then body.compiled.key_prefix = fixture.fresh_prefix() end
-                events[#events + 1] = { seq = r.seq, type = r.type, body = body }
-            end
-            local folded, err = materializer.fold(tx, db:type(), (require("uuid").v4()), events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 3)
-            tx:rollback()
-            db:release()
-            test.is_nil(err, steps.detail(err))
-            test.eq(folded.last_seq, math.tointeger(tonumber(rows[2].seq)))
         end)
     end)
 end

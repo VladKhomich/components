@@ -1,0 +1,774 @@
+{
+  "definitions": {
+    "templates_board_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Exact Work board component id."
+    },
+    "templates_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "Board-local template id."
+    },
+    "templates_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "pattern": "^[0-9a-f-]{36}$",
+      "description": "An exact immutable template version from the catalog."
+    },
+    "templates_title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Display title for this version."
+    },
+    "templates_description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Display description for this version."
+    },
+    "templates_generation": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Work schema generation."
+    },
+    "templates_override_fields": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "Stable Work schema code."
+      },
+      "uniqueItems": true,
+      "maxItems": 200,
+      "description": "Field codes whose preset values an instantiation may replace or supply."
+    },
+    "templates_overrides": {
+      "type": "object",
+      "maxProperties": 200,
+      "additionalProperties": {},
+      "description": "Work field codes mapped to values accepted on create."
+    },
+    "templates_list": {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "$work_ref": "templates_board_id"
+        }
+      },
+      "required": [
+        "board_id"
+      ],
+      "additionalProperties": false
+    },
+    "templates_list_result": {
+      "type": "object",
+      "properties": {
+        "templates": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "$work_ref": "templates_record"
+          }
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Work schema generation."
+        },
+        "as_of": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "templates",
+        "generation",
+        "as_of"
+      ],
+      "additionalProperties": false
+    },
+    "templates_record": {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "$work_ref": "templates_id"
+        },
+        "version": {
+          "$work_ref": "templates_version"
+        },
+        "title": {
+          "$work_ref": "templates_title"
+        },
+        "description": {
+          "$work_ref": "templates_description"
+        },
+        "schema_generation": {
+          "$work_ref": "templates_generation"
+        },
+        "preset": {
+          "$work_ref": "starter_create_preset"
+        },
+        "override_fields": {
+          "$work_ref": "templates_override_fields"
+        }
+      },
+      "required": [
+        "template_id",
+        "version",
+        "title",
+        "schema_generation",
+        "preset",
+        "override_fields"
+      ],
+      "additionalProperties": false
+    },
+    "starter_create_preset": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "const": "create"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Stable Work schema code."
+        },
+        "parent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Optional visible parent item id on the same board."
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Stable Work schema code."
+        },
+        "values": {
+          "type": "object",
+          "maxProperties": 200,
+          "additionalProperties": {},
+          "description": "Work field codes mapped to values accepted on create."
+        }
+      },
+      "required": [
+        "op",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "templates_publish": {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "$work_ref": "templates_board_id"
+        },
+        "template_id": {
+          "$work_ref": "templates_id"
+        },
+        "title": {
+          "$work_ref": "templates_title"
+        },
+        "description": {
+          "$work_ref": "templates_description"
+        },
+        "preset": {
+          "$work_ref": "starter_create_preset"
+        },
+        "override_fields": {
+          "$work_ref": "templates_override_fields"
+        }
+      },
+      "required": [
+        "board_id",
+        "template_id",
+        "title",
+        "preset"
+      ],
+      "additionalProperties": false
+    },
+    "templates_pinned": {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "$work_ref": "templates_board_id"
+        },
+        "template_id": {
+          "$work_ref": "templates_id"
+        },
+        "version": {
+          "$work_ref": "templates_version"
+        }
+      },
+      "required": [
+        "board_id",
+        "template_id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "templates_archive_result": {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "$work_ref": "templates_id"
+        },
+        "version": {
+          "$work_ref": "templates_version"
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "template_id",
+        "version",
+        "archived"
+      ],
+      "additionalProperties": false
+    },
+    "templates_instantiate": {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "$work_ref": "templates_board_id"
+        },
+        "template_id": {
+          "$work_ref": "templates_id"
+        },
+        "version": {
+          "$work_ref": "templates_version"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Caller-supplied idempotency key for this create."
+        },
+        "overrides": {
+          "$work_ref": "templates_overrides"
+        }
+      },
+      "required": [
+        "board_id",
+        "template_id",
+        "version",
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "templates_action_input": {
+      "type": "object",
+      "properties": {
+        "overrides": {
+          "$work_ref": "templates_overrides"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "templates_action_config_fields": {
+      "board_id": {
+        "$work_ref": "templates_board_id",
+        "title": "Board",
+        "picker": "wc-component-picker",
+        "class": "work_board",
+        "role": "primary",
+        "required": true
+      },
+      "template_id": {
+        "$work_ref": "templates_id",
+        "title": "Template id",
+        "required": true
+      },
+      "version": {
+        "$work_ref": "templates_version",
+        "title": "Template version",
+        "required": true
+      }
+    },
+    "templates_action_result": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Created Work item id."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "templates_fact": {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "$work_ref": "templates_id"
+        },
+        "version": {
+          "$work_ref": "templates_version"
+        },
+        "schema_generation": {
+          "$work_ref": "templates_generation"
+        }
+      },
+      "required": [
+        "template_id",
+        "version",
+        "schema_generation"
+      ],
+      "additionalProperties": false
+    },
+    "schema_160": {
+      "type": "object",
+      "properties": {
+        "outcomes": {
+          "$work_ref": "schema_159"
+        },
+        "applied": {
+          "type": "boolean",
+          "description": "Whether this command records changes."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Sequence of the command append, absent when nothing is appended."
+        },
+        "as_of": {
+          "type": "integer",
+          "description": "Committed sequence covered by the returned snapshot."
+        },
+        "replayed": {
+          "type": "boolean",
+          "description": "True when this request reuses its previously recorded result."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "applied"
+      ]
+    },
+    "schema_159": {
+      "type": "array",
+      "items": {
+        "$work_ref": "schema_158"
+      },
+      "description": "Ordered per-operation statuses, item ids, versions and findings."
+    },
+    "schema_158": {
+      "type": "object",
+      "properties": {
+        "$work_ref": "schema_157"
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "status"
+      ]
+    },
+    "schema_157": {
+      "op": {
+        "type": "integer"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "applied",
+          "unchanged",
+          "conflict",
+          "invalid",
+          "denied",
+          "unavailable"
+        ]
+      },
+      "item": {
+        "type": "string"
+      },
+      "key": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "comment": {
+        "type": "string"
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ]
+        }
+      },
+      "rolled_back": {
+        "type": "boolean"
+      },
+      "error": {
+        "type": "object",
+        "description": "Native error envelope retaining the original condition and retry policy.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Native error kind."
+          },
+          "message": {
+            "type": "string",
+            "description": "Original failure message."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Original retry policy."
+          },
+          "details": {
+            "type": "object",
+            "description": "Original condition details."
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "retryable"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tool_success": {
+      "type": "boolean",
+      "const": true,
+      "description": "True when the contract call returns a result without an error."
+    }
+  },
+  "contracts": "- name: templates\n  kind: contract.definition\n  meta: {title: Work Templates}\n  methods:\n  - name: list\n    description: List active versions on a readable board and return only statically readable defaults.\n    input_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_list\"}'\n    output_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_list_result\"}'\n  - name: publish\n    description: Publish one immutable version under board ADMIN using the pack starter create shape.\n    input_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_publish\"}'\n    output_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_record\"}'\n  - name: archive\n    description: Archive one version under board ADMIN and keep its existing apply receipts replayable.\n    input_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_pinned\"}'\n    output_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_archive_result\"}'\n  - name: instantiate\n    description: Create one item from an exact template version as the caller using an explicit Work key.\n    input_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"templates_instantiate\"}'\n    output_schemas:\n    - format: application/schema+json\n      definition: '{\"$work_ref\":\"schema_160\"}'\n- name: template.published\n  kind: registry.entry\n  meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}\n  schema: @work_schema(templates_record)\n- name: template.archived\n  kind: registry.entry\n  meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}\n  schema: @work_schema(templates_fact)\n- name: recurring\n  kind: registry.entry\n  meta: {type: kickside.automation.port, title: Instantiate Work template}\n  binding: kickside.work.templates:action\n  input_mode: transform_output\n  capabilities: {receipt_identity: 2, structured_failure: 1}\n  operations: {upsert: {}}\n  config_schema: @work_schema(templates_action_config_fields)\n  input_schema: @work_schema(templates_action_input)\n  output_schema: @work_schema(templates_action_result)\n",
+  "tools": [
+    {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Exact Work board component id."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "templates": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "$work_ref": "templates_record"
+          }
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Work schema generation."
+        },
+        "as_of": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "templates",
+        "generation",
+        "as_of",
+        "success"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Exact Work board component id."
+        },
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Board-local template id."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Display title for this version."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "Display description for this version."
+        },
+        "preset": {
+          "$work_ref": "starter_create_preset"
+        },
+        "override_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "Stable Work schema code."
+          },
+          "uniqueItems": true,
+          "maxItems": 200,
+          "description": "Field codes whose preset values an instantiation may replace or supply."
+        }
+      },
+      "required": [
+        "template_id",
+        "title",
+        "preset"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Board-local template id."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f-]{36}$",
+          "description": "An exact immutable template version from the catalog."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Display title for this version."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "Display description for this version."
+        },
+        "schema_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Work schema generation."
+        },
+        "preset": {
+          "$work_ref": "starter_create_preset"
+        },
+        "override_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "Stable Work schema code."
+          },
+          "uniqueItems": true,
+          "maxItems": 200,
+          "description": "Field codes whose preset values an instantiation may replace or supply."
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "template_id",
+        "version",
+        "title",
+        "schema_generation",
+        "preset",
+        "override_fields",
+        "success"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Exact Work board component id."
+        },
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Board-local template id."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f-]{36}$",
+          "description": "An exact immutable template version from the catalog."
+        }
+      },
+      "required": [
+        "template_id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Board-local template id."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f-]{36}$",
+          "description": "An exact immutable template version from the catalog."
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "template_id",
+        "version",
+        "archived",
+        "success"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "board_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Exact Work board component id."
+        },
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Board-local template id."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f-]{36}$",
+          "description": "An exact immutable template version from the catalog."
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Caller-supplied idempotency key for this create."
+        },
+        "overrides": {
+          "type": "object",
+          "maxProperties": 200,
+          "additionalProperties": {},
+          "description": "Work field codes mapped to values accepted on create."
+        }
+      },
+      "required": [
+        "template_id",
+        "version",
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "outcomes": {
+          "$work_ref": "schema_159"
+        },
+        "applied": {
+          "type": "boolean",
+          "description": "Whether this command records changes."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Sequence of the command append, absent when nothing is appended."
+        },
+        "as_of": {
+          "type": "integer",
+          "description": "Committed sequence covered by the returned snapshot."
+        },
+        "replayed": {
+          "type": "boolean",
+          "description": "True when this request reuses its previously recorded result."
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "applied",
+        "success"
+      ]
+    }
+  ]
+}

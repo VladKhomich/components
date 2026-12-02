@@ -5,73 +5,106 @@ entries:
 - name: model_seams_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}
+  modules: [registry]
   source: file://model_seams_test.lua
   method: run
   imports:
+    actors: app:actors
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    scoped: app:scoped
+    domain: kickside.work:types
 - name: model_plugin
-  kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    requires: [app:work_plugin]
-    seams: [app:model_guard, app:model_group_guard, app:model_operand, app:model_search, app:model_search_ids, app:model_search_field_ids, app:model_search_admin_ids]
-- name: model_guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_model_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: describe_model_plugin
   kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:model_plugin', reads: [estimate], cost: interactive, enforce: write}
+  source: file://plugin_descriptions.lua
+  method: model_plugin
+- name: model_plugin_custody
+  kind: registry.entry
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
+- name: model_plugin_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['app:model_plugin']
+    actions: [contract.open]
+    effect: allow
+- name: model_guard_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['app:model_guard', 'app:model_group_guard']
+    actions: [contract.open]
+    effect: allow
+- name: model_guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_model_guard'}
+- name: evaluate_model_guard
+  kind: function.lua
+  meta: {private: true}
   source: file://model_seams_fixture.lua
   method: guard
   modules: [security]
   imports: { types: 'kickside.work:types' }
 - name: unlisted_guard
-  kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:model_plugin'}
-  source: file://model_seams_fixture.lua
-  method: guard
-  modules: [security]
-  imports: { types: 'kickside.work:types' }
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_model_guard'}
 - name: model_group_guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_model_group_guard'}
+- name: evaluate_model_group_guard
   kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:model_plugin'}
+  meta: {private: true}
   source: file://model_seams_fixture.lua
   method: group_guard
   modules: [security]
   imports: { types: 'kickside.work:types' }
+- name: model_operand_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['app:model_operand']
+    actions: [contract.open]
+    effect: allow
 - name: model_operand
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:operand
+    methods: {evaluate: 'app:evaluate_model_operand'}
+- name: evaluate_model_operand
   kind: function.lua
-  meta: {type: kickside.work.operand, plugin: 'app:model_plugin'}
+  meta: {private: true}
   source: file://model_seams_fixture.lua
   method: operand
   modules: [security]
   imports: { types: 'kickside.work:types' }
 - name: model_search
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    table: kickside_work_item
-    board_column: board_id
-    item_column: item_id
-    match: [item_id]
-    filters: {}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:model_resolve_ids'}
 - name: model_search_ids
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    resolve_ids: app:model_resolver
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:model_resolve_ids'}
 - name: model_search_field_ids
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    reads: [title]
-    resolve_ids: app:model_resolver
-- name: model_resolver
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:model_resolve_ids'}
+- name: model_search_admin_ids
   kind: contract.binding
   contracts:
   - contract: kickside.work:search_resolver
@@ -83,10 +116,10 @@ entries:
   method: resolve_ids
   modules: [security]
 
-- name: model_search_admin_ids
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    access: admin
-    resolve_ids: app:model_resolver
+- name: model_search_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [app:model_search, app:model_search_ids, app:model_search_field_ids, app:model_search_admin_ids, app:work_scope, app:fold_scope, app:fold_search, app:query_text_search_scope]
+    actions: [contract.open]
+    effect: allow

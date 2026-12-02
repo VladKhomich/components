@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.binding
+entries:
+- name: resolve_schema
+  kind: function.lua
+  source: file://schema.lua
+  method: resolve
+  imports:
+    types: kickside.work.planning:types
+    fragment: kickside.work.planning.domain:fragment
+- name: date_order
+  kind: function.lua
+  meta: {private: true}
+  source: file://guard.lua
+  method: date_order
+  imports:
+    work: kickside.work:types
+- name: plugin_describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+  imports: &attachment_imports
+    attachment: kickside.work.planning.command:attachment
+- name: plugin_validate_config
+  kind: function.lua
+  source: file://plugin.lua
+  method: validate_config
+  imports: *attachment_imports
+- name: delete_attachment
+  kind: function.lua
+  meta: {private: true}
+  source: file://teardown.lua
+  method: delete
+  modules: [ctx]
+  imports:
+    attachment_command: kickside.work.planning.command:attachment
+    component: kickside.component:component
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+
+# BEGIN GENERATED CONTRACT HANDLERS
+- name: handle_plan_close
+  kind: function.lua
+  source: file://contracts.lua
+  method: plan_close
+  modules: [json]
+  imports: &contract_imports
+    close: kickside.work.planning.command:close
+    close_reads: kickside.work.planning.read:close
+    capacity: kickside.work.planning.command:capacity
+    capacity_reads: kickside.work.planning.read:capacity
+    edits: kickside.work.planning.command:membership
+    reference: kickside.work.planning.read:sprint_reference
+    schemas: kickside.work.planning.domain:schemas
+    roadmap: kickside.work.planning.read:roadmap
+- name: handle_close
+  kind: function.lua
+  source: file://contracts.lua
+  method: close
+  modules: [json]
+  imports: *contract_imports
+- name: handle_plan_sprint
+  kind: function.lua
+  source: file://contracts.lua
+  method: plan_sprint
+  modules: [json]
+  imports: *contract_imports
+- name: handle_move_dates
+  kind: function.lua
+  source: file://contracts.lua
+  method: move_dates
+  modules: [json]
+  imports: *contract_imports
+- name: handle_check_capacity
+  kind: function.lua
+  source: file://contracts.lua
+  method: check_capacity
+  modules: [json]
+  imports: *contract_imports
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+    groups: [kickside.work.time.security:estimate_fields_providers]
+- name: handle_set_capacity
+  kind: function.lua
+  source: file://contracts.lua
+  method: set_capacity
+  modules: [json]
+  imports: *contract_imports
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+- name: handle_workload
+  kind: function.lua
+  source: file://contracts.lua
+  method: workload
+  modules: [json]
+  imports: *contract_imports
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+    groups: [kickside.work.time.security:estimate_fields_providers]
+- name: handle_roadmap
+  kind: function.lua
+  source: file://contracts.lua
+  method: roadmap
+  modules: [json]
+  imports: *contract_imports
+- name: handle_resolve
+  kind: function.lua
+  source: file://contracts.lua
+  method: resolve
+  modules: [json]
+  imports: *contract_imports
+- name: handle_report
+  kind: function.lua
+  source: file://contracts.lua
+  method: report
+  modules: [json]
+  imports: *contract_imports
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+# END GENERATED CONTRACT HANDLERS
+- name: plugin_attached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: attached
+  security:
+    policies: &attachment_access [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+  imports: *attachment_imports
+- name: plugin_detached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: detached
+  security:
+    policies: *attachment_access
+  imports: *attachment_imports
+- name: prepare_close
+  kind: function.lua
+  source: file://preparer.lua
+  method: prepare
+  modules: [json]
+  imports:
+    close: kickside.work.planning.command:close
+    schemas: kickside.work.planning.domain:schemas
+    types: kickside.work.planning:types
+    work: kickside.work:types

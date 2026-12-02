@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.migrations
+entries:
+- name: 01_planning
+  kind: function.lua
+  meta:
+    type: migration
+    tags: [work-planning]
+    timestamp: '2026-11-24T00:00:00Z'
+  source: file://01_planning.lua
+  method: migrate
+  imports:
+    migration: wippy.migration:migration
