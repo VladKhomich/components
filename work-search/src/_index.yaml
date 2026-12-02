@@ -44,6 +44,7 @@ entries:
 - name: attachment
   kind: contract.binding
   meta:
+    title: Work Search attachment
     class: [work_search]
     placement: { parents: [root], fixed: true }
   contracts:

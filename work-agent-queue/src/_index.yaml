@@ -26,6 +26,7 @@ entries:
   kind: contract.binding
   meta:
     title: Agent Queue attachment
+    class: [work_agent_queue]
     placement: {parents: [root], fixed: true}
   contracts:
   - contract: kickside.contract:component
