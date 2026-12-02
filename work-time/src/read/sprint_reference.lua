@@ -13,7 +13,7 @@ function M.open()
         return nil, err
     end
     local client, open_err = definition:open()
-    if errors.is(open_err, errors.NOT_FOUND) or errors.is(open_err, errors.PERMISSION_DENIED) then return nil, nil end
+    if errors.is(open_err, errors.NOT_FOUND) then return nil, nil end
     return client, open_err
 end
 
