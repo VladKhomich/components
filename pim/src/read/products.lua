@@ -144,7 +144,7 @@ local function field_resolver(compiled: types.Compiled, pending: { [string]: boo
     end
 end
 
-local function query_token(cursor: types.Cursor): string
+local function query_token(cursor: types.Cursor): (string?, error?)
     local key = cursor.v
     local wire: types.QueryPosition = { id = cursor.id }
     if type(key) == "number" then
@@ -152,7 +152,9 @@ local function query_token(cursor: types.Cursor): string
     else
         wire.key = key
     end
-    return base64.encode(assert(json.encode(wire)))
+    local encoded, err = json.encode(wire)
+    if err or not encoded then return nil, err end
+    return base64.encode(encoded), nil
 end
 
 local function query_position(token: types.QueryToken): types.Cursor?
@@ -313,7 +315,13 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             end
         end
         local position = stopped or (#rows > limit and index_query.cursor_of(rows[limit], plan.sort_column) or nil)
-        return { items = out, after = position and query_token(position) or nil,
+        local next_token: types.QueryToken?
+        if position then
+            local token, token_err = query_token(position)
+            if token_err then return nil, token_err end
+            next_token = token
+        end
+        return { items = out, after = next_token,
             total = total, estimated = estimated, incomplete = stopped ~= nil or nil }, nil
     end, q.min_seq)
 end

@@ -754,7 +754,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Item-table filters, keyset paging, text search and the get, explain and links views." }
     source: file://query_test.lua
     method: run
-    modules: [json, base64]
+    modules: [json, base64, registry]
     imports:
       database: app:database
       test: wippy.test:test

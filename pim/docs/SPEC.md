@@ -866,6 +866,7 @@ with a digest for longer encodings. PostgreSQL stores these lexemes in an indexe
 array so the search representation can hold every token across the lineage.
 An input with no tokens has no text matches. SKU prefix matching uses the entire
 input, including punctuation.
+Search encoding and continuation serialization failures return native errors to the caller.
 
 An item sort puts nulls last in both directions and breaks ties by ascending
 product ID. A filtered page admits candidates in that order before applying

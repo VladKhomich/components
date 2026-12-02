@@ -9,6 +9,7 @@ local types = require("types")
 local json = require("json")
 local base64 = require("base64")
 local database = require("database")
+local registry = require("registry")
 
 type Map = { [string]: unknown }
 
@@ -52,7 +53,56 @@ local function distinct(list: { string }): boolean
     return true
 end
 
+local function with_runtime_refusal(id: string, declaration: string, replacement: string, run: () -> ())
+    local original = assert(registry.get(id))
+    local data = {}
+    for key, value in pairs(original.data) do data[key] = value end
+    local start, last = (data.source :: string):find(declaration, 1, true)
+    assert(start and last, declaration)
+    data.source = data.source:sub(1, start - 1) .. replacement .. data.source:sub(last + 1)
+    local change = assert(registry.snapshot()):changes()
+    change:update({ id = id, kind = original.kind, meta = original.meta, data = data })
+    assert(not select(2, change:apply()))
+    local ok, err = pcall(run)
+    local restore = assert(registry.snapshot()):changes()
+    restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })
+    assert(not select(2, restore:apply()))
+    assert(ok, tostring(err))
+end
+
 local function define()
+    test.describe("query runtime errors", function()
+        test.it("returns a text token hash failure", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            with_runtime_refusal("kickside.pim.domain:search", 'local hash = require("hash")',
+                [[local hash = { sha256 = function()
+                    return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "fixture_hash_failed" } })
+                end }]], function()
+                    local out, err = query(h, { text = string.rep("x", 65) })
+                    test.is_nil(out)
+                    test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                    test.is_true(err:retryable())
+                    test.eq(err:details().code, "fixture_hash_failed")
+                end)
+        end)
+
+        test.it("returns a continuation encoding failure", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            with_runtime_refusal("kickside.pim.read:products", 'local json = require("json")',
+                [[local json = { decode = require("json").decode, encode = function()
+                    return nil, errors.new({ kind = errors.INTERNAL, retryable = false, details = { code = "fixture_query_encode_failed" } })
+                end }]], function()
+                    local out, err = query(h, { limit = 1 })
+                    test.is_nil(out)
+                    test.eq(assert(err):kind(), errors.INTERNAL)
+                    test.is_false(err:retryable())
+                    test.eq(err:details().code, "fixture_query_encode_failed")
+                end)
+        end)
+    end)
+
     test.describe("generated catalog objects", function()
         test.it("prefixes every generated catalog table and index", function()
             local h = fixture.catalog()

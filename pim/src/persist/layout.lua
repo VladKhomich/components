@@ -243,7 +243,12 @@ function M.write_rows(db: persist_types.Executor, dialect: string, t: persist_ty
             if c.kind == "flag" then v = row.flags[c.column] else v = row.values[c.column] end
             if v == nil then params[#params + 1] = sql.NULL else params[#params + 1] = v end
         end
-        local body = searchable and search.body(row.text or "") or ""
+        local body = ""
+        if searchable then
+            local encoded, search_err = search.body(row.text or "")
+            if search_err then return search_err end
+            body = encoded :: string
+        end
         if pg and searchable then params[#params + 1] = body end
         item_rows[#item_rows + 1] = params
         for column, keys in pairs(row.sets) do
