@@ -67,6 +67,7 @@ const declaredFixtures = new Set([
   'work/test/src/retention_fleet.yaml: private Work reference: kickside.work.jobs:retention',
   // Realtime capture receives process.send, which the runtime checks against the target process id.
   'work/test/src/_index.yaml: wildcard allow policy: realtime_capture_events',
+  'work-planning/test/src/_index.yaml: wildcard allow policy: realtime_notices',
   // Parked-migration case injects a fault into the migration command.
   'work-admin/test/.wippy.yaml: override of a private or production entry: kickside.work.command:migration:imports.component',
   'work-admin/test/.wippy.yaml: private Work reference: kickside.work.command:migration',
