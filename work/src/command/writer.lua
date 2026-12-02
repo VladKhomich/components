@@ -20,7 +20,6 @@ local principals = require("principals")
 local identifiers = require("identifiers")
 local rules = require("rules")
 local plan_rules = require("plan_rules")
-local plugin_lifecycle = require("plugin_lifecycle")
 local types = require("types")
 local uuid = require("uuid")
 
@@ -69,10 +68,9 @@ function M.owner_access(board_id: string, actor_id: string): error?
     return M.require_access(board_id, M.admin_access())
 end
 
-function M.invariants(board: domain.Board, item: domain.Item, ids: { string }): { domain.Finding }
-    local allowed, findings, err = guards.evaluate(board, item, nil, ids)
-    if err then return { { code = "guard_unavailable", message = err:message() } } end
-    return not allowed and findings or {}
+function M.invariants(board: domain.Board, item: domain.Item, ids: { string }): ({ domain.Finding }?, error?)
+    local _, findings, err = guards.evaluate(board, item, nil, ids)
+    return findings, err
 end
 
 local function stamp(write: domain.Write, ctx: types.ApplyContext, audit: string?)
@@ -351,10 +349,6 @@ function M.run(command: types.Command, plan: (types.PlanContext) -> (types.Write
     if not until_at then return nil, deadline_err end
     if command.deadline and command.deadline.ns < until_at.ns then until_at = command.deadline end
     if clock.passed(until_at, time.now()) then return nil, failure.busy() end
-    if not command.replay_only then
-        local reconcile_err = plugin_lifecycle.reconcile(board_id)
-        if reconcile_err then return nil, reconcile_err end
-    end
     local boundary: integer?
     local boundary_err: error?
     if command.key then

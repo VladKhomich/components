@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local board_repo = require("board_repo")
-local funcs = require("funcs")
-local logger = require("logger")
 local database = require("database")
 local failure = require("failure")
 local writer = require("writer")
@@ -43,10 +41,6 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
             return { as_of = ctx.head, outcomes = {}, writes = writes }, nil
         end)
     if not committed then return nil, err end
-    if committed.applied then
-        local _, publish_err = funcs.call("kickside.work.command:publish_meta", { thread_id = request.board_id })
-        if publish_err then logger:warn("Work board metadata publication failed", { board_id = request.board_id, error = tostring(publish_err) }) end
-    end
     return { board_id = request.board_id, status = committed.applied and "updated" or "unchanged", seq = committed.seq, as_of = committed.as_of }, nil
 end
 

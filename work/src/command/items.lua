@@ -210,8 +210,10 @@ function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
                 if err or not definition then return plan_rules.failed(err :: error) end
                 local ids = process.invariants(definition, item)
                 if #ids > 0 or #(item.findings or {}) > 0 then
-                    item.findings = writer.invariants(work.board, item, ids)
-                    event.body.findings = item.findings
+                    local findings, guard_err = writer.invariants(work.board, item, ids)
+                    if guard_err then return plan_rules.failed(guard_err) end
+                    item.findings = findings
+                    event.body.findings = findings
                     if #ids > 0 then plan.head = work.board.applied_seq end
                 end
             end

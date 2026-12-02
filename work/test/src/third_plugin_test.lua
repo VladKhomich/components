@@ -51,6 +51,9 @@ local function define()
             test.eq(schema.pack.id, PACK)
             test.eq(schema.pack.version, pack.version)
             steps.call(packed, "update", { ui_app = APP })
+            steps.wait_for_meta(packed.id, "publication of the Dispatch UI app", function()
+                return steps.call(packed, "get_meta", {}).meta.ui_app == APP
+            end)
             local boards = assert(admin.call("list", { ui_app = APP })).boards
             test.eq(boards[1].board_id, packed.id)
         end)

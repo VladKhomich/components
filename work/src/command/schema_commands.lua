@@ -2,7 +2,6 @@
 local board_repo = require("board_repo")
 local schema_repo = require("schema_repo")
 local job_repo = require("job_repo")
-local plugin_lifecycle = require("plugin_lifecycle")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local storage = require("storage")
@@ -104,8 +103,6 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             expected_generation = request.expected_generation, source = request.source or "api", origin = request.origin,
             plugin_configs = request.plugin_configs, resolutions = request.resolutions, reviewed = reviewed and reviewed.fingerprint })
     end
-    local reconcile_err = plugin_lifecycle.reconcile(board_id)
-    if reconcile_err then return nil, reconcile_err end
     local function replay(): (domain.SchemaResult?, error?)
         if not marker or not hashed then return nil, nil end
         local found, ferr = receipts.replay(board_id, marker)
@@ -206,8 +203,6 @@ function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.Res
     end)
     if perr then return nil, perr end
     if not parked then return nil, failure.invalid("board has no parked migration", { code = "no_parked_migration" }) end
-    local reconcile_err = plugin_lifecycle.reconcile(board_id)
-    if reconcile_err then return nil, reconcile_err end
     local woken, werr = jobs.wake_job(parked.job_id, { control = true })
     if werr or not woken then return nil, errors.wrap(werr or errors.new({ kind = errors.INTERNAL, retryable = false, message = "operation returned no result", details = { code = "internal" } }), "migration wake failed") end
     return { resumed = woken.woken == true, job_id = parked.job_id }, nil

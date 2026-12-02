@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local automations = require("automations")
 local component = require("component")
 local envelope = require("envelope")
 local component_types = require("component_types")
@@ -75,10 +76,9 @@ function M.plan(board_id: string, base: domain.PackData?, incoming: domain.PackD
         local found, ferr = component.query({ component_ids = { id }, include = { meta = true }, access_mask = component.ACCESS.ADMIN :: integer, limit = 1 })
         if ferr then return nil, nil, nil, ferr :: error end
         if found and found[1] then
-            local context, cerr = component.get_context(id, component.ACCESS.ADMIN)
-            if cerr then return nil, nil, nil, cerr :: error end
-            if not context then return nil, nil, nil, errors.new({ kind = errors.INTERNAL, message = "pack resource has no context", details = { code = "row_corrupt" } }) end
-            local input = (context :: { _portable_input: domain.Json })._portable_input
+            local config, read_err = automations.read_config(id)
+            if not config then return nil, nil, nil, read_err end
+            local input = config._portable_input
             if type(input) ~= "table" then return nil, nil, nil, errors.new({ kind = errors.INTERNAL, message = "pack automation has no stored declaration", details = { code = "row_corrupt" } }) end
             local_automations[#local_automations + 1] = { id = entry.id, type = found[1].impl_id, input = input :: domain.JsonObject }
         end

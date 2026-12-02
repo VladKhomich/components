@@ -62,6 +62,7 @@ entries:
     - id: stages
       type: app:pack_automation
       input: &id017
+        title: Stage consumer
         board_id: $board
     traits: &id006
     - app:pack_trait

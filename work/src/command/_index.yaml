@@ -67,7 +67,6 @@ entries:
     identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules
     plan_rules: kickside.work.domain:plans
-    plugin_lifecycle: kickside.work.command:plugin_lifecycle
 - name: sync
   kind: function.lua
   meta: {private: true}
@@ -123,7 +122,6 @@ entries:
   source: file://schema_commands.lua
   modules: [funcs]
   imports:
-    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     board_repo: kickside.work.persist:board_repo
     schema_repo: kickside.work.persist:schema_repo
     job_repo: kickside.work.persist:job_repo
@@ -232,7 +230,6 @@ entries:
   source: file://configure.lua
   modules: [funcs]
   imports:
-    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     defaults: kickside.work.settings:defaults
@@ -385,7 +382,6 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
-    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     operation_status: kickside.work.domain:operations
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
@@ -429,7 +425,6 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
-    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     threads: kickside.work.command:threads
     operation_status: kickside.work.domain:operations
     access: kickside.work.read:access
@@ -459,9 +454,6 @@ entries:
     domain: kickside.work:types
     database: kickside.work.persist:db
     ui_app: kickside.work.plugins:ui_apps
-  modules:
-  - funcs
-  - logger
 - name: pack_plan
   kind: library.lua
   source: file://pack_plan.lua
@@ -484,7 +476,6 @@ entries:
   modules:
   - funcs
   imports:
-    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     work_types: kickside.work:types
     planner: kickside.work.command:pack_plan
     receipts: kickside.work.command:receipts
@@ -497,6 +488,7 @@ entries:
   kind: library.lua
   source: file://pack_resources.lua
   imports:
+    automations: kickside.automation:automation
     envelope: kickside.component:envelope
     component_types: kickside.component:types
     component: kickside.component:component
@@ -578,7 +570,6 @@ entries:
     outcomes: kickside.work.domain:outcomes
     data_error: kickside.work.domain:data_error
     types: kickside.work.command:types
-    admission: kickside.workflows.runs:admission
     apply_ops: kickside.work.command:apply_ops
     component: kickside.component:component
     domain: kickside.work:types
@@ -807,7 +798,7 @@ entries:
 - name: plugin_lifecycle
   kind: library.lua
   source: file://plugin_lifecycle.lua
-  modules: &plugin_lifecycle_modules [json, logger, uuid]
+  modules: &plugin_lifecycle_modules [json, uuid]
   imports: &plugin_lifecycle_imports
     plugins: kickside.work.read:plugins
     attachments: kickside.work.command:attachments

@@ -43,8 +43,7 @@ function M.remove(board_id: string, row: domain.PluginAttachment, before_delete:
     local derr = before_delete()
     if derr then return derr end
     local _, err = component.system_delete(row.attachment_id)
-    if err and not (err:kind() == errors.CONFLICT and (err:details() or {}).cleanup_pending == true) then return err :: error end
-    return nil
+    return err :: error?
 end
 
 function M.ensure(board_id: string, row: domain.PluginAttachment, manifest: string?, actor: string?): error?
