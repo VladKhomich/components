@@ -1,19 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local M = { TEXT = "kickside.work.search:text", KEY = "kickside.work.search:key" }
+local M = { TEXT = "kickside.work.search:text", KEY = "kickside.work.search:key", BOTH = "key_and_text" }
 local TEXT, KEY = M.TEXT, M.KEY
 
-function M.configured(scopes: { string }): (string?, error?)
-    local scope: string? = nil
+function M.configured(scopes: { string }): string?
+    local key, text = false, false
     for _, id in ipairs(scopes) do
-        if id == KEY or id == TEXT then
-            if scope then
-                return nil, errors.new({ kind = errors.INVALID, message = "adopt one Work Search scope",
-                    details = { code = "search_scope_invalid" } })
-            end
-            scope = id
-        end
+        key = key or id == KEY
+        text = text or id == TEXT
     end
-    return scope, nil
+    if text then return key and M.BOTH or TEXT end
+    return key and KEY or nil
 end
 
 local function text(value: unknown): string
@@ -26,7 +22,7 @@ function M.key_query(query: string): string?
 end
 
 function M.content(scope: string, key: string, values: { [string]: unknown }?): string
-    if scope ~= TEXT or not values then return key end
+    if scope == KEY or not values then return key end
     return table.concat({ key, text(values.title), text(values.description) }, " ")
 end
 

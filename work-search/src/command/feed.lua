@@ -42,8 +42,7 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
     if open_err or not board then return nil, open_err end
     local schema, err = board:get_schema({ board_id = id })
     if err or not schema then return nil, err end
-    local scope, scope_err = text.configured(schema.declaration.scopes or {})
-    if scope_err then return nil, scope_err end
+    local scope = text.configured(schema.declaration.scopes or {})
     local state, load_err = db.with_db(function(ex: db.Executor): (types.State?, error?)
         local loaded, err = index_repo.load(ex, attachment)
         return loaded or {}, err

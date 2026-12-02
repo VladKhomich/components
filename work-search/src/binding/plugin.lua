@@ -28,6 +28,7 @@ local function describe(): { [string]: unknown }
                     kind = "kickside.work.search:items",
                     input = "state",
                     worker = "kickside.work.search.command:feed",
+                    revision = 2,
                 },
             },
         },
