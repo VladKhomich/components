@@ -297,6 +297,7 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    job_types: kickside.core.jobs:types
     outcomes: kickside.work.domain:outcomes
     threads: kickside.work.command:threads
     work_types: kickside.work:types
@@ -309,6 +310,8 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
+    job_types: kickside.core.jobs:types
+    threads: kickside.work.command:threads
     planner: kickside.work.command:move_plan
     operation_commands: kickside.work.command:operations
     events: kickside.work.command:writer
@@ -336,7 +339,6 @@ entries:
     move: kickside.work.jobs:move_commands
     types: kickside.work.command:types
     writer: kickside.work.command:writer
-    threads: kickside.work.command:threads
     job_types: kickside.core.jobs:types
     pack: kickside.work.jobs:pack_commands
   security:
@@ -398,6 +400,7 @@ entries:
   - registry
   - time
   imports:
+    job_types: kickside.core.jobs:types
     outcomes: kickside.work.domain:outcomes
     threads: kickside.work.command:threads
     identity: kickside.execution:execution_identity

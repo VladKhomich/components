@@ -5,6 +5,8 @@ local operation_commands = require("operation_commands")
 local events = require("events")
 local receipts = require("receipts")
 local domain = require("domain")
+local threads = require("threads")
+local job_types = require("job_types")
 local M = {}
 
 local function incoming(owner: domain.OperationRow, plan: domain.MovePlan): error?
@@ -19,6 +21,7 @@ local function incoming(owner: domain.OperationRow, plan: domain.MovePlan): erro
     -- The target head keeps the mapped schema, hierarchy and relation population at its prepared position.
     for _, write in ipairs(writes) do write.expect_head = plan.target_seq end
     local _, aerr = events.system(plan.to_board, key, writes, {}, owner.deadline)
+    if aerr and threads.mismatch(aerr) then return job_types.error_with_retryable(aerr, true) end
     return aerr
 end
 
@@ -40,6 +43,7 @@ function M.batch(owner: domain.OperationRow): (boolean?, error?)
             expect_subject = event.subject, expect_version = item.version + 1 }
     end
     local _, oerr = events.system(owner.board_id, "move/" .. owner.operation_id .. "/out", writes, {}, owner.deadline)
+    if oerr and threads.mismatch(oerr) then return nil, job_types.error_with_retryable(oerr, true) end
     if oerr then return nil, oerr end
     owner.processed = #plan.items
     owner.counts.applied = #plan.items

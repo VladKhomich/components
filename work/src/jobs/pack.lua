@@ -17,6 +17,7 @@ local writer = require("writer")
 local limits = require("limits")
 local outcomes = require("outcomes")
 local threads = require("threads")
+local job_types = require("job_types")
 local M = {}
 function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     if owner.status == "done" then return true, nil end
@@ -87,7 +88,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
                     for _, outcome in ipairs(applied.outcomes) do
                         if outcome.status == "conflict" then
                             local refusal = outcomes.error(outcome.status, outcome.findings, outcome.error)
-                            if refusal and threads.mismatch(refusal) then return nil, refusal end
+                            if refusal and threads.mismatch(refusal) then return nil, job_types.error_with_retryable(refusal, true) end
                         end
                     end
                     return nil, errors.new({ kind = errors.INVALID, message = "pack starter items are refused", details = { code = "pack_starter_refused", outcomes = applied.outcomes } })

@@ -6,11 +6,13 @@ local events = require("events")
 local limits = require("limits")
 local outcomes = require("outcomes")
 local threads = require("threads")
+local job_types = require("job_types")
 local M = {}
 local function publish(owner: work_types.OperationRow, total: integer): (boolean?, error?)
     local status = owner.status == "finishing" and "done" or owner.status
     if owner.status == "finishing" or (owner.counts.applied or 0) > 0 then
         local err = events.progress(owner.board_id, owner.operation_id, "bulk", owner.processed, total, status, owner.counts, owner.deadline)
+        if err and threads.mismatch(err) then return nil, job_types.error_with_retryable(err, true) end
         if err then return nil, err end
     end
     if owner.status == "finishing" then
@@ -67,7 +69,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
         for _, outcome in ipairs(result.outcomes) do
             if outcome.status == "conflict" then
                 local refusal = outcomes.error(outcome.status, outcome.findings, outcome.error)
-                if refusal and threads.mismatch(refusal) then return nil, refusal end
+                if refusal and threads.mismatch(refusal) then return nil, job_types.error_with_retryable(refusal, true) end
             end
             owner.counts[outcome.status] = (owner.counts[outcome.status] or 0) + 1
         end
