@@ -6,12 +6,12 @@ import { test } from 'node:test'
 const root = new URL('../', import.meta.url)
 const read = file => readFile(new URL(file, root), 'utf8')
 
-test('the host supplies the Kanban static server', async () => {
+test('the Kanban static server is a host requirement that defaults to the application gateway', async () => {
   const entries = await read('src/_index.yaml')
   const requirement = entries.split('- name: ui_server\n')[1]?.split('\n- name: ')[0]
   assert.ok(requirement)
   assert.match(requirement, /value_kind: http\.service/)
-  assert.doesNotMatch(requirement, /^\s+default:/m)
+  assert.match(requirement, /^\s+default: app:gateway$/m)
 })
 
 test('member discovery keeps registry and page access separate', async () => {
