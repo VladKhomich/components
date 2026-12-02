@@ -18,7 +18,7 @@ type WriteConfig = { catalog_id: string?, source: string? }
 type Input = { sku: string?, family: string?, parent_sku: string?, seq: integer?, status: string?,
     set: { types.ValueEntry }?, clear: { types.ValueEntry }?, unset: { types.ValueEntry }? }
 type WriteRequest = { trace_context: types.TraceContext?, config: WriteConfig?, sink_op: string?, input: Input?, idempotency_key: string?,
-    origin: string?, automation_ref: unknown }
+    origin: string?, automation_ref: unknown, dest_ref: { product_id: string }? }
 type WriteResult = { success: boolean, result: string?, dest_ref: { product_id: string? }? } | Failure
 type Details = { findings: { types.Finding } }
 

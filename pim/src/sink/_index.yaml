@@ -6,7 +6,7 @@ entries:
   - name: write
     kind: function.lua
     meta:
-      comment: Products sink write - one sku upsert per call through the single write path.
+      comment: Upserts one product by mapped product ID or SKU.
     source: file://write.lua
     method: write
     imports:
@@ -20,7 +20,7 @@ entries:
     kind: contract.binding
     meta:
       title: PIM products
-      comment: Upserts products by sku into a catalog; config names the catalog and the registered source.
+      comment: Upserts products by mapped product ID or SKU.
       group: PIM
       class: kickside.pim
       icon: tabler:packages
@@ -40,10 +40,6 @@ entries:
       group: PIM
       class: kickside.pim
     binding: kickside.pim.sink:products
-    input_mode: transform_output
-    capabilities:
-      receipt_identity: 2
-      structured_failure: 1
     operations:
       upsert: {}
     config_schema:
@@ -75,7 +71,18 @@ entries:
           "value": { "type": "object", "required": ["attr"], "properties": {
           "attr": { "type": "string" }, "ctx": { "anyOf": [{ "type": "object", "additionalProperties": { "type": "string" } }, { "type": "array", "maxItems": 0 }] }, "value": {} } } } }
     output_schema: |
-      { "type": "object", "properties": { "product_id": { "type": "string" } } }
+      { "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object", "additionalProperties": false, "required": ["success"],
+        "properties": {
+          "success": { "type": "boolean" },
+          "result": { "enum": ["created", "updated", "noop"] },
+          "dest_ref": { "type": "object", "required": ["product_id"], "properties": { "product_id": { "type": "string" } } },
+          "error": { "type": "object", "required": ["code", "message", "retriable", "scope"], "properties": {
+            "code": { "type": "string" }, "message": { "type": "string" }, "retriable": { "type": "boolean" },
+            "scope": { "enum": ["flow", "provider", "item"] }, "details": { "type": "object" } } } },
+        "if": { "properties": { "success": { "const": true } } },
+        "then": { "required": ["result", "dest_ref"], "properties": { "error": false } },
+        "else": { "required": ["error"], "properties": { "result": false, "dest_ref": false } } }
 
   - name: data_error
     kind: library.lua
@@ -130,6 +137,25 @@ entries:
         type: string
         required: true
         title: Channel
+    output_schema: &pull_output |
+      { "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object", "additionalProperties": false, "required": ["success"],
+        "properties": {
+          "success": { "type": "boolean" },
+          "items": { "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["item_key", "dedup_key", "op"],
+            "properties": {
+              "item_key": { "type": "string", "minLength": 1 }, "dedup_key": { "type": "string", "minLength": 1 },
+              "op": { "enum": ["upsert", "delete"] }, "source_version": { "type": "string", "minLength": 1 },
+              "occurred_at": { "type": "string", "format": "date-time" }, "payload": { "type": "object" } },
+            "if": { "properties": { "op": { "const": "upsert" } } }, "then": { "required": ["payload"] } } },
+          "next_cursor": { "type": "object" }, "has_more": { "type": "boolean" },
+          "error": { "type": "object", "required": ["code", "message", "retriable", "scope"], "properties": {
+            "code": { "type": "string" }, "message": { "type": "string" }, "retriable": { "type": "boolean" },
+            "scope": { "enum": ["flow", "provider", "item"] }, "details": { "type": "object" } } } },
+        "if": { "properties": { "success": { "const": true } } },
+        "then": { "required": ["items", "next_cursor", "has_more"], "properties": { "error": false } },
+        "else": { "required": ["error"], "properties": { "items": false, "next_cursor": false, "has_more": false } } }
 
 
   - name: pull_products
@@ -165,6 +191,7 @@ entries:
         title: Catalog
       families: { type: array, items: { type: string }, title: Families }
       aspects: { type: array, items: { type: string }, title: Aspects }
+    output_schema: *pull_output
 
   - name: pull_proposals
     kind: function.lua
@@ -197,6 +224,7 @@ entries:
         required: true
         role: primary
         title: Catalog
+    output_schema: *pull_output
 
   - name: types
     kind: library.lua
