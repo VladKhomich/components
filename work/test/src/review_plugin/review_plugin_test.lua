@@ -354,7 +354,7 @@ local function define()
             local prior = body(h, REGISTER).token
             for _, revision in ipairs({ 2, 1 }) do
                 revise(PLUGIN, function(meta) meta.capabilities.projections[1].revision = revision end)
-                steps.call(h, "update", {})
+                steps.call(h, "configure_plugin", { plugin = PLUGIN })
                 steps.wait_for("state projection revision " .. revision, function(): boolean
                     local got = body(h, REGISTER)
                     local health = active(h).projections[REGISTER]
