@@ -25,19 +25,36 @@ local function define()
     test.describe("plugin descriptions", function()
         test.it("returns a refused description cache write to the caller", function()
             local h = fixture.catalog({ bare = true })
-            local id = "kickside.pim.security:plugin_description_cache"
+            local id = "kickside.pim.plugins:catalog"
             local original = assert(registry.get(id))
+            local data = {}
+            for key, value in pairs(original.data) do data[key] = value end
+            local source, injected = (data.source :: string):gsub('local store = require%("store"%)', [[
+                local runtime_store = require("store")
+                local store = { get = function(name)
+                    local cache, err = runtime_store.get(name)
+                    if err then return nil, err end
+                    return {
+                        get = function(_, key) return cache:get(key) end,
+                        release = function() return cache:release() end,
+                        set = function()
+                            return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false,
+                                message = "fixture refused cache write", details = { marker = "cache refusal" } })
+                        end,
+                    }, nil
+                end }
+            ]], 1)
+            test.eq(injected, 1)
+            data.source = source
             local update = assert(registry.snapshot()):changes()
-            update:update({ id = id, kind = original.kind, meta = original.meta, data = {
-                policy = { resources = { "kickside.pim.plugins:descriptions" },
-                    actions = { "store.get", "store.key.get" }, effect = "allow" },
-            } })
+            update:update({ id = id, kind = original.kind, meta = original.meta, data = data })
             assert(not select(2, update:apply()))
             local ok, err = pcall(function()
                 local out, refused = h.call("schema_options", {})
                 test.is_nil(out)
-                test.eq(assert(refused):kind(), errors.PERMISSION_DENIED)
+                test.eq(assert(refused):kind(), errors.PERMISSION_DENIED, tostring(refused))
                 test.eq(refused:details().code, "plugin_cache_unavailable")
+                test.eq(refused:details().marker, "cache refusal")
             end)
             local restore = assert(registry.snapshot()):changes()
             restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })
