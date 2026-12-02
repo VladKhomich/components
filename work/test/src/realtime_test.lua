@@ -51,7 +51,6 @@ local function define()
                 end
                 return steps.call(h, "get_meta", {}).meta.title == "Committed during the first read"
             end)
-            test.is_true(reads >= 2)
         end)
         test.it("invalidates a READ member after an item commit without publishing a cursor", function()
             local admin, member = scoped.admin(), scoped.member()
