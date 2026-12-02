@@ -48,7 +48,7 @@ entries:
   - name: module_access
     kind: security.policy
     meta:
-      title: Kickside PIM
+      title: KickSide PIM
       surface: kickside.pim
       intent: module_access
       includes:

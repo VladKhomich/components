@@ -212,7 +212,7 @@ entries:
 - name: work_admin
   kind: security.policy
   meta:
-    title: Kickside Work administration
+    title: KickSide Work administration
     surface: kickside.work
     intent: module_management
     includes:
@@ -606,7 +606,7 @@ entries:
 - name: module_access
   kind: security.policy
   meta:
-    title: Kickside Work
+    title: KickSide Work
     surface: kickside.work
     intent: module_access
     includes:

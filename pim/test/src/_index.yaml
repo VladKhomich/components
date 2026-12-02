@@ -67,7 +67,7 @@ entries:
 
   - name: definition
     kind: ns.definition
-    meta: { title: Kickside PIM Test Harness }
+    meta: { title: KickSide PIM Test Harness }
 
   - name: db
     kind: db.sql.sqlite
