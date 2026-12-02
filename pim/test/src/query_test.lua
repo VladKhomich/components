@@ -8,6 +8,7 @@ local steps = require("steps")
 local types = require("types")
 local json = require("json")
 local base64 = require("base64")
+local database = require("database")
 
 type Map = { [string]: unknown }
 
@@ -52,6 +53,45 @@ local function distinct(list: { string }): boolean
 end
 
 local function define()
+    test.describe("generated catalog objects", function()
+        test.it("prefixes every generated catalog table and index", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            test.eq(count(h, { text = "Ridgeline" }), 6)
+            local db = assert(database.open())
+            local base = tostring(assert(database.catalog(db, h.id)).item_table)
+            local pattern = base:gsub("_", "!_") .. "!_%"
+            local pg = db:type() == "postgres"
+            local objects = assert(db:query(pg and [[
+                SELECT tablename AS name FROM pg_tables WHERE schemaname = current_schema() AND tablename LIKE $1 ESCAPE '!'
+                UNION ALL SELECT indexname AS name FROM pg_indexes WHERE schemaname = current_schema() AND tablename LIKE $1 ESCAPE '!'
+            ]] or [[
+                SELECT name FROM sqlite_master WHERE tbl_name LIKE $1 ESCAPE '!' AND type IN ('table', 'index')
+                    AND name NOT GLOB 'sqlite_autoindex_*'
+            ]], { pattern }))
+            db:release()
+            local found: { [string]: boolean } = {}
+            for _, object in ipairs(objects) do
+                local name = tostring(object.name)
+                test.eq(name:sub(1, 13), "kickside_pim_", name)
+                test.is_true(#name <= 63, name)
+                found[name] = true
+            end
+            test.is_true(found[base .. "_item"])
+            test.is_true(found[base .. "_set"])
+            test.is_true(found[base .. "_set_lookup"])
+            if pg then
+                test.is_true(found[base .. "_item_pkey"])
+                test.is_true(found[base .. "_set_pkey"])
+                test.is_true(found[base .. "_item_search"])
+            else
+                for _, suffix in ipairs({ "", "_config", "_content", "_data", "_docsize", "_idx" }) do
+                    test.is_true(found[base .. "_fts" .. suffix], suffix)
+                end
+            end
+        end)
+    end)
+
     test.describe("filters", function()
         test.it("refuses unknown ops, empty lists and missing values", function()
             local h = fixture.catalog()
