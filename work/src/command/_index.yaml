@@ -664,6 +664,7 @@ entries:
   source: file://schema_plan.lua
   modules: [funcs, time]
   imports:
+    component: kickside.component:component
     board_repo: kickside.work.persist:board_repo
     item_repo: kickside.work.persist:item_repo
     schema_repo: kickside.work.persist:schema_repo
