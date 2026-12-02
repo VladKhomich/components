@@ -102,6 +102,7 @@ entries:
     imports:
       command_types: kickside.pim.command:types
       domain_items: kickside.pim.domain:items
+      error_envelope: kickside.contract:error_envelope
       derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references
@@ -387,13 +388,12 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       product_commands: kickside.pim.command:product_commands
       schema_commands: kickside.pim.command:schema_commands
-      jobs: kickside.core.jobs:jobs
-      execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
       references: kickside.pim.domain:references
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       import_repo: kickside.pim.persist:import_repo
+      writer: kickside.pim.command:writer
 
   - name: portable_files
     kind: library.lua

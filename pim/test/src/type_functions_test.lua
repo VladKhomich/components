@@ -159,6 +159,24 @@ local function define()
             test.eq(err:details().code, "contract_unavailable")
             test.is_nil((steps.get(h, "B-1")))
         end)
+
+        test.it("preserves the form error when normalization answers an invalid value", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = {
+                plugins = { { use = "app:seam_fixture" } },
+                aspects = { { namespace = "ids", attributes = { { code = "bad", type = "app:broken_type" } } } },
+            } }))
+            local result, err = h.call("apply", { items = {
+                { product = { sku = "INVALID-REFINEMENT" }, create = {}, set = { { attr = "ids.bad", value = "out-of-form" } } },
+            } })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INVALID)
+            test.is_false(err:retryable())
+            local cause = err:details().cause
+            test.eq(cause.kind, errors.INVALID)
+            test.is_false(cause.retryable)
+            test.is_nil((steps.get(h, "INVALID-REFINEMENT")))
+        end)
     end)
 end
 

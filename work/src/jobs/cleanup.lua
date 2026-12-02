@@ -82,17 +82,17 @@ function M.prune(db: storage.Database, board_id: string, limit: integer, cursor:
     return pruned, nil
 end
 
-function M.retire_operation(db: storage.Database, board_id: string, before: string, kind: string?, key: string?, after: string?): (boolean?, error?, string?)
-    local row, rerr = operation_repo.retirement_candidate(db, db:type(), board_id, before, kind, key, after)
+function M.retire_operation(db: storage.Database, board_id: string, before: string, after: string): (boolean?, error?, string?)
+    local row, rerr = operation_repo.retirement_candidate(db, db:type(), board_id, before, after)
     if rerr then return nil, rerr end
     if not row then return false, nil end
-    local next_after = not kind and (codec.encode({ at = row.retention_at, id = row.operation_id }) :: string) or nil
+    local next_after = codec.encode({ at = row.retention_at, id = row.operation_id }) :: string
     if codec.int(row.eligible) ~= 1 then return false, nil, next_after end
     local id = row.operation_id :: string
     local subject = (row.kind :: string) .. ":" .. id
     local _, perr = jobs.purge_slot({ namespace = "kickside.work", scope = board_id, key = subject })
     if perr then
-        if not kind and (perr:details() or {}).cleanup_pending then return true, nil, after or "" end
+        if (perr:details() or {}).cleanup_pending then return true, nil, after end
         return nil, perr
     end
     local retirement_err = threads.retire(board_id, { subject })

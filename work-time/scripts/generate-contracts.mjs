@@ -202,8 +202,8 @@ await writeBlock('src/security/_index.yaml', `- name: module_access
     - ${namespace}:estimate_fields
     - ${namespace}.events:worklog.changed
     - ${namespace}.events:time.over_estimate
-    - ${namespace}:worklog_changed_port
-    - ${namespace}:over_estimate_port
+    - ${namespace}.events:worklog_changed_port
+    - ${namespace}.events:over_estimate_port
 ${resources(contractResources)}
     actions: [registry.get, registry.find]
     effect: allow

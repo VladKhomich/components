@@ -4,40 +4,17 @@ local asset_file_repo = require("asset_file_repo")
 local database = require("database")
 local content = require("content")
 local jobs = require("jobs")
-local json = require("json")
 local outbox = require("outbox")
 local policy = require("policy")
 local preview_repo = require("preview_repo")
 local repo = require("message_repo")
-local scratch = require("scratch")
 local funcs = require("funcs")
 local upload_refs = require("upload_ref_repo")
 local history = require("history_repo")
-local live = require("live")
 local live_repo = require("live_repo")
 local thread_events = require("thread_events")
-local thread_commands = require("thread_commands")
-local events = require("events")
 
 local M = {}
-
-local function release_stranded_restores(threads: types.LibraryThreads, now: integer): error?
-    local reservations, err = database.with_db(function(ex: database.Executor): ({types.RestoreReservation}?, error?)
-        return asset_file_repo.due_restores(ex, now, policy.BATCH)
-    end)
-    if err then return err end
-    for _, row in ipairs(reservations) do
-        local event, lookup_err = thread_commands.find_command(threads, row.restore_author, "restore",
-            row.restore_command_id, events.ASSET_RESTORED)
-        if lookup_err then return lookup_err end
-        local update = event and asset_file_repo.confirm_restore or asset_file_repo.release_hold
-        local _, update_err = database.with_tx(function(tx: database.Transaction): (boolean?, error?)
-            return update(tx, row.upload_id, row.hold_id)
-        end)
-        if update_err then return update_err end
-    end
-    return nil
-end
 
 local function collect(now_ms: integer, boundary: integer, limit: integer, retry_at: integer): (integer?, {types.BlockedAsset}?, error?)
     local claimed, claim_err = database.with_tx(function(tx: database.Transaction, dialect: string): ({types.Record}?, error?)
@@ -103,8 +80,6 @@ local function prune_previews(now: integer): (integer?, error?)
     end)
     if err then return nil, err end
     if #ids > 0 then
-        local _, clear_err = scratch.clear_expired(ids)
-        if clear_err then return nil, clear_err end
         local _, prune_err = database.with_tx(function(tx: database.Transaction): (boolean?, error?)
             return preview_repo.prune(tx, ids)
         end)
@@ -136,27 +111,6 @@ local function prune_messages(now: integer, retention_ms: integer, preview_expir
 end
 
 function M.sweep(now: integer, retention_ms: integer, input: types.OwnerInput): (types.OwnerResult?, error?)
-    local change = input.change
-    local locator = change and change.owner_locator
-    if locator and locator.kind == "mail-library" and change.kind == "lease_released" and change.job_id then
-        local job, err = jobs.get_job(change.job_id)
-        if err then return nil, err end
-        if job and job.job_type == "kickside.mail.jobs:library_sync" and job.status == "dead" then
-            local after_seq: integer?
-            if job.attempts < job.max_attempts then
-                local payload, decode_err = json.decode(job.payload :: string)
-                if decode_err then return nil, decode_err end
-                after_seq = math.tointeger(payload.seq)
-                if not after_seq then
-                    return nil, errors.new({kind = errors.INTERNAL, retryable = false,
-                        message = "The library publication job has no template sequence",
-                        details = {code = "mail_library_job_payload_invalid"}})
-                end
-            end
-            local _, reconcile_err = live.reconcile(false, after_seq)
-            if reconcile_err then return nil, reconcile_err end
-        end
-    end
     local reconcile_err = reconcile(now, input)
     if reconcile_err then return nil, reconcile_err end
     local threads, open_err = thread_events.open()
@@ -164,8 +118,6 @@ function M.sweep(now: integer, retention_ms: integer, input: types.OwnerInput): 
     local boundary, boundary_err = thread_events.prune_boundary(threads :: types.LibraryThreads)
     if boundary_err and not errors.is(boundary_err, errors.NOT_FOUND) then return nil, boundary_err end
     local seq = boundary and boundary.max_pruned_seq or 0
-    local release_err = release_stranded_restores(threads :: types.LibraryThreads, now)
-    if release_err then return nil, release_err end
     local history_deleted, history_err = database.with_tx(function(tx: database.Transaction): (integer?, error?)
         return history.prune_below(tx, seq, policy.BATCH)
     end)
@@ -179,11 +131,7 @@ function M.sweep(now: integer, retention_ms: integer, input: types.OwnerInput): 
     local asset_due, asset_err = database.with_db(function(ex: database.Executor): (integer?, error?)
         local mark, mark_err = live_repo.get(ex)
         if mark_err then return nil, mark_err end
-        local due, due_err = asset_file_repo.next_due(ex, mark.projected_seq :: integer)
-        if due_err then return nil, due_err end
-        local restore_check, restore_err = asset_file_repo.next_restore_check(ex)
-        if restore_err then return nil, restore_err end
-        return earlier(due, restore_check), nil
+        return asset_file_repo.next_due(ex, mark.projected_seq :: integer)
     end)
     if asset_err then return nil, asset_err end
     local report = result :: types.OwnerResult

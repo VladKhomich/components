@@ -7,7 +7,6 @@ type CatalogJobInput = types.JobInput<{ catalog_id: string? }>
 type ChecksRunResult = types.SelfCompleted | { checked: boolean }
 type Entry = { item: types.Product, lineage: types.Lineage }
 type BlockedCatalog = { component_id: string, error: error }
-type ImportInput = types.JobInput<{ catalog_id: string, request_id: string }>
 type Pruned = { removed: integer, spent: integer, more: boolean, tombstones: {persist_types.Tombstone}? }
 type Cursor = { trash: string?, next: integer?, archives: { [string]: persist_types.Cursor },
     cycle: string?, complete: { [string]: boolean }? }
@@ -33,7 +32,6 @@ return {
     ChecksRunResult = ChecksRunResult,
     Entry = Entry,
     BlockedCatalog = BlockedCatalog,
-    ImportInput = ImportInput,
     Pruned = Pruned,
     Cursor = Cursor,
     OwnerResult = OwnerResult,

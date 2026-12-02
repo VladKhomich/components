@@ -5,24 +5,11 @@ local json = require("json")
 
 local M = {}
 
-function M.reserve(ex: database.Executor, id: string, expires_at: integer): (boolean?, error?)
-    local _, err = ex:execute([[INSERT INTO kickside_mail_library_preview (id,actor,operation,digest,expected_json,expires_at)
-        VALUES ($1,'','scratch','','{}',$2)]], {id, expires_at})
-    if err then return nil, err end
-    return true, nil
-end
-
 function M.complete(tx: database.Transaction, row: types.PreviewRow): (boolean?, error?)
     local expected, encode_err = json.encode(row.expected)
     if encode_err then return nil, encode_err end
-    local result, err = tx:execute([[UPDATE kickside_mail_library_preview SET actor=$1,operation=$2,digest=$3,expected_json=$4
-        WHERE id=$5 AND operation='scratch']], {row.actor, row.operation, row.digest, expected, row.id})
-    if err then return nil, err end
-    return result.rows_affected == 1, nil
-end
-
-function M.discard(tx: database.Transaction, id: string): (boolean?, error?)
-    local _, err = tx:execute("DELETE FROM kickside_mail_library_preview WHERE id=$1 AND operation='scratch'", {id})
+    local _, err = tx:execute([[INSERT INTO kickside_mail_library_preview (id,actor,operation,digest,expected_json,expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6)]], {row.id, row.actor, row.operation, row.digest, expected, row.expires_at})
     if err then return nil, err end
     return true, nil
 end

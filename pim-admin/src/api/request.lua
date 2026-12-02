@@ -14,8 +14,8 @@ function M.fail(res: http.Response, err: error, code: string?, status: integer?)
     res:write_json(http_errors.response(err))
 end
 
-function M.open(): (http.Request?, http.Response?, string?, error?)
-    local req, res = http.request(), http.response()
+function M.open(max_body: integer?): (http.Request?, http.Response?, string?, error?)
+    local req, res = http.request({ max_body = max_body }), http.response()
     if not res then
         return nil, nil, nil, errors.new({ kind = errors.UNAVAILABLE, message = "HTTP context required",
             details = { code = "http_context_required" } })

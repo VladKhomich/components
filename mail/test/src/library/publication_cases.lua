@@ -38,8 +38,7 @@ local function register(support)
         return resume
     end
 
-    test.it("recovers sends through retention after all three publication attempts fail", function()
-        fixtures.start_retention(state)
+    test.it("records an exhausted publication for its Jobs owner", function()
         api_fixtures.settings("app.mail_harness:capture", "mail@example.org")
         state.capture_configured = true
         local member = api_fixtures.session("editor_sender")
@@ -53,7 +52,7 @@ local function register(support)
         item.preview_id = review({message = item.name, resources = {item}})
         -- An overlay ownership conflict is permanent. Exercise exhausted transient
         -- publication with a retryable worker error and the real Jobs scheduler.
-        local worker = "kickside.mail.jobs:publish_local"
+        local worker = "kickside.mail.jobs:library_sync"
         local snapshot = assert(registry.snapshot())
         local original = assert(snapshot:get(worker))
         state.originals = {original}
@@ -69,6 +68,7 @@ local function register(support)
         assert(changes:apply())
         local result, err = fixtures.call(nil, "update", item)
         assert(result, tostring(err))
+        test.eq(worker, assert(fixtures.sync_job(result.seq)).job_type)
         test.eq(result.revision, assert(call("get", item)).revision)
         test.eq(2, #assert(call("read_history", item)).items)
         local rendered, fenced = fixtures.mailer(nil, "preview", {template = item.name, vars = {}})
@@ -83,12 +83,21 @@ local function register(support)
         test.eq("mail_library_publishing", assert(send_err):details().code)
         local exhausted = fixtures.await_sync_exhaustion(result.seq)
         support.restore_originals()
-        fixtures.await_live(result.seq)
-        local next_job = assert(fixtures.sync_job(result.seq, exhausted.id))
-        test.is_true(next_job.execution_seq > 0)
+        local swept = assert(funcs.call(fixtures.retention_id(), {change = {
+            kind = "lease_released", job_id = exhausted.id, owner_locator = {kind = "mail-library", id = support.THREAD},
+        }}))
+        test.is_true(swept.success, tostring(swept.error))
+        test.is_nil(fixtures.sync_job(result.seq, exhausted.id))
         local failed = assert(fixtures.sync_job(result.seq, nil, "dead"))
-        test.eq("dead", failed.status, "A newer publication job must not hide an exhausted job")
+        test.eq(exhausted.id, failed.id)
+        test.eq("dead", failed.status)
         test.eq(3, failed.attempts)
+        test.not_nil(failed.last_error)
+        local still_fenced, fence_err = fixtures.mailer(nil, "preview", {template = item.name, vars = {}})
+        test.is_nil(still_fenced)
+        test.eq("mail_library_publishing", assert(fence_err):details().code)
+        test.eq("success", assert(fixtures.boot()).status)
+        fixtures.await_live(result.seq)
         test.not_nil(assert(fixtures.render(nil, {template = item.name, vars = {}})).html:find("New HTML", 1, true))
         test.not_nil(assert(fixtures.mailer(sender, "send", {
             template = item.name, vars = {}, to = {"reader@example.org"},

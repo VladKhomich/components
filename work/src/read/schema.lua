@@ -45,7 +45,12 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
         if derr then return nil, derr end
         local selected, perr, admitted = plugins.list(board.board_id, desired or {}, row.compiled.plugins or {}, request.generation ~= nil)
         if perr then return nil, perr end
-        local extensions = grants and placements.list(board, grants, selected or {}, admitted or {}) or nil
+        local extensions: { domain.ConsumerPlacement }? = nil
+        if grants then
+            local placement_err: error?
+            extensions, placement_err = placements.list(board, grants, selected or {}, admitted or {})
+            if placement_err then return nil, placement_err end
+        end
         local parked, perr = job_repo.parked_migration(tx, board.board_id)
         if perr then return nil, perr end
         return { pack = row.pack, plugins = selected, extensions = extensions, declaration = row.declaration, compiled = compiled, digest = row.digest, key_prefix = row.compiled.key_prefix,

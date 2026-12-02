@@ -24,7 +24,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     clock: kickside.work.domain:clock
-    policy: kickside.work.domain:policy
     retention: kickside.work.persist:retention_repo
     jobs: kickside.core.jobs:jobs
 - name: deferred_scope_fixture
@@ -35,7 +34,7 @@ entries:
   imports:
     gates: app:bulk_threads_fixture
   security:
-    policies: [app:fixture_scope_open, app:realtime_capture_events, app:fixture_gate_signals]
+    policies: [app:fixture_scope_open, app:realtime_capture_events, app:fixture_gate_registry]
 - name: real_scope_resolver
   kind: contract.binding
   contracts:
@@ -94,6 +93,6 @@ entries:
 - name: bulk_threads_fixture
   kind: library.lua
   source: file://bulk_threads_fixture.lua
-  modules: [sql, time, channel, events, process]
+  modules: [sql, time, channel, pg, process]
   imports:
     domain: kickside.work:types

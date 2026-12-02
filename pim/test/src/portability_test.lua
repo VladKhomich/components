@@ -3,11 +3,10 @@ local fs = require("fs")
 local test = require("test")
 local steps = require("steps")
 local fixture = require("fixture")
-local database = require("database")
 local json = require("json")
 local uuid = require("uuid")
 local sql = require("sql")
-local job_wait = require("job_wait")
+local jobs = require("jobs")
 
 type Map = { [string]: unknown }
 
@@ -45,7 +44,7 @@ local function define()
             test.not_nil(tostring(result.error):find("products-000001.jsonl", 1, true))
         end)
 
-        test.it("imports terms across several durable byte cursors without skipping rows", function()
+        test.it("imports every term across several batches before returning", function()
             local target = fixture.catalog({ bare = true })
             local policy = { job_batches = 1, import_rows = 200 }
             assert(target.call("apply_schema", { declaration = { policy = policy } }))
@@ -62,10 +61,6 @@ local function define()
             end
             assert(storage:writefile(path .. "/data/terms.jsonl", table.concat(lines, "\n")))
             local request = { method = "import_into", args = { storage_id = "app:exports", path = path } }
-            local queued = assert(target.call("portable", request))
-            test.is_false(queued.success, json.encode(queued))
-            test.eq(queued.details.code, "import_pending", json.encode(queued))
-            test.eq(job_wait.settled(queued.details.job_id, 30).status, "done")
             local result = assert(target.call("portable", request))
             test.is_true(result.success, json.encode(result))
 
@@ -84,7 +79,7 @@ local function define()
             test.eq(n, #lines)
         end)
 
-        test.it("replays a completed import as the same durable one shot",function()
+        test.it("replays a completed import with the same rows and without a worker",function()
             local source=fixture.catalog()
             test.eq(steps.one(source,{product={sku="ONCE"},create={}}).outcome,"created")
             local path="resume-"..source.id
@@ -96,12 +91,13 @@ local function define()
             local again=assert(target.call("portable",{method="import_into",args=args}))
             test.is_true(again.success,json.encode(again))
             test.eq(json.encode(again.id_map.rows.pim_product),json.encode(first.id_map.rows.pim_product))
-            local db=assert(database.open())
-            local rows,err=db:query("SELECT job_id,done FROM kickside_pim_import_work WHERE catalog_id=$1",{target.id})
-            assert(db:release())
-            test.is_nil(err,tostring(err))
-            test.eq(#rows,1)
-            test.eq(tonumber(rows[1].done),1)
+            local item = assert(steps.get(target, "ONCE")).product
+            local original = assert(steps.get(source, "ONCE")).product
+            test.eq(first.id_map.rows.pim_product[original.product_id], item.product_id)
+            test.eq(assert(target.call("query", { count = true, limit = 1 })).total, 1)
+            local queued = assert(jobs.list_owner_jobs({ kind = "component", id = target.id },
+                { job_type = "kickside.pim.jobs:import" }))
+            test.eq(#queued, 0)
         end)
         test.it("resumes import after a committed product chunk",function()
             local source=fixture.catalog()
@@ -124,12 +120,15 @@ local function define()
             local target=fixture.catalog({bare=true})
             local args={storage_id="app:exports",path=path}
             local stopped=assert(target.call("portable",{method="import_into",args=args}))
-            -- Publish the repaired chunk atomically for the running job.
-            assert(storage:writefile(file, saved, { atomic = true }))
             test.is_false(stopped.success)
             test.eq(stopped.kind, errors.INVALID, json.encode(stopped))
             test.eq(stopped.details.code, "invalid_request")
             local committed = assert(steps.get(target, first.sku)).product.product_id
+            local queued = assert(jobs.list_owner_jobs({ kind = "component", id = target.id },
+                { job_type = "kickside.pim.jobs:import" }))
+            test.eq(#queued, 0)
+            test.eq(assert(target.call("query", { count = true, limit = 1 })).total, 1)
+            assert(storage:writefile(file, saved, { atomic = true }))
             local resumed=assert(target.call("portable",{method="import_into",args=args}))
             test.is_true(resumed.success,json.encode(resumed))
             test.eq(resumed.id_map.rows.pim_product[first.product_id], committed)

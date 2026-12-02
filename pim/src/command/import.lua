@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local failure = require("failure")
--- One-shot import progress and each exact next command survive process loss.
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
 local product_commands=require("product_commands")
 local schema_commands=require("schema_commands")
-local jobs=require("jobs")
-local execution_identity=require("execution_identity")
 local values=require("values")
 local references=require("references")
 local input = require("input")
@@ -26,16 +22,10 @@ local import_repo=require("import_repo")
 local component=require("component")
 local failure=require("failure")
 local error_envelope=require("error_envelope")
+local writer = require("writer")
 local M={}
 
-function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): (types.IdMap?, error?)
-    local client, open_err = threads.open()
-    if open_err or not client then return nil, open_err end
-    local _, thread_err = threads.ensure(client, { component_id = catalog_id, impl_id = consts.CATALOG_IMPL,
-        thread_class = consts.THREAD_CLASS })
-    if thread_err then return nil, errors.wrap(thread_err, "thread") end
-
-    local base = args.path .. "/data/"
+local function admit(catalog_id: string, storage: fs.FS, base: string, request_id: string): (boolean?, error?)
     local decoded, decode_err = input.object(storage, base .. "schema.json")
     if decode_err or not decoded then return nil, decode_err end
     local declaration = decoded :: types.Declaration
@@ -53,58 +43,26 @@ function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): 
 
     local database_id, db_err = database.db_id()
     if db_err or not database_id then return nil, db_err end
-    local identity, identity_err = execution_identity.capture()
-    if identity_err or not identity then return nil, identity_err :: error? end
-    local request_id = tostring(hash.sha256(catalog_id .. "\0" .. args.storage_id .. "\0" .. args.path))
-    local task, admission_err = database.with_tx("import admission", function(tx: persist_types.Executor, dialect: string): (types.ImportWork?, error?)
+    return database.with_tx("import admission", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
         local fence_err = component.fence(tx, catalog_id, database_id)
         if fence_err then return nil, fence_err end
         local prior, prior_err = import_repo.get(tx, catalog_id, dialect)
         if prior_err then return nil, prior_err end
         if prior then
             if prior.request_id ~= request_id then return nil, failure.invalid("catalog already has another import", { code = "import_conflict" }) end
-            return prior, nil
+            return true, nil
         end
         local populated, product_err = product_repo.populated(tx, catalog_id)
         if product_err then return nil, product_err end
         if populated then return nil, failure.invalid("a new import needs an empty catalog", { code = "import_conflict" }) end
-        local job, job_err = jobs.enqueue_tx(tx :: persist_types.Transaction, dialect, {
-            namespace = "pim", scope = "import", key = request_id, max_attempts = 5,
-            owner_locator = { kind = "component", id = catalog_id }, job_type = "kickside.pim.jobs:import",
-            immutable_payload = { catalog_id = catalog_id, request_id = request_id },
-        })
-        if job_err or not job then return nil, job_err end
         local position: types.ImportPosition = { phase = "schema", file = 1, offset = 1, after = "" }
         local frozen: types.FrozenImport = { method = "schema", request = { declaration = declaration, plugin_configs = configs,
             idempotency = { namespace = "import", key = request_id .. ":schema" } }, mappings = {},
             next = { phase = "terms", file = 1, offset = 1, after = "" } }
-        local work: types.ImportWork = { catalog_id = catalog_id, request_id = request_id, storage_id = args.storage_id,
-            path = args.path, identity = identity :: types.JsonObject, position = position, batch = frozen :: types.FrozenImport?, job_id = job.id :: string, done = 0 }
-        local _, err = import_repo.insert(tx, work)
-        if err then return nil, err end
-        return import_repo.get(tx, catalog_id)
+        local work: types.ImportWork = { catalog_id = catalog_id, request_id = request_id,
+            position = position, batch = frozen :: types.FrozenImport?, done = 0 }
+        return import_repo.insert(tx, work)
     end)
-    if admission_err or not task then return nil, admission_err end
-
-    local operating, policy_err = database.with_db(function(ex)
-        return defaults.catalog_policy(ex, catalog_id)
-    end)
-    if policy_err or not operating then return nil, policy_err end
-    local deadline = clock.deadline(operating.command_deadline_ms * 5)
-    for _ = 1, operating.job_batches do
-        if clock.passed(deadline) then break end
-        local done, batch_err = M.batch(catalog_id)
-        if batch_err then
-            local _, wake_err = jobs.wake_job(task.job_id, { control = true, ensure_due = true })
-            if wake_err then return nil, errors.wrap(wake_err, "import wake after " .. tostring(batch_err)) end
-            return nil, batch_err
-        end
-        if done then return M.result(catalog_id, args.id_map) end
-    end
-    local _, wake_err = jobs.wake_job(task.job_id, { control = true, ensure_due = true })
-    if wake_err then return nil, wake_err end
-    return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "import continues in its durable job",
-        details = { code = "import_pending", job_id = task.job_id } })
 end
 
 -- Offset is one plus the next byte to consume; read-ahead is never checkpointed.
@@ -158,16 +116,13 @@ local function term_page(storage: fs.FS,path: string,offset: integer,BATCH:integ
 end
 
 local function entry(v:types.ExportedValue): types.ValueEntry return {attr=v.attr,ctx=v.ctx,value=v.value,source=v.source} end
-local function prepare(work:types.ImportWork): (types.FrozenImport?,error?)
+local function prepare(catalog_id: string, request_id: string, pos: types.ImportPosition, storage: fs.FS,
+    base: string): (types.FrozenImport?, error?)
     local operating, oerr = database.with_db(function(ex)
-        return defaults.catalog_policy(ex, work.catalog_id)
+        return defaults.catalog_policy(ex, catalog_id)
     end)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.import_rows
-    local pos=work.position
-    local storage,serr=fs.get(work.storage_id)
-    if serr or not storage then return nil,serr end
-    local base=work.path.."/data/"
     local items:{types.ApplyItem}={}
     local mappings:{types.ImportMapping}={}
     local next_pos:types.ImportPosition={phase=pos.phase,file=pos.file,offset=pos.offset,after=pos.after}
@@ -200,9 +155,9 @@ local function prepare(work:types.ImportWork): (types.FrozenImport?,error?)
         if next_pos.offset>#rows then next_pos.file=pos.file+1;next_pos.offset=1 end
     elseif pos.phase=="references" then
         local _, read_err = database.with_db(function(db): (boolean?, error?)
-            local rows,rerr=import_repo.map_page(db, work.catalog_id, pos.after, BATCH)
+            local rows,rerr=import_repo.map_page(db, catalog_id, pos.after, BATCH)
             if rerr then return nil,rerr end
-            local catalog,cerr=catalog_repo.get(db,work.catalog_id)
+            local catalog,cerr=catalog_repo.get(db,catalog_id)
             if cerr or not catalog then return nil, cerr or failure.catalog_not_initialized() end
             for _, row in ipairs(rows or {}) do
                 local set:{types.ValueEntry}={}
@@ -215,7 +170,7 @@ local function prepare(work:types.ImportWork): (types.FrozenImport?,error?)
                     for _,occurrence in ipairs(references.collect(attr,value)) do
                         local ref=occurrence.value.ref
                         if ref[1]=="product" then
-                            local target,terr=import_repo.map_target(db, work.catalog_id, ref[2])
+                            local target,terr=import_repo.map_target(db, catalog_id, ref[2])
                             if terr then return nil,terr end
                             if not target then return nil,failure.invalid("reference target is outside this import", { code = "invalid_reference" }) end
                             map[ref[2]]=target
@@ -243,7 +198,7 @@ local function prepare(work:types.ImportWork): (types.FrozenImport?,error?)
     else return nil,failure.corrupt("import phase is invalid","position") end
     local request: types.ApplyRequest = {
         items = items,
-        idempotency = { namespace = "import", key = work.request_id..":"..pos.phase..":"..pos.file..":"..pos.offset..":"..pos.after },
+        idempotency = { namespace = "import", key = request_id..":"..pos.phase..":"..pos.file..":"..pos.offset..":"..pos.after },
     }
     if #items == 0 then return { method = "advance", request = request, mappings = mappings, next = next_pos }, nil end
     return { method = "items", request = request, mappings = mappings, next = next_pos }, nil
@@ -252,16 +207,17 @@ end
 -- The writer can mutate its request. Keep the frozen batch for the checkpoint comparison.
 local function copy_request<Request>(request: Request): (Request?, error?)
     local command, err = json.decode(values.canonical(request))
-    if err then return nil, failure.corrupt("cannot decode frozen import request: " .. tostring(err), "batch") end
+    if err then return nil, errors.wrap(err, "decode frozen import request") end
     return command :: Request, nil
 end
 
-function M.batch(catalog_id:string): (boolean?,error?)
+local function batch(client: types.ThreadsClient, catalog_id: string, storage: fs.FS, base: string,
+    deadline: types.Deadline): (boolean?, error?)
     local work, werr = database.with_db(function(db) return import_repo.get(db, catalog_id) end)
-    if werr or not work then return nil,werr end
+    if werr or not work then return nil, werr or failure.corrupt("import progress is missing") end
     if work.done==1 then return true,nil end
     if not work.batch then
-        local built,berr=prepare(work)
+        local built,berr=prepare(catalog_id, work.request_id, work.position, storage, base)
         if berr or not built then return nil,berr end
         local current,ferr=database.with_tx("freeze import command",function(tx:persist_types.Executor,dialect:string): (types.ImportWork?,error?)
             local current,cerr=import_repo.get(tx,catalog_id,dialect)
@@ -283,13 +239,24 @@ function M.batch(catalog_id:string): (boolean?,error?)
         local request: types.SchemaRequest = frozen.request
         local command, decode_err = copy_request(request)
         if decode_err or not command then return nil, decode_err end
-        local _,err=schema_commands.apply_schema(catalog_id,command)
-        if err then return nil,err :: error? end
+        local initialized, read_err = database.with_db(function(db)
+            return catalog_repo.exists(db, catalog_id)
+        end)
+        if read_err then return nil, read_err end
+        if initialized then
+            local _, err = schema_commands.apply_schema(catalog_id, command, deadline)
+            if err then return nil, err end
+        else
+            local plan, plan_err = schema_commands.prepare_initial_schema(catalog_id, command)
+            if plan_err or not plan then return nil, plan_err end
+            local commit_err = writer.commit_initial_schema(client, catalog_id, plan, deadline)
+            if commit_err then return nil, errors.wrap(commit_err, "commit imported catalog schema") end
+        end
     elseif frozen.method=="items" then
         local request: types.ApplyRequest = frozen.request
         local command, decode_err = copy_request(request)
         if decode_err or not command then return nil, decode_err end
-        local out,err=product_commands.import_items(catalog_id,command)
+        local out,err=product_commands.import_items(catalog_id,command,deadline)
         if err or not out then return nil,err :: error? end
         for _,outcome in ipairs(out.outcomes) do
             if outcome.outcome~="created" and outcome.outcome~="updated" and outcome.outcome~="unchanged" then return nil,failure.invalid("import item refused: "..values.canonical(outcome), { code = "import_item_refused" }) end
@@ -313,7 +280,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
     return frozen.next.phase=="done",nil
 end
 
-function M.result(catalog_id:string,id_map:types.IdMap?): (types.IdMap?,error?)
+local function result(catalog_id: string, id_map: types.IdMap?): (types.IdMap?, error?)
     local ids, err = database.with_db(function(ex)
         return import_repo.map_all(ex, catalog_id)
     end)
@@ -322,6 +289,34 @@ function M.result(catalog_id:string,id_map:types.IdMap?): (types.IdMap?,error?)
     out.rows = out.rows or {}
     out.rows.pim_product = ids
     return out, nil
+end
+
+function M.run(catalog_id: string, storage: fs.FS, args: types.PortableArgs): (types.IdMap?, error?)
+    local operating, policy_err = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, catalog_id)
+    end)
+    if policy_err or not operating then return nil, policy_err end
+    local deadline = clock.deadline(operating.command_deadline_ms * 5)
+
+    local client, open_err = threads.open()
+    if open_err or not client then return nil, open_err end
+    local _, thread_err = threads.ensure(client, { component_id = catalog_id, impl_id = consts.CATALOG_IMPL,
+        thread_class = consts.THREAD_CLASS })
+    if thread_err then return nil, errors.wrap(thread_err, "thread") end
+
+    local base = args.path .. "/data/"
+    local request_id, hash_err = hash.sha256(catalog_id .. "\0" .. args.storage_id .. "\0" .. args.path)
+    if hash_err or not request_id then return nil, hash_err end
+    local _, admission_err = admit(catalog_id, storage, base, request_id)
+    if admission_err then return nil, admission_err end
+
+    while not clock.passed(deadline) do
+        local done, batch_err = batch(client, catalog_id, storage, base, deadline)
+        if batch_err then return nil, batch_err end
+        if done then return result(catalog_id, args.id_map) end
+    end
+    return nil, errors.new({ kind = errors.TIMEOUT, retryable = true, message = "catalog import exceeded its deadline",
+        details = { code = "import_timeout" } })
 end
 
 return M

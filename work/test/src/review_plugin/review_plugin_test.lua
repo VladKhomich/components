@@ -294,7 +294,9 @@ local function define()
             rejected(h, "apply_schema", removal, "migration_required")
             test.eq(steps.one(h, { op = "create", type = "task", values = { title = "Unrelated work" } }).status, "applied")
             call(unused, "apply_schema", removal)
-            steps.plugins_settled(unused)
+            steps.wait_for_job(steps.board_job(unused.id, "kickside.work.jobs:plugins"), function(job): boolean
+                return job.status == "pending" and job.scheduled_at ~= nil and job.last_error ~= nil
+            end, "8s")
             local pending = active(unused)
             test.is_false(pending.active)
             test.eq(pending.attachment_id, attachment)

@@ -117,6 +117,17 @@ function M.run(input: unknown): (unknown, error?)
         local inst = open("kickside.contract:portable", "kickside.pim.binding:catalog", { component_id = id })
         return invoke(inst, req.method, req.args)
     end
+    if op == "component_export" then
+        return assert(component.get_service()):export({ component_id = id })
+    end
+    if op == "component_import" then
+        return assert(component.get_service()):import(req)
+    end
+    if op == "component_portable" then
+        local inst, err = component.open(req.component_id, component.ACCESS.ADMIN, "kickside.contract:portable")
+        if err or not inst then return nil, err end
+        return invoke(inst :: Service, req.method, req.args)
+    end
     if op == "set_component_meta" then
         return assert(component.get_service()):set_meta({ component_id = id, fields = req })
     end
