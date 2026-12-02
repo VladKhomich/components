@@ -84,6 +84,8 @@ MODULE_RULES = {
     "kickside.mail": {
         "layers": {"delivery": "jobs", "settings": "jobs", "render": "persist", "driver": "persist"},
         "public_libraries": {"kickside.mail.driver:config", "kickside.mail.driver:http"},
+        # JSON schemas loaded by file reference and the Jet template declarations.
+        "folders": {"schemas", "views"},
         # MAP-mail decisions 2 and 6 allow typed Mail overlay operations.
         "overlays": {"kickside.mail.projection": set(), "kickside.mail.draft": {"template.get"}},
     },
@@ -91,8 +93,11 @@ MODULE_RULES = {
     "kickside.mail.sendgrid": {"layers": {"transport": "transport"}},
     "kickside.mail.mailgun": {"layers": {"transport": "transport"}},
     "kickside.work": {"layers": {"plugins": "persist"}},
-    "kickside.pim": {"layers": {"plugins": "persist"}},
+    # Built-in field type declarations; their ids are stored in catalog declarations.
+    "kickside.pim": {"layers": {"plugins": "persist"}, "folders": {"types"}},
 }
+# Folders every module may have; a module adds its own through MODULE_RULES layers and folders.
+LAYOUT_FOLDERS = {name for _, names in LAYER_ORDER for name in names if name} | {"events", "security", "ui"}
 LAYER_OVERRIDES = {namespace: rules["layers"] for namespace, rules in MODULE_RULES.items()}
 OVERLAY_NAMESPACES = {namespace: rules["overlays"] for namespace, rules in MODULE_RULES.items() if "overlays" in rules}
 LEVEL_RANK = {name: len(LAYER_ORDER) - i for i, (name, _) in enumerate(LAYER_ORDER)}
@@ -847,6 +852,7 @@ def check_s3(m):
 
 
 def check_s4(m):
+    seen_folders = set()
     for dirpath, filenames in m._walk():
         rel_dir = m.rel(dirpath)
         has_lua = any(f.endswith(".lua") for f in filenames)
@@ -854,6 +860,12 @@ def check_s4(m):
             isinstance(m.yaml_docs.get(f"{rel_dir}/{f}"), YMap) and "entries" in m.yaml_docs[f"{rel_dir}/{f}"]
             for f in filenames if f.endswith((".yaml", ".yml"))
         )
+        folder = src_folder(rel_dir + "/_index.yaml").split("/")[0]
+        rules = MODULE_RULES.get(m.root_ns, {})
+        if folder and filenames and folder not in LAYOUT_FOLDERS | set(rules.get("layers", {})) | rules.get("folders", set()):
+            if folder not in seen_folders:
+                seen_folders.add(folder)
+                m.add("S4", f"{rel_dir}/{sorted(filenames)[0]}", 1, f"folder src/{folder}/ is not part of the module layout")
         if (has_lua or has_entries) and "_index.yaml" not in filenames:
             first = next(f for f in filenames if f.endswith((".lua", ".yaml", ".yml")))
             m.add("S4", f"{rel_dir}/{first}", 1, f"folder {rel_dir}/ holds Lua or entries but has no _index.yaml")

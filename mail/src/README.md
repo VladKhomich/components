@@ -105,7 +105,7 @@ key is the Mail message ID and remains the same across retries. Declare
 error's kind and retry flag. Mail records retry or terminal status durably
 and normalizes known classifications for ordinary senders. The driver
 authoring example and error mapping explain the complete provider-side
-wiring. [Write a Mail driver](https://github.com/kicksideai/components/blob/main/mail/src/driver-authoring.md)
+wiring. [Write a Mail driver](https://github.com/kicksideai/components/blob/main/mail/docs/DRIVERS.md)
 
 **Public Lua helpers**
 

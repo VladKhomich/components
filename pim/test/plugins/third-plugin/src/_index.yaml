@@ -53,4 +53,4 @@ entries:
     kind: ns.requirement
     meta: { value_kind: http.service }
     targets:
-      - { entry: example.third.view:ui_static, path: .meta.server }
+      - { entry: example.third.ui:ui_static, path: .meta.server }

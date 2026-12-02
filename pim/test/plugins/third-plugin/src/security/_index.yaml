@@ -71,7 +71,7 @@ entries:
     meta: { title: Inspection example, surface: example.third, intent: module_access }
     groups: []
     policy:
-      resources: [example.third.events:sample.recorded, example.third.events:sample_recorded_port, example.third.binding:attachment, example.third.view:inspection]
+      resources: [example.third.events:sample.recorded, example.third.events:sample_recorded_port, example.third.binding:attachment, example.third.ui:inspection]
       actions: [registry.get, registry.find]
       effect: allow
 

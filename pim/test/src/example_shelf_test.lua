@@ -58,7 +58,7 @@ local function cases()
             test.eq(placement.slot, "panel")
             test.eq(placement.target, "product")
             test.eq(placement.tag, "example-shelf-panel")
-            test.eq(assert(registry.get("example.shelf.view:panel")).meta.tag_name, placement.tag)
+            test.eq(assert(registry.get("example.shelf.ui:panel")).meta.tag_name, placement.tag)
 
             local applied = call(h, "apply", { items = {
                 { product = { sku = "SHELVED" }, create = { family = "item" }, set = {
