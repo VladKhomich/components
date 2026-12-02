@@ -29,7 +29,7 @@ Rules:
         default bindings and component kinds, non-private libraries and policies outside private
         namespaces); private and service-only entries, private namespaces, binding and handler
         functions, other bindings, and endpoints used as policy resources are refused
-    S18 tables and indexes created by migrations use the module's database prefix
+    S18 migration tables and indexes and generated table bases use the module's database prefix
 
 --greenfield names match the module directory basename or its root namespace.
 --peer loads another module: references into it are checked exactly (S6), and a peer that
@@ -66,7 +66,7 @@ RULES = {
     "S15": "app: id in source",
     "S16": "pcall in source Lua",
     "S17": "private platform entry referenced",
-    "S18": "migration table or index lacks the module prefix",
+    "S18": "database object lacks the module prefix",
 }
 
 # Layer order, highest first. An entry may import its own folder, another folder on the same
@@ -177,6 +177,9 @@ CREATE_OBJECT_RE = re.compile(
     rf"(?:{SQL_IDENTIFIER}\s*\.\s*)?({SQL_IDENTIFIER})",
     re.IGNORECASE,
 )
+GENERATED_BASE_RE = re.compile(r"\b(?:local\s+base(?:\s*:\s*string)?\s*=|from_base\s*\()\s*$")
+GENERATED_PREFIX_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+LUA_CONCAT_RE = re.compile(r"\s*\.\.(?!\.)")
 SQL_BUILDER_RE = re.compile(r"\bsql\s*\.\s*builder\b")
 PCALL_RE = re.compile(r"(?<![\w.:])x?pcall\b")
 
@@ -303,10 +306,10 @@ def walk_strings(value, parent_key=None):
 # ---------------------------------------------------------------- Lua lexing
 
 def lua_lex(text):
-    """Returns (strings, code): string literals as (line, content) and the source
-    with comments and string literals blanked (newlines preserved)."""
+    """Return string literals as (line, content), masked source and literal spans."""
     strings = []
     code = []
+    spans = []
     i, n, line = 0, len(text), 1
 
     def long_bracket(pos):
@@ -337,6 +340,7 @@ def lua_lex(text):
                 end = n if end < 0 else end
                 content = text[i + size:end]
                 strings.append((line, content))
+                spans.append((i, end + len(close)))
                 chunk = text[i:end + len(close)]
                 line += chunk.count("\n")
                 code.append(re.sub(r"[^\n]", " ", chunk))
@@ -353,6 +357,7 @@ def lua_lex(text):
                 buf.append(text[j])
                 j += 1
             strings.append((line, "".join(buf)))
+            spans.append((i, j + 1))
             code.append(" " * (j + 1 - i))
             i = j + 1
             continue
@@ -360,7 +365,7 @@ def lua_lex(text):
             line += 1
         code.append(c)
         i += 1
-    return strings, "".join(code)
+    return strings, "".join(code), spans
 
 
 def lineno(text, pos):
@@ -755,7 +760,7 @@ def check_s1(m):
     for rel in m.lua_files:
         if top_layer(src_folder(rel)) in SQL_LAYERS:
             continue
-        strings, code = m.lua(rel)
+        strings, code, _ = m.lua(rel)
         for line, s in sql_statements(strings):
             stmt = SQL_START_RE.search(s).group(0).split()[0]
             m.add("S1", rel, line, f"SQL statement ({stmt}) outside persist/migrations")
@@ -1053,7 +1058,7 @@ def check_s6(m, peers, platform=None):
     for rel in m.lua_files:
         ctes |= cte_names(m.lua(rel)[0])
     for rel in m.lua_files:
-        strings, _ = m.lua(rel)
+        strings, _, _ = m.lua(rel)
         for line, s in strings:
             if REF_RE.fullmatch(s):
                 check_ref(rel, line, s, None, "string reference")
@@ -1362,7 +1367,7 @@ def check_s15(m):
                 where = "requirement default" if key == "default" else "host id"
                 m.add("S15", rel, line, f"{where} {mt.group(0)} in source")
     for rel in m.lua_files:
-        strings, _ = m.lua(rel)
+        strings, _, _ = m.lua(rel)
         for line, s in strings:
             for mt in APP_ID_RE.finditer(s):
                 m.add("S15", rel, line, f"host id {mt.group(0)} in source")
@@ -1372,7 +1377,7 @@ def check_s16(m):
     for rel in m.lua_files:
         if m.is_test_file(rel):
             continue
-        _, code = m.lua(rel)
+        _, code, _ = m.lua(rel)
         for mt in PCALL_RE.finditer(code):
             m.add("S16", rel, lineno(code, mt.start()), f"{mt.group(0)} in source")
 
@@ -1427,6 +1432,16 @@ def check_s18(m):
                 if not name.startswith(prefix):
                     m.add("S18", rel, line + statement.count("\n", 0, match.start()),
                           f"{kind.lower()} {name} must start with {prefix}")
+    for rel in m.lua_files:
+        if not rel.startswith("src/persist/"):
+            continue
+        strings, code, spans = m.lua(rel)
+        for (line, name), (start, end) in zip(strings, spans):
+            if name.startswith(prefix) or not GENERATED_PREFIX_RE.fullmatch(name):
+                continue
+            if (GENERATED_BASE_RE.search(code, code.rfind("\n", 0, start) + 1, start)
+                    and LUA_CONCAT_RE.match(code, end)):
+                m.add("S18", rel, line, f"generated table base {name} must start with {prefix}")
 
 
 def run(module_dir, greenfield=(), peer_dirs=(), platform=None):

@@ -422,8 +422,10 @@ class StructureCheckTest(unittest.TestCase):
         self.assertNotIn("S6", {f.rule for f in with_platform.findings})
 
     def test_lua_lexer_ignores_comments_and_keeps_string_lines(self):
-        strings, code = check_structure.lua_lex('-- SELECT x FROM t\nlocal a = [[\nSELECT 1 FROM t]]\nlocal b = "x"\n')
+        source = '-- SELECT x FROM t\nlocal a = [[\nSELECT 1 FROM t]]\nlocal b = "x"\n'
+        strings, code, spans = check_structure.lua_lex(source)
         self.assertEqual(strings, [(2, "\nSELECT 1 FROM t"), (4, "x")])
+        self.assertEqual([source[start:end] for start, end in spans], ["[[\nSELECT 1 FROM t]]", '"x"'])
         self.assertNotIn("SELECT", code)
         self.assertEqual(code.count("\n"), 4)
 
