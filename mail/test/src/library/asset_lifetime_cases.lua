@@ -123,13 +123,15 @@ local function register(support, race_only)
 
     local function strand_restore(name)
         local source, first, latest, restore = restore_history(name)
+        local replacement = {kind = "asset", name = latest.name, expected_revision = latest.revision,
+            upload_id = upload("image/gif", gif() .. "another")}
         local writer = fixture_threads()
         local faulted = assert(writer:with_context({mail_fixture_threads = {append = "lost"}}))
         local restored, err = fixtures.call(faulted, "restore", restore)
         test.is_nil(restored)
         test.eq(errors.UNAVAILABLE, assert(err):kind())
         test.eq("fixture_lost_append", err:details().code)
-        return source, first.seq, latest, writer
+        return source, first.seq, latest, replacement, writer
     end
 
     local function hold(id)
@@ -141,28 +143,27 @@ local function register(support, race_only)
 
     local grace = 15 * 60 * 1000
 
-    local function project_next(latest, writer)
-        local saved = assert(fixtures.call(writer, "add_asset", {kind = "asset", name = latest.name,
-            expected_revision = latest.revision, upload_id = upload("image/gif", gif() .. "another")}))
+    local function project_next(replacement, writer)
+        local saved = assert(fixtures.call(writer, "add_asset", replacement))
         test.is_true(saved.projected)
         return saved.seq
     end
 
     test.it("reaps an unreferenced upload when projection reaches a stranded restore hold", function()
-        local source, original_seq, latest, writer = strand_restore("stranded-restore")
+        local source, original_seq, latest, replacement, writer = strand_restore("stranded-restore")
         test.eq(latest.seq + 1, hold(source.uuid))
         prune_through(original_seq)
         sweep()
         test.is_true(state.storage:exists(source.storage_path))
-        test.eq(latest.seq + 1, project_next(latest, writer))
+        test.eq(latest.seq + 1, project_next(replacement, writer))
         sweep()
         test.is_nil(hold(source.uuid))
         test.is_false(state.storage:exists(source.storage_path))
     end)
 
     test.it("keeps a historical upload after projection reaches a stranded restore hold", function()
-        local source, original_seq, latest, writer = strand_restore("restore-with-unpruned-source")
-        test.eq(hold(source.uuid), project_next(latest, writer))
+        local source, original_seq, latest, replacement, writer = strand_restore("restore-with-unpruned-source")
+        test.eq(hold(source.uuid), project_next(replacement, writer))
         local owner_id = support.retention_owner()
         local owner = fixture_retention({missing_boundary = true})
         local report = assert(owner:call(owner_id, {}))
