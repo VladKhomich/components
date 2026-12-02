@@ -80,6 +80,19 @@ end
 
 local function publication()
     test.describe("Work metadata publication", function()
+        test.it("returns an error when a committed relation hint cannot be decoded", function()
+            local funcs = require("funcs")
+            local board = fixture.board({bare = true})
+            local result, err = funcs.call("kickside.work.binding:projection_committed", {
+                thread_id = board.id,
+                range = {to_seq = 1},
+                events = {{seq = 1, type = "kickside.work.events:item.linked", body = false}},
+            })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "row_corrupt")
+        end)
+
         test.it("keeps a board update committed when publishing metadata fails", function()
             local board = fixture.board({bare = true})
             local updated, err = board.call("update", {title = "Committed title"})

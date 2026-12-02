@@ -313,7 +313,7 @@ entries:
   method: after_commit
   security:
     policies: [kickside.work.security:board_meta_call]
-  modules: [funcs, logger]
+  modules: [funcs]
   imports:
     component: kickside.component:component
     storage: kickside.work.persist:types

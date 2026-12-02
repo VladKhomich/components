@@ -27,5 +27,5 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://persist_boundary_test.lua
   method: publication
-  modules: [registry, sql, uuid, time]
+  modules: [registry, sql, uuid, time, funcs]
   imports: *persist_boundary_imports
