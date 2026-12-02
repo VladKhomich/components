@@ -153,7 +153,7 @@ entries:
     kind: library.lua
     meta: { private: true }
     source: file://retention.lua
-    modules: [json, funcs]
+    modules: [funcs]
     imports:
       types: kickside.mail:types
       asset_file_repo: kickside.mail.persist:asset_file_repo
@@ -165,7 +165,6 @@ entries:
       thread_events: kickside.mail.read:thread_events
       upload_ref_repo: kickside.mail.persist:upload_ref_repo
       history_repo: kickside.mail.persist:history_repo
-      live: kickside.mail.command:live
       jobs: kickside.core.jobs:jobs
       policy: kickside.mail.domain:policy
       outbox: kickside.mail.command:outbox

@@ -166,7 +166,7 @@ The `library_sync` job publishes Jet sets from the committed projection. Each ru
 
 Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces.
 
-Jobs retries transient publication failures. At boot, Mail enqueues publication if the live marker is behind the committed template sequence. During normal operation, a lease-release hint for an exhausted library job lets the retention owner reconcile the marker. Jobs permits the enqueuer to choose `max_attempts`; Mail gives a publication job three transient attempts. The worker returns native failures with their retry flags intact. The pinned Jobs release classifies retryability by kind. Committed edits remain available through the library read model after projection.
+Core Jobs gives a publication job up to three attempts and records an exhausted or permanent failure as a dead job with its error under the Mail library owner. Committed edits remain available through the library read model after projection. The next template edit schedules publication from the committed library. At boot, Mail enqueues publication if the live marker is behind the committed template sequence.
 
 A message selects its base as data. The base provides a `body()` block and the message supplies that block's content. Include a part by its absolute Jet name and pass its inputs as the context.
 
@@ -290,7 +290,6 @@ mail_library_catching_up               The library projection has not processed 
 mail_library_changed                   The library changed during the operation. Read it again before editing.
 mail_library_component_required        The operation requires the installation's Mail library component.
 mail_library_denied                    The principal lacks Edit mail library.
-mail_library_job_payload_invalid       The publication job lacks the template sequence it owns.
 mail_library_overlay_missing           The live template overlay could not be opened.
 mail_library_publish_conflict          Templates changed while Mail was publishing them.
 mail_library_publishing                Wait for publication of the committed template revision.
