@@ -61,18 +61,18 @@ return {run = test.run_cases(function()
             local saved = assert(fixtures.call(editor, "create", message))
             fixtures.await_live(saved.seq)
             fixtures.await_sync_idle()
-            local original_due = assert(rows("SELECT due_at FROM mail_asset_file WHERE upload_id=$1", {upload.uuid})[1]).due_at
+            local original_due = assert(rows("SELECT due_at FROM kickside_mail_asset_file WHERE upload_id=$1", {upload.uuid})[1]).due_at
             local expected_due
             for _ = 1, 2 do
                 local started = time.now():unix_nano() // 1000000
                 test.is_true(assert(teardown:delete({})).success)
                 local finished = time.now():unix_nano() // 1000000
-                for _, name in ipairs({"mail_library", "mail_library_asset", "mail_library_history", "mail_library_reference",
-                    "mail_library_preview", "mail_library_live", "mail_library_upload_ref"}) do
+                for _, name in ipairs({"kickside_mail_library", "kickside_mail_library_asset", "kickside_mail_library_history", "kickside_mail_library_reference",
+                    "kickside_mail_library_preview", "kickside_mail_library_live", "kickside_mail_library_upload_ref"}) do
                     test.eq(0, #rows("SELECT 1 FROM " .. name .. " LIMIT 1"), name)
                 end
                 test.eq(0, #assert(assert(registry.overlay(jet.owner)):entries()), "Live overlay entries after teardown")
-                local ledger = rows("SELECT due_at FROM mail_asset_file WHERE upload_id=$1", {upload.uuid})
+                local ledger = rows("SELECT due_at FROM kickside_mail_asset_file WHERE upload_id=$1", {upload.uuid})
                 local due = assert(ledger[1]).due_at
                 if expected_due then
                     test.eq(expected_due, due)
@@ -111,8 +111,8 @@ return {run = test.run_cases(function()
             local swept = assert(funcs.call(fixtures.retention_id(), {}))
             test.is_true(swept.success, tostring(swept.error))
             test.is_false(storage:exists(upload.storage_path), "Mail retention reaps the bytes")
-            test.eq(0, #rows("SELECT 1 FROM mail_asset_file WHERE upload_id=$1", {upload.uuid}), "Asset ledger after reaping")
-            test.eq(0, #rows("SELECT 1 FROM mail_library_live"), "Live marker after reaping")
+            test.eq(0, #rows("SELECT 1 FROM kickside_mail_asset_file WHERE upload_id=$1", {upload.uuid}), "Asset ledger after reaping")
+            test.eq(0, #rows("SELECT 1 FROM kickside_mail_library_live"), "Live marker after reaping")
             lookup.cleanup(who.actor)
         end)
     end)

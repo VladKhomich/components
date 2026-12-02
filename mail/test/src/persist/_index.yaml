@@ -10,7 +10,7 @@ entries:
     modules: [funcs, registry]
     imports:
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       database: app:database_fixture
       delivery_wait: app.mail_harness:delivery_wait
@@ -22,6 +22,6 @@ entries:
     modules: [funcs, uuid]
     imports:
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       delivery_wait: app.mail_harness:delivery_wait

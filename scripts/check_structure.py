@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-"""Structure checker for KickSide modules (gates S1-S17).
+"""Structure checker for KickSide modules (gates S1-S18).
 
 Usage:
     check_structure.py <module_dir> [--json] [--greenfield NAME[,NAME]]... [--peer DIR]... [--platform DIR]...
@@ -29,6 +29,7 @@ Rules:
         default bindings and component kinds, non-private libraries and policies outside private
         namespaces); private and service-only entries, private namespaces, binding and handler
         functions, other bindings, and endpoints used as policy resources are refused
+    S18 tables and indexes created by migrations use the module's database prefix
 
 --greenfield names match the module directory basename or its root namespace.
 --peer loads another module: references into it are checked exactly (S6), and a peer that
@@ -65,6 +66,7 @@ RULES = {
     "S15": "app: id in source",
     "S16": "pcall in source Lua",
     "S17": "private platform entry referenced",
+    "S18": "migration table or index lacks the module prefix",
 }
 
 # Layer order, highest first. An entry may import its own folder, another folder on the same
@@ -84,6 +86,8 @@ MODULE_RULES = {
     "kickside.mail": {
         "layers": {"delivery": "jobs", "settings": "jobs", "render": "persist", "driver": "persist"},
         "public_libraries": {"kickside.mail.driver:config", "kickside.mail.driver:http"},
+        # JSON schemas loaded by file reference and the Jet template declarations.
+        "folders": {"schemas", "views"},
         # MAP-mail decisions 2 and 6 allow typed Mail overlay operations.
         "overlays": {"kickside.mail.projection": set(), "kickside.mail.draft": {"template.get"}},
     },
@@ -91,8 +95,11 @@ MODULE_RULES = {
     "kickside.mail.sendgrid": {"layers": {"transport": "transport"}},
     "kickside.mail.mailgun": {"layers": {"transport": "transport"}},
     "kickside.work": {"layers": {"plugins": "persist"}},
-    "kickside.pim": {"layers": {"plugins": "persist"}},
+    # Built-in field type declarations; their ids are stored in catalog declarations.
+    "kickside.pim": {"layers": {"plugins": "persist"}, "folders": {"types"}},
 }
+# Folders every module may have; a module adds its own through MODULE_RULES layers and folders.
+LAYOUT_FOLDERS = {name for _, names in LAYER_ORDER for name in names if name} | {"events", "security", "ui"}
 LAYER_OVERRIDES = {namespace: rules["layers"] for namespace, rules in MODULE_RULES.items()}
 OVERLAY_NAMESPACES = {namespace: rules["overlays"] for namespace, rules in MODULE_RULES.items() if "overlays" in rules}
 LEVEL_RANK = {name: len(LAYER_ORDER) - i for i, (name, _) in enumerate(LAYER_ORDER)}
@@ -163,6 +170,13 @@ TABLE_REF_RE = re.compile(
 )
 CTE_RE = re.compile(r"\b([A-Za-z_]\w*)(?:\s*\([^()]*\))?\s+AS\s+(?:NOT\s+)?(?:MATERIALIZED\s+)?\(")
 CREATE_TABLE_RE = re.compile(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\"?([A-Za-z_]\w*)")
+SQL_IDENTIFIER = r'(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]+\]|[A-Za-z_][\w$]*)'
+CREATE_OBJECT_RE = re.compile(
+    r"\bCREATE\s+(?:(?:GLOBAL|LOCAL)\s+)?(?:(?:TEMPORARY|TEMP|UNLOGGED|UNIQUE|VIRTUAL)\s+)?"
+    r"(TABLE|INDEX)\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"
+    rf"(?:{SQL_IDENTIFIER}\s*\.\s*)?({SQL_IDENTIFIER})",
+    re.IGNORECASE,
+)
 SQL_BUILDER_RE = re.compile(r"\bsql\s*\.\s*builder\b")
 PCALL_RE = re.compile(r"(?<![\w.:])x?pcall\b")
 
@@ -525,18 +539,14 @@ class Module:
             if isinstance(doc, YMap) and isinstance(doc.get("namespace"), str):
                 self.root_ns = str(doc["namespace"])
         self.by_id = {e.id: e for e in self.entries}
-        for rel in self.lua_files:
-            if src_folder(rel).split("/")[0] == "migrations":
-                strings, _ = self.lua(rel)
-                for _, s in strings:
-                    for m in CREATE_TABLE_RE.finditer(s):
-                        self.tables.add(m.group(1).lower())
-        for e in self.entries:
-            if e.meta_type() == "migration" and e.source_rel and os.path.isfile(os.path.join(self.path, e.source_rel)):
-                strings, _ = self.lua(e.source_rel)
-                for _, s in strings:
-                    for m in CREATE_TABLE_RE.finditer(s):
-                        self.tables.add(m.group(1).lower())
+        self.migration_sources = {rel for rel in self.lua_files if top_layer(src_folder(rel)) == "migrations"}
+        self.migration_sources.update(
+            e.source_rel for e in self.entries
+            if e.meta_type() == "migration" and e.source_rel and os.path.isfile(os.path.join(self.path, e.source_rel))
+        )
+        for rel in self.migration_sources:
+            for _, statement in self.lua(rel)[0]:
+                self.tables.update(match.group(1).lower() for match in CREATE_TABLE_RE.finditer(statement))
         self.table_prefix = table_prefix(self.tables)
         manifest_doc = self.yaml_docs.get("wippy.yaml")
         self.component = None
@@ -847,6 +857,7 @@ def check_s3(m):
 
 
 def check_s4(m):
+    seen_folders = set()
     for dirpath, filenames in m._walk():
         rel_dir = m.rel(dirpath)
         has_lua = any(f.endswith(".lua") for f in filenames)
@@ -854,6 +865,12 @@ def check_s4(m):
             isinstance(m.yaml_docs.get(f"{rel_dir}/{f}"), YMap) and "entries" in m.yaml_docs[f"{rel_dir}/{f}"]
             for f in filenames if f.endswith((".yaml", ".yml"))
         )
+        folder = src_folder(rel_dir + "/_index.yaml").split("/")[0]
+        rules = MODULE_RULES.get(m.root_ns, {})
+        if folder and filenames and folder not in LAYOUT_FOLDERS | set(rules.get("layers", {})) | rules.get("folders", set()):
+            if folder not in seen_folders:
+                seen_folders.add(folder)
+                m.add("S4", f"{rel_dir}/{sorted(filenames)[0]}", 1, f"folder src/{folder}/ is not part of the module layout")
         if (has_lua or has_entries) and "_index.yaml" not in filenames:
             first = next(f for f in filenames if f.endswith((".lua", ".yaml", ".yml")))
             m.add("S4", f"{rel_dir}/{first}", 1, f"folder {rel_dir}/ holds Lua or entries but has no _index.yaml")
@@ -1397,6 +1414,21 @@ def check_s17(m, platform, peers):
                 judge(rel, line, s, False)
 
 
+def check_s18(m):
+    if not m.root_ns or not m.root_ns.startswith("kickside."):
+        return
+    prefix = m.root_ns.replace(".", "_") + "_"
+    for rel in m.migration_sources:
+        for line, statement in m.lua(rel)[0]:
+            statement = statement.replace(r'\"', '"')
+            for match in CREATE_OBJECT_RE.finditer(statement):
+                kind, identifier = match.groups()
+                name = identifier[1:-1] if identifier[0] in '"`[' else identifier
+                if not name.startswith(prefix):
+                    m.add("S18", rel, line + statement.count("\n", 0, match.start()),
+                          f"{kind.lower()} {name} must start with {prefix}")
+
+
 def run(module_dir, greenfield=(), peer_dirs=(), platform=None):
     """platform is a Platform index (or a list of platform directories) enabling S17."""
     m = Module(module_dir)
@@ -1420,6 +1452,7 @@ def run(module_dir, greenfield=(), peer_dirs=(), platform=None):
     check_s15(m)
     check_s16(m)
     check_s17(m, platform, peers)
+    check_s18(m)
     order = {r: i for i, r in enumerate(RULES)}
     m.findings.sort(key=lambda f: (order[f.rule], f.file, f.line, f.message))
     return m

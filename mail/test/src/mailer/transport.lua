@@ -40,7 +40,7 @@ local function capture(message: types.TransportRequest)
     local behavior = message.subject:match("^Fixture ([%w_]+)$")
     if behavior then
         local db = assert(sql.get("app:db"))
-        local rows = assert(db:query("SELECT attempts FROM mail_message WHERE id=$1", {message.idempotency_key}))
+        local rows = assert(db:query("SELECT attempts FROM kickside_mail_message WHERE id=$1", {message.idempotency_key}))
         assert(db:release())
         local attempts = rows[1].attempts
         local fault = behavior:match("^http_(.+)$")

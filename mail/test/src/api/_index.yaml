@@ -18,7 +18,7 @@ entries:
     imports:
       delivery_wait: app.mail_harness:delivery_wait
       test: wippy.test:test
-      library_fixtures: app.mail_library:fixtures
+      library_fixtures: app.mail_library_harness:fixtures
       fixtures: app.mail_api:fixtures
       access_cases: app.mail_api:access_cases
       library_cases: app.mail_api:library_cases
@@ -30,26 +30,26 @@ entries:
     source: file://access_cases.lua
     modules: [contract, funcs, http_client, registry]
     imports:
-      library_fixtures: app.mail_library:fixtures
+      library_fixtures: app.mail_library_harness:fixtures
   - name: library_cases
     kind: library.lua
     source: file://library_cases.lua
     modules: [funcs, json, registry, security, sql, time, uuid]
     imports:
-      library_fixtures: app.mail_library:fixtures
+      library_fixtures: app.mail_library_harness:fixtures
   - name: image_cases
     kind: library.lua
     source: file://image_cases.lua
     modules: [funcs, json, registry]
     imports:
-      library_fixtures: app.mail_library:fixtures
+      library_fixtures: app.mail_library_harness:fixtures
       jet: kickside.mail.domain:jet
   - name: draft_cases
     kind: library.lua
     source: file://draft_cases.lua
     modules: [contract, funcs, http_client, security, sql, time, uuid]
     imports:
-      library_fixtures: app.mail_library:fixtures
+      library_fixtures: app.mail_library_harness:fixtures
       autoinit: kickside.component:autoinit
       api_fixtures: app.mail_api:fixtures
   - name: delivery_cases

@@ -81,14 +81,14 @@ local function register(support)
 
     local function seed_source(item, html)
         local db = assert(sql.get("app:db"))
-        assert(db:execute("UPDATE mail_library SET html=$1 WHERE kind=$2 AND name=$3",
+        assert(db:execute("UPDATE kickside_mail_library SET html=$1 WHERE kind=$2 AND name=$3",
             {html, item.kind, item.name}))
         assert(db:release())
     end
 
     local function seed_history(editor, item, invalid_html)
         local actor = assert(security.new_actor(editor.id, {user_id = editor.id, security_groups = {"app:mail_editors"}}))
-        local scope = api_fixtures.role_scope({"app.mail_library:projection_fixture"})
+        local scope = api_fixtures.role_scope({"app.mail_library_harness:projection_fixture"})
         local definition = assert(contract.get("kickside.core:threads"))
         local threads = assert(definition:with_actor(actor):with_scope(scope):open())
         local thread = autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "kickside.mail.library")

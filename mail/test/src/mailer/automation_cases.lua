@@ -153,7 +153,7 @@ local function register(support)
             config = {}, sink_op = "delete", origin = "automation",
             automation_ref = {kind = "automation", id = "automation", revision = 1},
         }
-        local before = query("SELECT COUNT(*) AS count FROM mail_message")[1].count
+        local before = query("SELECT COUNT(*) AS count FROM kickside_mail_message")[1].count
         request.input, request.idempotency_key = {}, "delete-key"
         local forbidden = assert(invoke(denied, "write_request", request))
         test.is_false(forbidden.success)
@@ -168,7 +168,7 @@ local function register(support)
         local unsupported = assert(invoke(sender, "write_request", request))
         test.is_false(unsupported.success)
         test.eq("unsupported_operation", unsupported.error.code)
-        test.eq(before, query("SELECT COUNT(*) AS count FROM mail_message")[1].count)
+        test.eq(before, query("SELECT COUNT(*) AS count FROM kickside_mail_message")[1].count)
     end)
 
     test.it("records display origin from module and workflow send surfaces", function()

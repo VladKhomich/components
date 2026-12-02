@@ -240,9 +240,31 @@ local function define()
             local current = checked(admin("get_schema", {}, id))
             test.eq(current.declaration.scopes[1], KEY)
             await_search(admin, id)
-            local _, err = admin("plan_schema", { declaration = { scopes = { TEXT } } }, id)
-            test.not_nil(err)
-            test.eq(err:details().code, "search_field_restricted")
+            for _, scopes in ipairs({ { TEXT }, { KEY, TEXT } }) do
+                local _, err = admin("plan_schema", { declaration = { scopes = scopes } }, id)
+                test.eq(assert(err):details().code, "search_field_restricted")
+            end
+        end)
+
+        test.it("searches by key and text when both resolvers are adopted", function()
+            local admin = session(true)
+            local id = create(admin, declaration(KEY))
+            local issue = apply(admin, id, { op = "create", type = "issue", values = {
+                title = "Cinnabar", description = "Vermilion",
+            } }).item
+            local item = checked(admin("get", { item = { id = issue } }, id)).item
+            local request = { declaration = { scopes = { KEY, TEXT } } }
+            checked(admin("plan_schema", request, id))
+            checked(admin("apply_schema", request, id))
+            local schema = checked(admin("get_schema", {}, id))
+            test.eq(#schema.declaration.scopes, 2)
+
+            await_search(admin, id)
+            for _, query in ipairs({ (item.key :: string):lower(), "cinnabar", "vermilion" }) do
+                local matches = assert(find(admin, id, query))
+                test.eq(#matches, 1, query)
+                test.eq(matches[1].id, issue)
+            end
         end)
 
         test.it("bootstraps existing issues and follows edit, trash and restore", function()

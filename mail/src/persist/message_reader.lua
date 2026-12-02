@@ -12,7 +12,7 @@ local SUMMARY_WINDOW = 10000
 local M = {}
 
 function M.find_key(ex: database.Executor, scope: string, key: string): (types.KeyRow?, error?)
-    local rows, err = ex:query("SELECT id, status, content_hash FROM mail_message WHERE idempotency_scope=$1 AND idempotency_key=$2",
+    local rows, err = ex:query("SELECT id, status, content_hash FROM kickside_mail_message WHERE idempotency_scope=$1 AND idempotency_key=$2",
         {scope, key})
     if err then return nil, err end
     return rows[1] :: types.KeyRow?, nil
@@ -21,14 +21,14 @@ end
 function M.find_delivery(ex: database.Executor, scope: string, key: string): (types.DeliveryReceipt?, error?)
     local rows, err = ex:query([[SELECT message.id, message.status, message.idempotency_key AS message_key,
         message.content_hash, receipt.content_hash AS delivery_hash
-        FROM mail_automation_receipt receipt JOIN mail_message message ON message.id=receipt.message_id
+        FROM kickside_mail_automation_receipt receipt JOIN kickside_mail_message message ON message.id=receipt.message_id
         WHERE receipt.scope=$1 AND receipt.delivery_key=$2]], {scope, key})
     if err then return nil, err end
     return rows[1] :: types.DeliveryReceipt?, nil
 end
 
 local function read_message(ex: database.Executor, id: string, sender: string?, columns: string): (types.MessageRow?, error?)
-    local query = "SELECT " .. columns .. " FROM mail_message WHERE id=$1"
+    local query = "SELECT " .. columns .. " FROM kickside_mail_message WHERE id=$1"
     local params = {id}
     if sender then
         query = query .. " AND sender=$2"
@@ -83,26 +83,26 @@ function M.page(ex: database.Executor, dialect: string, query: types.ListQuery, 
     local order = " ORDER BY created_at DESC,id DESC"
     local bound = " LIMIT " .. tostring(SUMMARY_WINDOW)
     local search_cte = ""
-    local summary = "SELECT COUNT(*) AS total,0 AS search_limited FROM (SELECT id FROM mail_message"
+    local summary = "SELECT COUNT(*) AS total,0 AS search_limited FROM (SELECT id FROM kickside_mail_message"
         .. scope .. " LIMIT " .. tostring(SUMMARY_WINDOW + 1) .. ") AS counted"
-    local page_source = "mail_message"
+    local page_source = "kickside_mail_message"
     if query.q and query.q ~= "" then
         local search = search_clause(dialect, bind(query.q:lower()))
-        search_cte = "search_window AS MATERIALIZED (SELECT id,created_at,subject,recipients FROM mail_message"
+        search_cte = "search_window AS MATERIALIZED (SELECT id,created_at,subject,recipients FROM kickside_mail_message"
             .. scope .. order .. bound .. "), matches AS MATERIALIZED (SELECT id,created_at FROM search_window WHERE "
             .. search .. "), "
         summary = "SELECT COUNT(*) AS total, (SELECT COUNT(*) FROM search_window) AS search_limited FROM matches"
         filters = {}
         page_source = "matches"
     end
-    local failures = "SELECT COUNT(*) AS failed_today FROM mail_message WHERE status='failed' AND finished_at>="
+    local failures = "SELECT COUNT(*) AS failed_today FROM kickside_mail_message WHERE status='failed' AND finished_at>="
         .. bind(query.day_start) .. " AND finished_at<" .. bind(query.next_day)
     if owner then failures = failures .. " AND " .. owner end
     if query.before_time then
         filters[#filters + 1] = "(created_at,id)<(" .. bind(query.before_time) .. "," .. bind(query.before_id) .. ")"
     end
     local page_ids = "SELECT id FROM " .. page_source .. where(filters) .. order .. " LIMIT " .. bind(query.limit + 1)
-    local page = "SELECT " .. COLUMNS .. " FROM mail_message WHERE id IN (" .. page_ids .. ")"
+    local page = "SELECT " .. COLUMNS .. " FROM kickside_mail_message WHERE id IN (" .. page_ids .. ")"
     local statement = "WITH " .. search_cte .. "summary AS (" .. summary .. "), failures AS (" .. failures
         .. "), page AS (" .. page .. ") SELECT page.*,total,search_limited,failed_today FROM summary "
         .. "CROSS JOIN failures LEFT JOIN page ON 1=1 ORDER BY page.created_at DESC,page.id DESC"
@@ -128,7 +128,7 @@ function M.recent_senders(ex: database.Executor, template: string, since: intege
     local rows, err = ex:query([[WITH sources AS (
         SELECT sender,origin_kind,origin_id,origin_label,COUNT(*) AS count,
             COALESCE(origin_kind,'') AS kind_key,COALESCE(origin_id,'') AS id_key,COALESCE(origin_label,'') AS label_key
-        FROM mail_message WHERE template=$1 AND created_at>=$2 AND status='sent'
+        FROM kickside_mail_message WHERE template=$1 AND created_at>=$2 AND status='sent'
         GROUP BY sender,origin_kind,origin_id,origin_label
     ) SELECT sender,origin_kind,origin_id,origin_label,count FROM sources
         ORDER BY count DESC,sender,kind_key,id_key,label_key LIMIT $3]], {template, since, limit})
@@ -150,7 +150,7 @@ function M.recent_sender_counts(ex: database.Executor, templates: {string}, sinc
         placeholders[i] = "$" .. (i + 1)
     end
     local rows, err = ex:query([[SELECT template,COUNT(*) AS count FROM (
-        SELECT template,sender,origin_kind,origin_id,origin_label FROM mail_message
+        SELECT template,sender,origin_kind,origin_id,origin_label FROM kickside_mail_message
         WHERE created_at>=$1 AND status='sent' AND template IN (]] .. table.concat(placeholders, ",") .. [[)
         GROUP BY template,sender,origin_kind,origin_id,origin_label
     ) AS sources GROUP BY template]], args)

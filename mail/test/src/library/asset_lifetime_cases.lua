@@ -41,7 +41,7 @@ local function register(support, race_only)
 
     local function fixture_threads()
         state.restore_threads = threads_fixture.select()
-        local policy = assert(security.policy("app.mail_library:threads_fixture_dispatch"))
+        local policy = assert(security.policy("app.mail_library_harness:threads_fixture_dispatch"))
         return assert(state.editor:with_scope(assert(state.scope:with(policy))))
     end
 
@@ -139,7 +139,7 @@ local function register(support, race_only)
 
     local function hold(id)
         local db = assert(sql.get("app:db"))
-        local rows = assert(db:query("SELECT hold_id,restore_check_at,restore_reserved_at FROM mail_asset_file WHERE upload_id=$1", {id}))
+        local rows = assert(db:query("SELECT hold_id,restore_check_at,restore_reserved_at FROM kickside_mail_asset_file WHERE upload_id=$1", {id}))
         assert(db:release())
         local row = rows[1]
         return row and row.hold_id, row and row.restore_check_at, row and row.restore_reserved_at
@@ -150,7 +150,7 @@ local function register(support, race_only)
     local function expire_hold(id)
         local db = assert(sql.get("app:db"))
         local due = time.now():unix_nano() // 1000000 - 1000
-        assert(db:execute("UPDATE mail_asset_file SET restore_reserved_at=$1,restore_check_at=$2 WHERE upload_id=$3",
+        assert(db:execute("UPDATE kickside_mail_asset_file SET restore_reserved_at=$1,restore_check_at=$2 WHERE upload_id=$3",
             {due - grace, due, id}))
         assert(db:release())
     end
@@ -241,13 +241,13 @@ local function register(support, race_only)
         state.owned[1] = image
         local function reservations()
             local db = assert(sql.get("app:db"))
-            local rows, err = db:query("SELECT upload_id,due_at,reserved_at FROM mail_asset_file WHERE due_at IS NOT NULL")
+            local rows, err = db:query("SELECT upload_id,due_at,reserved_at FROM kickside_mail_asset_file WHERE due_at IS NOT NULL")
             assert(db:release())
             return assert(rows, tostring(err))
         end
         local existing = {}
         for _, row in ipairs(reservations()) do existing[row.upload_id] = true end
-        local policy = assert(security.policy("app.mail_library:deny_library_append"))
+        local policy = assert(security.policy("app.mail_library_harness:deny_library_append"))
         local fault = assert(state.editor:with_scope(state.scope:with(policy)))
         local value, err = fixtures.call(fault, "add_asset", image)
         test.is_nil(value)
@@ -267,7 +267,7 @@ local function register(support, race_only)
         test.is_true(state.storage:exists(reservation.path))
         local db = assert(sql.get("app:db"))
         local due = time.now():unix_nano() // 1000000 - 1000
-        assert(db:execute("UPDATE mail_asset_file SET reserved_at=$1,due_at=$2 WHERE upload_id=$3",
+        assert(db:execute("UPDATE kickside_mail_asset_file SET reserved_at=$1,due_at=$2 WHERE upload_id=$3",
             {due - grace, due, reservation.id}))
         assert(db:release())
         sweep()
@@ -291,7 +291,7 @@ local function register(support, race_only)
         local older = call("asset_content", {name = image.name, revision = first.revision})
         test.eq(gif(), older.bytes)
         test.neq(first.asset.upload_id, latest.asset.upload_id)
-        local indexed = query("SELECT seq FROM mail_library_history WHERE kind='asset' AND name=$1 ORDER BY seq", {image.name})
+        local indexed = query("SELECT seq FROM kickside_mail_library_history WHERE kind='asset' AND name=$1 ORDER BY seq", {image.name})
         local source = assert(library_thread():list_events({thread_id = thread, from_seq = first.seq,
             to_seq = latest.seq, ascending = true}))
         test.eq(2, #indexed)

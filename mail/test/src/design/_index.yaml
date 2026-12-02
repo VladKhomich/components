@@ -11,6 +11,6 @@ entries:
     imports:
       test: wippy.test:test
       blocks: kickside.blocks:blocks
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       delivery_wait: app.mail_harness:delivery_wait

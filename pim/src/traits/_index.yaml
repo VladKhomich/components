@@ -111,6 +111,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMCatalogs
       llm_alias: PIMCatalogs
       llm_description: 'List catalogs readable by the authenticated caller; requires catalog READ for each returned catalog. Returns catalog ids, titles and independent access grants.'
@@ -126,6 +127,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMSchemaGet
       llm_alias: PIMSchemaGet
       llm_description: 'Read a current or historical catalog schema with compiled attributes, families, channels and plugin declarations; requires catalog READ and returns the schema generation and declaration. Catalog id comes from the call, then trait context when omitted.'
@@ -141,6 +143,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMSchemaOptions
       llm_alias: PIMSchemaOptions
       llm_description: 'List installed attribute types, scopes, plugins with their declared tools, and readable link kinds before planning a schema; requires catalog READ and returns configuration schemas and available options. Catalog id comes from the call, then trait context when omitted.'
@@ -156,6 +159,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMTerms
       llm_alias: PIMTerms
       llm_description: 'List vocabulary terms by code with optional parent, retirement and paging filters; requires catalog READ and returns terms and the continuation cursor. Catalog id comes from the call, then trait context when omitted.'
@@ -171,6 +175,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMQuery
       llm_alias: PIMQuery
       llm_description: 'Find products using text, fields and scopes declared by PIMSchemaGet with catalog READ. For paging, reuse the opaque after token with the same query, including after an incomplete page.'
@@ -186,6 +191,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMGet
       llm_alias: PIMGet
       llm_description: 'Read a product by sku or id from PIMQuery with contextual values, readiness and publications; requires catalog READ and returns the product and its caller-visible attribute values. Catalog id comes from the call, then trait context when omitted.'
@@ -201,6 +207,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMExplain
       llm_alias: PIMExplain
       llm_description: 'Explain a product from PIMGet and an attribute from PIMSchemaGet, including resolution candidates and readiness findings; requires catalog READ and returns the caller-visible explanation. Catalog id comes from the call, then trait context when omitted.'
@@ -216,6 +223,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMHistory
       llm_alias: PIMHistory
       llm_description: 'Read catalog change history newest first, optionally for a product from PIMGet; requires catalog READ and returns caller-visible entries and a continuation cursor. Catalog id comes from the call, then trait context when omitted.'
@@ -231,6 +239,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMLinks
       llm_alias: PIMLinks
       llm_description: 'Find live products referencing a target in a link kind from PIMSchemaOptions; requires catalog READ and returns references and a continuation cursor. Catalog id comes from the call, then trait context when omitted.'
@@ -246,6 +255,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMProposals
       llm_alias: PIMProposals
       llm_description: 'List proposals with an optional status filter; requires catalog READ and returns proposals and a continuation cursor. Catalog id comes from the call, then trait context when omitted.'
@@ -261,6 +271,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMReleases
       llm_alias: PIMReleases
       llm_description: 'List immutable releases of a product resolved by PIMGet newest first; requires catalog READ and returns immutable release snapshots and metadata and a continuation cursor. Catalog id comes from the call, then trait context when omitted.'
@@ -276,6 +287,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMReleaseGet
       llm_alias: PIMReleaseGet
       llm_description: 'Read an immutable release using its id from PIMReleases or PIMGet; requires catalog READ and returns its snapshot and release metadata. Catalog id comes from the call, then trait context when omitted.'
@@ -291,6 +303,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMModelReleaseGet
       llm_alias: PIMModelReleaseGet
       llm_description: 'Read a catalog model release using request_id from a queued PIMRelease outcome. Check status and after_product before advancing: done means the scan finished, while failed, cancelled and expired are terminal.'
@@ -306,6 +319,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMWaitForProduct
       llm_alias: PIMWaitForProduct
       llm_description: 'With catalog READ, wait for a live product to match status, channel or locale completeness, or a channel publication state. Advance only when status is matched, or resume a timed_out wait with its returned cursor.'
@@ -321,6 +335,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMPublications
       llm_alias: PIMPublications
       llm_description: 'Read publication changes in sequence order for a channel from PIMSchemaGet or PIMGet publications; requires catalog READ and returns a page of changes and a continuation cursor. Catalog id comes from the call, then trait context when omitted.'
@@ -336,6 +351,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMChanges
       llm_alias: PIMChanges
       llm_description: 'With catalog READ, read product changes and deletion markers in sequence and product id order, then pass next unchanged with the same filters. If gap is present, discard the local replica and omit the cursor to restart, using the catalog id from the call or trait context.'
@@ -351,6 +367,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMAdoptAsset
       llm_alias: PIMAdoptAsset
       llm_description: 'Adopt a completed upload you own into a catalog you can write. Use the returned asset reference as a media field value in PIMApply.'
@@ -366,6 +383,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMApply
       llm_alias: PIMApply
       llm_description: 'Create or change products, hierarchy and terms with catalog WRITE and applicable attribute access. Even when success is true, check applied, every outcome and each finding code before advancing (an atomic refusal applies none, and independent mode can refuse every item).'
@@ -381,6 +399,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMPropose
       llm_alias: PIMPropose
       llm_description: 'Submit value or status edits for review with catalog READ access and pass the schema generation and product versions you read so a stale base returns a typed conflict. Retry an uncertain submission with the same request and idempotency key to get the original proposal ID and use PIMProposals for current status.'
@@ -396,6 +415,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMDecide
       llm_alias: PIMDecide
       llm_description: 'Accept or reject a proposal from PIMPropose or PIMProposals with catalog WRITE. Even when success is true, check status and, if result is present, check applied and every outcome and finding code before advancing.'
@@ -411,6 +431,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMRelease
       llm_alias: PIMRelease
       llm_description: 'Release ready items or queue model releases with catalog WRITE. Check every outcome and finding code even when success is true, then track queued requests with PIMModelReleaseGet and verify publication separately.'
@@ -426,6 +447,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMWithdraw
       llm_alias: PIMWithdraw
       llm_description: 'Withdraw publications for products from PIMGet with catalog WRITE. Check every outcome and finding code before advancing, even when success is true.'
@@ -441,6 +463,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMCatalogCreate
       llm_alias: PIMCatalogCreate
       llm_description: 'Create a catalog owned by the caller with an optional initial schema; requires an authenticated creator. Returns the catalog id and initial generation, with an empty schema when declaration is omitted.'
@@ -456,6 +479,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMCatalogUpdate
       llm_alias: PIMCatalogUpdate
       llm_description: 'Set an admitted UI app for a catalog, or clear it with an empty ui_app. Requires catalog ADMIN.'
@@ -471,6 +495,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMSchemaPlan
       llm_alias: PIMSchemaPlan
       llm_description: 'Classify a declaration using types and plugins from PIMSchemaOptions without applying it; requires catalog ADMIN and returns the plan, compatibility classification and findings. Catalog id comes from the call, then trait context when omitted.'
@@ -486,6 +511,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMSchemaApply
       llm_alias: PIMSchemaApply
       llm_description: 'Apply a declaration reviewed with PIMSchemaPlan, replacing named entries, keeping omissions and destroying remove entries; requires catalog ADMIN and returns the new generation and change classification. Catalog id comes from the call, then trait context when omitted.'
@@ -501,6 +527,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMPolicyDefaults
       llm_alias: PIMPolicyDefaults
       llm_description: 'Read deployment policy defaults a catalog inherits from Settings with catalog READ and ADMIN and access to the PIM Settings namespace. Catalog id comes from the call, then trait context when omitted.'
@@ -516,6 +543,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMConfigurePlugin
       llm_alias: PIMConfigurePlugin
       llm_description: 'Replace configuration or reset projections for an active plugin without changing schema generation; requires catalog ADMIN and returns the command sequence. Catalog id comes from the call, then trait context when omitted.'
@@ -531,6 +559,7 @@ entries:
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: PIMRebuild
       llm_alias: PIMRebuild
       llm_description: 'Resume a pending catalog materialized view rebuild after failure; requires catalog ADMIN and returns whether rebuilding is pending. Catalog id comes from the call, then trait context when omitted.'

@@ -85,6 +85,7 @@ const toolEntries = Object.entries(expand(tools)).map(([name, tool]) => {
     kind: function.lua
     meta:
       type: tool
+      public: true
       title: ${tool.alias}
       llm_alias: ${tool.alias}
       llm_description: ${yamlString(tool.description)}

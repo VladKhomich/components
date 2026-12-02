@@ -179,7 +179,7 @@ module: shelf
 type: plugin
 description: PIM shelf plugin example.
 license: LicenseRef-KickSide-Community-1.0
-embed: [example.shelf.view:ui_fs]
+embed: [example.shelf.ui:ui_fs]
 ```
 
 ### `src/_index.yaml`
@@ -228,7 +228,7 @@ entries:
     kind: ns.requirement
     meta: { value_kind: http.service }
     targets:
-      - { entry: example.shelf.view:ui_static, path: .meta.server }
+      - { entry: example.shelf.ui:ui_static, path: .meta.server }
 ```
 
 ### `src/security/_index.yaml`
@@ -280,7 +280,7 @@ entries:
     meta: { title: Shelf example, surface: example.shelf, intent: module_access }
     groups: []
     policy:
-      resources: [example.shelf.binding:attachment, example.shelf.view:panel, example.shelf.traits:stocked_products]
+      resources: [example.shelf.binding:attachment, example.shelf.ui:panel, example.shelf.traits:stocked_products]
       actions: [registry.get, registry.find]
       effect: allow
 
@@ -891,25 +891,25 @@ end
 return { run = run }
 ```
 
-### `src/view/_index.yaml`
+### `src/ui/_index.yaml`
 
 Registers the panel tag and its static bundle.
 
-<!-- example: src/view/_index.yaml -->
+<!-- example: src/ui/_index.yaml -->
 ```yaml
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: "1.0"
-namespace: example.shelf.view
+namespace: example.shelf.ui
 entries:
   - name: ui_fs
     kind: fs.directory
-    directory: ./src/view
+    directory: ./src/ui
     auto_init: true
 
   - name: ui_static
     kind: http.static
     path: /example-shelf
-    fs: example.shelf.view:ui_fs
+    fs: example.shelf.ui:ui_fs
     options: { mime_types: { .js: application/javascript } }
 
   - name: panel
@@ -930,11 +930,11 @@ entries:
         family: { type: string }
 ```
 
-### `src/view/panel.js`
+### `src/ui/panel.js`
 
 Renders the product’s bin through the caller-scoped product endpoint.
 
-<!-- example: src/view/panel.js -->
+<!-- example: src/ui/panel.js -->
 ```js
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { api } from '@wippy-fe/proxy'

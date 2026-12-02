@@ -28,7 +28,7 @@ end
 
 local function editor(id)
     local actor = assert(security.new_actor(id, {user_id = id, security_groups = {"app:mail_editors"}}))
-    local scope = api_fixtures.role_scope({"app.mail_library:projection_fixture"})
+    local scope = api_fixtures.role_scope({"app.mail_library_harness:projection_fixture"})
     local definition = assert(contract.get("kickside.core:threads"))
     return assert(definition:with_actor(actor):with_scope(scope):open())
 end
@@ -52,7 +52,7 @@ local function snapshot(preview, base, state, origin)
 end
 
 local function watermark()
-    return query("SELECT projected_seq,template_seq FROM mail_library_live WHERE id = 1")[1]
+    return query("SELECT projected_seq,template_seq FROM kickside_mail_library_live WHERE id = 1")[1]
 end
 
 local function pending_sync()
@@ -60,7 +60,7 @@ local function pending_sync()
 end
 
 local function upload_state(id)
-    return query("SELECT live,last_seq FROM mail_library_upload_ref WHERE upload_id = $1", {id})[1]
+    return query("SELECT live,last_seq FROM kickside_mail_library_upload_ref WHERE upload_id = $1", {id})[1]
 end
 
 local function live(row)
@@ -114,7 +114,7 @@ local function cases()
             test.eq(seq, mark.projected_seq)
             if template_changed then last_template = seq end
             test.eq(last_template, mark.template_seq)
-            local history = query("SELECT * FROM mail_library_history WHERE seq = $1", {seq})[1]
+            local history = query("SELECT * FROM kickside_mail_library_history WHERE seq = $1", {seq})[1]
             test.eq(envelope.body.change, history.action)
             test.eq(envelope.body.revision, history.version)
             test.eq(id, history.author)
@@ -131,7 +131,7 @@ local function cases()
         first_snapshot.previous_base = "original"
         local first_seq = apply(event(id, "resource.base_set", message, 1, "base_changed", first_snapshot), true, true)
         local function row(key)
-            return query("SELECT * FROM mail_library WHERE kind = $1 AND name = $2", {key.kind, key.name})[1]
+            return query("SELECT * FROM kickside_mail_library WHERE kind = $1 AND name = $2", {key.kind, key.name})[1]
         end
         local projected = row(message)
         test.eq("before", projected.base)
@@ -141,7 +141,7 @@ local function cases()
         test.eq(first_snapshot.origin_label, projected.origin_label)
         test.eq(first_seq, projected.last_seq)
         local function refs(key)
-            return query([[SELECT to_kind,to_name FROM mail_library_reference
+            return query([[SELECT to_kind,to_name FROM kickside_mail_library_reference
                 WHERE from_kind = $1 AND from_name = $2 ORDER BY to_kind,to_name]], {key.kind, key.name})
         end
         test.eq("before", refs(message)[1].to_name)
@@ -212,7 +212,7 @@ local function cases()
         local asset_restore = image(upload1)
         asset_restore.from_seq, asset_restore.from_version = added, 1
         local restored = apply(event(id, "asset.restored", asset, 3, "restored", asset_restore), false, true)
-        local saved_asset = query("SELECT * FROM mail_library_asset WHERE name = $1", {asset.name})[1]
+        local saved_asset = query("SELECT * FROM kickside_mail_library_asset WHERE name = $1", {asset.name})[1]
         test.eq(upload1, saved_asset.upload_id)
         test.eq("snapshot.png", saved_asset.filename)
         test.eq(restored, saved_asset.last_seq)
@@ -220,7 +220,7 @@ local function cases()
         local last = apply(event(id, "resource.archived", created, 4, "archived"), false, false)
         test.is_false(live(upload_state(upload1)))
         test.eq(restored, upload_state(upload1).last_seq)
-        test.eq(0, #query("SELECT name FROM mail_library_asset WHERE name = $1", {asset.name}))
+        test.eq(0, #query("SELECT name FROM kickside_mail_library_asset WHERE name = $1", {asset.name}))
 
         local refused, refused_err = threads:append_events({thread_id = THREAD, events = {
             {type = "kickside.threads:message.created", body = {text = "Unlisted input"}},
@@ -238,7 +238,7 @@ local function cases()
         assert(replay, tostring(replay_err))
         test.eq(last, replay.body.projected_seq)
         test.eq(last, replay.last_seq)
-        test.eq(#batch.events, #query("SELECT seq FROM mail_library_history WHERE seq BETWEEN $1 AND $2", {first, last}))
+        test.eq(#batch.events, #query("SELECT seq FROM kickside_mail_library_history WHERE seq BETWEEN $1 AND $2", {first, last}))
         test.eq(jobs_before, #pending_sync())
         test.eq(last_template, watermark().template_seq)
 
@@ -255,7 +255,7 @@ local function cases()
         test.eq("mail_projection_source_gap", gap:details().code)
         test.eq(last, watermark().projected_seq)
         test.is_nil(row(missing))
-        test.eq(0, #query("SELECT seq FROM mail_library_history WHERE seq > $1", {last}))
+        test.eq(0, #query("SELECT seq FROM kickside_mail_library_history WHERE seq > $1", {last}))
         test.eq(jobs_before, #pending_sync())
 
         local unknown, unknown_err = funcs.call(worker, {thread_id = THREAD,

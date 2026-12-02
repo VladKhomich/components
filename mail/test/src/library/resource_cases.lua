@@ -275,7 +275,7 @@ local function register(support)
         assert(changes:update(entry))
         assert(changes:update(declaration))
         assert(changes:apply())
-        publication_fault({id = "app.mail_library:invalid_module_update", kind = "registry.entry",
+        publication_fault({id = "app.mail_library_harness:invalid_module_update", kind = "registry.entry",
             meta = {type = "kickside.mail:template"}, data = {}})
         test.eq("success", assert(fixtures.boot()).status)
         fixtures.await_sync_idle()

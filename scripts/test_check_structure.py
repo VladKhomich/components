@@ -209,11 +209,54 @@ class StructureCheckTest(unittest.TestCase):
         m = check_structure.run(fixture("good"), greenfield=["good"], peer_dirs=[fixture("good-plugin")])
         self.assertEqual([str(f) for f in m.findings], [])
 
+    def test_migration_objects_use_the_root_namespace_prefix(self):
+        with tempfile.TemporaryDirectory(prefix="migration-prefix-", dir=HERE) as directory:
+            root = Path(directory)
+            migrations = root / "src/migrations"
+            migrations.mkdir(parents=True)
+            (root / "src/_index.yaml").write_text(
+                "namespace: kickside.work.time\n"
+                "entries:\n"
+                "  - name: target_db\n"
+                "    kind: ns.requirement\n"
+                "    targets:\n"
+                "      - entry: kickside.work.time.migrations:schema\n"
+                "        path: .meta.target_db\n"
+            )
+            (migrations / "_index.yaml").write_text(
+                "namespace: kickside.work.time.migrations\n"
+                "entries:\n"
+                "  - name: schema\n"
+                "    kind: function.lua\n"
+                "    source: file://schema.lua\n"
+                "    meta: {type: migration}\n"
+            )
+            schema = migrations / "schema.lua"
+            valid = (
+                "local schema = [[\n"
+                'CREATE TABLE IF NOT EXISTS public."kickside_work_time_item" (id TEXT);\n'
+                "CREATE INDEX kickside_work_time_item_id ON kickside_work_time_item(id);\n"
+                "]]\n"
+            )
+            schema.write_text(valid)
+            self.assertEqual([str(f) for f in check_structure.run(root).findings], [])
+
+            schema.write_text(valid + (
+                "local invalid = [[\n"
+                "create table work_time_item (id TEXT);\n"
+                'CREATE UNIQUE INDEX IF NOT EXISTS "work_time_item_id" ON work_time_item(id);\n'
+                "]]\n"
+            ))
+            self.assertEqual([str(f) for f in check_structure.run(root).findings], [
+                "S18 src/migrations/schema.lua:6 table work_time_item must start with kickside_work_time_",
+                "S18 src/migrations/schema.lua:7 index work_time_item_id must start with kickside_work_time_",
+            ])
+
     def test_violating_module_hits_every_rule_at_exact_locations(self):
         m = check_structure.run(fixture("bad"), greenfield=["bad"], peer_dirs=[fixture("bad-plugin")])
         got = {(f.rule, f.file, f.line) for f in m.findings}
         self.assertEqual(got, EXPECTED_BAD)
-        self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES) - {"S17"})
+        self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES) - {"S17", "S18"})
 
     def test_s10_applies_only_to_greenfield_modules(self):
         m = check_structure.run(fixture("bad"))
@@ -272,6 +315,17 @@ class StructureCheckTest(unittest.TestCase):
             "acme.identity.security:grouped", "acme.identity.security:no_producers",
             "acme.identity.security:not_service_only", "acme.identity.security:scope_create",
         ])
+
+    def test_a_folder_outside_the_module_layout_is_reported(self):
+        repo = Path(HERE).parent
+        with tempfile.TemporaryDirectory(dir=repo, prefix=".layout-") as directory:
+            module = Path(directory) / "good"
+            shutil.copytree(fixture("good"), module)
+            extra = module / "src/time"
+            extra.mkdir()
+            (extra / "_index.yaml").write_text('version: "1.0"\nnamespace: acme.good.time\nentries: []\n')
+            got = [str(f) for f in check_structure.run(module).findings if f.rule == "S4"]
+            self.assertEqual(got, ["S4 src/time/_index.yaml:1 folder src/time/ is not part of the module layout"])
 
     def test_mail_owns_its_overlay_namespaces_without_index_files(self):
         m = check_structure.run(fixture("mail"), peer_dirs=[fixture("good")])

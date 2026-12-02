@@ -168,7 +168,7 @@ entries:
     source: file://budget.lua
     modules: [time]
     imports:
-      clock: kickside.pim.time:clock
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
       jobs: kickside.core.jobs:jobs
       component: kickside.component:component
