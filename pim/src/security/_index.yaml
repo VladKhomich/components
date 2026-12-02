@@ -487,7 +487,6 @@ entries:
         - kickside.pim.jobs:plugins
         - kickside.pim.jobs:plugins_reconcile
         - kickside.pim.jobs:checks
-        - kickside.pim.jobs:import
       actions: [registry.get]
       effect: allow
 
@@ -563,14 +562,6 @@ entries:
     meta: { private: true, service_only: true }
     policy:
       resources: [kickside.pim.jobs:plugins, kickside.pim.jobs:plugins_reconcile]
-      actions: [kickside.execution.defer]
-      effect: allow
-
-  - name: import_defer
-    kind: security.policy
-    meta: {private: true,service_only: true}
-    policy:
-      resources: [kickside.pim.jobs:import]
       actions: [kickside.execution.defer]
       effect: allow
 

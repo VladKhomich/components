@@ -569,8 +569,7 @@ type ItemsImport = ImportCheckpoint & { method: "items", request: ApplyRequest }
 type AdvanceImport = ImportCheckpoint & { method: "advance", request: {} | ApplyRequest }
 type FrozenImport = SchemaImport | ItemsImport | AdvanceImport
 type ImportWork = {
-    catalog_id: string, request_id: string, storage_id: string, path: string,
-    identity: JsonObject, position: ImportPosition, batch: FrozenImport?, job_id: string, done: integer,
+    catalog_id: string, request_id: string, position: ImportPosition, batch: FrozenImport?, done: integer,
 }
 
 type Job = { id: string, lease_token: string, execution_seq: integer, deadline: string? }

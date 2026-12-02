@@ -14,7 +14,7 @@ function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (types
     local rows,err=tx:query("SELECT * FROM kickside_pim_import_work WHERE catalog_id=$1"..(lock=="postgres" and " FOR UPDATE" or ""),{catalog_id})
     if err then return nil, failure.coded(err, "internal") end
     if not rows or not rows[1] then return nil, nil end
-    local row,derr=codec.decode_row(rows[1],{catalog_id="text",request_id="text",storage_id="text",path="text",identity="json",position="json",batch="json?",job_id="text",done="int"})
+    local row,derr=codec.decode_row(rows[1],{catalog_id="text",request_id="text",position="json",batch="json?",done="int"})
     if derr or not row then return nil, derr end
     local batch = row.batch :: { method: unknown, request: unknown, mappings: unknown, next: unknown }?
     if batch then
@@ -32,10 +32,9 @@ function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (types
 end
 function M.insert(tx: persist_types.Executor, work: types.ImportWork): (boolean?, error?)
     local _, err = tx:execute([[INSERT INTO kickside_pim_import_work
-        (catalog_id, request_id, storage_id, path, identity, position, batch, job_id, done)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)]],
-        { work.catalog_id, work.request_id, work.storage_id, work.path, values.canonical(work.identity),
-            values.canonical(work.position), work.batch and values.canonical(work.batch) or sql.NULL, work.job_id, work.done })
+        (catalog_id, request_id, position, batch, done) VALUES ($1, $2, $3, $4, $5)]],
+        { work.catalog_id, work.request_id, values.canonical(work.position),
+            work.batch and values.canonical(work.batch) or sql.NULL, work.done })
     if err then return nil, failure.coded(err, "internal") end
     return true, nil
 end
