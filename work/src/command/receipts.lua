@@ -43,7 +43,7 @@ end
 function M.claim(board_id: string, key: string, hashed: string, result: domain.JsonObject, head: integer?, version: integer?): domain.Write
     return { group = "command", events = { { type = consts.EVENTS.COMMAND_RECORDED,
         subject = M.subject(key), body = { command_key = key, receipt = { request_hash = hashed, result = result } } } },
-        ops = {}, expect_head = head, expect_subject = version and M.subject(key) or nil, expect_version = version, caller_expect = false }
+        ops = {}, expect_head = head, expect_subject = version and M.subject(key) or nil, expect_version = version }
 end
 
 function M.request_hash(value: unknown): string

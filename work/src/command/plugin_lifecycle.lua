@@ -208,7 +208,7 @@ function M.rebuild(request: local_types.PluginRebuild): ({ seq: integer? }?, err
     local client, err = read_threads.open()
     if err or not client then return nil, err end
     local subject = "plugin:" .. request.plugin
-    local seq, serr = threads.append(client, board_id, { { group = subject, ops = {}, caller_expect = true,
+    local seq, serr = threads.append(client, board_id, { { group = subject, ops = {},
         expect_subject = "schema", expect_version = request.schema_version, events = { {
             type = consts.EVENTS.PLUGIN_REBUILD, subject = subject, trace_context = request.trace_context,
             body = { plugin = request.plugin },

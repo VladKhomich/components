@@ -417,7 +417,7 @@ function M.progress(board_id: string, id: string, kind: string, processed: integ
     local event: domain.Event = { type = "kickside.work.events:" .. kind .. ".progress", subject = kind .. ":" .. id,
         body = { operation_id = id, processed = processed, total = total, status = status, counts = counts } }
     local _, err = M.system(board_id, kind .. "/" .. id .. "/" .. status .. "/" .. processed,
-        { { group = kind, events = { event }, ops = {}, caller_expect = false } }, {}, boundary)
+        { { group = kind, events = { event }, ops = {} } }, {}, boundary)
     return err
 end
 

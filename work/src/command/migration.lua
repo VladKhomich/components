@@ -160,7 +160,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
                     if state then
                         local events, eerr = migration_events(db, board, item, p, state, actor, at, trace_context)
                         if eerr or not events then return nil, eerr end
-                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {}, caller_expect = false,
+                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {},
                             expect_subject = "i:" .. item.item_id, expect_version = item.version }
                     else result.stranded = result.stranded + 1 end
                 end
