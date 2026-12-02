@@ -299,7 +299,7 @@ entries:
     source: file://projection.lua
     method: run
     security:
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events, kickside.core.retention:notify_access]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events, kickside.pim.security:retention_notify]
     imports:
       catalog_fold: kickside.pim.persist:catalog_fold
       consts: kickside.pim.domain:consts

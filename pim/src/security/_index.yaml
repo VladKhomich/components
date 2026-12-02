@@ -327,6 +327,14 @@ entries:
       actions: [registry.get]
       effect: allow
 
+  - name: retention_notify
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.core.retention:notify]
+      actions: [funcs.call]
+      effect: allow
+
   - name: publish_meta_call
     kind: security.policy
     meta: { private: true, service_only: true }
