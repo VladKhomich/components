@@ -19,6 +19,7 @@ entries:
       jobs_types: kickside.pim.jobs:types
       database: kickside.pim.persist:db
       defaults: kickside.pim.read:settings
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       owner: kickside.pim.jobs:retention
 
   - name: retention

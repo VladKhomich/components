@@ -37,9 +37,6 @@ entries:
     kind: library.lua
     source: file://retention_fixture.lua
     modules: [funcs, time]
-    imports:
-      database: app:database
-      maintenance_repo: kickside.pim.persist:maintenance_repo
   - name: retention_pass
     kind: function.lua
     source: file://retention_pass.lua

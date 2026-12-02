@@ -5,7 +5,7 @@ local time = require("time")
 local owner = require("owner")
 local policy = require("policy")
 
--- Record the explicit sweep's checkpoint writes.
+-- Observe catalog writes and reject access to the owner's singleton checkpoint.
 local function observe(executor, observation, catalog_id)
     return setmetatable({}, { __index = function(_, method)
         return function(_, ...)
@@ -16,19 +16,11 @@ local function observe(executor, observation, catalog_id)
             local result, err = executor[method](executor, ...)
             if err then return result, err end
             if method == "begin" then return observe(result, observation, catalog_id), nil end
-            if method == "query" and statement:find("^SELECT catalog_id, inclusive, product_after") then
-                local prior = result[1]
-                if prior then
-                    observation.checkpoint = prior.catalog_id
-                    observation.cleanup_turn = tonumber(prior.cleanup_turn)
-                end
-            elseif method == "execute" then
+            if method == "execute" then
                 if statement:find("^UPDATE kickside_pim_cleanup SET attempted_at=") and args[2] == catalog_id then
                     observation.attempted_at = args[1]
                 elseif statement:find("^UPDATE kickside_pim_catalog SET retention_after") and args[2] == catalog_id then
                     observation.retention_after = args[1]
-                elseif statement:find("^INSERT INTO kickside_pim_retention") then
-                    observation.next_checkpoint = args[1]
                 end
             end
             return result, nil
@@ -43,13 +35,15 @@ local function run(input)
     local base = configured.values
     for key, value in pairs(input.policy or {}) do base[key] = value end
     local observation = input.observe_catalog and {} or nil
-    local result = assert(database.with_db(function(db)
+    local result, err = database.with_db(function(db)
         local executor = observation and observe(db, observation, input.observe_catalog) or db
-        return owner.sweep(executor, policy.effective(base), time.unix(input.now, 0)), nil
-    end))
-    assert(result.success, tostring(result.error))
-    result.observation = observation
-    return result
+        local cursor, more, deadline, page = owner.sweep(executor, policy.effective(base), time.unix(input.now, 0), input.cursor)
+        if not page.success then return nil, page.error end
+        page.cursor, page.needs_continue, page.deadline_ms = cursor, more, deadline
+        page.observation = observation
+        return page, nil
+    end)
+    return assert(result, tostring(err))
 end
 
 return { run = run }
