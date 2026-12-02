@@ -4,6 +4,8 @@ local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
 local time = require("time")
+local jobs = require("jobs")
+local probe = require("probe")
 local probe = require("probe")
 
 type Map = { [string]: unknown }
@@ -235,10 +237,20 @@ local function define()
 
         test.it("re-arms repeating timers from their exact deadline and leaves stale visits unchanged", function()
             local d = definition()
-            d.processes[1].states[2].timers = { { id = "sla", after = "PT0.05S", ["repeat"] = "PT0.05S", interrupting = false, ["then"] = { emit = "sla.breached" } } }
+            d.processes[1].states[2].timers = { { id = "sla", after = "PT2S", ["repeat"] = "PT3S", interrupting = false, ["then"] = { emit = "sla.breached" } } }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
-            steps.one(h, { op = "transition", item = id, transition = "start" })
+            test.eq(steps.one(h, { op = "transition", item = id, transition = "start" }).status, "applied")
+            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
+            local enrolled = assert(jobs.get_job(slot))
+            probe.arm(h.id, { method = "apply", request = {
+                ops = { { op = "set", item = id, values = { points = 7 } } },
+            } })
+            steps.wait_for_job(slot, function(job): boolean
+                return job.status == "pending" and type(job.last_error) == "string"
+                    and job.last_error:find("subject version mismatch", 1, true) ~= nil
+            end)
+            test.eq(view(h, id).values.points, 7)
             steps.wait_for("repeated escalation", function() return event_count(h, "timer.fired") >= 2 end)
             test.eq(steps.one(h, { op = "transition", item = id, transition = "finish" }).status, "applied")
             local fired: { Map } = {}
@@ -247,9 +259,11 @@ local function define()
             end
             local first = assert(time.parse(time.RFC3339, fired[1].scheduled_at :: string))
             local next_at = assert(time.parse(time.RFC3339, fired[2].scheduled_at :: string))
-            test.eq(next_at:unix_nano() - first:unix_nano(), 50 * time.MILLISECOND)
-            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
+            test.eq(next_at:unix_nano() - first:unix_nano(), 3 * time.SECOND)
             await_timer_completion(slot)
+            local completed = assert(jobs.get_job(slot))
+            test.eq(completed.status, "done")
+            test.is_true(completed.execution_seq >= enrolled.execution_seq + 3)
             test.eq(view(h, id).state, "done")
             test.eq(event_count(h, "timer.fired"), #fired)
         end)

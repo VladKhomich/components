@@ -12,6 +12,7 @@ local domain = require("domain")
 local authorization_probe = require("authorization_probe")
 local probe = require("probe")
 local operations = require("operations")
+local jobs = require("jobs")
 
 type Map = { [string]: unknown }
 
@@ -164,7 +165,7 @@ local function define()
     end)
 
     test.describe("follow migration", function()
-        test.it("refuses the whole stale batch and reads the changed item on the next batch", function()
+        test.it("refuses the whole stale batch and reads the changed item on the Jobs retry", function()
             local h = board()
             local changed, peer = steps.create(h, "task"), steps.create(h, "task")
             local admin, admin_id = fixture.user(h)
@@ -175,6 +176,8 @@ local function define()
                 return steps.call(h, "get_schema", {}).migration_error ~= nil
             end)
             authorization_probe.clear(h.id)
+            local slot = steps.board_job(h.id, "kickside.work.jobs:migrate")
+            local parked = assert(jobs.get_job(slot))
             probe.arm(h.id, { wait = true })
             assert(admin("resume_migration", {}))
             steps.wait_for("the migration append after preparation", function()
@@ -183,18 +186,16 @@ local function define()
             local edit = steps.one(h, { op = "set", item = changed, values = { title = "Concurrent edit" } })
             operations.release(h, "work_schema_guard_probe")
             test.eq(edit.status, "applied")
-            steps.wait_for("migration append conflict", function()
-                local err = steps.call(h, "get_schema", {}).migration_error
-                return err ~= nil and err:find("migration append failed", 1, true) ~= nil
+            steps.wait_for_job(slot, function(job): boolean
+                return job.status == "pending" and job.scheduled_at ~= nil and type(job.last_error) == "string"
+                    and job.last_error:find("migration append failed", 1, true) ~= nil
             end)
-            test.eq(#probe.calls(h.id), 2)
-            test.eq(item_view(h, changed).version, 2)
-            test.eq(item_view(h, changed).process_generation, 1)
-            test.eq(item_view(h, peer).process_generation, 1)
-
-            assert(admin("resume_migration", {}))
             steps.migrated(h)
-            test.eq(#probe.calls(h.id), 3)
+            test.eq(assert(jobs.get_job(slot)).execution_seq, parked.execution_seq + 2)
+            local calls = probe.calls(h.id)
+            test.eq(#calls, 3)
+            test.eq(#calls[2].writes, 2)
+            test.eq(#calls[3].writes, 2)
             local current = item_view(h, changed)
             test.eq(current.version, 3)
             test.eq(current.values.title, "Concurrent edit")

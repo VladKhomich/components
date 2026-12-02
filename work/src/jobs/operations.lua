@@ -12,6 +12,7 @@ local pack = require("pack")
 local types = require("types")
 local writer = require("writer")
 local job_types = require("job_types")
+local threads = require("threads")
 local limits = require("limits")
 local M = {}
 local function owner(input: work_types.OperationLocator): (work_types.OperationRow?, error?)
@@ -51,6 +52,9 @@ function M.run(input: types.Input): (unknown, error?)
         local done, berr = identity.run_as(selected, "kickside.work.jobs:operation_batch", input.payload,
             { deferred_owner = "kickside.work.jobs:" .. out.kind })
         if berr then
+            if threads.mismatch(berr) or (berr:kind() == errors.CONFLICT and (berr:details() or {}).code == "head_changed") then
+                berr = job_types.error_with_retryable(berr, true)
+            end
             local permanent = job_types.is_deterministic_kind(berr:kind()) or (berr:kind() == errors.INTERNAL and berr:retryable() == false)
             local current, cerr = owner(input.payload)
             if cerr or not current then return nil, cerr end

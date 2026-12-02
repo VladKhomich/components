@@ -132,6 +132,7 @@ entries:
   - json
   - sql
   imports:
+    jobs: kickside.core.jobs:jobs
     scoped: app:scoped
     authorization_probe: app:authorization_probe
     probe: app:schema_guard_probe
@@ -399,6 +400,7 @@ entries:
   method: run
   modules: [time]
   imports:
+    jobs: kickside.core.jobs:jobs
     probe: app:schema_guard_probe
     test: wippy.test:test
     fixture: app:fixture

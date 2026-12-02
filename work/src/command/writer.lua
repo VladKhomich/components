@@ -144,7 +144,9 @@ local function conflict_outcomes(outcomes: { domain.Outcome }, write: domain.Wri
         local o = selected[i]
         o.status = "conflict"
         o.version, o.rolled_back = nil, nil
-        o.findings = { { code = code, message = err:message() } }
+        local message = code == "head_changed" and failure.head_changed():message() or err:message()
+        o.findings = { { code = code, message = message } }
+        o.error = { kind = err:kind(), message = err:message(), retryable = err:retryable(), details = err:details() }
         outcomes[i] = o
     end
 end
@@ -318,7 +320,7 @@ local function run_independent(ctx: types.ApplyContext, plan: (types.PlanContext
             if committed then wrote = true else replayed = true end
             if not last_append or (max_seq :: integer) > last_append then last_append = max_seq end
         elseif threads.mismatch(aerr, "head_mismatch") then
-            conflict_outcomes(outcomes, w, selected.outcomes, "head_changed", failure.head_changed())
+            conflict_outcomes(outcomes, w, selected.outcomes, "head_changed", aerr)
         elseif threads.mismatch(aerr, "version_mismatch") then
             conflict_outcomes(outcomes, w, selected.outcomes, "version_mismatch", aerr)
         else

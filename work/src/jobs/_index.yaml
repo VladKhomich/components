@@ -220,6 +220,7 @@ entries:
   modules: [time]
   method: process
   imports: &process_imports
+    job_types: kickside.core.jobs:types
     storage: kickside.work.persist:types
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
@@ -296,6 +297,8 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    outcomes: kickside.work.domain:outcomes
+    threads: kickside.work.command:threads
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     apply_ops: kickside.work.command:apply_ops
@@ -333,6 +336,7 @@ entries:
     move: kickside.work.jobs:move_commands
     types: kickside.work.command:types
     writer: kickside.work.command:writer
+    threads: kickside.work.command:threads
     job_types: kickside.core.jobs:types
     pack: kickside.work.jobs:pack_commands
   security:
@@ -394,6 +398,8 @@ entries:
   - registry
   - time
   imports:
+    outcomes: kickside.work.domain:outcomes
+    threads: kickside.work.command:threads
     identity: kickside.execution:execution_identity
     work_types: kickside.work:types
     limits: kickside.work.settings:limits

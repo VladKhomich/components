@@ -7,6 +7,7 @@ local execution_identity = require("execution_identity")
 local apply_ops = require("apply_ops")
 local database = require("database")
 local jobs = require("jobs")
+local job_types = require("job_types")
 local storage = require("storage")
 local process = require("process")
 local deadline = require("deadline")
@@ -47,9 +48,18 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
     end
     if current.life == "live" then
         local result, err = apply_ops.apply({ board_id = input.board_id, ops = { op }, mode = "atomic", source = "process", trace_context = input.trace_context }, until_at)
-        if err or not result then return nil, err end
+        if err then
+            if err:kind() == errors.CONFLICT and (err:details() or {}).code == "head_changed" then
+                return nil, job_types.error_with_retryable(err, true)
+            end
+            return nil, err
+        end
+        if not result then return nil, nil end
         for _, out in ipairs(result.outcomes) do
             local refusal = outcomes.error(out.status, out.findings, out.error)
+            if refusal and threads.mismatch(refusal) then
+                return nil, job_types.error_with_retryable(refusal, true)
+            end
             if refusal then return nil, refusal end
         end
     end
@@ -77,9 +87,8 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
                 local _, append_err = writer.system(input.board_id, nil,
                     { { group = "board", events = { event }, ops = {}, expect_head = board.applied_seq } }, {}, until_at)
                 if append_err then
-                    if threads.mismatch(append_err, "head_mismatch") then
-                        return nil, errors.new({ kind = errors.CONFLICT, message = "board changed during invariant evaluation",
-                            retryable = true, details = { code = "head_changed" } })
+                    if threads.mismatch(append_err) then
+                        return nil, job_types.error_with_retryable(append_err, true)
                     end
                     return nil, append_err
                 end

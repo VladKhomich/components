@@ -24,10 +24,11 @@ end
 
 -- mismatch reports whether err is the expect conflict named by reason
 -- (head_mismatch or version_mismatch).
-function M.mismatch(err: error, reason: string): boolean
+function M.mismatch(err: error, reason: string?): boolean
     if err:kind() ~= errors.CONFLICT then return false end
     local details = err:details() or {}
-    return details.reason == reason
+    if reason then return details.reason == reason end
+    return details.reason == "head_mismatch" or details.reason == "version_mismatch"
 end
 
 -- Every name is already fenced by its Work owner. Never call in a SQL write transaction.

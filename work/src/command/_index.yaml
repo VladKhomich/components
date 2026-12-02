@@ -760,6 +760,7 @@ entries:
   source: file://migration.lua
   modules: [time, security]
   imports:
+    job_types: kickside.core.jobs:types
     storage: kickside.work.persist:types
     schema_repo: kickside.work.persist:schema_repo
     board_repo: kickside.work.persist:board_repo

@@ -15,6 +15,8 @@ local values = require("values")
 local clock = require("clock")
 local writer = require("writer")
 local limits = require("limits")
+local outcomes = require("outcomes")
+local threads = require("threads")
 local M = {}
 function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     if owner.status == "done" then return true, nil end
@@ -80,7 +82,15 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
                 local applied, aerr = apply_ops.apply({ board_id = owner.board_id, ops = plan.base.starter.items, mode = "atomic",
                     source = "pack", key = "pack/" .. owner.operation_id .. "/starter", trace_context = owner.data.trace_context } :: work_types.ApplyRequest, owner.deadline)
                 if aerr or not applied then return nil, aerr end
-                if not applied.applied then return nil, errors.new({ kind = errors.INVALID, message = "pack starter items are refused", details = { code = "pack_starter_refused", outcomes = applied.outcomes } }) end
+                if not applied.applied then
+                    for _, outcome in ipairs(applied.outcomes) do
+                        if outcome.status == "conflict" then
+                            local refusal = outcomes.error(outcome.status, outcome.findings, outcome.error)
+                            if refusal and threads.mismatch(refusal) then return nil, refusal end
+                        end
+                    end
+                    return nil, errors.new({ kind = errors.INVALID, message = "pack starter items are refused", details = { code = "pack_starter_refused", outcomes = applied.outcomes } })
+                end
             end
         end
         if err then return nil, err end

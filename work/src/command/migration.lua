@@ -26,6 +26,7 @@ local principals = require("principals")
 local receipts = require("receipts")
 local limits = require("limits")
 local writer = require("writer")
+local job_types = require("job_types")
 local M = {}
 
 local STAMP = "2006-01-02T15:04:05.000000000Z"
@@ -152,7 +153,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
             if p.migration == "follow" and room > 0 then
                 local found, serr = item_repo.stale(db, board, p, room, dialect, settings.storage_batch)
                 if serr or not found then
-                            return nil, serr
+                    return nil, serr
                 end
                 for _, item in ipairs(found) do
                     local state, rerr = route(db, board, item, p, generations)
@@ -175,6 +176,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
         local seq, _, aerr = writer.commit(c, board_id, writes, until_at)
         if aerr then
             if seq then return nil, aerr end
+            if threads.mismatch(aerr) then aerr = job_types.error_with_retryable(aerr, true) end
             return nil, errors.wrap(aerr, "migration append failed")
         end
         result.moved = #writes
