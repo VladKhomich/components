@@ -124,6 +124,7 @@ function M.check(inventory_states: Map?)
             test.is_true(declared[id] == true, id .. " is declared by a trait or plugin")
             local meta = entry.meta
             test.eq(meta.type, "tool", id)
+            test.is_true(meta.public == true, id .. " is listed in the Agents tool catalog")
             test.is_true(type(meta.title) == "string" and #meta.title > 0, id)
             test.is_true(type(meta.llm_alias) == "string" and meta.llm_alias:match("^[A-Z][A-Za-z0-9]+$") ~= nil, id)
             test.is_nil(aliases[meta.llm_alias], id .. " alias is unique")
