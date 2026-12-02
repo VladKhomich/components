@@ -18,6 +18,8 @@ function M.selection_restricted(): error
 end
 
 function M.token(snapshot: types.Snapshot, token: string?): (string?, error?)
+    local actor = security.actor()
+    if not actor then return nil, board.problem(errors.PERMISSION_DENIED, "authentication_required", "Authentication required.") end
     local hex, err = env.get("ENCRYPTION_KEY")
     if err or not hex or #hex ~= 64 or hex:find("[^%x]") then
         return nil, board.problem(errors.UNAVAILABLE, "planning_token_unavailable", "Sprint preview protection is unavailable.")
@@ -28,7 +30,7 @@ function M.token(snapshot: types.Snapshot, token: string?): (string?, error?)
     if #snapshot.members == 0 then snapshot.members = {} end
     local digest, digest_err = canonical_json.hash(snapshot)
     if not digest then return nil, digest_err end
-    local context = "work-planning/close/" .. snapshot.board_id .. "/" .. (security.actor() :: security.Actor):id()
+    local context = "work-planning/close/" .. snapshot.board_id .. "/" .. actor:id()
     if not token then
         local sealed, seal_err = crypto.encrypt.aes(digest, key, context)
         if seal_err or not sealed then
