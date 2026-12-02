@@ -29,11 +29,14 @@ local function define()
             test.eq(migration.applied, 1, tostring(migration.error))
 
             local db = assert(sql.get("app:migration_db"))
-            for _, name in ipairs({ "merge", "release_job", "schema_work", "retention", "cleanup", "asset" }) do
+            for _, name in ipairs({ "merge", "release_job", "schema_work", "retention", "asset" }) do
                 local exists, err = database_shape.table_exists(db, dialect, "kickside_pim_" .. name)
                 test.is_nil(err, tostring(err))
                 test.is_true(exists, name)
             end
+            local cleanup_exists, cleanup_err = database_shape.table_exists(db, dialect, "kickside_pim_cleanup")
+            test.is_nil(cleanup_err, tostring(cleanup_err))
+            test.is_false(cleanup_exists)
             local rows = assert(db:query("SELECT owner_id FROM kickside_pim_retention", {}))
             assert(db:release())
             if dialect == "postgres" then
