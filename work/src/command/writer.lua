@@ -200,7 +200,7 @@ local function run_atomic(ctx: types.ApplyContext, plan: (types.PlanContext) -> 
     end
     local selected, plan_err = plan({ board_id = ctx.board_id, deadline = ctx.until_at, head = last_seq, keyed = ctx.base ~= nil, actor = ctx.actor, at = ctx.at })
     if plan_err or not selected then return nil, plan_err end
-    local outcomes = selected.outcomes
+    local outcomes: { domain.Outcome } = selected.outcomes
     local hit, recovery_err = receipts.atomic_apply(ctx)
     if recovery_err then return nil, recovery_err end
     if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
