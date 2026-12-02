@@ -17,8 +17,8 @@ entries:
   modules: [uuid]
   imports:
     board_client: app:feed_errors_fixture
-    db: app:feed_errors_fixture
-    index_repo: app:feed_errors_fixture
+    db: app:feed_errors_db
+    index_repo: kickside.work.search.persist:index_repo
     text: kickside.work.search.domain:text
     types: kickside.work.search:types
     work: kickside.work:types
@@ -26,4 +26,11 @@ entries:
   kind: library.lua
   source: file://feed_errors_fixture.lua
   imports:
+    types: kickside.work.search:types
+- name: feed_errors_db
+  kind: library.lua
+  source: file://feed_errors_db.lua
+  modules: [json, sql]
+  imports:
+    fixture: app:feed_errors_fixture
     types: kickside.work.search:types

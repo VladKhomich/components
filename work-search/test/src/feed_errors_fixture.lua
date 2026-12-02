@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local types = require("types")
 
-type Transaction = table
-type Executor = Transaction
-local M = { Transaction = Transaction, Executor = Executor }
+local M = { loaded = nil :: types.State?, held = nil :: types.State?, feed_calls = 0 }
 
 function M.reset(loaded: types.State?, held: types.State?)
     M.loaded, M.held, M.feed_calls = loaded, held, 0
@@ -19,22 +17,6 @@ function M.board(): (any, error?)
             return { generation = 1, attachment_id = request.attachment_id, changes = {}, done = true }, nil
         end,
     }, nil
-end
-
-function M.with_db<T>(read: (Executor) -> (T?, error?)): (T?, error?)
-    return read({})
-end
-
-function M.with_tx<T>(run: (Transaction, boolean) -> (T?, error?)): (T?, error?)
-    return run({}, true)
-end
-
-function M.load(_db: Executor, _attachment: string): (types.State?, error?)
-    return M.loaded, nil
-end
-
-function M.lock_state(_tx: Transaction, _attachment: string, _board: string): (types.State?, error?)
-    return M.held, nil
 end
 
 return M
