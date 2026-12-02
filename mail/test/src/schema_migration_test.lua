@@ -3,6 +3,7 @@ local registry = require("registry")
 local sql = require("sql")
 local test = require("test")
 
+local prefix = "kickside_mail_"
 local tables = {
     "mail_message", "mail_automation_receipt", "mail_library", "mail_asset_file",
     "mail_library_asset", "mail_message_asset",
@@ -31,30 +32,38 @@ local function inspect_schema(db_id: string)
     local rows, err
     if postgres then
         rows, err = db:query([[
-            SELECT table_name AS name, NULL AS definition FROM information_schema.tables
+            SELECT table_name AS name, table_name AS object_name, NULL AS definition, 'table' AS kind
+                FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
             UNION ALL
-            SELECT tablename AS name, indexdef AS definition FROM pg_indexes WHERE schemaname = current_schema()
+            SELECT tablename, indexname, indexdef, 'index' FROM pg_indexes WHERE schemaname = current_schema()
+            UNION ALL
+            SELECT tablename.relname, constraints.conname, NULL, 'constraint'
+                FROM pg_constraint AS constraints
+                JOIN pg_class AS tablename ON tablename.oid = constraints.conrelid
+                JOIN pg_namespace AS namespaces ON namespaces.oid = tablename.relnamespace
+                WHERE namespaces.nspname = current_schema()
         ]])
     else
         rows, err = db:query([[
-            SELECT name, NULL AS definition FROM main.sqlite_master WHERE type = 'table'
+            SELECT name, name AS object_name, NULL AS definition, 'table' AS kind
+                FROM main.sqlite_master WHERE type = 'table'
             UNION ALL
-            SELECT tbl_name AS name, sql AS definition FROM main.sqlite_master WHERE type = 'index' AND sql IS NOT NULL
+            SELECT tbl_name, name, sql, 'index' FROM main.sqlite_master WHERE type = 'index' AND sql IS NOT NULL
         ]])
     end
     db:release()
 
     local names, indexes = {}, {}
     for _, row in ipairs(assert(rows, err)) do
-        if type(row.definition) == "string" then
+        if row.kind == "table" then
+            names[row.name] = true
+        elseif row.kind == "index" then
             local columns = row.definition:match("%(([^()]+)%)")
             if columns then indexes[row.name .. ":" .. columns:lower():gsub(",%s*", ",")] = true end
-        else
-            names[row.name] = true
         end
     end
-    return names, indexes, postgres
+    return names, indexes, postgres, rows
 end
 
 return {run = test.run_cases(function()
@@ -73,28 +82,37 @@ return {run = test.run_cases(function()
             test.eq(migrations[1].meta.target_db, config.meta.db_id)
         end)
 
-        test.it("creates the Mail tables and indexes in the bound database", function()
+    test.it("creates the prefixed Mail tables, indexes and constraints in the bound database", function()
             local config = assert(registry.get("kickside.mail:db_config"))
-            local names, indexes, postgres = inspect_schema(config.meta.db_id)
+        local names, indexes, postgres, objects = inspect_schema(config.meta.db_id)
             for _, name in ipairs(tables) do
-                test.is_true(names[name], "missing table " .. name)
+            test.is_true(names["kickside_" .. name], "missing table kickside_" .. name)
+            test.is_nil(names[name], "legacy table " .. name)
             end
             for name, paths in pairs(access_paths) do
                 for _, columns in ipairs(paths) do
-                    test.is_true(indexes[name .. ":" .. columns], "missing access path " .. name .. "(" .. columns .. ")")
+                local table_name = "kickside_" .. name
+                test.is_true(indexes[table_name .. ":" .. columns],
+                    "missing access path " .. table_name .. "(" .. columns .. ")")
                 end
             end
+        for _, object in ipairs(objects) do
+            if object.name:sub(1, #prefix) == prefix then
+                test.eq(object.object_name:sub(1, #prefix), prefix,
+                    "unprefixed " .. object.kind .. " " .. object.object_name)
+            end
+        end
             if postgres then
-                test.is_true(indexes['mail_library:kind collate "c",name collate "c"'])
-                test.is_true(indexes['mail_library_asset:name collate "c"'])
+            test.is_true(indexes['kickside_mail_library:kind collate "c",name collate "c"'])
+            test.is_true(indexes['kickside_mail_library_asset:name collate "c"'])
             end
         end)
 
         test.it("installs History without a revision snapshot table", function()
             local config = assert(registry.get("kickside.mail:db_config"))
             local names = inspect_schema(config.meta.db_id)
-            test.is_nil(names.mail_library_revision)
-            test.is_nil(names.mail_library_revision_asset)
+            test.is_nil(names.kickside_mail_library_revision)
+            test.is_nil(names.kickside_mail_library_revision_asset)
         end)
 
         test.it("advertises only current history actions", function()

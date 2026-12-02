@@ -209,11 +209,46 @@ class StructureCheckTest(unittest.TestCase):
         m = check_structure.run(fixture("good"), greenfield=["good"], peer_dirs=[fixture("good-plugin")])
         self.assertEqual([str(f) for f in m.findings], [])
 
+    def test_migration_objects_use_the_root_namespace_prefix(self):
+        with tempfile.TemporaryDirectory(prefix="migration-prefix-", dir=HERE) as directory:
+            root = Path(directory)
+            migrations = root / "src/migrations"
+            migrations.mkdir(parents=True)
+            (root / "src/_index.yaml").write_text("namespace: kickside.work.time\nentries: []\n")
+            (migrations / "_index.yaml").write_text(
+                "namespace: kickside.work.time.migrations\n"
+                "entries:\n"
+                "  - name: schema\n"
+                "    kind: function.lua\n"
+                "    source: file://schema.lua\n"
+                "    meta: {type: migration}\n"
+            )
+            schema = migrations / "schema.lua"
+            valid = (
+                "local schema = [[\n"
+                'CREATE TABLE IF NOT EXISTS public."kickside_work_time_item" (id TEXT);\n'
+                "CREATE INDEX kickside_work_time_item_id ON kickside_work_time_item(id);\n"
+                "]]\n"
+            )
+            schema.write_text(valid)
+            self.assertEqual([str(f) for f in check_structure.run(root).findings], [])
+
+            schema.write_text(valid + (
+                "local invalid = [[\n"
+                "create table work_time_item (id TEXT);\n"
+                'CREATE UNIQUE INDEX IF NOT EXISTS "work_time_item_id" ON work_time_item(id);\n'
+                "]]\n"
+            ))
+            self.assertEqual([str(f) for f in check_structure.run(root).findings], [
+                "S18 src/migrations/schema.lua:6 table work_time_item must start with kickside_work_time_",
+                "S18 src/migrations/schema.lua:7 index work_time_item_id must start with kickside_work_time_",
+            ])
+
     def test_violating_module_hits_every_rule_at_exact_locations(self):
         m = check_structure.run(fixture("bad"), greenfield=["bad"], peer_dirs=[fixture("bad-plugin")])
         got = {(f.rule, f.file, f.line) for f in m.findings}
         self.assertEqual(got, EXPECTED_BAD)
-        self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES) - {"S17"})
+        self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES) - {"S17", "S18"})
 
     def test_s10_applies_only_to_greenfield_modules(self):
         m = check_structure.run(fixture("bad"))
