@@ -24,7 +24,7 @@ entries:
 
   - name: rebuild.completed
     kind: registry.entry
-    meta: { type: kickside.core.threads.event, comment: "Catalog index rows are ready for the rebuild triggered by this sequence." }
+    meta: { type: kickside.core.threads.event, internal: true, comment: "Catalog index rows are ready for the rebuild triggered by this sequence." }
     schema:
       type: object
       additionalProperties: false
