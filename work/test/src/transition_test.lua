@@ -66,7 +66,7 @@ local function define()
                 preparers = function() return nil end,
                 scope = function() error("unexpected plugin scope") end,
                 predicate = function() error("unexpected predicate") end,
-            }))
+            }, steps.policy_defaults()))
             local board = { model = schema.model(compiled), compiled = compiled } :: domain.Board
             local p = board.model.processes.delivery
             for _, kind in ipairs({ "group", "service" }) do

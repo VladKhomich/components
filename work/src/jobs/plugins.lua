@@ -27,19 +27,23 @@ function M.batch(input: { board_id: string }): ({ done: boolean, inspected: inte
     for i = 1, inspected do
         local row = rows[i]
         local complete, err = lifecycle_command.converge(input.board_id, row, settings)
-        pending = pending or (not complete and not err)
+        pending = pending or not complete
         local failure = err and plugins.failure(err)
-        local deleting = not row.active and err and err:kind() == errors.CONFLICT and (err:details() or {}).cleanup_pending == true
-        local blocked = not row.active and failure ~= nil and not deleting
+        local retryable = err ~= nil and err:retryable() == true
+        local blocked = not row.active and failure ~= nil and not retryable
         local lifecycle: types.PluginLifecycle = {
             state = complete and "ready" or (failure and row.active and "failed" or "pending"), error = failure,
         }
-        if lifecycle.state ~= "pending" then row.progress = {} end
+        local applied_revision = row.applied_revision
+        if lifecycle.state ~= "pending" and not retryable then
+            row.progress = {}
+            applied_revision = row.revision
+        end
         local _, ferr = database.with_db(function(db)
-            return plugin_rows.finish(db, input.board_id, row, lifecycle, blocked)
+            return plugin_rows.finish(db, input.board_id, row, lifecycle, applied_revision, blocked)
         end)
         if ferr then return nil, ferr end
-        if deleting then return nil, err end
+        if err then return nil, err end
     end
     return { done = not pending, inspected = inspected }, nil
 end

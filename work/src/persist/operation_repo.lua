@@ -24,10 +24,10 @@ end
 
 -- The age expression is an index key, but SQLite cannot seek it in a row
 -- tuple. Equal-age and later-age seeks each inspect at most one candidate.
-function M.selection(dialect: string, named: string, continuing: boolean): string
+local function selection(dialect: string, continuing: boolean): string
     local at=M.at(dialect)
     local head="SELECT *, " .. at .. " AS retention_at FROM kickside_work_operation WHERE board_id=$1 AND " .. M.TERMINAL .. " AND " .. at .. "<$2"
-    local candidates=head .. named .. " ORDER BY " .. at .. ",operation_id LIMIT 1"
+    local candidates=head .. " ORDER BY " .. at .. ",operation_id LIMIT 1"
     if continuing then
         candidates="SELECT * FROM (SELECT * FROM (" .. head .. " AND " .. at .. "=$3 AND operation_id>$4 ORDER BY operation_id LIMIT 1) same_age UNION ALL SELECT * FROM (" .. head .. " AND " .. at .. ">$3 ORDER BY " .. at .. ",operation_id LIMIT 1) later_age) candidates ORDER BY retention_at,operation_id LIMIT 1"
     end
@@ -98,20 +98,16 @@ function M.update(db: storage.Executor, owner: work_types.OperationRow, status: 
 end
 
 function M.retirement_candidate(db: storage.Executor, dialect: string, board_id: string, before: string,
-    kind: string?, key: string?, after: string?): (work_types.Row?, error?)
+    after: string?): (work_types.Row?, error?)
     local params: storage.SqlParams = { board_id, before }
-    local named = ""
     local continuing = false
-    if kind then
-        named = " AND kind = $3 AND key = $4"
-        params[3], params[4] = kind, key
-    elseif after and after ~= "" then
+    if after and after ~= "" then
         local anchor, err = codec.stored(after, {} :: storage.OperationPosition)
         if err or not anchor then return nil, err end
         params[3], params[4] = anchor.at, anchor.id
         continuing = true
     end
-    local rows, err = db:query(M.selection(dialect, named, continuing), params)
+    local rows, err = db:query(selection(dialect, continuing), params)
     return rows and rows[1], err
 end
 

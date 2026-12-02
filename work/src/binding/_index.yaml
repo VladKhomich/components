@@ -313,7 +313,7 @@ entries:
   method: after_commit
   security:
     policies: [kickside.work.security:board_meta_call]
-  modules: [funcs, logger]
+  modules: [funcs]
   imports:
     component: kickside.component:component
     storage: kickside.work.persist:types
@@ -481,7 +481,6 @@ entries:
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
-    - kickside.work.security:operation_retirement_call
     - kickside.work.security:board_kind_create
     - kickside.work.security:board_kind_update
     - kickside.work.security:sync_call
@@ -739,7 +738,6 @@ entries:
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
-    - kickside.work.security:operation_retirement_call
     - kickside.work.security:pack_batch_call
 - name: pack_fleet
   kind: function.lua
@@ -793,7 +791,6 @@ entries:
     - kickside.work.security:operation_job_declarations
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
-    - kickside.work.security:operation_retirement_call
     - kickside.work.security:sync_call
     - kickside.work.security:projection_cursor_call
 - name: bulk_status
@@ -837,7 +834,6 @@ entries:
     - kickside.work.security:operation_job_declarations
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
-    - kickside.work.security:operation_retirement_call
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:operations_output_publish

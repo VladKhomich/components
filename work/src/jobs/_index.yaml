@@ -507,21 +507,6 @@ entries:
     retention: kickside.work.persist:retention_repo
     storage: kickside.work.persist:types
     threads: kickside.work.command:threads
-- name: retire_operation
-  kind: function.lua
-  meta: {private: true, comment: Retires terminal unreferenced operation identities past the audit cutoff.}
-  source: file://retire_operation.lua
-  modules: [time]
-  method: run
-  security:
-    actor: {id: 'system:kickside.work.retention'}
-    policies: [kickside.work.security:subject_retirement, kickside.work.security:database_config]
-  imports:
-    cleanup: kickside.work.jobs:cleanup
-    clock: kickside.work.domain:clock
-    database: kickside.work.persist:db
-    defaults: kickside.work.settings:defaults
-    operations: kickside.work.command:operations
 - name: plugin_projections
   kind: function.lua
   source: file://plugins.lua

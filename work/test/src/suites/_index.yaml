@@ -446,7 +446,6 @@ entries:
   modules: [time]
   imports:
     clock: kickside.work.domain:clock
-    policy: kickside.work.domain:policy
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
