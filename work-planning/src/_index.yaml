@@ -66,6 +66,7 @@ entries:
   kind: contract.binding
   meta:
     title: Work Planning attachment
+    class: [work_planning]
     placement:
       parents: [root]
       fixed: true
