@@ -134,12 +134,12 @@ local function cases(race_only)
             local source = upload("image/gif", gif())
             state.restore_threads = threads_fixture.select()
             local policy = assert(security.policy("app.mail_library_harness:threads_fixture_dispatch"))
-            local gate, paused = threads_fixture.observe_pause(uuid.v4())
+            local pause = threads_fixture.observe_pause(uuid.v4())
             local writer = assert(state.editor:with_scope(assert(state.scope:with(policy))))
-            writer = assert(writer:with_context({mail_fixture_threads = {subject = "asset/" .. name, gate = gate}}))
+            writer = assert(writer:with_context({mail_fixture_threads = {subject = "asset/" .. name, gate = pause.gate}}))
             local started = time.now():unix_nano() // 1000000
             local call = assert(fixtures.async(writer, "add_asset", {kind = "asset", name = name, upload_id = source}))
-            local resume = paused()
+            local resume = pause.wait()
             local db = assert(sql.get("app:db"))
             local expired = assert(db:execute([[UPDATE kickside_mail_asset_file SET reserved_at=$1,due_at=$2
                 WHERE reserved_at>=$3 AND due_at>$3 AND hold_seq IS NULL]],

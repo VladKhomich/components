@@ -42,11 +42,15 @@ local function real()
     return assert(assert(contract.get(CONTRACT)):open(REAL))
 end
 
-local function receive(inbox)
+local function receive(inbox, timeout_message)
     local timeout = assert(time.after("8s"))
     local wake = channel.select({inbox:case_receive(), timeout:case_receive()})
-    assert(process.unlisten(inbox))
-    if wake.channel == inbox and wake.ok then return wake.value end
+    local _, err = process.unlisten(inbox)
+    if err then return nil, err end
+    if wake.channel ~= inbox or not wake.ok then
+        return nil, errors.new({kind = errors.TIMEOUT, message = timeout_message})
+    end
+    return wake.value, nil
 end
 
 function M.pause(gate)
@@ -57,20 +61,18 @@ function M.pause(gate)
         assert(process.unlisten(resume))
         return nil, send_err
     end
-    if not receive(resume) then
-        return nil, errors.new({kind = errors.TIMEOUT, message = "Threads fixture was not released"})
-    end
-    return true, nil
+    return receive(resume, "Threads fixture was not released")
 end
 
 function M.observe_pause(topic)
     local paused = assert(process.listen(topic .. ".paused", {message = true}))
     local gate = {topic = topic, observer = assert(process.pid())}
-    return gate, function()
-        local message = assert(receive(paused), "Threads fixture did not pause")
+    local function wait()
+        local message = assert(receive(paused, "Threads fixture did not pause"))
         local pid = message:from()
         return function() assert(process.send(pid, topic .. ".resume", true)) end
     end
+    return {gate = gate, wait = wait}, nil
 end
 
 function M.append(input)
