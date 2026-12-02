@@ -106,7 +106,6 @@ const retentionTestImports = new Map(Object.entries({
   'test/src/full_schema.yaml:full_schema_media_cases': ['asset_repo'],
   'test/src/retention_cases.yaml:archive_retention_test': ['catalog_repo', 'maintenance_repo'],
   'test/src/retention_cases.yaml:creation_retention_test': ['creation_repo'],
-  'test/src/retention_cases.yaml:retention_fixture': ['maintenance_repo'],
   'test/src/safety_tests.yaml:spec_contracts_test': ['receipt_repo'],
   'test/src/subject_retirement.yaml:subject_retirement_test': ['maintenance_repo'],
 }))

@@ -148,28 +148,21 @@ local function define()
 
             local now = time.now():unix() + 2 * retention.DAY
             local budget = { maintenance_rows = 20, maintenance_catalogs = 1 }
-            local alternated = false
-            for _ = 1, 300 do
-                local pass = retention.pass(now, budget)
+            local alternated, cursor = false, nil
+            repeat
+                local cleanup_turn = cursor and cursor.cleanup_turn == 1 and cursor.catalog_id ~= ""
+                local before_cleanup = cleanup_turn and counts(h.id, item_table)
+                local pass = retention.pass(now, budget, cursor, h.id)
                 test.is_true(pass.deleted <= 20)
                 test.is_true(pass.catalogs <= 1)
-                local current = assert(database.with_db(function(db) return maintenance_repo.position(db) end))
-                if current.cleanup_turn == 1 and current.catalog_id ~= "" then
-                    local before_cleanup = counts(h.id, item_table)
-                    local cleanup = retention.pass(now, budget, h.id)
-                    local observed = cleanup.observation
-                    test.is_true(cleanup.catalogs <= 1)
-                    test.is_true(cleanup.deleted <= 20)
-                    if observed.attempted_at and observed.cleanup_turn == 1 and observed.checkpoint ~= ""
-                        and counts(h.id, item_table) < before_cleanup then
-                        test.eq(cleanup.catalogs, 1, "a progressing teardown consumes one catalog visit")
-                        test.eq(observed.attempted_at, retention.at(now), "the cleanup queue records the supplied sweep instant")
-                        test.eq(observed.next_checkpoint, observed.checkpoint, "cleanup keeps the active checkpoint")
-                        alternated = true
-                        break
-                    end
+                if before_cleanup and pass.observation.attempted_at and counts(h.id, item_table) < before_cleanup then
+                    test.eq(pass.catalogs, 1, "a progressing teardown consumes one catalog visit")
+                    test.eq(pass.observation.attempted_at, retention.at(now), "the cleanup queue records the supplied sweep instant")
+                    test.eq(pass.cursor.catalog_id, cursor.catalog_id, "cleanup keeps the active checkpoint")
+                    alternated = true
                 end
-            end
+                cursor = pass.cursor
+            until alternated or not pass.needs_continue
             test.is_true(alternated, "one-visit passes alternate an active checkpoint with cleanup")
             retention.drain(now, { maintenance_rows = 40, maintenance_catalogs = 2 })
             test.is_true(assert(other.call("settle", {})).done)

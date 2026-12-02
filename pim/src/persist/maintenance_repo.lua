@@ -62,9 +62,7 @@ end
 function M.position(db: persist_types.Executor): (persist_types.Position?, error?)
     local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending, cleanup_turn FROM kickside_pim_retention WHERE owner_id = 'pim'", {})
     if err then return nil, failure.coded(err, "retention_position_read") end
-    if not rows or not rows[1] then
-        return { catalog_id = "", inclusive = 0, product_after = "", pending = 0, cleanup_turn = 0 }, nil
-    end
+    if not rows or not rows[1] then return nil, nil end
     local row, derr = codec.decode_row(rows[1], { catalog_id = "text", inclusive = "int", product_after = "text", cleanup_turn = "int" })
     if derr or not row then return nil, derr end
     return { catalog_id = row.catalog_id :: string, inclusive = row.inclusive :: integer, product_after = row.product_after :: string,

@@ -197,7 +197,9 @@ local function retain(db: persist_types.Database, base:types.Policy, catalog_id:
         more = spent == share or pruned.more or media.more, skipped = purged < spent, deadline_ms = deadline, asset_error = media.error }, nil
 end
 
-function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time): jobs_types.OwnerResult
+function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time, cursor: persist_types.Position?):
+    (persist_types.Position?, boolean, integer?, jobs_types.OwnerResult)
+    local position: persist_types.Position = cursor or { catalog_id = "", inclusive = 0, product_after = "" }
     local batch, catalogs = base.maintenance_rows, base.maintenance_catalogs
     local global_share = math.min(50, batch // 4)
     local seconds = now:unix()
@@ -206,18 +208,16 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time)
     local cutoff = policy.cutoffs(base, seconds).pending_creation
     local creation_before = time.unix(cutoff, 0):utc():format(time.RFC3339)
     local reclaimed, reclaim_err = reclaim_creations(db, global_share, creation_before)
-    if reclaim_err or not reclaimed then return { success = false, error = reclaim_err } end
+    if reclaim_err or not reclaimed then return nil, false, nil, { success = false, error = reclaim_err } end
     local expired, expire_err = database.with_tx("global receipt expiry", function(tx)
         return receipt_repo.expire_orphans(tx, global_share, now_at)
     end, db)
-    if expire_err or not expired then return { success = false, error = expire_err } end
+    if expire_err or not expired then return nil, false, nil, { success = false, error = expire_err } end
     local expire_more = expired == global_share
     local global_deadline, deadline_err = maintenance_repo.global_deadline(db, base.pending_creation_days, creation_before, now_at)
-    if deadline_err then return { success = false, error = deadline_err } end
-    local position, position_err = maintenance_repo.position(db)
-    if position_err or not position then return { success = false, error = position_err } end
+    if deadline_err then return nil, false, nil, { success = false, error = deadline_err } end
     local page, scan_err = maintenance_repo.catalogs(db, db:type(), position, catalogs + 1)
-    if scan_err or not page then return { success = false, error = scan_err } end
+    if scan_err or not page then return nil, false, nil, { success = false, error = scan_err } end
     local spent = reclaimed.examined + expired
     local cleanup_limit = batch - spent
     local cleanup_catalogs = catalogs
@@ -230,7 +230,7 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time)
         end
     end
     local cleaned, cerr = cleanup.run(db, cleanup_limit, cleanup_catalogs, now_at)
-    if cerr or not cleaned then return { success = false, error = cerr } end
+    if cerr or not cleaned then return nil, false, nil, { success = false, error = cerr } end
     local blocked = cleaned.blocked
     local deleted = reclaimed.removed + expired + cleaned.deleted
     spent = spent + cleaned.spent
@@ -252,9 +252,9 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time)
         end
         local row = page[i]
         local catalog_id, iderr = codec.need(row, "catalog_id")
-        if iderr or not catalog_id then return { success = false, error = iderr } end
+        if iderr or not catalog_id then return nil, false, nil, { success = false, error = iderr } end
         local teardown, qerr = codec.need_int(row, "teardown")
-        if qerr then return { success = false, error = qerr } end
+        if qerr then return nil, false, nil, { success = false, error = qerr } end
         last_catalog_id = catalog_id
         if teardown == 0 then
             local limit = math.min(50, batch - spent)
@@ -279,10 +279,6 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time)
         deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = instant // 1000000,
         cleanup_turn = catalogs == 1 and last_catalog_id ~= nil and cleaned.needs_continue and 1 or 0,
     })
-    local _, aerr = database.with_tx("retention position", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
-        return maintenance_repo.advance(tx, next_position)
-    end, db)
-    if aerr then return { success = false, deleted = deleted, catalogs = visited, error = aerr } end
-    return { success = true, blocked = blocked, deleted = deleted, catalogs = visited, needs_continue = more, sweep_complete = not more, deadline_ms = next_deadline }
+    return next_position, more, next_deadline, { success = true, blocked = blocked, deleted = deleted, catalogs = visited }
 end
 return M

@@ -137,6 +137,7 @@ local function media_cases()
         local before = assert(h.call("get_catalog", {})).last_event_seq
         local reaping = fixture.watch_thread(h, "assets", before)
         outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
+        retention.drain(time.now():unix())
         local seq = reaping()
         test.is_true(call(h, "settle", {}).done)
         local fenced = false
@@ -158,6 +159,7 @@ local function media_cases()
         outcome(create(h, "FIRST-REFERENCE", {media_value(asset)}), "created")
         outcome(create(h, "REFERENCE-WINS", {media_value(asset)}), "created")
         outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
+        retention.drain(time.now():unix())
         test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
         for _, event in ipairs(fixture.events(h)) do
             test.is_false(event.type == "kickside.pim.events:assets.reaping")

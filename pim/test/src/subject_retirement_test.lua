@@ -67,16 +67,16 @@ local function define()
                 test.is_true(subject("r:" .. item.product.id) > 0)
             end
 
-            local remaining = 40
-            for _ = 1, 300 do
-                retention.pass(expires)
+            local remaining, cursor = 40, nil
+            repeat
+                local pass = retention.pass(expires, nil, cursor)
+                cursor = pass.cursor
                 local count = #tombstones(h, expires)
                 if count ~= remaining then
                     test.is_true(count < remaining and count >= remaining - 12, "retirement charges four rows per tombstone")
                     remaining = count
                 end
-                if remaining == 0 then break end
-            end
+            until remaining == 0 or not pass.needs_continue
             test.eq(remaining, 0)
             for _, item in ipairs(remove) do
                 test.eq(subject("p:" .. item.product.id), 0)
@@ -126,14 +126,14 @@ local function define()
             local expires = purged_at + DAY + 1
             test.eq(tombstones(h, expires)[1].product_id, id)
             faults.arm(h.id, "retirement_reply")
-            local blocked
-            for _ = 1, 300 do
-                local pass = retention.pass(expires)
+            local blocked, cursor
+            repeat
+                local pass = retention.pass(expires, nil, cursor)
+                cursor = pass.cursor
                 for _, item in ipairs(pass.blocked) do
                     if item.component_id == h.id then blocked = item.error end
                 end
-                if blocked then break end
-            end
+            until blocked or not pass.needs_continue
             test.not_nil(tostring(assert(blocked, "retirement sweep did not report the ambiguous response")):find("fixture lost the retirement response", 1, true))
             test.eq(assert(trash_fixture.product(h, id)).state, "purged")
             test.eq(subject_reader(h)("p:" .. id), 0)

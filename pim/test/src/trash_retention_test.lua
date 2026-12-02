@@ -24,17 +24,15 @@ local function hold_purge(h, now)
     faults.arm(h.id, "restore_during_purge", nil, { pid = tostring(process.pid()), topic = topic })
     local pass = assert(funcs.new():async("app:retention_pass", { now = now }))
     local response = pass:response()
-    local selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
-    local rounds = 0
-    for _ = 1, 300 do
-        if selected.channel ~= response then break end
+    local timeout = time.after("30s")
+    local selected = channel.select({ appending:case_receive(), response:case_receive(), timeout:case_receive() })
+    while selected.channel == response do
         local payload, err = pass:result()
         local out = assert(payload, tostring(err)):data()
-        if out.sweep_complete then rounds = rounds + 1 end
-        assert(rounds < 2, "retention completed without attempting the purge")
-        pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+        assert(out.needs_continue, "retention completed without attempting the purge")
+        pass = assert(funcs.new():async("app:retention_pass", { now = now, cursor = out.cursor }))
         response = pass:response()
-        selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+        selected = channel.select({ appending:case_receive(), response:case_receive(), timeout:case_receive() })
     end
     process.unlisten(appending)
     assert(selected.channel == appending, "retention did not attempt the purge")
@@ -210,14 +208,14 @@ local function define()
             end
             faults.arm(broken.id, "purge_refused")
             local now = time.now():unix() + 2 * DAY
-            local fault
-            for _ = 1, 300 do
-                local pass = retention.pass(now)
+            local fault, cursor
+            repeat
+                local pass = retention.pass(now, nil, cursor)
+                cursor = pass.cursor
                 for _, blocked in ipairs(pass.blocked) do
                     if blocked.component_id == broken.id then fault = blocked.error end
                 end
-                if fault then break end
-            end
+            until fault or not pass.needs_continue
             test.not_nil(tostring(assert(fault)):find("fixture refused kickside.pim.events:product.purged", 1, true))
             test.eq(assert(trash_fixture.product(broken, ids[1])).state, "trashed")
             retention.drain(now)
@@ -241,19 +239,19 @@ local function define()
                 return product_repo.trashed(db, h.id, retention.at(now - DAY), 26)
             end))
             test.eq(#rows, 26)
-            local cursor, rounds = nil, 0
-            for _ = 1, 300 do
-                local sweep = retention.pass(now, { maintenance_rows = 500 }, h.id)
+            local cursor, catalog_cursor
+            repeat
+                local sweep = retention.pass(now, { maintenance_rows = 500 }, cursor, h.id)
+                cursor = sweep.cursor
                 local saved = sweep.observation.retention_after
-                cursor = saved and assert(json.decode(saved)) or nil
-                if cursor and cursor.trash then
+                catalog_cursor = saved and assert(json.decode(saved)) or nil
+                if catalog_cursor and catalog_cursor.trash then
                     test.is_true(sweep.needs_continue)
                     break
                 end
-                if sweep.sweep_complete then rounds = rounds + 1 end
-                assert(rounds < 2, "a full rotation left no trash checkpoint")
-            end
-            test.eq(assert(json.decode(assert(cursor.trash))).id, rows[25].product_id)
+            until not sweep.needs_continue
+            assert(catalog_cursor and catalog_cursor.trash, "the sweep left no trash checkpoint")
+            test.eq(assert(json.decode(catalog_cursor.trash)).id, rows[25].product_id)
             retention.drain(now)
             test.is_true(assert(h.call("settle", {})).done)
             test.eq(catalog_fixture.catalog(h).trashed_count, 0)

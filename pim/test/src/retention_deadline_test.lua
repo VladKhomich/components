@@ -4,9 +4,11 @@ local registry = require("registry")
 local policy = require("policy")
 local function define()
     test.describe("retention eligibility deadlines", function()
-        test.it("starts Core retention from the host service declaration", function()
+        test.it("starts Core retention with the shipped PIM owner", function()
             local service = assert(registry.get("kickside.core.retention.service:sweeper.service"))
             test.is_true(service.data.lifecycle.auto_start)
+            local owner = assert(registry.get("kickside.pim.jobs:owner"))
+            test.eq(owner.meta.type, "kickside.retention.owner")
         end)
         test.it("advances one catalog at a time and resets the checkpoint after the last catalog", function()
             local position = { catalog_id = "", inclusive = 0, product_after = "" }
@@ -33,7 +35,36 @@ local function define()
             saved, pending, deadline = policy.sweep_position(position, progress)
             test.is_true(pending)
             test.is_nil(deadline)
-            test.eq(saved.product_after, "round")
+            test.eq(saved.product_after, "", "the next pass checks archive classes against the new cutoff")
+        end)
+        test.it("starts another pass when trash becomes eligible in an already scanned catalog", function()
+            local due_at = 1000
+            local position = policy.sweep_position(
+                { catalog_id = "", inclusive = 0, product_after = "" },
+                { last_catalog_id = "catalog-a", scan_more = true, backlog = false, deferred = false,
+                    cycle = "round", deadline_ms = due_at, now_ms = due_at - 1, cleanup_turn = 0 })
+            test.eq(position.deadline_ms, due_at)
+            position = policy.sweep_position(position, {
+                last_catalog_id = "catalog-b", scan_more = true, backlog = position.pending == 1, deferred = false,
+                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at, cleanup_turn = 0,
+            })
+            local wrapped, pending = policy.sweep_position(position, {
+                last_catalog_id = "catalog-c", scan_more = false, backlog = position.pending == 1, deferred = false,
+                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at + 1, cleanup_turn = 0,
+            })
+            test.eq(wrapped.catalog_id, "")
+            test.is_true(pending, "the wrapped sweep owes catalog-a another visit")
+        end)
+        test.it("keeps a deadline that expires while the page cannot advance the catalog cursor", function()
+            local position = { catalog_id = "catalog-a", inclusive = 0, product_after = "round", deadline_ms = 1000 }
+            local saved, pending, deadline = policy.sweep_position(position, {
+                scan_more = true, backlog = false, deferred = false, cycle = "round",
+                deadline_ms = position.deadline_ms, now_ms = 1000, cleanup_turn = 0,
+            })
+            test.eq(saved.catalog_id, "catalog-a")
+            test.eq(saved.deadline_ms, 1000)
+            test.is_true(pending)
+            test.is_nil(deadline)
         end)
     end)
 end
