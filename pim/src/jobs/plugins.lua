@@ -31,7 +31,7 @@ function M.run(input: types.JobInput<jobs_types.CatalogInput>): (types.SelfCompl
         return defaults.catalog_policy(ex, payload.catalog_id)
     end)
     if oerr or not operating then return nil,oerr end
-    return budget.run(job, deadline, operating, identity, BATCH, PLUGINS, payload, { done = true }, true)
+    return budget.run(job, deadline, operating, identity, BATCH, PLUGINS, payload, { done = true })
 end
 
 function M.batch(input: jobs_types.CatalogInput): (types.JobBatchResult?, error?)

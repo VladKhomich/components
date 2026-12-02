@@ -2476,6 +2476,7 @@ entries:
     imports:
       lifecycle_trace: app:plugin_lifecycle_trace_lib
       job_wait: app:job_wait
+      jobs: kickside.core.jobs:jobs
       faults: app:thread_faults_lib
       scoped: app:scoped
       identity: kickside.pim.domain:identity
