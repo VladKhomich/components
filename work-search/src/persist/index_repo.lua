@@ -50,7 +50,7 @@ function M.candidates(tx: db.Transaction, sqlite: boolean, attachment_id: string
     local state, err = M.load(tx, attachment_id)
     if err then return nil, err end
     local active = state and not state.deleting and state.active
-    if not active or active.schema ~= schema or active.scope ~= scope then
+    if not active or active.schema ~= schema or (active.scope ~= scope and active.scope ~= text.BOTH) then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Work Search is building its index",
             details = { code = "search_indexing" } })
     end
@@ -60,6 +60,8 @@ function M.candidates(tx: db.Transaction, sqlite: boolean, attachment_id: string
             WHERE generation_id=$1 AND item_key=$2]], { active.id, key })
         return rows :: { types.Candidate }?, err
     end
+    -- The text resolver covers lexical key matches in the shared index.
+    if active.scope == text.BOTH and scope == text.KEY then return {}, nil end
     local match = index.lexical_query(query, sqlite)
     if not match then return {}, nil end
     local token = index.lexical_scope_token(active.id)

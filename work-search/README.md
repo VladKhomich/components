@@ -8,13 +8,17 @@ with SQLite FTS5 or PostgreSQL full-text search support. Search can use a
 database separate from Work, including for boards with item visibility rules.
 
 Use Work's schema plan and apply operations to activate
-`kickside.work.search:plugin` and adopt a search resolver.
+`kickside.work.search:plugin` and adopt one or both search resolvers.
 
 - `kickside.work.search:text` indexes the current issue key and the plain-text
   `title` and `description` field codes. Both fields must be readable by every
   board reader.
 - `kickside.work.search:key` indexes issue keys for boards with missing or
   restricted text fields.
+
+When both resolvers are active, they share one index. The text resolver covers
+lexical matches across keys, titles and descriptions. The key resolver looks up
+exact issue keys.
 
 Use WorkFindItems or `board.query` with `{ "where": { "match": "search text" } }`.
 Combine `match` with ordinary Work filters and pass the returned Work cursor to
