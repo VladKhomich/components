@@ -162,11 +162,11 @@ The library stores messages, base templates, parts, and image assets. Messages, 
 
 Each edit appends an event to the library component’s thread. Create, update, base change, reset, and restore events carry the resulting resource snapshot. Content across both faces and the description is limited to 512 KiB per resource. The projection updates the library, reference index, and History together. The resource revision is its subject version, and `seq` is its position on the shared library thread. Unedited packaged originals start at revision zero.
 
-The `library_sync` job publishes Jet sets from the committed projection. Each runtime checks its own Jet marker against the template sequence in the shared database. A read behind the committed sequence returns retryable `mail_library_publishing`.
+The `library_sync` job reads the projection sequence and templates in one transaction before publishing the Jet sets. Core Jobs retries retryable publication failures. Each runtime checks its own Jet marker against the template sequence in the shared database. A read behind the committed sequence returns retryable `mail_library_publishing`.
 
 Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces.
 
-Jobs retries transient publication failures. At boot, Mail enqueues publication if the live marker is behind the committed template sequence. During normal operation, a lease-release hint for an exhausted library job lets the retention owner reconcile the marker. Jobs permits the enqueuer to choose `max_attempts`; Mail gives a publication job three transient attempts. The worker returns native failures with their retry flags intact. The pinned Jobs release classifies retryability by kind. Committed edits remain available through the library read model after projection.
+At boot, Mail enqueues publication if the live marker is behind the committed template sequence. During normal operation, a lease-release hint for an exhausted library job lets the retention owner reconcile the marker. Jobs permits the enqueuer to choose `max_attempts`; Mail gives a publication job three transient attempts. The worker returns native failures with their retry flags intact. The pinned Jobs release classifies retryability by kind. Committed edits remain available through the library read model after projection.
 
 A message selects its base as data. The base provides a `body()` block and the message supplies that block's content. Include a part by its absolute Jet name and pass its inputs as the context.
 
@@ -292,7 +292,6 @@ mail_library_component_required        The operation requires the installation's
 mail_library_denied                    The principal lacks Edit mail library.
 mail_library_job_payload_invalid       The publication job lacks the template sequence it owns.
 mail_library_overlay_missing           The live template overlay could not be opened.
-mail_library_publish_conflict          Templates changed while Mail was publishing them.
 mail_library_publishing                Wait for publication of the committed template revision.
 mail_library_read_denied               The principal lacks component READ on the Mail library.
 mail_library_thread_missing            The Mail library's component thread could not be found.

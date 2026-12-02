@@ -6,6 +6,10 @@ local fixtures = require("fixtures")
 local api_fixtures = require("api_fixtures")
 local database = require("database")
 local delivery_wait = require("delivery_wait")
+local publisher = require("publisher")
+local overlay = require("overlay")
+local library_reader = require("library_reader")
+local publish_db = require("publish_db")
 
 local function install_link_fault()
     return assert(database.with_db(function(db, dialect)
@@ -58,6 +62,41 @@ return {run = test.run_cases(function()
             cleanup()
             cleanup = nil
             api_fixtures.settings("", "")
+        end)
+
+        test.it("returns a publication snapshot conflict after one transaction", function()
+            local open, marker = overlay.open, overlay.marker
+            local read, with_tx = library_reader.live_rows, publish_db.with_tx
+            cleanup = function()
+                overlay.open, overlay.marker = open, marker
+                library_reader.live_rows, publish_db.with_tx = read, with_tx
+            end
+            local conflict = errors.new({kind = errors.CONFLICT, message = "Concurrent publication",
+                retryable = true, details = {fixture = "publication"}})
+            local transaction, executor
+            local reads = 0
+            overlay.open = function() return {} end
+            overlay.marker = function() return nil end
+            publish_db.with_tx = function(work, options)
+                return with_tx(function(tx, dialect)
+                    transaction = tx
+                    return work(tx, dialect)
+                end, options)
+            end
+            library_reader.live_rows = function(ex)
+                reads = reads + 1
+                executor = ex
+                return nil, conflict
+            end
+
+            local published, err = publisher.publish()
+            test.is_nil(published)
+            test.eq(errors.CONFLICT, assert(err):kind())
+            test.is_true(err:retryable())
+            test.eq("publication", err:details().fixture)
+            test.eq(1, reads)
+            test.not_nil(transaction)
+            test.eq(transaction, executor)
         end)
 
         test.it("rolls back the message and releases the handle for the next send", function()

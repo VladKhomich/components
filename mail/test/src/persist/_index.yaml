@@ -14,6 +14,10 @@ entries:
       api_fixtures: app.mail_api:fixtures
       database: app:database_fixture
       delivery_wait: app.mail_harness:delivery_wait
+      publisher: kickside.mail.command:live
+      overlay: kickside.mail.render:live
+      library_reader: kickside.mail.persist:library_reader
+      publish_db: kickside.mail.persist:db
   - name: message_test
     kind: function.lua
     meta: { type: test, suite: mail_persist }
