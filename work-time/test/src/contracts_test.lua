@@ -97,8 +97,6 @@ M.run = test.run_cases(function()
             local item = steps.create(board, "task")
             local caller = scoped.member()
             assert(board.call("grant", { subject_id = caller.id, mask = 3 }))
-            local attachment = steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id
-            assert(owner.call("grant", { subject_id = caller.id, mask = 3 }, attachment))
             local exec = funcs.new():with_actor(caller.actor):with_scope(caller.scope)
             local input = { board_id = board.id, item = item, minutes = 10, key = "tool",
                 work_date = time.now():utc():format("2006-01-02") }
@@ -208,11 +206,6 @@ M.run = test.run_cases(function()
             test.eq(reply.status, 200, reply.raw)
             test.is_false(reply.body.data.can_log)
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
-            reply = member.http("GET", path .. "?item=" .. item)
-            test.eq(reply.status, 200, reply.raw)
-            test.is_false(reply.body.data.can_log)
-            local attachment = steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id
-            assert(owner.call("grant", { subject_id = member.id, mask = 3 }, attachment))
             reply = member.http("GET", path .. "?item=" .. item)
             test.eq(reply.status, 200, reply.raw)
             test.is_true(reply.body.data.can_log)

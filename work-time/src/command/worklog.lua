@@ -6,7 +6,6 @@ local uuid = require("uuid")
 local json = require("json")
 local types = require("types")
 local board = require("board")
-local component = require("component")
 local identity = require("identity")
 local input = require("input")
 local dates = require("dates")
@@ -81,8 +80,6 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
     end
     local attachment = context.attachment_id
     if not attachment then return nil, input.missing() end
-    local _, access_err = component.validate_access(attachment, component.ACCESS.WRITE)
-    if access_err then return nil, access_err end
 
     local position = { board_id = request.board_id, attachment_id = attachment }
     local creating = operation == "create"
