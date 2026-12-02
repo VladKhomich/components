@@ -30,8 +30,8 @@ entries:
     - kickside.work.time:estimate_fields
     - kickside.work.time.events:worklog.changed
     - kickside.work.time.events:time.over_estimate
-    - kickside.work.time:worklog_changed_port
-    - kickside.work.time:over_estimate_port
+    - kickside.work.time.events:worklog_changed_port
+    - kickside.work.time.events:over_estimate_port
     - kickside.work.time:time
     - kickside.work.time:time_binding
     - kickside.work.time.binding:handle_create
