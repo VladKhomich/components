@@ -44,6 +44,7 @@ entries:
     component: kickside/users
   - name: process_host
     kind: ns.requirement
+    default: app:processes
     meta: {value_kind: process.host, description: Host for the local Mail template publisher.}
     targets:
       - {entry: kickside.mail.jobs:local_repair.service, path: ".host"}
