@@ -233,11 +233,13 @@ local function media_cases()
             if event.type == "kickside.pim.events:asset.reserved" then reservation = event.body end
         end
         local lease = assert(time.parse(time.RFC3339, assert(reservation).lease_until)):unix()
-        local page = assert(funcs.call("app:retention_pass", { asset_catalog = h.id, now = lease }))
-        test.eq(page.spent, 1)
-        test.eq(page.deleted, 0)
-        test.is_false(page.more)
-        test.is_true(assert(page.deadline_ms) > lease * 1000)
+        local page = retention.pass(lease, { maintenance_catalogs = 1 },
+            { catalog_id = h.id, inclusive = 1, product_after = "" })
+        test.eq(page.catalogs, 1)
+        test.eq(#page.blocked, 0)
+        test.eq(page.deadline_ms, (lease + 2) * 1000)
+        test.eq(page.cursor.pending, 0)
+        test.eq(page.needs_continue, page.cursor.catalog_id ~= "")
         local reaping = false
         for _, event in ipairs(fixture.events(h)) do
             if event.type == "kickside.pim.events:assets.reaping" and event.body.ids[1] == reservation.asset_id then reaping = true end
