@@ -18,11 +18,13 @@ entries:
       failure: kickside.pim.domain:failure
       catalog_repo: kickside.pim.persist:catalog_repo
       component: kickside.component:component
+      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
       narrow: kickside.pim.domain:narrow
       persist_types: kickside.pim.persist:types
       proposal_repo: kickside.pim.persist:proposal_repo
+      retention_notifier: kickside.core.retention:notifier
       types: kickside.pim:types
 
   - name: publish_meta
@@ -34,7 +36,7 @@ entries:
     method: publish
     modules: [funcs]
     security:
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:catalog_public_meta]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:catalog_public_meta, kickside.core.retention:notify_access]
     imports: *public_meta_imports
 
   - name: delete_func

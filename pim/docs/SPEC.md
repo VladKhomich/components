@@ -631,8 +631,8 @@ A complete idle sweep still returns that deadline. Partial pages persist the
 minimum with the discovery position. Each row class uses one indexed seek over
 rows that are not yet eligible; retired products use the partial index on
 `(catalog_id, state, state_at) WHERE state <> 'live'`. Thread activity wakes the
-platform retention service. A fold that commits a model release request also
-notifies retention so the service can arm its settlement deadline.
+platform retention service. The projection's post-commit hook also notifies
+retention after a model release request so the service can arm its settlement deadline.
 
 A catalog fold that commits job demand nudges the Jobs pool and returns any
 notification error. A replay repeats the notification for committed demand.
