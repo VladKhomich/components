@@ -371,7 +371,7 @@ end
 
 -- compile turns a declaration into the model of the given generation, keeping the ids of the fields prev
 -- already holds. It checks meaning; the contract checked shape.
-function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, chosen: { types.PluginDecl }, checks: types.PluginChecks, defaults: types.JsonObject?): (types.Compiled?, error?)
+function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, chosen: { types.PluginDecl }, checks: types.PluginChecks, defaults: types.JsonObject): (types.Compiled?, error?)
     if not M.valid_prefix(decl.key_prefix) then
         return nil, invalid("key_prefix must be " .. consts.KEY_PREFIX_MIN .. " to " .. consts.KEY_PREFIX_MAX .. " characters of A-Z and 0-9, starting with a letter")
     end
@@ -401,7 +401,7 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
         end
         seen_scopes[id] = true
     end
-    local effective_policy, policy_err = policy.effective(defaults or policy.DEFAULTS, decl.policy)
+    local effective_policy, policy_err = policy.effective(defaults, decl.policy)
     if policy_err or not effective_policy then return nil, policy_err end
     local states: { [string]: boolean } = {}
     for _, process in ipairs(processes) do

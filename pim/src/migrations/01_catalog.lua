@@ -21,8 +21,8 @@ local POSTGRES = {
     [[CREATE INDEX kickside_pim_receipt_global_expiry ON kickside_pim_receipt(expires_at,catalog_id,marker)]],
     [[CREATE INDEX kickside_pim_receipt_expiry ON kickside_pim_receipt(catalog_id, expires_at, marker)]],
     [[CREATE TABLE kickside_pim_import_work (
-        catalog_id text NOT NULL PRIMARY KEY,request_id text NOT NULL,storage_id text NOT NULL,path text NOT NULL,
-        identity text NOT NULL,position text NOT NULL,batch text,job_id text NOT NULL,done integer NOT NULL,completed_at text)]],
+        catalog_id text NOT NULL PRIMARY KEY,request_id text NOT NULL,position text NOT NULL,
+        batch text,done integer NOT NULL,completed_at text)]],
     [[CREATE INDEX kickside_pim_import_expiry ON kickside_pim_import_work(catalog_id,completed_at) WHERE done=1]],
     [[CREATE TABLE kickside_pim_import_map (
         catalog_id text NOT NULL,old_id text NOT NULL,new_id text NOT NULL,sku text NOT NULL,refs text NOT NULL,

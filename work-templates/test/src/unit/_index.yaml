@@ -2,6 +2,15 @@
 version: '1.0'
 namespace: app
 entries:
+- name: templates_database_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates_database}
+  source: file://database_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    database: kickside.work.templates.persist:db
+    test: wippy.test:test
 - name: action_errors_test
   kind: function.lua
   meta: {type: test, suite: work_templates_action_errors}

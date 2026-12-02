@@ -7,11 +7,17 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 120s }
   source: file://plugin_lifecycle_test.lua
   method: run
-  modules: [funcs]
-  imports:
+  modules: &plugin_lifecycle_test_modules [funcs, registry]
+  imports: &plugin_lifecycle_test_imports
     scoped: app:scoped
     steps: app:steps
     test: wippy.test:test
+- name: retryable_plugin_attach
+  kind: function.lua
+  source: file://plugin_lifecycle_test.lua
+  method: unavailable
+  modules: *plugin_lifecycle_test_modules
+  imports: *plugin_lifecycle_test_imports
 - name: plugin_lifecycle_job_call
   kind: security.policy
   policy: {resources: ['kickside.work.jobs:plugins_batch'], actions: [funcs.call], effect: allow}

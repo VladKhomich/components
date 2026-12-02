@@ -86,15 +86,7 @@ local tables: {string} = {
         state TEXT NOT NULL DEFAULT 'held' CHECK (state IN ('held','reaping')),
         hold_seq BIGINT,
         hold_id TEXT,
-        restore_command_id TEXT,
-        restore_author TEXT,
-        restore_reserved_at BIGINT,
-        restore_check_at BIGINT,
-        CHECK ((hold_seq IS NULL) = (hold_id IS NULL)),
-        CHECK ((restore_command_id IS NULL) = (restore_author IS NULL)),
-        CHECK ((restore_command_id IS NULL) = (restore_reserved_at IS NULL)),
-        CHECK (restore_command_id IS NULL OR hold_id IS NOT NULL),
-        CHECK (restore_check_at IS NULL OR restore_reserved_at IS NOT NULL)
+        CHECK ((hold_seq IS NULL) = (hold_id IS NULL))
     )]],
     [[CREATE TABLE kickside_mail_library_asset (
         revision BIGINT NOT NULL,
@@ -176,8 +168,6 @@ local indexes: {string} = {
     [[CREATE INDEX kickside_mail_library_state ON kickside_mail_library(state, kind, name)]],
     [[CREATE INDEX kickside_mail_library_base ON kickside_mail_library(base, name) WHERE kind = 'message']],
     [[CREATE INDEX kickside_mail_asset_file_due ON kickside_mail_asset_file(due_at, upload_id) WHERE due_at IS NOT NULL]],
-    [[CREATE INDEX kickside_mail_asset_restore_check ON kickside_mail_asset_file(restore_check_at, upload_id)
-        WHERE state='held' AND restore_check_at IS NOT NULL]],
     [[CREATE INDEX kickside_mail_library_asset_upload ON kickside_mail_library_asset(upload_id)]],
     [[CREATE INDEX kickside_mail_library_history_page ON kickside_mail_library_history(kind,name,seq DESC)]],
     [[CREATE UNIQUE INDEX kickside_mail_library_history_version ON kickside_mail_library_history(kind,name,version)]],

@@ -4,39 +4,15 @@ local process = require("process")
 local time = require("time")
 
 local READY = "mail.fixture.retention.ready"
-local LEASE_RELEASED = "mail.fixture.retention.lease_released"
 
-local function notify(topic)
-    local pid, err = process.registry.lookup(topic, process.registry.LOCAL)
+local function ready()
+    local pid, err = process.registry.lookup(READY, process.registry.LOCAL)
     if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
-    if pid then return process.send(pid, topic, true) end
-    return true, nil
-end
-
-local function ready(input)
-    local change = input.change
-    if change and change.kind == "lease_released" and change.owner_locator and change.owner_locator.kind == "mail-library" then
-        local _, err = notify(LEASE_RELEASED)
-        if err then return nil, err end
+    if pid then
+        local _, send_err = process.send(pid, READY, true)
+        if send_err then return nil, send_err end
     end
-    local _, err = notify(READY)
-    if err then return nil, err end
     return {success = true, deleted = 0}, nil
-end
-
-local function observe_release(read)
-    local inbox = assert(process.listen(LEASE_RELEASED))
-    assert(process.registry.register(LEASE_RELEASED))
-    local deadline = assert(time.after("8s"))
-    local result = read()
-    while not result do
-        local wake = channel.select({inbox:case_receive(), deadline:case_receive()})
-        if wake.channel ~= inbox or not wake.ok then break end
-        result = read()
-    end
-    assert(process.registry.unregister(LEASE_RELEASED))
-    assert(process.unlisten(inbox))
-    return result
 end
 
 local function start(state)
@@ -70,4 +46,4 @@ local function start(state)
     assert(started.channel == inbox and started.ok, "Core retention did not start")
 end
 
-return {ready = ready, start = start, observe_release = observe_release}
+return {ready = ready, start = start}

@@ -151,6 +151,21 @@ return {run = test.run_cases(function()
             test.not_nil(err)
         end)
 
+        test.it("stores no preview receipt when rendering fails", function()
+            local function receipt_count()
+                local rows = assert(database.with_db(function(db)
+                    return db:query("SELECT COUNT(*) AS n FROM kickside_mail_library_preview")
+                end))
+                return rows[1].n
+            end
+            local before = receipt_count()
+            local draft = resource("message", MESSAGE, '{{ include "/part/workspace-missing" }}')
+            local output, err = fixtures.call(editor, "preview", {message = MESSAGE, resources = {draft}})
+            test.is_nil(output)
+            test.not_nil(err)
+            test.eq(before, receipt_count())
+        end)
+
         test.it("evaluates and saves after a cancelled preview without changing live mail", function()
             local draft = resource("message", MESSAGE, "Cancelled preview body")
             draft.expected_revision = initial.revision

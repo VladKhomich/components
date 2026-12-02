@@ -3,13 +3,22 @@
 local types = require("types")
 local durations = require("durations")
 local consts = require("consts")
+local registry = require("registry")
 local M = {}
-M.DEFAULTS = { audit = "fields", audit_days = 365, trash_days = 14, tombstone_days = 365, interval_days = 365, stage_timeout = "PT1H", stage_max_visits = 5, comments_per_item = 10000 }
+local STAGE_DEFAULTS = { stage_timeout = "PT1H", stage_max_visits = 5 }
+local SETTINGS = { audit = true, audit_days = true, trash_days = true, tombstone_days = true,
+    interval_days = true, comments_per_item = true }
+
+local function unavailable(key: string, cause: error?): error
+    return errors.new({ kind = errors.UNAVAILABLE, message = "setting kickside.work." .. key .. " is unavailable",
+        details = { code = "contract_unavailable" }, cause = cause })
+end
+
 function M.check(own: unknown): error?
     if own == nil then return nil end
     if type(own) ~= "table" then return errors.new({ kind = errors.INVALID, message = "policy is an object", details = { code = "invalid_policy" } }) end
     for key, value in pairs(own :: types.JsonObject) do
-        if M.DEFAULTS[key] == nil and key ~= "wip" then
+        if not SETTINGS[key] and STAGE_DEFAULTS[key] == nil and key ~= "wip" then
             return errors.new({ details = { code = "invalid_policy" }, kind = errors.INVALID, message = "unknown board policy " .. key })
         end
         if key == "wip" then
@@ -44,11 +53,21 @@ function M.check(own: unknown): error?
 end
 function M.effective(defaults: types.JsonObject, own: types.PolicyDecl?): (types.Policy?, error?)
     local values: types.JsonObject = {}
-    for key, value in pairs(M.DEFAULTS) do values[key] = defaults[key] == nil and value or defaults[key] end
+    for key in pairs(SETTINGS) do
+        if defaults[key] == nil then return nil, unavailable(key) end
+        values[key] = defaults[key]
+    end
+    for key, value in pairs(STAGE_DEFAULTS) do values[key] = defaults[key] == nil and value or defaults[key] end
     for key, value in pairs(own or {}) do values[key] = value end
-    -- Zero windows select the finite defaults.
     for _, key in ipairs({ "audit_days", "interval_days" }) do
-        if values[key] == 0 then values[key] = M.DEFAULTS[key] end
+        if values[key] == 0 then
+            local entry, err = registry.get("kickside.work.settings:" .. key)
+            if err then return nil, unavailable(key, err) end
+            local rule = entry and entry.data.confirm_decrease
+            local days = type(rule) == "table" and type(rule.zero) == "number" and math.tointeger(rule.zero)
+            if not days then return nil, unavailable(key) end
+            values[key] = days
+        end
     end
     local err = M.check(values)
     if err then return nil, err end

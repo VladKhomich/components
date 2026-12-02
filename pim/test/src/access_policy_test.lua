@@ -115,12 +115,16 @@ local function define()
         test.it("separates member job discovery from platform dispatch", function()
             local jobs = assert(security.policy(SECURITY .. "job_declarations"))
             local actor = security.new_actor("jobs-probe", {})
-            for _, name in ipairs({ "rebuild", "term_merge", "release_model", "plugins", "plugins_reconcile", "checks", "import" }) do
+            for _, name in ipairs({ "rebuild", "term_merge", "release_model", "plugins", "plugins_reconcile", "checks" }) do
                 local id = "kickside.pim.jobs:" .. name
                 test.eq(jobs:evaluate(actor, "registry.get", id), "allow", id)
                 test.eq(jobs:evaluate(actor, "funcs.call", id), "undefined", id)
             end
-            test.eq(jobs:evaluate(actor, "registry.get", "kickside.pim.jobs:plugins_batch"), "undefined")
+            for _, name in ipairs({ "plugins_batch", "import", "import_batch" }) do
+                local id = "kickside.pim.jobs:" .. name
+                test.eq(jobs:evaluate(actor, "registry.get", id), "undefined", id)
+                test.eq(jobs:evaluate(actor, "funcs.call", id), "undefined", id)
+            end
         end)
 
         test.it("denies private callbacks to an unrelated process", function()
