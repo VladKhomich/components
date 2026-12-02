@@ -116,7 +116,7 @@ end)
 
 local run_without_provider_policies = test.run_cases(function()
     test.describe("optional capability provider policies", function()
-        test.it("handles missing provider grants for estimates and sprint references", function()
+        test.it("returns authorization errors when estimate and sprint reference provider grants are missing", function()
             local admin = scoped.admin()
             local board = setup(admin, true)
             local now = time.now():utc()
@@ -134,17 +134,18 @@ local run_without_provider_policies = test.run_cases(function()
             test.is_false(reply.body.retryable)
 
             local route = "/" .. board.id .. "/time/"
-            local logged = ok(admin.http("POST", route .. "worklogs", {
+            local logged, log_err = board.call("time.create", {
                 item = issue, key = "without-sprint", minutes = 30, work_date = today,
-            }))
+            })
+            test.is_nil(logged)
+            test.eq(assert(log_err):kind(), errors.PERMISSION_DENIED)
             local listing = ok(admin.http("GET", route .. "worklogs?item=" .. issue))
-            test.eq(listing.entries[1].id, logged.id)
-            test.is_nil(listing.entries[1].sprint)
-            local unavailable = admin.http("POST", route .. "totals", {
+            test.eq(#listing.entries, 0)
+            local totals, totals_err = board.call("time.totals", {
                 group_by = "sprint", sprint = sprint, from = today, to = today,
             })
-            test.eq(unavailable.status, 400, unavailable.raw)
-            test.eq(unavailable.body.details.code, "planning_report_unavailable", unavailable.raw)
+            test.is_nil(totals)
+            test.eq(assert(totals_err):kind(), errors.PERMISSION_DENIED)
         end)
     end)
 end)

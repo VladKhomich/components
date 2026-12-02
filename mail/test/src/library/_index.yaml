@@ -69,13 +69,15 @@ entries:
   - name: retention_fixture
     kind: library.lua
     source: &retention_source file://retention_fixture.lua
-    modules: &retention_modules [channel, events, process, time]
+    modules: &retention_modules [channel, process, time]
   - name: retention_ready
     kind: function.lua
     meta: { type: kickside.retention.owner }
     source: *retention_source
     method: ready
     modules: *retention_modules
+    security:
+      policies: [app.mail_library_harness:fixture_process_send]
   - name: invoke
     kind: function.lua
     source: *fixtures_source
@@ -209,14 +211,14 @@ entries:
   - name: threads_fixture
     kind: library.lua
     source: &threads_fixture_source file://threads_fixture.lua
-    modules: &threads_fixture_modules [channel, contract, ctx, events, registry, time]
+    modules: &threads_fixture_modules [channel, contract, ctx, process, registry, time]
   - name: threads_fixture_append
     kind: function.lua
     source: *threads_fixture_source
     modules: *threads_fixture_modules
     method: append
     security: &threads_fixture_security
-      policies: [app.mail_library_harness:threads_fixture_dispatch, app.mail_library_harness:threads_fixture_events]
+      policies: [app.mail_library_harness:threads_fixture_dispatch, app.mail_library_harness:fixture_process_send]
   - name: threads_fixture_list
     kind: function.lua
     source: *threads_fixture_source
@@ -241,11 +243,11 @@ entries:
       resources: [app.mail_library_harness:threads_fault_binding, kickside.core:threads_binding]
       actions: [registry.get, contract.open]
       effect: allow
-  - name: threads_fixture_events
+  - name: fixture_process_send
     kind: security.policy
     policy:
-      resources: [mail.fixture.threads]
-      actions: [events.send, events.subscribe]
+      resources: ['*']
+      actions: [process.send]
       effect: allow
   - name: asset_lifetime_cases
     kind: library.lua

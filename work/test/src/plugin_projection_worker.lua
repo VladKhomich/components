@@ -2,6 +2,7 @@
 local sql = require("sql")
 local security = require("security")
 local json = require("json")
+local process = require("process")
 local M = {}
 local types = require("types")
 local function ensure(db: sql.DB): error?
@@ -14,6 +15,14 @@ local function lifecycle(db: sql.DB): error?
     return err
 end
 
+local function notify(topic: string, attachment: string): (boolean?, error?)
+    local name = "work.fixture.lifecycle." .. topic .. "." .. attachment
+    local pid, err = process.registry.lookup(name, process.registry.LOCAL)
+    if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
+    if pid then return process.send(pid, name, attachment) end
+    return true, nil
+end
+
 function M.attached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
     local db = assert(sql.get("app:db"))
     assert(not lifecycle(db))
@@ -24,26 +33,47 @@ end
 
 function M.detached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
     local component = require("component")
-    local events = require("events")
-    local context = assert(component.get_private_context(input.attachment_id))
-    local hold = context.config.marker == "lifecycle-proof-held"
-    local release = hold and assert(events.subscribe("work.fixture.lifecycle", "release." .. input.attachment_id)) or nil
-    local db = assert(sql.get("app:db"))
-    assert(not lifecycle(db))
+    local context, context_err = component.get_private_context(input.attachment_id)
+    if context_err or not context then return nil, context_err end
+    local db, db_err = sql.get("app:db")
+    if db_err or not db then return nil, db_err end
+    local setup_err = lifecycle(db)
+    if setup_err then db:release(); return nil, setup_err end
+
+    local release_name = "work.fixture.lifecycle.release." .. input.attachment_id
+    local release
+    if context.config.marker == "lifecycle-proof-held" then
+        local listen_err
+        release, listen_err = process.listen(release_name)
+        if listen_err or not release then db:release(); return nil, listen_err end
+        local _, register_err = process.registry.register(release_name)
+        if register_err then
+            process.unlisten(release)
+            db:release()
+            return nil, register_err
+        end
+    end
     local params = { input.board_id, input.attachment_id }
     local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'detached')", params)
-    db:release()
-    if release and not err then
-        assert(events.send("work.fixture.lifecycle", "detached." .. input.attachment_id, input.attachment_id))
-        local channel = require("channel")
-        local time = require("time")
-        local inbox = release:channel()
-        local deadline = assert(time.after("8s"))
-        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
-        release:close()
-        assert(selected.channel == inbox, "test releases the leased detach callback")
-    elseif release then
-        release:close()
+    local _, release_err = db:release()
+    err = err or release_err
+    if release then
+        if not err then
+            local _, notify_err = notify("detached", input.attachment_id)
+            err = notify_err
+        end
+        if not err then
+            local channel = require("channel")
+            local time = require("time")
+            local deadline = time.after("8s")
+            local selected = channel.select({ release:case_receive(), deadline:case_receive() })
+            if selected.channel ~= release then
+                err = errors.new({ kind = errors.TIMEOUT, message = "test releases the leased detach callback" })
+            end
+        end
+        local _, unregister_err = process.registry.unregister(release_name)
+        local _, unlisten_err = process.unlisten(release)
+        err = err or unregister_err or unlisten_err
     end
     return not err or nil, err
 end
@@ -136,8 +166,7 @@ function M.delete(): ({ success: boolean }?, error?)
     if werr or rerr then return nil, werr or rerr end
     if proof_required then
         local attachment = ctx.get("component_id") :: string
-        local events = require("events")
-        local _, notify_err = events.send("work.fixture.lifecycle", "teardown." .. attachment, attachment)
+        local _, notify_err = notify("teardown", attachment)
         if notify_err then return nil, notify_err end
     end
     return { success = true }, nil
