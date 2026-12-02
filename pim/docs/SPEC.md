@@ -263,6 +263,8 @@ existence, media type and size at assignment, including nested record members.
 Media fields accept exact MIME types or major-type wildcards in `media_types`
 and a `max_bytes` ceiling of at most 25 MiB. Asset references require authored
 values. A catalog import can reattach only versions its destination owns.
+After retention appends the reap fence, it returns a deadline for Core to
+revisit collection after the projection can fold the fence.
 
 `component` targets must be readable by the principal. PIM resolves components through the Component read
 contract and embeds their title (or ID when there is no title) in releases.
@@ -1121,13 +1123,11 @@ backfill commits.
   request fact and returns `applied: false` when the batch appends no other facts.
   A terminal job leaves that model version free for another release request.
   The worker releases
-  ready active item descendants as the captured requesting actor. Each page
-  freezes its exact version-checked command before execution and advances its
-  durable position from the frozen command's final product id after that command
-  completes, so an interruption replays the same receipt. The pending page has
-  no separate cursor column. The batch entry point requires catalog WRITE before preparing
-  or completing its durable page, including direct calls by module members.
-  `released`, `unchanged` and `not_ready` all advance the frozen page. A fresh
+  ready active item descendants as the captured requesting actor. Each batch
+  reads current item versions from the stored product cursor and advances that
+  cursor to the final product ID after the release command completes. The batch
+  entry point requires catalog WRITE, including direct calls by module members.
+  `released`, `unchanged` and `not_ready` all advance the cursor. A fresh
   request over already-published items reaches `done`. A refused item surfaces a
   native error on the Jobs row. Completed tasks expire 180 days after completion;
   abandoned unfinished tasks expire 180 days after request creation.
@@ -1479,7 +1479,8 @@ against its captured sequence, attachment, configuration and revision; inconsist
 registrations fail closed. Schema reads retain the plugin intent from their schema
 snapshot and validate sampled projection registrations against it. Plugin tools
 resolve through `kickside.agents:tools`; incomplete MCP scope descriptors refuse
-with `plugin_tool_invalid` before trait compilation.
+with `plugin_tool_invalid` before trait compilation. A trait configured with a
+catalog ID returns the native lookup or access error if the actor cannot read it.
 
 DataError transport fields use only the shared contract's allowed codes; native
 kind, retryability and condition code live inside `details`. Retention reports
@@ -1488,7 +1489,7 @@ rotates cleanup attempts past blocked components. Trash pages use indexed
 `(catalog_id,state,state_at,product_id)` keysets with the limit in the selection.
 A bounded page of simultaneously failing cleanup owners is a known rare case.
 Projection callbacks publish catalog counts; proposal commands publish only proposal counts, so a delayed projection callback cannot overwrite a newer proposal count.
-Trace context survives event folding, Jobs admission and frozen child commands.
+Trace context survives event folding, Jobs admission and child commands.
 Imports freeze each command before execution and durably advance progress and ID
 mappings after its receipt, under one captured requesting identity and Jobs lease.
 
@@ -1548,15 +1549,13 @@ fixed size. Deletions reopen scans whose protections may have changed. A stable
 protected-only installation eventually stops requesting continuation. Unchanged cursor values are not rewritten. Durable scan positions
 may advance while traversing a multi-page installation; they have fixed size.
 
-Durable term import seeks the next byte from its existing checkpoint, reads in
+Term import seeks the next byte from its checkpoint, reads in
 16 KiB pieces, examines at most 200 lines and consumes at most 3 MB per
 batch, including whitespace-only lines, and freezes at most 200 terms or 3 MB
 per command. Reads are bounded by the same byte budget. A term line is
 bounded by the same 3 MB limit. Only consumed bytes enter the durable cursor;
 read-ahead is discarded and reread after a retry. No batch decodes the whole
-term file. The caller keeps the exported files immutable while an import is
-active; changing them mid-import is an unsupported operator race. The
-superseded non-durable importer is removed.
+term file. The caller keeps the exported files immutable during import.
 
 The snapshot regressions deterministically commit configuration and product
 changes at the read snapshot's return boundary and before schema plugin
@@ -1617,7 +1616,11 @@ identity. Concurrent catalog insertion or removal may shift the offset.
 `GET /pim/catalogs/{id}/summary`, and supplies the settings title. Both reads take
 counts, generation and rebuild status from committed catalog state.
 
-Portable export requires ADMIN and READ. Its schema, terms and products come
+The component service exports and registers the catalog shell. The catalog's
+portable contract restores the schema and data in bounded batches within the
+import call. The call returns a completed row map or an error that lets
+Transfer roll back the registered shell and remove its staged files. Portable
+export requires ADMIN and READ. Its schema, terms and products come
 from one committed catalog snapshot. Portable schema and plugin configuration
 files are bounded to 4 MiB during reading, before JSON decoding. Product chunks
 additionally allow at most 1,000 lines, 1 MiB per line, depth 24 and 65,536

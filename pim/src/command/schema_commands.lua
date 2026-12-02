@@ -39,13 +39,13 @@ end
 -- apply_schema(catalog_id, { declaration, expected_generation?, idempotency? })
 -- The declaration is merged into the active one: named entries replace theirs,
 -- omitted entries stay, and declaration.remove destroys.
-function M.apply_schema(catalog_id: string, request: types.SchemaRequest): (types.SchemaResult?, error?)
+function M.apply_schema(catalog_id: string, request: types.SchemaRequest, deadline: types.Deadline?): (types.SchemaResult?, error?)
     local access_err = writer.require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
     local out, err = writer.run(catalog_id, request.idempotency, { op = "apply_schema", declaration = request.declaration, expected_generation = request.expected_generation, plugin_configs = request.plugin_configs }, request.trace_context,
         function(db: persist_types.Executor, catalog: types.CatalogState): (types.Plan?, error?)
             return schema_plan.apply(db, catalog, catalog_id, request)
-        end)
+        end, deadline)
     if err or not out then return nil, err end
     return out :: types.SchemaResult, nil
 end

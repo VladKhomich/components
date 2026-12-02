@@ -188,7 +188,6 @@ function M.tools(catalog_id: string?, read_only: boolean): ({ tools: { { id: str
             local _, access_err = access.reader(id)
             err = access_err
         end
-        if err and (err:kind() == errors.PERMISSION_DENIED or err:kind() == errors.NOT_FOUND) then return { tools = {} }, nil end
         if err or not id then return nil, err end
         local _, catalog, snapshot_err = database.with_snapshot(id, function(_tx: persist_types.Executor, _catalog: types.CatalogState, _dialect: string)
             return true, nil

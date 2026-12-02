@@ -90,13 +90,14 @@ function M.phase(ex: storage.Executor, board_id: string, row: domain.PluginState
         { phase, board_id, row.plugin, row.attachment_id, row.phase })
 end
 
-function M.finish(db: storage.Executor, board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle, blocked: boolean): (unknown?, error?)
+function M.finish(db: storage.Executor, board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle,
+    applied_revision: integer, blocked: boolean): (unknown?, error?)
     if not row.active and lifecycle.state == "ready" then
         return db:execute("DELETE FROM kickside_work_plugin WHERE revision = $1 AND board_id = $2 AND plugin = $3", { row.revision, board_id, row.plugin })
     end
     return db:execute([[UPDATE kickside_work_plugin SET lifecycle = $1, progress = $2, applied_revision = $3,
         cleanup_blocked = $4, described_digest = $5 WHERE board_id = $6 AND plugin = $7 AND revision = $8 AND progress = $9]],
-        { json.encode(lifecycle), json.encode(row.progress), lifecycle.state == "pending" and row.applied_revision or row.revision,
+        { json.encode(lifecycle), json.encode(row.progress), applied_revision,
             blocked and 1 or 0, row.described_digest, board_id, row.plugin, row.revision, row.stored_progress })
 end
 

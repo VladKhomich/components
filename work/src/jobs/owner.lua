@@ -29,7 +29,7 @@ local function retain(db: storage.Database, client: domain.ThreadClient, board_i
     if limit - spent < SLOT_BUDGET then return { removed = purged, spent = spent, after = after }, nil end
     if after == "" or after:sub(1, 11) == "operations:" then
         local operation_after = after:sub(12)
-        local retired, rerr, next_after = cleanup.retire_operation(db, board_id, state.cutoffs.audit, nil, nil, operation_after)
+        local retired, rerr, next_after = cleanup.retire_operation(db, board_id, state.cutoffs.audit, operation_after)
         if rerr then return nil, rerr end
         if next_after then
             return { removed = purged + (retired and 1 or 0), spent = spent + (retired and SLOT_BUDGET or 2),

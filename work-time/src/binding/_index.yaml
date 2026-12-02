@@ -125,8 +125,6 @@ entries:
   source: file://plugin.lua
   method: detached
   modules: [json]
-  security:
-    policies: *attachment_access
   imports: *attachment_imports
 - name: delete_attachment
   kind: function.lua

@@ -54,7 +54,7 @@ entries:
 - name: attachment
   kind: library.lua
   source: file://attachment.lua
-  modules: [time]
   imports:
     attachment_repo: kickside.work.time.persist:attachment_repo
+    mark_repo: kickside.work.time.persist:mark_repo
     storage: kickside.work.time.persist:db

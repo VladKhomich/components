@@ -69,6 +69,8 @@ entries:
       icon: tabler:packages
       thread_class: pim.catalog
       comment: One catalog per component; its thread is the command log and its projection owns the catalog tables.
+      portable_schema:
+        context: false
       events:
         input: []
         output:

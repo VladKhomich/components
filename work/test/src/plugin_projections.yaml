@@ -42,9 +42,7 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 120s }
   source: file://plugin_projection_test.lua
   method: run
-  modules: [sql, registry, json, events, channel, time, funcs]
-  security:
-    policies: [app:fold_lifecycle_events]
+  modules: [sql, registry, json, process, channel, time, funcs]
   imports:
     revision: app:plugin_revision
     component: kickside.component:component
@@ -59,7 +57,7 @@ entries:
   meta: {type: projection.worker}
   source: file://plugin_projection_worker.lua
   method: run
-  modules: &fold_worker_modules [sql, security, ctx, json, events, channel, time]
+  modules: &fold_worker_modules [sql, security, ctx, json, process, channel, time]
   imports: &fold_worker_imports
     types: kickside.work:types
     board: kickside.work:client
@@ -105,7 +103,7 @@ entries:
   modules: *fold_worker_modules
   imports: *fold_worker_imports
   security:
-    policies: [app:fold_lifecycle_events]
+    policies: [app:realtime_capture_events, app:fixture_gate_registry]
 - name: folding_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
@@ -175,10 +173,7 @@ entries:
   modules: *fold_worker_modules
   imports: *fold_worker_imports
   security:
-    policies: [app:fold_lifecycle_events]
-- name: fold_lifecycle_events
-  kind: security.policy
-  policy: {resources: [work.fixture.lifecycle], actions: [events.send, events.subscribe], effect: allow}
+    policies: [app:realtime_capture_events]
 - name: credential_plugin
   kind: contract.binding
   contracts:

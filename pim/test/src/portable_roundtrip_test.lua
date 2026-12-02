@@ -18,6 +18,37 @@ local import = catalog_fixture.import
 
 local function define()
     test.describe("portability", function()
+        test.it("round-trips a catalog through the component service and portable contract", function()
+            local source = fixture.catalog()
+            fixture.boot(source)
+            local original = assert(steps.get(source, "RDG-moss-41")).product.product_id
+            local shell = assert(source.call("component_export", {}))
+            test.is_true(shell.success, json.encode(shell))
+            test.is_true(shell.has_portable)
+            test.eq(shell.impl_id, "kickside.pim.binding:catalog")
+            test.eq(assert(json.decode(shell.shell)).meta.title, "Fixture catalog")
+
+            local args = { storage_id = "app:exports", path = "component-export-" .. source.id, id_map = {} }
+            local data = assert(source.call("component_portable", { component_id = source.id, method = "export", args = args }))
+            test.is_true(data.success, json.encode(data))
+            test.eq(data.manifest.counts.products, 9)
+
+            local target = assert(source.call("component_import", { shell = shell.shell }))
+            test.is_true(target.success, json.encode(target))
+            test.neq(target.component_id, source.id)
+            args.id_map.components = { [source.id] = target.component_id }
+            local restored = assert(source.call("component_portable", {
+                component_id = target.component_id, method = "import_into", args = args,
+            }))
+            test.is_true(restored.success, "import catalog data: " .. json.encode(restored))
+            test.eq(restored.id_map.components[source.id], target.component_id)
+            local product = assert(source.executor:call("app:pim_call", {
+                op = "get", catalog_id = target.component_id, request = { product = { sku = "RDG-moss-41" } },
+            }))
+            test.eq(product.product.product_id, restored.id_map.rows.pim_product[original])
+            test.eq(product.values["core.size"].value, 41)
+        end)
+
         test.it("bounds the encoded term line at admission and round-trips the exact limit", function()
             local source = fixture.catalog()
             local code = "storage-budget"

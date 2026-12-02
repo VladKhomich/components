@@ -65,16 +65,23 @@ local function cases()
         test.eq(grant, reader.data.security.policies[2])
     end)
 
-    test.it("publishes through Mail's own live registry library", function()
+    test.it("publishes from the Jobs worker under Mail's declared publisher identity", function()
         local worker = entry("kickside.mail.jobs:library_sync")
-        local target = granted("kickside.mail.security:local_publish_call")
-        test.eq("kickside.mail.security:local_publish_call", worker.data.security.policies[1])
-        test.is_true(target.meta.private)
-        local publisher = imported(target, "live")
+        test.is_true(worker.meta.private)
+        test.eq("kickside.core.jobs.worker", worker.meta.type)
+        test.eq("system:kickside.mail.library", worker.data.security.actor.id)
+        test.eq("kickside.mail.security:local_publisher", worker.data.security.groups[1])
+        local publisher = imported(worker, "live")
         test.eq(jet.owner, publisher.data.imports.live)
+        local policies = {}
         for _, id in ipairs(worker.data.security.policies) do
             test.is_nil(id:match("^app[.:]"), id)
+            policies[id] = true
         end
+        test.is_true(policies["kickside.mail.security:live_sets"])
+        test.is_true(policies["kickside.mail.security:live_entries"])
+        test.is_true(policies["kickside.mail.security:live_marker_write"])
+        test.is_nil(registry.get("kickside.mail.jobs:publish_local"))
     end)
 
     test.it("uses Mail's renderer directly for scratch evaluation", function()

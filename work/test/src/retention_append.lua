@@ -23,7 +23,7 @@ function M.release(board_id: string)
     local db = assert(sql.get("app:db"))
     assert(db:execute("UPDATE " .. GATE .. " SET released=1 WHERE board_id=$1", { board_id }))
     db:release()
-    gates.released(board_id, GATE)
+    assert(gates.released(board_id, GATE))
 end
 
 function M.before_append(board_id: string, writes: { { events: { domain.Event } } }): error?
@@ -36,7 +36,9 @@ function M.before_append(board_id: string, writes: { { events: { domain.Event } 
                 db:release()
                 if rows[1] then
                     gates.arrived()
-                    if not gates.wait_for_release(board_id, GATE) then
+                    local released, err = gates.wait_for_release(board_id, GATE)
+                    if err then return err end
+                    if not released then
                         return errors.new({ kind = errors.TIMEOUT, message = "purge append waits for its test release",
                             details = { code = "purge_append_gate_timeout" } })
                     end

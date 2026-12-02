@@ -168,7 +168,7 @@ function M.batch(input: { catalog_id: string }, rebuild: command_types.Rebuild):
     for id, intent in pairs(catalog.plugin_state) do
         if intent.lifecycle.state == "pending" or intent.active then
             if id > (catalog.plugin_after or "") then ids[#ids + 1] = id
-            elseif intent.lifecycle.state == "pending" and (not intent.lifecycle.error or intent.lifecycle.error.code ~= CLEANUP_UNAVAILABLE) then wrapped_pending = true end
+            elseif intent.lifecycle.state == "pending" then wrapped_pending = true end
         end
     end
     table.sort(ids)
@@ -196,7 +196,7 @@ function M.batch(input: { catalog_id: string }, rebuild: command_types.Rebuild):
         if err then
             local retryable = err:retryable() == true or (err:retryable() == nil and (err:kind() == errors.UNAVAILABLE or err:kind() == errors.INTERNAL))
             local issue = plugin_shape.lifecycle_error(err)
-            if retryable and issue.code ~= CLEANUP_UNAVAILABLE then retry_error = retry_error or err; pending = true end
+            if retryable then retry_error = retry_error or err; pending = true end
             lifecycle = { state = retryable and "pending" or "failed", error = issue }
         end
         local _, serr = database.with_tx("plugin lifecycle", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)

@@ -3,7 +3,6 @@
 local json = require("json")
 local time = require("time")
 local channel = require("channel")
-local events = require("events")
 local process = require("process")
 local jobs = require("jobs")
 local fixture = require("fixture")
@@ -26,19 +25,18 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
 end
 
 function M.wait_for(topic: string, what: string, check: () -> boolean)
-    local subscription = assert(events.subscribe("work_planning.fixture"))
-    local inbox = subscription:channel()
     local subscriber = "work_planning.fixture." .. topic
+    local inbox = assert(process.listen(subscriber))
     assert(process.registry.register(subscriber))
     local deadline = time.after("60s")
     local ready = check()
     while not ready do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
-        if selected.value.path == topic then ready = check() end
+        ready = check()
     end
     assert(process.registry.unregister(subscriber))
-    subscription:close()
+    assert(process.unlisten(inbox))
     assert(ready, "timed out waiting for " .. what)
 end
 

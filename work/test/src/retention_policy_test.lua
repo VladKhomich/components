@@ -3,7 +3,6 @@ local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local policy = require("policy")
 local operations = require("operations")
 local clock = require("clock")
 
@@ -14,7 +13,7 @@ local function prune_all(board_id: string, limit: integer, at: time.Time): (inte
     local removed,pages=0,0
     local instant = clock.deadline(0, at)
     while true do
-        local page=assert(steps.retention_prune(board_id,policy.DEFAULTS,limit,cursor,instant))
+        local page=assert(steps.retention_prune(board_id,limit,cursor,instant))
         test.is_true((page.spent or page.removed)<=limit,"inspection and deletion share the allowance")
         removed=removed+page.removed;pages=pages+1
         if not page.more then return removed,pages end

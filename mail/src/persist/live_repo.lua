@@ -8,6 +8,7 @@ local M = {}
 function M.enqueue_sync(tx: database.Transaction, dialect: string, thread_id: string, seq: integer): (boolean?, error?)
     local job, err = jobs.enqueue_tx(tx, dialect, {
         namespace = "kickside.mail", scope = "library", key = "library_sync:" .. seq,
+        concurrency_key = "library_sync",
         owner_locator = {kind = "mail-library", id = thread_id},
         job_type = "kickside.mail.jobs:library_sync", immutable_payload = {seq = seq},
         -- Jobs resolves its default attempts from Settings inside the enqueue transaction.
