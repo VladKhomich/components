@@ -243,7 +243,7 @@ local function define()
             test.eq(#facts(admin, attachment), 1)
         end)
 
-        test.it("lets an attachment writer log time while keeping Threads receipts and events admin-only", function()
+        test.it("requires board WRITE for worklogs and keeps Threads receipts and events admin-only", function()
             local admin, board, attachment = setup()
             local writer = scoped.member()
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
@@ -266,7 +266,7 @@ local function define()
                 test.eq(assert(failure):kind(), errors.PERMISSION_DENIED)
             end
 
-            assert(admin.call("revoke", { subject_id = writer.id }, attachment))
+            assert(board.call("revoke", { subject_id = writer.id }))
             refused(writer, "create", input, errors.PERMISSION_DENIED)
             test.eq(#facts(admin, attachment), 1)
         end)

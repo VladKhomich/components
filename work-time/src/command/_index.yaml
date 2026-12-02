@@ -18,7 +18,6 @@ entries:
     rounding: kickside.work.time.domain:rounding
     canonical_json: kickside.contract:canonical_json
     board: kickside.work:client
-    component: kickside.component:component
     identity: kickside.execution:execution_identity
     facts: kickside.work.time.domain:facts
     storage: kickside.work.time.persist:db

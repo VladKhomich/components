@@ -97,8 +97,6 @@ M.run = test.run_cases(function()
             local item = steps.create(board, "task")
             local caller = scoped.member()
             assert(board.call("grant", { subject_id = caller.id, mask = 3 }))
-            local attachment = steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id
-            assert(owner.call("grant", { subject_id = caller.id, mask = 3 }, attachment))
             local exec = funcs.new():with_actor(caller.actor):with_scope(caller.scope)
             local input = { board_id = board.id, item = item, minutes = 10, key = "tool",
                 work_date = time.now():utc():format("2006-01-02") }
@@ -133,6 +131,40 @@ M.run = test.run_cases(function()
             test.eq(missing.body.details.code, "worklog_not_found")
             local outsider = scoped.member().http("GET", path .. "?item=" .. item)
             test.eq(outsider.status, 403, outsider.raw)
+        end)
+
+        test.it("logs time over HTTP with board WRITE alone", function()
+            local owner = scoped.admin()
+            local board = scoped.board(owner)
+            local route = "/" .. board.id
+            local applied = owner.http("POST", route .. "/apply_schema", {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { item_types = { "task" } } },
+            })
+            test.eq(applied.status, 200, applied.raw)
+            steps.wait_for(board.id, "Time attachment ready", function()
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
+            end)
+            local item = steps.create(board, "task")
+            local writer, reader, outsider = scoped.member(), scoped.member(), scoped.member()
+            steps.call(board, "grant", { subject_id = writer.id, mask = 3 })
+            steps.call(board, "grant", { subject_id = reader.id, mask = 1 })
+
+            local path = route .. "/time/worklogs"
+            local input = { item = item, minutes = 15, key = "board-write",
+                work_date = time.now():utc():format("2006-01-02") }
+            local read_only = reader.http("POST", path, input)
+            test.eq(read_only.status, 403, read_only.raw)
+            local denied = outsider.http("POST", path, input)
+            test.eq(denied.status, 403, denied.raw)
+            local created = writer.http("POST", path, input)
+            test.eq(created.status, 200, created.raw)
+
+            local listed = writer.http("GET", path .. "?item=" .. item)
+            test.eq(listed.status, 200, listed.raw)
+            test.eq(#listed.body.data.entries, 1)
+            test.eq(listed.body.data.entries[1].id, created.body.data.id)
+            test.eq(listed.body.data.entries[1].person, writer.id)
         end)
 
         test.it("returns effective Time settings, date bounds and the caller's permission to log", function()
@@ -174,11 +206,6 @@ M.run = test.run_cases(function()
             test.eq(reply.status, 200, reply.raw)
             test.is_false(reply.body.data.can_log)
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
-            reply = member.http("GET", path .. "?item=" .. item)
-            test.eq(reply.status, 200, reply.raw)
-            test.is_false(reply.body.data.can_log)
-            local attachment = steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id
-            assert(owner.call("grant", { subject_id = member.id, mask = 3 }, attachment))
             reply = member.http("GET", path .. "?item=" .. item)
             test.eq(reply.status, 200, reply.raw)
             test.is_true(reply.body.data.can_log)
