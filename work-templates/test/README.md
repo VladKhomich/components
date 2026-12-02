@@ -6,3 +6,4 @@ Create boards, versions and requests through the installed Work and Templates co
 Recurring-item waits subscribe to board invalidations before reading Work. Attachment reconciliation uses the public Jobs status read because Work's plugin lifecycle checkpoint has no public notification. Component queries check the attachment's deletion handoff.
 
 Database cleanup cases check that release and rollback errors retain the original operation error in `details.operation_error`.
+Catalog error cases check that a missing encoded preset, Work client, or request key hash returns a native `INTERNAL` error.
