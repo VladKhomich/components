@@ -74,6 +74,8 @@ An event worker receives the selected retained events through its Core registrat
 
 Ask `board.get_schema`, or the authenticated `POST /work/boards/{board}/get_schema`, for `include_extensions: true`. Work returns active, admitted placements as `{id, slot, tag?, title, order, access, plugin, target, summary?}`. Historical generations omit placements. Work checks the caller's board access and filter targets, orders by `order` (default 100) then ID, caps each slot at 16, and picks the first eligible panel for each board role.
 
+Filter placements with a missing or denied operand or scope binding are omitted. Other errors opening an operand or scope binding are returned by `get_schema`.
+
 - **Card badge**. `kind: "card"`. Target `item` or use `type_ref` to target one item type. Render inline and compact. A card shows up to two optional badges, with overflow available in the drawer. Props are `item` (authorized card data), `summary` (optional batch result for that card). The badge emits no events.
 - **Drawer panel**. `kind: "panel"`, target `item` and optional `type_ref`. Fit the drawer width and mount when the drawer opens. Props are `board`, `item`. Events are `item-changed` to invalidate the item.
 - **Board panel**. `kind: "panel"`, target `board:<role>`. Fill the panel width and let the host own the tab and scrolling. Props are `board-id`, `can-write`, `sequence`. Events are `issue-open` with the item ID, `board-changed` with the committed `seq`, `error` for an unavailable panel.
