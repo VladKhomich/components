@@ -24,7 +24,8 @@ function M.tokens(value: string): ({ string }?, error?)
     if compile_err or not WORDS then return nil, compile_err end
     local tokens: { string } = {}
     local seen: { [string]: boolean } = {}
-    for _, word in ipairs(WORDS:find_all_string(value)) do
+    local words = WORDS:find_all_string(value) :: { string }
+    for _, word in ipairs(words) do
         local folded, err = M.fold(word)
         if err or not folded then return nil, err end
         local token, hash_err = lexeme(folded)
