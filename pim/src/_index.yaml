@@ -7,8 +7,8 @@ entries:
   - name: definition
     kind: ns.definition
     meta:
-      title: Kickside PIM
-      description: Product information management on Kickside threads - typed contextual product values, variants, schema evolution and releases.
+      title: KickSide PIM
+      description: Product information management on KickSide threads - typed contextual product values, variants, schema evolution and releases.
 
   - name: dep.kickside.component
     version: ">=0.3.28"

@@ -86,7 +86,7 @@ function M.publish(input: types.Publish): (types.Record?, error?)
     local attachment, read_err = db.with_db(function(handle) return repo.attachment(handle, input.board_id) end)
     if read_err or not attachment then return nil, read_err or inactive() end
     local _, append_err = funcs.call(THREADS, { attachment = attachment, record = record,
-        event = "kickside.work.templates:template.published" })
+        event = "kickside.work.templates.events:template.published" })
     if append_err then return nil, append_err end
     return record, nil
 end
@@ -98,7 +98,7 @@ function M.archive(input: types.Pinned): (types.Archive?, error?)
     if err or not selected then return nil, err end
     if selected.archived == 0 then
         local _, archive_err = funcs.call(THREADS, { attachment = attachment, record = selected.record,
-            event = "kickside.work.templates:template.archived" })
+            event = "kickside.work.templates.events:template.archived" })
         if archive_err then return nil, archive_err end
     end
     return { template_id = input.template_id, version = input.version, archived = true }, nil

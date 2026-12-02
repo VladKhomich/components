@@ -5,7 +5,7 @@ entries:
 - name: definition
   kind: ns.definition
   meta:
-    title: Kickside Work Test Harness
+    title: KickSide Work Test Harness
 - name: db
   kind: db.sql.sqlite
   foreign_keys: true

@@ -4,7 +4,8 @@ local component = require("component")
 local M = {}
 
 function M.get()
-    local _, res, id = request.begin()
+    local _, res, id, begin_err = request.begin()
+    if begin_err then return nil, begin_err end
     if not res or not id then return end
     local mask, access_err = component.validate_access(id, component.ACCESS.READ)
     if access_err then

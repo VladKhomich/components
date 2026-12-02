@@ -5,8 +5,8 @@ entries:
 - name: definition
   kind: ns.definition
   meta:
-    title: Kickside Work
-    description: Work tracking on Kickside threads - boards of typed items with per-item concurrency, change history and a projected read model.
+    title: KickSide Work
+    description: Work tracking on KickSide threads - boards of typed items with per-item concurrency, change history and a projected read model.
 - name: dep.kickside.component
   version: '>=0.3.28'
   kind: ns.dependency

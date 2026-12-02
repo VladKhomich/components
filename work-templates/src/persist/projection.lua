@@ -2,8 +2,8 @@
 local db = require("db")
 local repo = require("repo")
 local types = require("types")
-local PUBLISHED = "kickside.work.templates:template.published"
-local ARCHIVED = "kickside.work.templates:template.archived"
+local PUBLISHED = "kickside.work.templates.events:template.published"
+local ARCHIVED = "kickside.work.templates.events:template.archived"
 
 local function run(input: types.Projection): ({ body: types.Map, last_seq: integer }?, error?)
     return db.with_db(function(handle)

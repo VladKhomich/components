@@ -481,7 +481,7 @@ return { run = test.run_cases(function()
             assert(invoke(h.call, "archive", { board_id = h.id, template_id = "weekly", version = first.version }))
             local events = catalog_events(h, attachment)
             local archived = assert(events[#events])
-            test.eq(archived.type, "kickside.work.templates:template.archived")
+            test.eq(archived.type, "kickside.work.templates.events:template.archived")
             local db = assert(sql.get("app:db"))
             local retired, err = catalog.retire(db, attachment, archived.seq :: integer, 1)
             assert(db:release())
@@ -579,7 +579,7 @@ return { run = test.run_cases(function()
             local published, archived = 0, 0
             local boundary = 0
             for _, event in ipairs(events) do
-                if event.type == "kickside.work.templates:template.published" then
+                if event.type == "kickside.work.templates.events:template.published" then
                     local record = assert(json.decode(event.body :: string))
                     local template = record.version == first.version and first or second
                     test.eq(record.version, template.version)
@@ -590,7 +590,7 @@ return { run = test.run_cases(function()
                     test.eq(record.override_fields[1], template.override_fields[1])
                     published = published + 1
                 end
-                if event.type == "kickside.work.templates:template.archived" then
+                if event.type == "kickside.work.templates.events:template.archived" then
                     archived = archived + 1
                     boundary = event.seq :: integer
                 end

@@ -191,7 +191,6 @@ entries:
     parameters:
       - { name: "kickside.mail.security:user_security_scope", value: "app:user" }
       - { name: "kickside.mail:target_db", value: "app:db" }
-      - { name: "kickside.mail:process_host", value: "app:processes" }
       - { name: "kickside.mail:api_router", value: "app:api" }
       - { name: "kickside.mail:library_editor_grant", value: {subject_id: "app:mail_editors", subject_type: group, access_mask: 3} }
       - { name: "kickside.mail:realtime_binding", value: "app.mail_realtime:realtime_binding" }

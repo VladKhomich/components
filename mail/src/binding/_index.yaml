@@ -140,7 +140,6 @@ entries:
         - kickside.mail.security:mail_config
         - kickside.mail.security:template_access
         - kickside.mail.security:live_marker_read
-        - kickside.mail.security:local_publish_hint
         - kickside.mail.security:site_url
         - kickside.mail.security:settings_read
         - kickside.mail.security:scratch_sets
@@ -245,7 +244,6 @@ entries:
         - kickside.mail.security:site_url
         - kickside.mail.security:template_access
         - kickside.mail.security:live_marker_read
-        - kickside.mail.security:local_publish_hint
         - kickside.mail.security:asset_bytes
         - kickside.mail.security:transport_calls
         - kickside.mail.security:settings_read
@@ -290,7 +288,6 @@ entries:
         - kickside.mail.security:mail_config
         - kickside.mail.security:template_access
         - kickside.mail.security:live_marker_read
-        - kickside.mail.security:local_publish_hint
   - name: mailer_get_template
     kind: function.lua
     source: *mailer_source
@@ -316,7 +313,6 @@ entries:
         - kickside.mail.security:mail_config
         - kickside.mail.security:template_access
         - kickside.mail.security:live_marker_read
-        - kickside.mail.security:local_publish_hint
         - kickside.mail.security:asset_bytes
   - name: mailer_delivery_status
     kind: function.lua
