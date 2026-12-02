@@ -134,9 +134,9 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     local key, kerr = hash.sha256(values.canonical({ board_id, token.item, token.visit, token.attempt }))
     if kerr then return pending(tostring(kerr)) end
     local definition, definition_err = contract.get("kickside.data:writable")
-    if definition_err or not definition then return pending(tostring(definition_err)) end
+    if definition_err or not definition then return data_error.failure(definition_err :: error) :: types.WorkflowResult end
     local sink, open_err = definition:open("kickside.workflows:run")
-    if open_err or not sink then return pending(tostring(open_err)) end
+    if open_err or not sink then return data_error.failure(open_err :: error) :: types.WorkflowResult end
     local written, err = sink:write({ config = { flow_ref = ref,
         completion = { component_id = board_id, token_fields = { "board_id", "item", "visit", "attempt" } } },
         input = { board_id = board_id, item = token.item, state = delivery.state, visit = token.visit, attempt = token.attempt },
