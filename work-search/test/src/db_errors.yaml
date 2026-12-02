@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: db_errors_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work_search_db_errors}
+  source: file://db_errors_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    test: wippy.test:test
+    db: kickside.work.search.persist:db

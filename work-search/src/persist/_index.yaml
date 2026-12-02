@@ -6,6 +6,8 @@ entries:
   kind: library.lua
   source: file://db.lua
   modules: [sql, registry]
+  imports:
+    error_envelope: kickside.contract:error_envelope
 - name: index_repo
   kind: library.lua
   source: file://index_repo.lua

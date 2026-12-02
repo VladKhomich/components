@@ -46,3 +46,6 @@ index revision returns retryable `search_projection_changed`.
 Search stores live lexical rows and feeds' continuation positions. It keeps a
 serving generation and space for one replacement, drains old rows in bounded
 pages, and does not store search queries or hit history.
+
+If a database operation and its cleanup both fail, the cleanup error retains
+the preceding failure in `details.operation_error`.

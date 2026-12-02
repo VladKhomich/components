@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local error_envelope = require("error_envelope")
 local sql = require("sql")
 local registry = require("registry")
 
@@ -27,8 +28,8 @@ function M.with_db<T>(read: (sql.DB) -> (T?, error?)): (T?, error?)
     local db, err = M.open()
     if err or not db then return nil, err end
     local value, read_err = read(db)
-    local _, release_err = db:release()
-    if read_err or release_err then return nil, read_err or release_err end
+    local final_err = error_envelope.cleanup(function() return db:release() end, read_err, "Work Search database release failed")
+    if final_err then return nil, final_err end
     return value, nil
 end
 
@@ -43,15 +44,13 @@ local function transaction<T>(read_only: boolean, run: (Transaction, boolean) ->
         end
         local result: T?
         if not err then result, err = run(tx, sqlite) end
-        local finish_err: error?
         if err or read_only then
-            local _, rollback_err = tx:rollback()
-            finish_err = rollback_err
+            err = error_envelope.cleanup(function() return tx:rollback() end, err, "Work Search transaction rollback failed")
         else
             local _, commit_err = tx:commit()
-            finish_err = commit_err
+            err = commit_err
         end
-        if err or finish_err then return nil, err or finish_err end
+        if err then return nil, err end
         return result, nil
     end)
 end
