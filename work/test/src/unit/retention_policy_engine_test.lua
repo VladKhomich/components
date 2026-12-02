@@ -8,7 +8,6 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local rows = require("rows")
-local policy = require("policy")
 local clock = require("clock")
 
 local sweep = steps.retention_sweep
@@ -58,7 +57,7 @@ local function define()
             local original = assert(steps.apply(board, ops, options))
             local db = assert(database.open())
             local snapshot = clock.deadline(40 * 3600000, time.now())
-            local visit = steps.retention_visit(db, board.id, policy.DEFAULTS, snapshot)
+            local visit = steps.retention_visit(db, board.id, snapshot)
             local result = assert(rows.eligibility(db, db:type(), { visit }))[board.id]
             db:release()
             test.is_false(result.due)

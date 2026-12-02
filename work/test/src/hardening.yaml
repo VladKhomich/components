@@ -11,7 +11,6 @@ entries:
   imports:
     clock: kickside.work.domain:clock
     item_repo: kickside.work.persist:item_repo
-    policy: kickside.work.domain:policy
     identifiers: kickside.work.domain:identifiers
     test: wippy.test:test
     fixture: app:fixture

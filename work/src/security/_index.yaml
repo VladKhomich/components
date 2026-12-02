@@ -126,7 +126,10 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: kickside.work.persist:config
+    resources:
+    - kickside.work.persist:config
+    - kickside.work.settings:audit_days
+    - kickside.work.settings:interval_days
     actions: registry.get
     effect: allow
 - name: projection_job_declarations
