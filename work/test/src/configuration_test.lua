@@ -144,15 +144,16 @@ local function define()
 
         extension_case("admits declared field seams only while their plugin is active", function()
             local h = scoped.board(scoped.admin())
-            local declaration = { plugins = { { use = "app:work_plugin" } }, fields = { { code = "external", type = "app:work_type", index = "number" } },
+            local plugin = "example.dispatch:plugin"
+            local declaration = { plugins = { { use = plugin } }, fields = { { code = "external", type = "example.dispatch:dispatch_code", index = "key" } },
                 item_types = { { id = "task", process = "delivery", fields = { "title", "estimate", "external" }, parent_types = { false, "task" } } } }
             local _, denied = h.call("apply_schema", { declaration = { fields = declaration.fields } })
             test.not_nil(denied)
             test.eq(denied:details().code, "plugin_seam_unowned")
-            assert(h.call("apply_schema", { declaration = declaration }))
-            local item = steps.create(h, "task", { external = 4 })
-            test.eq(assert(h.call("query", { where = { field = "external", op = "eq", value = 4 } })).items[1].id, item)
-            local _, unknown = h.call("plan_schema", { declaration = { fields = { { code = "external", type = "app:unknown_type" } } } })
+            assert(h.call("apply_schema", { declaration = declaration, plugin_configs = { [plugin] = { code = "north" } } }))
+            local item = steps.create(h, "task", { external = "north" })
+            test.eq(assert(h.call("query", { where = { field = "external", op = "eq", value = "north" } })).items[1].id, item)
+            local _, unknown = h.call("plan_schema", { declaration = { fields = { { code = "external", type = "example.dispatch:unknown_type" } } } })
             test.eq(assert(unknown):details().code, "unknown_type")
             local _, removal = h.call("apply_schema", { declaration = { plugins = {} } })
             test.not_nil(removal)
