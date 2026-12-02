@@ -8,7 +8,6 @@ local worklog_repo = require("worklog_repo")
 local aggregate_repo = require("aggregate_repo")
 local attachment_repo = require("attachment_repo")
 local item_repo = require("item_repo")
-local mark_repo = require("mark_repo")
 
 local BATCH = 50
 local SCOPE_BATCH = 4
@@ -16,7 +15,7 @@ local DAY = 24 * time.HOUR
 local DATE = "2006-01-02"
 
 type Result = { success: boolean, deleted: integer, needs_continue: boolean?, deadline_ms: integer?, error: error? }
-type Scope = { attachment_id: string, item_id: string? }
+type Scope = { attachment_id: string, item_id: string }
 
 local function locked(db: storage.DB, attachment: string,
     apply: (storage.Transaction, types.Position) -> (integer?, error?)): (integer?, error?)
@@ -78,7 +77,7 @@ local function expire(db: storage.DB, cutoff: string): (integer?, error?)
     return deleted, nil
 end
 
-local function drain_scope(tx: storage.Transaction, position: types.Position, item: string?): (integer?, error?)
+local function drain_scope(tx: storage.Transaction, position: types.Position, item: string): (integer?, error?)
     local attachment = position.attachment_id
     local logs, err = worklog_repo.page_scope(tx, attachment, item, BATCH)
     if err or not logs then return nil, err end
@@ -92,18 +91,7 @@ local function drain_scope(tx: storage.Transaction, position: types.Position, it
     end
     if #logs == BATCH then return deleted, nil end
 
-    local finish_err: error?
-    if item then
-        _, finish_err = item_repo.drain(tx, attachment, item)
-    else
-        local keys, key_err = item_repo.remove_keys(tx, attachment, BATCH)
-        if key_err or keys == nil then return nil, key_err end
-        deleted = deleted + keys
-        if keys == BATCH then return deleted, nil end
-        local _, mark_err = mark_repo.delete(tx, attachment)
-        if mark_err then return nil, mark_err end
-        _, finish_err = attachment_repo.drain(tx, attachment)
-    end
+    local _, finish_err = item_repo.drain(tx, attachment, item)
     if finish_err then return nil, finish_err end
     return deleted, nil
 end
@@ -131,25 +119,17 @@ end
 local function sweep(db: storage.DB, now: time.Time): Result
     local now_ms = now:unix_nano() // 1000000
     local _, cutoff = dates.dates(now)
-    local attachments, attachment_err = attachment_repo.retired(db, now_ms, SCOPE_BATCH)
-    if attachment_err or not attachments then return { success = false, deleted = 0, error = attachment_err } end
-    local retired, err = retire(db, attachments)
-    if err or retired == nil then return { success = false, deleted = 0, error = err } end
     local item_scopes, scope_err = item_repo.retired(db, now_ms, SCOPE_BATCH)
-    if scope_err or not item_scopes then return { success = false, deleted = retired, error = scope_err } end
+    if scope_err or not item_scopes then return { success = false, deleted = 0, error = scope_err } end
     local items, item_err = retire(db, item_scopes)
-    if item_err or items == nil then return { success = false, deleted = retired, error = item_err } end
+    if item_err or items == nil then return { success = false, deleted = 0, error = item_err } end
     local expired, log_err = expire(db, cutoff)
-    local deleted = retired + items
-    if log_err or expired == nil then return { success = false, deleted = deleted, error = log_err } end
-    deleted = deleted + expired
+    if log_err or expired == nil then return { success = false, deleted = items, error = log_err } end
+    local deleted = items + expired
 
-    local left, left_err = attachment_repo.retired(db, math.maxinteger, 1)
-    if left_err or not left then return { success = false, deleted = deleted, error = left_err } end
     local left_items, left_item_err = item_repo.retired(db, math.maxinteger, 1)
     if left_item_err or not left_items then return { success = false, deleted = deleted, error = left_item_err } end
-    local scope_due = math.min(left[1] and left[1].retired_at_ms or math.maxinteger,
-        left_items[1] and left_items[1].retired_at_ms or math.maxinteger)
+    local scope_due = left_items[1] and left_items[1].retired_at_ms or math.maxinteger
     if scope_due <= now_ms then return { success = true, deleted = deleted, needs_continue = true } end
 
     local next_ms, deadline_err = deadline(db)
