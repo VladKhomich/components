@@ -122,7 +122,7 @@ entries:
 - name: schema_commands
   kind: library.lua
   source: file://schema_commands.lua
-  modules: [funcs, time]
+  modules: [funcs]
   imports:
     plugin_lifecycle: kickside.work.command:plugin_lifecycle
     board_repo: kickside.work.persist:board_repo
@@ -131,7 +131,6 @@ entries:
     jobs: kickside.core.jobs:jobs
     storage: kickside.work.persist:types
     consts: kickside.work.domain:consts
-    clock: kickside.work.domain:clock
     database: kickside.work.persist:db
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads

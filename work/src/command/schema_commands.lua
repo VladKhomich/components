@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local time = require("time")
 local board_repo = require("board_repo")
 local schema_repo = require("schema_repo")
 local job_repo = require("job_repo")
@@ -8,7 +7,6 @@ local funcs = require("funcs")
 local jobs = require("jobs")
 local storage = require("storage")
 local consts = require("consts")
-local clock = require("clock")
 local database = require("database")
 local read_threads = require("read_threads")
 local threads = require("threads")
@@ -122,84 +120,80 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         result.seq, result.as_of, result.replayed = found.seq, found.seq, true
         return result, nil
     end
-    while not clock.passed(until_at, time.now()) do
-        local stored, rerr = replay()
-        if rerr or stored then return stored, rerr end
-        local last_seq, cu_err = receipts.covered(board_id, until_at)
-        if cu_err or not last_seq then return nil, cu_err end
-        local head = 0
-        local plan, perr = database.with_db(function(db): (types.SchemaPlan?, error?)
-            local snapshot, err = M.current_schema(db, board_id, request.expected_generation)
-            if not snapshot then return nil, err end
-            head = math.max(snapshot.board and snapshot.board.applied_seq or 0, last_seq)
-            if reviewed then
-                if head ~= reviewed.head then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
-                return reviewed.plan(db, snapshot)
-            end
-            return schema_plan.plan(db, snapshot, board_id, request, frozen)
-        end)
-        local stored, rerr = replay()
-        if rerr or stored then return stored, rerr end
-        if perr or not plan then return nil, perr end
-        if #plan.refused > 0 then
-            return nil, failure.invalid("schema change reinterprets stored values", { code = "migration_required",
-                changes = plan.refused :: { domain.JsonObject }, migration = schema_plan.migration_hint(plan.refused) })
+    local stored, rerr = replay()
+    if rerr or stored then return stored, rerr end
+    local last_seq, cu_err = receipts.covered(board_id, until_at)
+    if cu_err or not last_seq then return nil, cu_err end
+    local head = 0
+    local plan, perr = database.with_db(function(db): (types.SchemaPlan?, error?)
+        local snapshot, err = M.current_schema(db, board_id, request.expected_generation)
+        if not snapshot then return nil, err end
+        head = math.max(snapshot.board and snapshot.board.applied_seq or 0, last_seq)
+        if reviewed then
+            if head ~= reviewed.head then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
+            return reviewed.plan(db, snapshot)
         end
-        if not reviewed then
-            local _, binding_err = funcs.call("kickside.work.command:stage_binding", { board_id = board_id, compiled = plan.compiled, install = true })
-            if binding_err then return nil, binding_err :: error end
-        end
-        if plan.unchanged and not marker then
-            return { generation = plan.generation, class = "unchanged", changes = {}, as_of = head }, nil
-        end
-        local result: domain.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
-        local claim: domain.Write? = nil
-        local claim_version: integer? = nil
-        if plan.claim then
-            local kerr: error?
-            claim, kerr = registry.claim(c, plan.compiled.key_prefix, board_id, writer.actor_id(), writer.stamp_now(), request.trace_context)
-            if kerr or not claim then return nil, kerr end
-            claim_version = (claim.expect_version :: integer) + 1
-        end
-        local event = schema_event(request, plan, claim_version)
-        local actor, at, source = writer.actor_id(), writer.stamp_now(), request.source or "api"
-        receipts.decorate(event, actor, at, source, request.origin, request.trace_context)
-        if marker and hashed then
-            event.body.command_key = marker
-            receipts.mark({ event }, marker, { request_hash = hashed, result = result :: domain.JsonObject })
-        end
-        local events: { domain.Event } = {}
-        for _, drop in ipairs(plan.drops or {}) do
-            local change: domain.Event = { type = EV.ITEM_CHANGED, subject = "i:" .. drop.item,
-                body = { item = drop.item, patch = drop.patch, schema_generation = plan.generation - 1 } }
-            receipts.decorate(change, actor, at, source, request.origin, request.trace_context)
-            events[#events + 1] = change
-        end
-        events[#events + 1] = event
-        local write: domain.Write = { group = "schema", events = events, ops = {}, expect_head = head, caller_expect = false }
-        local writes: { domain.Write } = plan.unchanged and {} or { write }
-        if marker and hashed and plan.unchanged then
-            local receipt = receipts.claim(board_id, marker, hashed, result :: domain.JsonObject, head)
-            receipt.expect_head = head
-            receipts.decorate(receipt.events[1], writer.actor_id(), writer.stamp_now(), request.source or "api", request.origin, request.trace_context)
-            table.insert(writes, 1, receipt)
-        end
-        if claim then table.insert(writes, 1, claim) end
-        local max_seq, as_of, aerr = writer.commit(c, board_id, writes, until_at)
-        if aerr then
-            if max_seq then return nil, aerr end
-            local stored, rerr = replay()
-            if rerr or stored then return stored, rerr end
-            if reviewed and threads.mismatch(aerr, "head_mismatch") then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
-            if plan.claim and threads.mismatch(aerr, "version_mismatch") then return nil, registry.taken(plan.compiled.key_prefix) end
-            if not threads.mismatch(aerr, "head_mismatch") and not threads.mismatch(aerr, "version_mismatch") then return nil, errors.wrap(aerr, "board append failed") end
-        else
-            result.seq = max_seq
-            result.as_of = as_of
-            return result, nil
-        end
+        return schema_plan.plan(db, snapshot, board_id, request, frozen)
+    end)
+    local stored, rerr = replay()
+    if rerr or stored then return stored, rerr end
+    if perr or not plan then return nil, perr end
+    if #plan.refused > 0 then
+        return nil, failure.invalid("schema change reinterprets stored values", { code = "migration_required",
+            changes = plan.refused :: { domain.JsonObject }, migration = schema_plan.migration_hint(plan.refused) })
     end
-    return nil, failure.busy()
+    if not reviewed then
+        local _, binding_err = funcs.call("kickside.work.command:stage_binding", { board_id = board_id, compiled = plan.compiled, install = true })
+        if binding_err then return nil, binding_err :: error end
+    end
+    if plan.unchanged and not marker then
+        return { generation = plan.generation, class = "unchanged", changes = {}, as_of = head }, nil
+    end
+    local result: domain.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
+    local claim: domain.Write? = nil
+    local claim_version: integer? = nil
+    if plan.claim then
+        local kerr: error?
+        claim, kerr = registry.claim(c, plan.compiled.key_prefix, board_id, writer.actor_id(), writer.stamp_now(), request.trace_context)
+        if kerr or not claim then return nil, kerr end
+        claim_version = (claim.expect_version :: integer) + 1
+    end
+    local event = schema_event(request, plan, claim_version)
+    local actor, at, source = writer.actor_id(), writer.stamp_now(), request.source or "api"
+    receipts.decorate(event, actor, at, source, request.origin, request.trace_context)
+    if marker and hashed then
+        event.body.command_key = marker
+        receipts.mark({ event }, marker, { request_hash = hashed, result = result :: domain.JsonObject })
+    end
+    local events: { domain.Event } = {}
+    for _, drop in ipairs(plan.drops or {}) do
+        local change: domain.Event = { type = EV.ITEM_CHANGED, subject = "i:" .. drop.item,
+            body = { item = drop.item, patch = drop.patch, schema_generation = plan.generation - 1 } }
+        receipts.decorate(change, actor, at, source, request.origin, request.trace_context)
+        events[#events + 1] = change
+    end
+    events[#events + 1] = event
+    local write: domain.Write = { group = "schema", events = events, ops = {}, expect_head = head, caller_expect = false }
+    local writes: { domain.Write } = plan.unchanged and {} or { write }
+    if marker and hashed and plan.unchanged then
+        local receipt = receipts.claim(board_id, marker, hashed, result :: domain.JsonObject, head)
+        receipt.expect_head = head
+        receipts.decorate(receipt.events[1], writer.actor_id(), writer.stamp_now(), request.source or "api", request.origin, request.trace_context)
+        table.insert(writes, 1, receipt)
+    end
+    if claim then table.insert(writes, 1, claim) end
+    local max_seq, as_of, aerr = writer.commit(c, board_id, writes, until_at)
+    if aerr then
+        if max_seq then return nil, aerr end
+        local stored, rerr = replay()
+        if rerr or stored then return stored, rerr end
+        if threads.mismatch(aerr, "head_mismatch") then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
+        if plan.claim and threads.mismatch(aerr, "version_mismatch") then return nil, registry.taken(plan.compiled.key_prefix) end
+        return nil, errors.wrap(aerr, "board append failed")
+    end
+    result.seq = max_seq
+    result.as_of = as_of
+    return result, nil
 end
 
 -- resume_migration(request) wakes the board's parked follow migration so it continues from where it stopped. Needs ADMIN.
