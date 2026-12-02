@@ -82,11 +82,14 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
         end
         local refused = binding.before_append(board_id)
         if refused then return nil, refused end
-        return schema_guard.interleave(client, board_id, false):append_events(input)
+        local observed, observe_err = schema_guard.interleave(client, board_id, false)
+        if not observed then return nil, observe_err end
+        return observed:append_events(input)
     end
     injected = delivery.before_append(client, board_id, writes)
     if injected then return nil, injected end
-    local observed = schema_guard.interleave(client, board_id)
+    local observed, observe_err = schema_guard.interleave(client, board_id)
+    if not observed then return nil, observe_err end
     local held = receipt.hold(client :: receipt.ProjectionControl, board_id, writes)
     local out, append_err = observed:append_events(input)
     if held and append_err then assert(not receipt.cover(client :: receipt.ProjectionControl, board_id, nil)) end

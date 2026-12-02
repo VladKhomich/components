@@ -8,11 +8,8 @@ local UP: { string } = {
         board_id TEXT NOT NULL,
         feed_epoch BIGINT NOT NULL DEFAULT 0,
         item_retirement_seq BIGINT NOT NULL DEFAULT 0,
-        scope_revision BIGINT NOT NULL DEFAULT 0,
-        retired_at_ms BIGINT
+        scope_revision BIGINT NOT NULL DEFAULT 0
     )]],
-    [[CREATE INDEX kickside_work_time_attachment_retired ON kickside_work_time_attachment (retired_at_ms, attachment_id)
-        WHERE retired_at_ms IS NOT NULL]],
     [[CREATE TABLE kickside_work_time_item (
         attachment_id TEXT NOT NULL,
         item_id TEXT NOT NULL,

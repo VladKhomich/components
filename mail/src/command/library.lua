@@ -22,10 +22,9 @@ local live_repo = require("live_repo")
 local live = require("live")
 
 local M = {}
-local RESTORE_GRACE_MS = 15 * 60 * 1000
 
 local function asset_event(tx: database.Transaction, operation: string, edit: types.LibraryEdit, author: string,
-    signature: string, source: types.Resource?, head: integer, token: string, command_id: string,
+    signature: string, source: types.Resource?, head: integer, token: string,
     versions: {[string]: integer}): (types.LibraryEvent?, error?)
     local key = edit.key
     local workspace, load_err = edit_ops.workspace(tx, versions)
@@ -60,11 +59,10 @@ local function asset_event(tx: database.Transaction, operation: string, edit: ty
         else
             local upload_id = asset.upload_id :: string
             local reserve_err: error?
-            local now = time.now():unix_nano() // 1000000
             if source then
-                _, reserve_err = asset_file_repo.hold_restore(tx, upload_id, head, token, author, command_id,
-                    now, now + RESTORE_GRACE_MS)
+                _, reserve_err = asset_file_repo.hold_restore(tx, upload_id, head, token)
             else
+                local now = time.now():unix_nano() // 1000000
                 _, reserve_err = asset_file_repo.hold_adoption(tx, upload_id, edit.asset_deadline :: integer, now, head + 1, token)
             end
             if reserve_err then return nil, reserve_err end
@@ -88,7 +86,8 @@ local function result(threads_api: types.LibraryThreads, operation: string, requ
             return {seq = seq, projected = false, committed = true}, nil
         end
     end
-    notify.nudge()
+    local notify_err = notify.nudge()
+    if notify_err then return nil, notify_err end
     local receipt: types.LibrarySaveResult = {seq = seq, projected = true, committed = true, items = {}}
     if operation == "delete" then return receipt, nil end
     local items, read_err = database.with_db(function(ex: database.Executor): ({[integer]: types.Resource}?, error?)
@@ -116,11 +115,8 @@ local function result(threads_api: types.LibraryThreads, operation: string, requ
         end
         if item.kind == "asset" then
             local usage, usage_err = usage_reader.used_by(item)
-            if usage_err then
-                logger:warn("Mail asset usage is unavailable", {seq = seq, error = tostring(usage_err)})
-            else
-                item.used_by = usage
-            end
+            if usage_err then return nil, usage_err end
+            item.used_by = usage
         end
         item.committed, item.projected = true, true
         receipt.items[i] = item
@@ -222,7 +218,7 @@ function M.apply(operation: string, edits: {types.LibraryEdit}, opts: types.Libr
                 return nil, edit_rules.catching_up(cursor.event_count, checkpoint.projected_seq :: integer)
             end
             local event, event_err = asset_event(tx, operation, edit, author, signature :: string, source,
-                cursor.event_count, token, command_id :: string, versions :: {[string]: integer})
+                cursor.event_count, token, versions :: {[string]: integer})
             if event_err then return nil, event_err end
             return {event :: types.LibraryEvent}, nil
         end
@@ -230,17 +226,9 @@ function M.apply(operation: string, edits: {types.LibraryEdit}, opts: types.Libr
         if lock_err then return nil, lock_err end
         return edit_ops.plan(tx, operation, edits, opts, author, signature :: string, cursor.event_count, source, versions :: {[string]: integer})
     end)
-    if plan_err then
-        if opts.command_id then
-            local seq, replay_err = replay()
-            if replay_err then return nil, replay_err end
-            if seq then return result(api, operation, edits, seq, deadline) end
-        end
-        return nil, plan_err
-    end
+    if plan_err then return nil, plan_err end
     local expect: types.ThreadExpect = {head = cursor.event_count}
     if #batch == 1 then expect.subject, expect.version = batch[1].subject, batch[1].body.revision - 1 end
-    if batch[1].type == events.ASSET_RESTORED then notify.retention() end
     local receipt, err = threads.append(api, author, identity_op, command_id :: string, expect, batch)
     if err or receipt.duplicates > 0 then
         local details = err and err:details() or {}
@@ -287,7 +275,8 @@ function M.teardown(component_id: string?): (boolean?, error?)
     if err then return nil, err end
     local cleared, clear_err = live.clear()
     if clear_err then return nil, clear_err end
-    notify.retention()
+    local notify_err = notify.retention()
+    if notify_err then return nil, notify_err end
     return cleared, nil
 end
 

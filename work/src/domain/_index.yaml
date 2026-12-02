@@ -196,6 +196,7 @@ entries:
     fields: kickside.work.domain:fields
 - name: policy
   kind: library.lua
+  modules: [registry]
   source: file://policy.lua
   imports:
     durations: kickside.work.domain:process_time

@@ -1,40 +1,28 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local channel = require("channel")
-local events = require("events")
 local process = require("process")
 local time = require("time")
 
-local SOURCE = "mail.fixture.retention"
+local READY = "mail.fixture.retention.ready"
 
-local function ready(input)
-    local change = input.change
-    if change and change.kind == "lease_released" and change.owner_locator and change.owner_locator.kind == "mail-library" then
-        assert(events.send(SOURCE, "lease_released", "/library"))
+local function ready()
+    local pid, err = process.registry.lookup(READY, process.registry.LOCAL)
+    if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
+    if pid then
+        local _, send_err = process.send(pid, READY, true)
+        if send_err then return nil, send_err end
     end
-    assert(events.send(SOURCE, "ready", "/ready"))
-    return {success = true, deleted = 0}
-end
-
-local function observe_release(read)
-    local subscription = assert(events.subscribe(SOURCE, "lease_released"))
-    local inbox = subscription:channel()
-    local deadline = assert(time.after("8s"))
-    local result = read()
-    while not result do
-        local wake = channel.select({inbox:case_receive(), deadline:case_receive()})
-        if wake.channel ~= inbox or not wake.ok then break end
-        result = read()
-    end
-    subscription:close()
-    return result
+    return {success = true, deleted = 0}, nil
 end
 
 local function start(state)
-    local subscription = assert(events.subscribe(SOURCE, "ready"))
+    local inbox = assert(process.listen(READY))
+    assert(process.registry.register(READY))
     local lifecycle = process.events()
     local pid, err = process.spawn_monitored("kickside.core.retention.service:sweeper_process", "app:processes")
     if not pid then
-        subscription:close()
+        assert(process.registry.unregister(READY))
+        assert(process.unlisten(inbox))
         error(err)
     end
     state.stop_retention = function()
@@ -51,11 +39,11 @@ local function start(state)
             end
         until false
     end
-    local inbox = subscription:channel()
     local deadline = assert(time.after("8s"))
     local started = channel.select({inbox:case_receive(), deadline:case_receive()})
-    subscription:close()
+    assert(process.registry.unregister(READY))
+    assert(process.unlisten(inbox))
     assert(started.channel == inbox and started.ok, "Core retention did not start")
 end
 
-return {ready = ready, start = start, observe_release = observe_release}
+return {ready = ready, start = start}

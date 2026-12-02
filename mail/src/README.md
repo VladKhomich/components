@@ -166,7 +166,7 @@ The `library_sync` job reads the projection sequence and templates in one transa
 
 Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces.
 
-At boot, Mail enqueues publication if the live marker is behind the committed template sequence. During normal operation, a lease-release hint for an exhausted library job lets the retention owner reconcile the marker. Jobs permits the enqueuer to choose `max_attempts`; Mail gives a publication job three transient attempts. The worker returns native failures with their retry flags intact. The pinned Jobs release classifies retryability by kind. Committed edits remain available through the library read model after projection.
+Core Jobs gives a publication job up to three attempts and records an exhausted or permanent failure as a dead job with its error under the Mail library owner. Committed edits remain available through the library read model after projection. The next template edit schedules publication from the committed library. At boot, Mail enqueues publication if the live marker is behind the committed template sequence.
 
 A message selects its base as data. The base provides a `body()` block and the message supplies that block's content. Include a part by its absolute Jet name and pass its inputs as the context.
 
@@ -181,7 +181,7 @@ Parts read passed inputs through the dot context. Templates can also read `site.
 
 Lua callers with **Edit mail library** open `kickside.mail:library` with `client.library()`. Use `list` for summaries (filter by `kind`, `state`, `base`, a search `q`, or up to 100 exact `names`; HTTP takes `names` comma-separated), `get` for editable source, `asset_content` for image bytes, and `read_history` and `read_revision` for saved versions. The write methods are `create`, `update`, `save`, `set_base`, `reset`, `restore`, `delete`, and `add_asset`. Use `send_test` to queue the selected saved message to the acting editor’s email address. Use `add_asset` for uploads. Omit `expected_revision` to create an image or provide the current revision to replace it. The existing HTTP POST and PUT paths dispatch uploads to this method.
 
-Use `preview` to render a saved message or review a draft against a selected message. The HTTP preview path is `POST /mail/library/preview`. Preview the proposed non-image create, update, save, base change, reset, or restore, then send the returned `preview_id` with the write. Preview IDs belong to the issuing actor and expire after 15 minutes. Writes to an existing resource also require its current `expected_revision`. Supply a UUID `command_id` to replay the same write safely. A write can return `seq`, `committed: true`, and `projected: false` when the projection is still catching up. Refetch when the library invalidation arrives. `delete` acknowledges success with a boolean.
+Use `preview` to render a saved message or review a draft against a selected message. The HTTP preview path is `POST /mail/library/preview`. Preview the proposed non-image create, update, save, base change, reset, or restore, then send the returned `preview_id` with the write. Mail stores a preview receipt when the draft successfully renders for a write. Preview IDs belong to the issuing actor and expire after 15 minutes. Writes to an existing resource also require its current `expected_revision`. Supply a UUID `command_id` to replay the same write safely. If a concurrent request commits that command while this request is planning, this request can return the planning error. Retrying with the same command ID reads the committed result. A write can return `seq`, `committed: true`, and `projected: false` when the projection is still catching up. Refetch when the library invalidation arrives. `delete` acknowledges success with a boolean.
 
 History pages list one item per retained event in descending sequence order. Request `read_revision` or `restore` with the History item’s `seq`. Core retains library events for 365 days under the component policy. A request for a pruned event returns `mail_revision_pruned`. Restore appends a new event with the selected historical content. Reset uses the currently shipped original.
 
@@ -198,11 +198,11 @@ Use the `assets` map in any HTML message, base, or part. Use brackets for names 
 <img src='{{ assets["event-banner"] }}' alt="Event banner">
 ```
 
-The shipped Header uses `logo`. Replace the image to change every email that uses Header. Reset restores the logo in the currently installed package. An original revision and a queued reference to an original resolve the package's current file. Adopted versions remain available for retained revisions, queued delivery and the existing failed-message resend window.
+The shipped Header uses `logo`. Replace the image to change every email that uses Header. Reset restores the logo in the currently installed package. An original revision and a queued reference to an original resolve the package's current file. Adopted versions remain available for retained revisions, queued delivery and the existing failed-message resend window. An image restore holds its upload through the sequence targeted by the append. After projection reaches that sequence, the usual History and delivery references govern retention.
 
 Mail attaches each library image referenced in rendered HTML once. It counts the image and transfer encoding toward the driver’s size limit. Message and draft previews expose a content-ID-to-data-URI map in `inline_assets`. Pass optional inline `attachments` to also preview caller-owned uploads referenced by the HTML. The plain-text face has no library image map.
 
-Asset list summaries include a `used_by.messages` count. Asset details return the sorted message names. Usage follows source references through messages, bases, and parts, including packaged originals. The projection updates the reference index from the library events.
+Asset list summaries include a `used_by.messages` count. Asset details and projected asset write receipts return the sorted message names. If Mail cannot read usage for the receipt, it returns the read error after the write commits. Usage follows source references through messages, bases, and parts, including packaged originals. The projection updates the reference index from the library events.
 
 ## Error codes
 
@@ -290,7 +290,6 @@ mail_library_catching_up          The library projection has not processed the r
 mail_library_changed              The library changed during the operation. Read it again before editing.
 mail_library_component_required   The operation requires the installation's Mail library component.
 mail_library_denied               The principal lacks Edit mail library.
-mail_library_job_payload_invalid  The publication job lacks the template sequence it owns.
 mail_library_overlay_missing      The live template overlay could not be opened.
 mail_library_publishing           Wait for publication of the committed template revision.
 mail_library_read_denied          The principal lacks component READ on the Mail library.
