@@ -152,9 +152,9 @@ function M.boot(h: Handle): unknown
     return out
 end
 
-function M.watch_meta(h: Handle, count: integer, generation: integer, status: string): () -> ()
+function M.watch_meta(h: Handle, count: integer, generation: integer, status: string, pending: integer?): () -> ()
     local topic = "component." .. h.id
-    local key = table.concat({ h.id, h.actor:id(), count, generation, status }, ":")
+    local key = table.concat({ h.id, h.actor:id(), count, generation, status, pending }, ":")
     local notices = assert(process.listen(topic))
     faults.arm(key, "meta_observed", nil, { pid = tostring(process.pid()), topic = topic })
     return function()
@@ -162,6 +162,7 @@ function M.watch_meta(h: Handle, count: integer, generation: integer, status: st
         local meta, err = h.call("component_meta", {})
         local matched = meta and tonumber(meta.product_count) == count
             and tonumber(meta.generation) == generation and meta.status == status
+            and (pending == nil or tonumber(meta.pending_proposal_count) == pending)
         if not err and not matched then
             local observed = channel.select({ notices:case_receive(), deadline:case_receive() })
             matched = observed.channel == notices

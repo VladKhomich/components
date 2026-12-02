@@ -8,7 +8,7 @@ entries:
     meta: {type: test, suite: kickside_pim}
     source: file://thread_failures_test.lua
     method: run
-    modules: [process, channel, time]
+    modules: [process, channel, time, funcs]
     imports:
       fixture: app:fixture
       catalog_fixture: app:catalog_fixture

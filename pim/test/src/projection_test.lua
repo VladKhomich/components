@@ -11,6 +11,7 @@ local security = require("security")
 local actors = require("actors")
 local time = require("time")
 local jobs = require("jobs")
+local registry = require("registry")
 local job_wait = require("job_wait")
 local faults = require("faults")
 local steps = require("steps")
@@ -35,6 +36,41 @@ local function settle(h: fixture.Handle)
 end
 
 local function define()
+    test.describe("rebuild batch errors", function()
+        test.it("returns a public metadata refresh refusal to the rebuild job", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            local await_rebuild = fixture.hold_deferred_settings(h.id)
+            assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+                { code = "care", type = "kickside.pim.types:text", default = "Wipe clean." },
+            } } } } }))
+            local resume = await_rebuild()
+            local id = "kickside.pim.binding:publish_meta"
+            local original = assert(registry.get(id))
+            local data = {}
+            for key, value in pairs(original.data) do data[key] = value end
+            data.source = [[return { publish = function()
+                return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refused rebuild metadata" })
+            end }]]
+            local changes = assert(registry.snapshot()):changes()
+            changes:update({ id = id, kind = original.kind, meta = original.meta, data = data })
+            assert(not select(2, changes:apply()))
+            resume()
+            local ok, err = pcall(function()
+                local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+                    { job_type = "kickside.pim.jobs:rebuild" }, 1))
+                local parked = job_wait.settled(assert(queued[1]).id, 10, true)
+                test.eq(parked.status, "pending")
+                test.is_nil(parked.scheduled_at)
+                test.not_nil(tostring(parked.last_error):find("fixture refused rebuild metadata", 1, true))
+            end)
+            local restore = assert(registry.snapshot()):changes()
+            restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, restore:apply()))
+            assert(ok, tostring(err))
+        end)
+    end)
+
     test.describe("catalog counters", function()
         test.it("track live products, items and trash through every state change", function()
             local h = fixture.catalog()

@@ -33,7 +33,7 @@ end
 -- Each batch runs under its declared actor and the job's current lease.
 function M.run<T>(job: types.Job, deadline: types.Deadline, operating: types.Policy,
     identity: unknown, binding: string, owner: string, payload: types.JsonObject,
-    finished: T, wake: boolean?): (T | types.SelfCompleted | nil, error?)
+    finished: T): (T | types.SelfCompleted | nil, error?)
     local lease = { token = job.lease_token, execution_seq = job.execution_seq }
     for _ = 1, operating.job_batches do
         if not M.enough(deadline, operating.command_deadline_ms) then break end
@@ -44,11 +44,6 @@ function M.run<T>(job: types.Job, deadline: types.Deadline, operating: types.Pol
             { deferred_owner = owner, execution_root = payload.catalog_id })
         if err then return nil, failure.coded(err :: error, "job_batch_failed") end
         if (out :: types.JobBatchResult).done then return finished, nil end
-    end
-    if wake then
-        local _, err = jobs.wake_job(job.id, { control = true })
-        if err then return nil, failure.coded(err, "job_rearm_failed") end
-        return finished, nil
     end
     local completion, err = jobs.complete(job.id, lease, { rearm = clock.now() })
     if err then return nil, failure.coded(err, "job_rearm_failed") end

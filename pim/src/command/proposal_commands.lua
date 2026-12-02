@@ -4,9 +4,7 @@ local component = require("component")
 local consts = require("consts")
 local domain_items = require("domain_items")
 local failure = require("failure")
-local funcs = require("funcs")
 local items = require("items")
-local logger = require("logger"):named("kickside.pim.command.proposal_commands")
 local persist_types = require("persist_types")
 local policy = require("policy")
 local proposal_repo = require("proposal_repo")
@@ -21,13 +19,6 @@ local command_types = require("command_types")
 local M = {}
 local EV = consts.EVENTS
 local invalid = failure.invalid
-
-local function publish_proposal_count(catalog_id: string)
-    local result, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = catalog_id, proposal_only = true })
-    if err or type(result) ~= "table" or result.published ~= true then
-        logger:warn("catalog proposal count refresh failed", { catalog_id = catalog_id, error = err and tostring(err) or "proposal count was not published" })
-    end
-end
 
 -- propose validates at the command head and records the proposal for review.
 function M.propose(catalog_id: string, request: types.ProposeRequest): (types.ProposeResult?, error?)
@@ -62,7 +53,6 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
                 events = { { type = EV.PROPOSAL_SUBMITTED, subject = "proposals", body = body } } }, nil
         end, nil, request.source)
     if err or not out then return nil, err end
-    publish_proposal_count(catalog_id)
     local recorded = out :: types.ProposeResult
     return { proposal_id = recorded.proposal_id, status = recorded.status }, nil
 end
@@ -112,7 +102,6 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
             return { result = result, events = events }, nil
         end)
     if err or not out then return nil, err end
-    publish_proposal_count(catalog_id)
     local recorded = out :: types.DecideResult
     return { proposal_id = id, status = recorded.status, result = recorded.result }, nil
 end
