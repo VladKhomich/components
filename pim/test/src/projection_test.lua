@@ -68,22 +68,28 @@ local function define()
         end)
     end)
 
-    test.describe("rebuild batch errors", function()
-        test.it("returns a public metadata refresh refusal to the rebuild job", function()
+    test.describe("rebuild completion", function()
+        test.it("folds one completion fact and publishes ready metadata from the projection hook", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local await_rebuild = fixture.hold_deferred_settings(h.id)
-            assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
-                { code = "care", type = "kickside.pim.types:text", default = "Wipe clean." },
+            local schema = assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+                { code = "care", type = "kickside.pim.types:text", default = "Wipe clean.", index = "key" },
             } } } } }))
             local resume = await_rebuild()
             local id = "kickside.pim.binding:publish_meta"
             local original = assert(registry.get(id))
             local data = {}
             for key, value in pairs(original.data) do data[key] = value end
-            data.source = [[return { publish = function()
-                return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refused rebuild metadata" })
-            end }]]
+            local source, injected = (data.source :: string):gsub("local catalog_id = input.thread_id", [[
+                if input.projection_only then
+                    return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false,
+                        message = "fixture refuses direct rebuild metadata" })
+                end
+                local catalog_id = input.thread_id
+            ]], 1)
+            test.eq(injected, 1)
+            data.source = source
             local changes = assert(registry.snapshot()):changes()
             changes:update({ id = id, kind = original.kind, meta = original.meta, data = data })
             assert(not select(2, changes:apply()))
@@ -91,10 +97,20 @@ local function define()
             local ok, err = pcall(function()
                 local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
                     { job_type = "kickside.pim.jobs:rebuild" }, 1))
-                local parked = job_wait.settled(assert(queued[1]).id, 10, true)
-                test.eq(parked.status, "pending")
-                test.is_nil(parked.scheduled_at)
-                test.not_nil(tostring(parked.last_error):find("fixture refused rebuild metadata", 1, true))
+                local settled = job_wait.settled(assert(queued[1]).id, 10, true)
+                test.eq(settled.status, "pending")
+                test.is_nil(settled.scheduled_at)
+                test.is_nil(settled.last_error)
+                local completed = 0
+                for _, event in ipairs(fixture.events(h)) do
+                    if event.type == "kickside.pim.events:rebuild.completed" then
+                        test.eq(event.body.rebuild_seq, schema.seq)
+                        completed = completed + 1
+                    end
+                end
+                test.eq(completed, 1)
+                local meta = assert(h.call("component_meta", {}))
+                test.eq(meta.status, "ready")
             end)
             local restore = assert(registry.snapshot()):changes()
             restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })

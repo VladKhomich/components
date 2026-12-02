@@ -83,20 +83,28 @@ function M.advance(tx: persist_types.Executor, catalog_id: string, last: string)
 end
 
 -- Publish the built table set and all pending indexes in the same commit.
-function M.finish(tx: persist_types.Executor, catalog: types.CatalogState): (boolean?, error?)
+function M.finish(tx: persist_types.Executor, catalog: types.CatalogState): error?
     local storage = catalog.rebuild_storage
     local other = storage and storage.other
     local base = catalog.item_table
-    local retired = sql.NULL
+    local retired: types.RebuildStorage?
     if storage and other then
         base = other.base
-        retired = json.encode({ active = other.layout,
-            other = { base = catalog.item_table, layout = storage.active, retired_after = "" } })
+        retired = { active = other.layout,
+            other = { base = catalog.item_table, layout = storage.active, retired_after = "" } }
+    end
+    local encoded = sql.NULL
+    if retired then
+        local value, encode_err = json.encode(retired)
+        if encode_err then return failure.coded(encode_err, "internal") end
+        encoded = value
     end
     local _, err = tx:execute([[UPDATE kickside_pim_catalog SET rebuild_after = NULL, rebuild_seq = NULL, pending_columns = NULL,
-        item_table = $1, rebuild_storage = $2 WHERE catalog_id = $3]], { base, retired, catalog.catalog_id })
-    if err then return nil, failure.coded(err, "internal") end
-    return other == nil, nil
+        item_table = $1, rebuild_storage = $2 WHERE catalog_id = $3]], { base, encoded, catalog.catalog_id })
+    if err then return failure.coded(err, "internal") end
+    catalog.item_table, catalog.rebuild_storage = base, retired
+    catalog.rebuild_after, catalog.rebuild_seq, catalog.pending_columns = nil, nil, {}
+    return nil
 end
 
 return M

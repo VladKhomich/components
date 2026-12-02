@@ -201,6 +201,7 @@ entries:
       proposal_repo: kickside.pim.persist:proposal_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       release_job_repo: kickside.pim.persist:release_job_repo
+      rebuild_repo: kickside.pim.persist:rebuild_repo
       schema_cleanup: kickside.pim.persist:schema_cleanup
       types: kickside.pim:types
 

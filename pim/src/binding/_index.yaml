@@ -75,6 +75,7 @@ entries:
           - { type: kickside.pim.events:plugin.rebuild, system_only: true }
           - { type: kickside.pim.events:plugin.configured, system_only: true }
           - { type: kickside.pim.events:schema.applied, system_only: true }
+          - { type: kickside.pim.events:rebuild.completed, system_only: true }
           - { type: kickside.pim.events:product.created, system_only: true }
           - { type: kickside.pim.events:product.changed, system_only: true }
           - { type: kickside.pim.events:product.checked, system_only: true }
@@ -99,6 +100,7 @@ entries:
               - { type: kickside.pim.events:plugin.rebuild }
               - { type: kickside.pim.events:plugin.configured }
               - { type: kickside.pim.events:schema.applied }
+              - { type: kickside.pim.events:rebuild.completed }
               - { type: kickside.pim.events:product.created }
               - { type: kickside.pim.events:product.changed }
               - { type: kickside.pim.events:product.checked }

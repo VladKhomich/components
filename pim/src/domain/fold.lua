@@ -14,6 +14,7 @@ local EV = consts.EVENTS
 M.KINDS = {
     [EV.MODEL_RELEASE_REQUESTED] = "model_release",
     [EV.SCHEMA_APPLIED] = "schema",
+    [EV.REBUILD_COMPLETED] = "rebuild_completed",
     [EV.TERM_CHANGED] = "term",
     [EV.PRODUCT_RELEASED] = "release",
     [EV.PRODUCT_WITHDRAWN] = "withdraw",

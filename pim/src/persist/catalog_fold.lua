@@ -18,6 +18,7 @@ local persist_types = require("persist_types")
 local proposal_repo = require("proposal_repo")
 local receipt_repo = require("receipt_repo")
 local release_job_repo = require("release_job_repo")
+local rebuild_repo = require("rebuild_repo")
 local schema_cleanup = require("schema_cleanup")
 local types = require("types")
 local domain_types = require("domain_types")
@@ -66,6 +67,12 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
                     batch.checks_work = true
                 end
                 return configure_plugin(tx, catalog :: types.CatalogState, event)
+            elseif event.kind == "rebuild_completed" then
+                local current = catalog :: types.CatalogState
+                if current.rebuild_seq == event.body.rebuild_seq then
+                    return rebuild_repo.finish(tx, current)
+                end
+                return nil
             elseif event.kind == "proposal_submitted" then
                 local _, submit_err = proposal_repo.submit(tx, catalog_id, event.body)
                 return submit_err

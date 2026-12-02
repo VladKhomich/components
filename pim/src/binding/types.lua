@@ -2,7 +2,7 @@
 local types = require("types")
 
 type Request = { catalog_id: string, ids: { string } }
-type Input = { thread_id: string?, projection_only: boolean? }
+type Input = { thread_id: string? }
 type Published = { published: boolean }
 type Counts = { catalog: types.CatalogState, pending: integer? }
 type Cached = { version: integer, schema: types.JsonObject }

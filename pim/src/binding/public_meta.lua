@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Publishes a catalog's public meta (counts, generation, rebuild state) on its
--- component after projection commits and when a rebuild finishes, so lists and
--- UIs render from component meta. The fold itself only writes PIM tables.
+-- component after projection commits, so lists and UIs render from component meta.
 local component = require("component")
 local funcs = require("funcs")
 local database = require("database")
@@ -25,7 +24,6 @@ function M.publish(input: binding_types.Input): (binding_types.Published?, error
     local result, err = database.with_db(function(ex: persist_types.Executor): (binding_types.Counts?, error?)
         local catalog, read_err = catalog_repo.get(ex, catalog_id)
         if read_err or not catalog then return nil, read_err end
-        if input.projection_only then return { catalog = catalog }, nil end
         local pending, count_err = proposal_repo.count_pending(ex, catalog_id)
         if count_err then return nil, count_err end
         return { catalog = catalog, pending = pending }, nil
@@ -46,7 +44,9 @@ function M.publish(input: binding_types.Input): (binding_types.Published?, error
         trashed_count = catalog.trashed_count, pending_proposal_count = pending, generation = catalog.generation,
         status = catalog.rebuild_after ~= nil and "rebuilding" or "ready",
         rebuild_error = rebuild_error }
-    local ok,serr=component.set_meta(catalog_id,fields,{trusted_runtime=true})
+    local ok, serr = component.set_meta(catalog_id, fields, {
+        trusted_runtime = true, delete_keys = rebuild_error == nil and { "rebuild_error" } or nil,
+    })
     if not ok then return nil, serr and failure.coded(serr, "catalog_meta_write_failed") or failure.corrupt("catalog meta write returned no result") end
     return { published = true }, nil
 end

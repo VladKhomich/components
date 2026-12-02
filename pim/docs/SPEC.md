@@ -599,8 +599,9 @@ Jobs carry no identity. Jobs that append events (`release_model`,
 `term_merge`, `import`) store the requesting actor's captured identity
 (`execution_identity.capture()` → row) on a PIM job row; the worker resolves
 it with `kickside.execution.defer` on its exact worker entry and issues
-ordinary commands as that actor. `rebuild` appends nothing and runs as the
-catalog identity. The host plugin lifecycle job runs as the catalog's stored
+ordinary commands as that actor. `rebuild` runs as the catalog identity and appends a
+completion fact for the sequence that scheduled the build. The projection switches
+to the completed indexes and its post-commit hook publishes the catalog metadata. The host plugin lifecycle job runs as the catalog's stored
 execution identity; its revision-only `plugin.rebuild` appends use the host's
 producer capability. One-shot jobs use Jobs' `max_attempts` and end `dead`. The `rebuild` slot
 never dies: a run that fails with a retryable error is retried by Jobs; any
@@ -652,8 +653,8 @@ The projection and post-commit entrypoints therefore require exact framework
 invocation grants, with no member invocation grant. Metadata validation of a
 plugin worker uses a separate read-only declaration capability.
 
-`kickside.pim.binding:publish_meta` admits catalog readers and republishes stored
-counts; The plugin lifecycle demand requires WRITE and enrolls
+The projection post-commit hook publishes the stored counts and rebuild state.
+The plugin lifecycle demand requires WRITE and enrolls
 the host lifecycle job to converge only toward stored desired plugin state. It does not
 perform convergence in the catalog projection or wait for attachment deletion.
 Neither accepts caller-provided counts or plugin choices as authority.
