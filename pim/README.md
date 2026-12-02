@@ -112,14 +112,12 @@ catalogs and row classes and continues while eligible pages remain. Core's
 delete job keeps a catalog pending while PIM removes its rows, generated tables
 and adopted uploads in bounded pages.
 
-Catalog creation reservations expire after 90 idle days by default while unregistered.
-Matching retries renew that lifetime; registered partial creations keep their
-instance provenance and can finish convergence. Retention reconciles aged pending
-reservations against registered components in bounded global pages. Receipt
-writes share the catalog lock with teardown, and global indexed expiry also
-reclaims receipts with absent catalogs. Initial schema reservation requires
-confirmed creation provenance at sequence zero. Release comparison seeks each
-product's publications; removed-channel cleanup seeks only published rows.
+Component registration stores the catalog creation request fingerprint with the
+catalog ID. A matching retry returns the initialized catalog, and a different
+request for the same ID returns a conflict. Receipt writes share the catalog lock
+with teardown, and global indexed expiry also reclaims receipts with absent
+catalogs. Release comparison seeks each product's publications, and
+removed-channel cleanup seeks only published rows.
 Idle retention sweeps leave catalog checkpoints untouched when no scan advances.
 
 Permanently purged products keep their tombstones until the retention owner has
@@ -133,9 +131,8 @@ expiry and reusable vocabulary/code identities retain their subject versions.
 Operating policy settings retain existing defaults and impose safe ceilings.
 Catalog Policy exposes proposal, completed/abandoned release work and import
 retention, proposal quotas/bytes, command time, rebuild rows, job batches and
-import rows. Pending-creation expiry and maintenance row/catalog budgets are
-deployment-wide settings, shown read-only in Catalog Policy. Blank overrides
-inherit deployment settings.
+import rows. Maintenance row and catalog budgets are deployment-wide settings,
+shown read-only in Catalog Policy. Blank overrides inherit deployment settings.
 
 `GET /pim/catalogs` and `PIMCatalogs` accept `limit` (1–100) and the returned
 `after` offset. Use `text` to search catalog IDs and public metadata, including

@@ -1489,11 +1489,9 @@ catalog ID returns the native lookup or access error if the actor cannot read it
 
 DataError transport fields use only the shared contract's allowed codes; native
 kind, retryability and condition code live inside `details`. Retention reports
-per-component failures in `blocked` while preserving healthy continuation and
-rotates cleanup attempts past blocked components. Trash pages use indexed
+per-component failures in `blocked` while preserving healthy continuation. Trash pages use indexed
 `(catalog_id,state,state_at,product_id)` keysets with the limit in the selection.
-A bounded page of simultaneously failing cleanup owners is a known rare case.
-Projection callbacks publish catalog counts; proposal commands publish only proposal counts, so a delayed projection callback cannot overwrite a newer proposal count.
+The projection post-commit hook publishes catalog and pending proposal counts.
 Trace context survives event folding, Jobs admission and child commands.
 Imports freeze each command before execution and durably advance progress and ID
 mappings after its receipt, under one captured requesting identity and Jobs lease.
