@@ -77,7 +77,8 @@ local function define()
             fixture.boot(h)
             with_runtime_refusal("kickside.pim.domain:search", 'local hash = require("hash")',
                 [[local hash = { sha256 = function()
-                    return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "fixture_hash_failed" } })
+                    return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture refused search hash",
+                        details = { code = "fixture_hash_failed" } })
                 end }]], function()
                     local out, err = query(h, { text = string.rep("x", 65) })
                     test.is_nil(out)
@@ -92,7 +93,8 @@ local function define()
             fixture.boot(h)
             with_runtime_refusal("kickside.pim.read:products", 'local json = require("json")',
                 [[local json = { decode = require("json").decode, encode = function()
-                    return nil, errors.new({ kind = errors.INTERNAL, retryable = false, details = { code = "fixture_query_encode_failed" } })
+                    return nil, errors.new({ kind = errors.INTERNAL, retryable = false, message = "fixture refused continuation encoding",
+                        details = { code = "fixture_query_encode_failed" } })
                 end }]], function()
                     local out, err = query(h, { limit = 1 })
                     test.is_nil(out)
