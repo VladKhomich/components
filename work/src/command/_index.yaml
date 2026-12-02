@@ -456,9 +456,6 @@ entries:
     domain: kickside.work:types
     database: kickside.work.persist:db
     ui_app: kickside.work.plugins:ui_apps
-  modules:
-  - funcs
-  - logger
 - name: pack_plan
   kind: library.lua
   source: file://pack_plan.lua
