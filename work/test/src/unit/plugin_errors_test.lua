@@ -3,6 +3,8 @@ local test = require("test")
 local catalog = require("catalog")
 local guards = require("guards")
 local registry = require("registry")
+local scopes = require("scopes")
+local search = require("search")
 local types = require("types")
 
 local outage = errors.new({ kind = errors.INTERNAL, retryable = true,
@@ -74,6 +76,31 @@ return { run = test.run_cases(function()
             check_error(err)
             test.eq(absent:kind(), errors.INVALID)
             test.eq(absent:details().code, "unknown_type")
+        end)
+
+        test.it("returns unexpected scope and resolver lookup failures", function()
+            local id = "app:scope_probe"
+            local reader = { plugins = {} } :: types.Reader
+            local compiled = { plugins = {} } :: types.Compiled
+            local scope_open, search_open = scopes.open, search.open
+            local absent = errors.new({ kind = errors.UNAVAILABLE, message = "scope binding missing",
+                details = { code = "scope_unavailable" } })
+            scopes.open = function() return nil, outage end
+            local choice, admit_err = scopes.admit(reader, { id = id })
+            local scope_err = scopes.validate_adoption(compiled, id)
+            scopes.open = function() return nil, absent end
+            search.open = function() return nil, outage end
+            local search_err = scopes.validate_adoption(compiled, id)
+            search.open = function() return nil, errors.new({ kind = errors.NOT_FOUND, message = "resolver missing" }) end
+            local missing = scopes.validate_adoption(compiled, id)
+            scopes.open, search.open = scope_open, search_open
+
+            test.is_nil(choice)
+            check_error(admit_err)
+            check_error(scope_err)
+            check_error(search_err)
+            test.eq(assert(missing):kind(), errors.INVALID)
+            test.eq(missing:details().code, "unknown_scope")
         end)
     end)
 end) }

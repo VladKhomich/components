@@ -12,4 +12,6 @@ entries:
     test: wippy.test:test
     catalog: kickside.work.plugins:catalog
     guards: kickside.work.plugins:guards
+    scopes: kickside.work.plugins:scopes
+    search: kickside.work.plugins:search
     types: kickside.work:types
