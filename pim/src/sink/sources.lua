@@ -50,7 +50,8 @@ function M.proposals(req: sink_types.SourcesRequest<types.ProposalCursor>): sink
     end
     local catalog, open_err = catalog_client.open()
     if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
-    local page, rerr = catalog:list_proposals({ catalog_id = config.catalog_id, status = "pending", after = req.cursor, limit = req.limit })
+    local after = req.cursor or { created_at = "", proposal_id = "" }
+    local page, rerr = catalog:list_proposals({ catalog_id = config.catalog_id, status = "pending", after = after, limit = req.limit })
     if rerr then return data_error.failure(rerr) end
     local items: { sink_types.Item<types.Proposal> } = {}
     for i, p in ipairs(page.proposals) do

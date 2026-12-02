@@ -167,12 +167,21 @@ local function define()
         test.it("resumes pending proposals in creation order without losing timestamp ties", function()
             local h = fixture.catalog()
             fixture.boot(h)
+            local empty = assert(h.call("pull_proposals", {}))
+            test.is_true(empty.success)
+            test.eq(#empty.items, 0)
+            test.is_false(empty.has_more)
+            test.not_nil(empty.next_cursor)
+            local cursor = empty.next_cursor
+            local again = assert(h.call("pull_proposals", { cursor = cursor }))
+            test.is_true(again.success)
+            test.eq(again.next_cursor.created_at, cursor.created_at)
+            test.eq(again.next_cursor.proposal_id, cursor.proposal_id)
             for i = 1, 3 do
                 local out, err = h.call("propose", { items = { { product = { sku = "RDG" }, set = { { attr = "core.care", value = "Proposal " .. i } } } } })
                 test.is_nil(err, tostring(err))
                 test.not_nil(out.proposal_id)
             end
-            local cursor: unknown = nil
             local seen: { [string]: boolean } = {}
             for i = 1, 3 do
                 local page, err = h.call("pull_proposals", { cursor = cursor, limit = 1 })
@@ -190,7 +199,10 @@ local function define()
                 test.eq(page.has_more, i < 3)
                 cursor = page.next_cursor
             end
-            test.eq(#assert(h.call("pull_proposals", { cursor = cursor, limit = 1 })).items, 0)
+            local caught_up = assert(h.call("pull_proposals", { cursor = cursor, limit = 1 }))
+            test.eq(#caught_up.items, 0)
+            test.eq(caught_up.next_cursor.created_at, cursor.created_at)
+            test.eq(caught_up.next_cursor.proposal_id, cursor.proposal_id)
         end)
     end)
 end
