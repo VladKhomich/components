@@ -17,15 +17,14 @@ local SYNC = "kickside.sync:sync"
 local SOURCE = "kickside.work.events:stage_entered_port"
 local SINK = "kickside.work.sink:stage_launch_port"
 
-function M.matches(child: component_types.ComponentRow, board_id: string): (boolean?, error?)
+function M.matches(child: component_types.ComponentRow, board_id: string, access: integer): (boolean?, error?)
     if child.parent_id ~= board_id or child.impl_id ~= SYNC then return false, nil end
-    local artifact, err = automations.export_artifact(child.component_id)
-    if not artifact then return nil, err end
-    local input = artifact.spec.input
-    return type(input) == "table" and input.sink_port == SINK
-        and type(input.sink_config) == "table" and input.sink_config.board_id == board_id
-        and type(input.trigger) == "table" and input.trigger.source == SOURCE
-        and type(input.trigger.config) == "table" and input.trigger.config.thread_id == board_id, nil
+    local state, err = automations.read_state(child.component_id, access)
+    if not state then return nil, err end
+    local sink, source = state.sink, state.source
+    return type(sink) == "table" and sink.port == SINK
+        and type(sink.config) == "table" and sink.config.board_id == board_id
+        and type(source) == "table" and source.port == SOURCE and source.thread_id == board_id, nil
 end
 
 local function occupied(): error
@@ -38,7 +37,7 @@ function M.launcher(request: { board_id: string, id: string, execution: unknown?
     if err then return nil, err :: error end
     local child = rows and rows[1]
     if not child then return false, nil end
-    local matches, match_err = M.matches(child, request.board_id)
+    local matches, match_err = M.matches(child, request.board_id, component.ACCESS.ADMIN)
     if match_err then return nil, match_err end
     if not matches then return nil, occupied() end
     if request.execution == nil then return true, nil end
