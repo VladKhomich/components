@@ -38,7 +38,7 @@ function M.with_db<T>(work: (DB, string) -> (T?, error?)): (T?, error?)
     return value, nil
 end
 
-function M.with_tx<T>(work: (Transaction, string) -> (T?, error?), isolation: integer?): (T?, error?)
+function M.with_tx<T>(work: (Transaction, string) -> (T?, error?), isolation: string?): (T?, error?)
     return M.with_db(function(db: DB, dialect: string): (T?, error?)
         local tx, begin_err = db:begin(isolation and {isolation = isolation} or nil)
         if begin_err then return nil, begin_err end
