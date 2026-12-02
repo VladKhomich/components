@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.57](https://github.com/kicksideai/components/compare/work-v0.1.56...work-v0.1.57) (2026-12-02)
+
+
+### Bug Fixes
+
+* **work,pim:** prefix run-time generated tables with the module name ([#479](https://github.com/kicksideai/components/issues/479)) ([6f40d23](https://github.com/kicksideai/components/commit/6f40d23842c73460045a790cb066ce20f161d22f))
+
 ## [0.1.56](https://github.com/kicksideai/components/compare/work-v0.1.55...work-v0.1.56) (2026-12-02)
 
 

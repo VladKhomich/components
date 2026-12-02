@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.28](https://github.com/kicksideai/components/compare/pim-v0.1.27...pim-v0.1.28) (2026-12-02)
+
+
+### Bug Fixes
+
+* **work,pim:** prefix run-time generated tables with the module name ([#479](https://github.com/kicksideai/components/issues/479)) ([6f40d23](https://github.com/kicksideai/components/commit/6f40d23842c73460045a790cb066ce20f161d22f))
+
 ## [0.1.27](https://github.com/kicksideai/components/compare/pim-v0.1.26...pim-v0.1.27) (2026-12-02)
 
 
