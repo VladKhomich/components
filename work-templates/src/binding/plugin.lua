@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 
 local ctx = require("ctx")
-local db = require("db")
-local repo = require("repo")
+local catalog = require("catalog")
 
 local function describe(): { [string]: unknown }
     return {
@@ -36,11 +35,11 @@ local function validate_config(): boolean
 end
 
 local function attached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
-    return db.with_db(function(handle) return repo.attach(handle, input.board_id, input.attachment_id) end)
+    return catalog.attach(input.board_id, input.attachment_id)
 end
 
 local function detached(input: { attachment_id: string }): (boolean?, error?)
-    return db.with_db(function(handle) return repo.detach(handle, input.attachment_id) end)
+    return catalog.detach(input.attachment_id)
 end
 
 local function delete(): ({ success: boolean }?, error?)
@@ -49,15 +48,7 @@ local function delete(): ({ success: boolean }?, error?)
         return nil, errors.new({ kind = errors.INVALID, message = "catalog attachment id is required",
             details = { code = "component_id_required" } })
     end
-    return db.with_db(function(handle)
-        return db.with_tx(handle, function(tx)
-            local _, err = repo.detach(tx, id)
-            if err then return nil, err end
-            local _, delete_err = repo.delete(tx, id)
-            if delete_err then return nil, delete_err end
-            return { success = true }, nil
-        end)
-    end)
+    return catalog.remove(id)
 end
 
 return { describe = describe, validate_config = validate_config, attached = attached, detached = detached, delete = delete }

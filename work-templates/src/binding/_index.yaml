@@ -9,8 +9,7 @@ entries:
   method: describe
   modules: [ctx]
   imports: &plugin_imports
-    db: kickside.work.templates.persist:db
-    repo: kickside.work.templates.persist:catalog_repo
+    catalog: kickside.work.templates.command:catalog
 - name: plugin_validate_config
   kind: function.lua
   meta: {private: true}

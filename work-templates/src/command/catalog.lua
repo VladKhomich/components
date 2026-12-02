@@ -196,4 +196,27 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     return result, nil
 end
 
+-- attach records the board's Templates attachment.
+function M.attach(board_id: string, attachment_id: string): (boolean?, error?)
+    return db.with_db(function(handle) return repo.attach(handle, board_id, attachment_id) end)
+end
+
+-- detach closes the attachment's catalog to new work.
+function M.detach(attachment_id: string): (boolean?, error?)
+    return db.with_db(function(handle) return repo.detach(handle, attachment_id) end)
+end
+
+-- remove deletes a torn-down attachment's catalog in one transaction.
+function M.remove(attachment_id: string): ({ success: boolean }?, error?)
+    return db.with_db(function(handle)
+        return db.with_tx(handle, function(tx)
+            local _, err = repo.detach(tx, attachment_id)
+            if err then return nil, err end
+            local _, delete_err = repo.delete(tx, attachment_id)
+            if delete_err then return nil, delete_err end
+            return { success = true }, nil
+        end)
+    end)
+end
+
 return M
