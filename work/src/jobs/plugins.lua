@@ -29,15 +29,17 @@ function M.batch(input: { board_id: string }): ({ done: boolean, inspected: inte
         local complete, err = lifecycle_command.converge(input.board_id, row, settings)
         pending = pending or (not complete and not err)
         local failure = err and plugins.failure(err)
-        local blocked = not row.active and failure ~= nil
+        local deleting = not row.active and err and err:kind() == errors.CONFLICT and (err:details() or {}).cleanup_pending == true
+        local blocked = not row.active and failure ~= nil and not deleting
         local lifecycle: types.PluginLifecycle = {
-            state = complete and "ready" or (failure and not blocked and "failed" or "pending"), error = failure,
+            state = complete and "ready" or (failure and row.active and "failed" or "pending"), error = failure,
         }
         if lifecycle.state ~= "pending" then row.progress = {} end
         local _, ferr = database.with_db(function(db)
             return plugin_rows.finish(db, input.board_id, row, lifecycle, blocked)
         end)
         if ferr then return nil, ferr end
+        if deleting then return nil, err end
     end
     return { done = not pending, inspected = inspected }, nil
 end
