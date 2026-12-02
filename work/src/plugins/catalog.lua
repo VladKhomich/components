@@ -142,7 +142,12 @@ function M.inactive_type(id: string, in_use: boolean): error
     if err then return err end
     for _, binding in ipairs(bindings or {}) do
         if binding:match("^([^:]+):") == namespace then
-            local plugin = M.load(binding, true)
+            local plugin, load_err = M.load(binding, true)
+            if load_err then
+                local kind, code = load_err:kind(), (load_err:details() or {}).code
+                if kind ~= errors.NOT_FOUND and kind ~= errors.PERMISSION_DENIED and code ~= "unknown_plugin"
+                    and code ~= "plugin_not_admitted" then return load_err end
+            end
             for _, descriptor in ipairs(plugin and plugin.field_types or {}) do
                 if descriptor.id == id then return invalid("plugin_seam_unowned", "field type " .. id .. " requires its plugin") end
             end

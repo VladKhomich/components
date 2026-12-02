@@ -17,6 +17,11 @@ local function unavailable(): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "Scope binding is unavailable", details = { code = "scope_unavailable" } })
 end
 
+local function unopenable(err: error, unavailable_code: string): boolean
+    local kind, code = err:kind(), (err:details() or {}).code
+    return kind == errors.NOT_FOUND or kind == errors.PERMISSION_DENIED or code == unavailable_code or code == "plugin_not_admitted"
+end
+
 function M.open(id: string): (local_types.ScopeClient?, error?)
     local definition, err = contract.get(SCOPE)
     if err or not definition then return nil, err or unavailable() end
@@ -55,7 +60,8 @@ function M.admit(reader: types.Reader, query: types.ScopeQuery): (types.PluginSe
     local choice, err = catalog.selection(reader.plugins, query.id, "scopes")
     if err then return nil, err end
     if not choice then
-        local client = M.open(query.id)
+        local client, open_err = M.open(query.id)
+        if open_err and not unopenable(open_err, "scope_unavailable") then return nil, open_err end
         if client then return nil, invalid("plugin_seam_unowned", "scope requires its declared plugin") end
         return nil, invalid("unknown_scope", "unknown scope " .. query.id)
     end
@@ -81,7 +87,15 @@ function M.validate_adoption(compiled: types.Compiled, id: string): error?
     local lexical, err = catalog.selection(compiled.plugins, id, "search_resolvers")
     if err then return err end
     if lexical then return search.validate_scope(compiled, lexical) end
-    local code = (M.open(id) or search.open(id)) and "plugin_seam_in_use" or "unknown_scope"
+    local client, open_err = M.open(id)
+    if open_err and not unopenable(open_err, "scope_unavailable") then return open_err end
+    local found = client ~= nil
+    if not found then
+        local resolver, search_err = search.open(id)
+        if search_err and not unopenable(search_err, "search_resolver_unavailable") then return search_err end
+        found = resolver ~= nil
+    end
+    local code = found and "plugin_seam_in_use" or "unknown_scope"
     return invalid(code, "Scope " .. id .. " requires its declared plugin")
 end
 

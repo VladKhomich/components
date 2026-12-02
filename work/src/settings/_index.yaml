@@ -126,7 +126,7 @@ entries:
 - name: limits
   kind: library.lua
   source: file://limits.lua
-  modules: [time]
+  modules: [json, time]
   imports:
     defaults: kickside.work.settings:defaults
     clock: kickside.work.domain:clock
@@ -202,6 +202,7 @@ entries:
   validate_func: kickside.work.settings:validate
   schema:
     type: integer
+    # Native slot draining needs 205 units to make progress.
     minimum: 205
     maximum: 5000
   title: Retention batch

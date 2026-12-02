@@ -40,7 +40,7 @@ end
 
 -- effect_steps applies the effects of t to doc and returns the patch steps they make. steps already hold
 -- the fields the caller writes.
-local function effect_steps(board: types.Board, model: types.Model, doc: types.Document, t: types.Transition, steps: { types.PatchStep }, run: types.Run): ({ types.PatchStep }?, types.Finding?)
+local function effect_steps(board: types.Board, model: types.Model, doc: types.Document, t: types.Transition, steps: { types.PatchStep }, run: types.Run): ({ types.PatchStep }?, types.Finding?, error?)
     local touched: { [integer]: boolean } = {}
     for _, s in ipairs(steps) do touched[s.f] = true end
     local out: { types.PatchStep } = {}
@@ -56,7 +56,10 @@ local function effect_steps(board: types.Board, model: types.Model, doc: types.D
             step = document.remove_step(doc, f.id, "clear")
         else
             local value, err = effect_value(f, model, doc, e, run)
-            if err then return nil, plan_rules.finding("invalid_value", tostring(err), f.code) end
+            if err then
+                if err:kind() ~= errors.INVALID then return nil, nil, err end
+                return nil, plan_rules.finding("invalid_value", err:message(), f.code), nil
+            end
             if value == nil then
                 step = document.remove_step(doc, f.id, "unset")
             else
@@ -137,8 +140,8 @@ function M.take(board: types.Board, item: types.Item, t: types.Transition, steps
     if not target then return nil, plan_rules.finding("unknown_state", "transition " .. t.id .. " goes to state " .. t.to .. ", which the process no longer declares") end
     local doc: types.Document = {}
     for k, v in pairs(item.document) do doc[k] = v end
-    local effects, ferr = effect_steps(board, model, doc, t, steps, run)
-    if ferr or not effects then return nil, ferr end
+    local effects, finding, err = effect_steps(board, model, doc, t, steps, run)
+    if err or finding or not effects then return nil, finding, err end
     local patch: { types.PatchStep } = {}
     for _, s in ipairs(steps) do patch[#patch + 1] = s end
     for _, s in ipairs(effects) do patch[#patch + 1] = s end

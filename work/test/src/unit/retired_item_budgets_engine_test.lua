@@ -12,7 +12,7 @@ local clock=require("clock")
 local function define()
     test.describe("retired items, protected reads and projection budgets",function()
         local limit_keys: { string } = {}
-        for key in pairs(limits.DEFINITIONS) do limit_keys[#limit_keys + 1] = key end
+        for key in pairs(limits.KEYS) do limit_keys[#limit_keys + 1] = key end
         local hold_settings, reset_settings = steps.held_settings(limit_keys)
         test.after_each(reset_settings)
         test.it("migrates past a retained retired tombstone and rebuild skips purged identities",function()
