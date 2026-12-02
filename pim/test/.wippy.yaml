@@ -10,6 +10,8 @@ registry:
   enable_history: true
   history_type: memory
 override:
+  # Use the explicit sweep clock for PIM retention tests.
+  kickside.pim.jobs:owner:meta.type: ""
   kickside.settings:settings_binding:contracts:
     - contract: kickside.settings:settings
       default: false
