@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local component = require("component")
 local fixture = require("fixture")
 local funcs = require("funcs")
 local gateway = require("gateway")
@@ -51,6 +50,9 @@ local function define()
             test.eq(schema.pack.id, PACK)
             test.eq(schema.pack.version, pack.version)
             steps.call(packed, "update", { ui_app = APP })
+            steps.wait_for_meta(packed.id, "publication of the Dispatch UI app", function()
+                return steps.call(packed, "get_meta", {}).meta.ui_app == APP
+            end)
             local boards = assert(admin.call("list", { ui_app = APP })).boards
             test.eq(boards[1].board_id, packed.id)
         end)
@@ -161,8 +163,7 @@ local function define()
             local _, detached = board.call("plugin_context", { plugin = PLUGIN })
             test.eq(assert(detached):details().code, "plugin_inactive")
             steps.plugins_settled(board)
-            local found = assert(component.list_system({ component_ids = { context.attachment_id }, limit = 1 }))[1]
-            if found then test.not_nil(found.deleting_at) end
+            steps.deleted(context.attachment_id, "Dispatch attachment deletion")
         end)
     end)
 end

@@ -10,7 +10,6 @@ entries:
   modules: [funcs, http_client, json, registry]
   imports:
     test: wippy.test:test
-    component: kickside.component:component
     fixture: app:fixture
     gateway: app:gateway_url
     scoped: app:scoped

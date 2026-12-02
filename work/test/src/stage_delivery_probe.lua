@@ -37,6 +37,10 @@ function M.write(request)
     if row.mode=="uncertain" then return {success=false,error={code="provider_unavailable",scope="flow",retriable=true,message="admission acknowledgement lost"}} end
     if row.mode=="no_verdict" then return {success=false} end
     if row.mode=="no_ack" then return nil,nil end
+    if row.mode=="native_refusal" then
+        return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "Flow access denied",
+            details = { code = "flow_access_denied" } })
+    end
     if row.mode=="reject" then return {success=false,error={code="not_found",scope="flow",retriable=false,message="Flow unavailable"}} end
     return {success=true,result="created",dest_ref={run_id="00000000-0000-4000-8000-000000000001"}}
 end
@@ -59,7 +63,11 @@ function M.before_append(client, board, writes)
     if not hold and row.mode ~= "crash_before_report" and row.mode ~= "cas_report" then return nil end
     local reported=false
     for _,w in ipairs(writes) do
-        for _,e in ipairs(w.events) do if e.type=="kickside.work.events:stage.reported" then reported=e.body end end
+        for _, e in ipairs(w.events) do
+            if e.type == "kickside.work.events:stage.reported" and (not hold or e.body.source == "flow_completion") then
+                reported = e.body
+            end
+        end
     end
     if not reported then return nil end
     if not hold then M.set(board,"success") end
