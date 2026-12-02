@@ -2,6 +2,7 @@
 local test = require("test")
 local catalog = require("catalog")
 local guards = require("guards")
+local registry = require("registry")
 local types = require("types")
 
 local outage = errors.new({ kind = errors.INTERNAL, retryable = true,
@@ -45,6 +46,34 @@ return { run = test.run_cases(function()
 
             test.eq(assert(err):kind(), errors.INVALID)
             test.eq(err:details().code, "plugin_seam_unowned")
+        end)
+
+        test.it("returns a describe failure when looking up an inactive field type", function()
+            local binding = "app.work_plugin_errors:plugin"
+            local owner = "app:work_plugin_errors_test"
+            local changes = assert(registry.overlay(owner)):changes()
+            changes:create({ id = binding, kind = "contract.binding", data = { contracts = {
+                { contract = "kickside.work:plugin", methods = { describe = "app:accept_plugin_config",
+                    validate_config = "app:accept_plugin_config", attached = "app:accept_plugin_config",
+                    detached = "app:accept_plugin_config" } },
+            } } })
+            assert(changes:apply())
+
+            local load = catalog.load
+            catalog.load = function() return nil, outage end
+            local err = catalog.inactive_type("app.work_plugin_errors:field", false)
+            catalog.load = function() return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "plugin is not admitted",
+                details = { code = "plugin_not_admitted" } }) end
+            local absent = catalog.inactive_type("app.work_plugin_errors:field", false)
+            catalog.load = load
+
+            changes = assert(registry.overlay(owner)):changes()
+            changes:delete(binding)
+            assert(changes:apply())
+
+            check_error(err)
+            test.eq(absent:kind(), errors.INVALID)
+            test.eq(absent:details().code, "unknown_type")
         end)
     end)
 end) }

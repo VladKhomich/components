@@ -7,6 +7,7 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://plugin_errors_test.lua
   method: run
+  modules: [registry]
   imports:
     test: wippy.test:test
     catalog: kickside.work.plugins:catalog
