@@ -214,7 +214,15 @@ class StructureCheckTest(unittest.TestCase):
             root = Path(directory)
             migrations = root / "src/migrations"
             migrations.mkdir(parents=True)
-            (root / "src/_index.yaml").write_text("namespace: kickside.work.time\nentries: []\n")
+            (root / "src/_index.yaml").write_text(
+                "namespace: kickside.work.time\n"
+                "entries:\n"
+                "  - name: target_db\n"
+                "    kind: ns.requirement\n"
+                "    targets:\n"
+                "      - entry: kickside.work.time.migrations:schema\n"
+                "        path: .meta.target_db\n"
+            )
             (migrations / "_index.yaml").write_text(
                 "namespace: kickside.work.time.migrations\n"
                 "entries:\n"
