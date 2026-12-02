@@ -215,7 +215,7 @@ local function define()
 
         test.it("declares the write and pull output envelopes on the data ports", function()
             local sink = assert(registry.get("kickside.pim.sink:products_port"))
-            test.is_nil(sink.data.input_mode)
+            test.eq("transform_output", sink.data.input_mode)
             test.is_nil(sink.data.capabilities)
             local failure = '{"success":false,"error":{"code":"invalid_config","message":"missing catalog","retriable":false,"scope":"flow"}}'
             local write_schema = assert(json.decode(sink.data.output_schema))
