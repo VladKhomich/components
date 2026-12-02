@@ -26,9 +26,12 @@ function M.run(raw: unknown): (persist_types.Output?, error?)
         return catalog_fold.fold(tx, dialect, catalog_id, input.events or {}, to_seq, types.LIMITS.fold_rows, receipt_days)
     end)
     if err or not folded then return nil, err end
-    -- A replay can follow a committed fold whose Jobs notification fails.
-    local _, nudge_err = jobs.nudge_workers()
-    if nudge_err then return nil, nudge_err end
+    -- An overlapping range can replay a commit whose Jobs notification fails.
+    local from_seq = narrow.int(input.range.from_seq)
+    if folded.rebuild_job or #folded.jobs > 0 or (from_seq and from_seq <= folded.prior_seq) then
+        local _, nudge_err = jobs.nudge_workers()
+        if nudge_err then return nil, nudge_err end
+    end
     for _, event in ipairs(input.events or {}) do
         if event.type == consts.EVENTS.MODEL_RELEASE_REQUESTED then
             local seq = narrow.int(event.seq)

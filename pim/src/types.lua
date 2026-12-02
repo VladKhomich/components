@@ -607,7 +607,7 @@ type JobCatalogInput = { catalog_id: string, deadline: string? }
 type Deadline = { at: string, ns: integer }
 
 -- Projection runtime input.
-type ProjectionRange = { to_seq: integer }
+type ProjectionRange = { from_seq: integer?, to_seq: integer }
 type ProjectionBody = { body: unknown }
 type ProjectionInput = { thread_id: string, range: ProjectionRange, events: { RawEvent }?, projection: ProjectionBody? }
 

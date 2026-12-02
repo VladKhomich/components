@@ -27,7 +27,7 @@ type Condition = { sql: string, args: { unknown } }
 type RowPage = { rows: integer, more: boolean }
 type Due = {ids: {string}, head: integer?}
 type Column = { name: string, expr: string? }
-type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer }
+type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer, prior_seq: integer }
 type FoldReceipt = { seq: integer, at: string, receipt: types.Receipt }
 type GenerationUpdate = {
     generation: integer, compiled: string, digest: string, layout_digest: string, at: string,

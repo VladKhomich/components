@@ -51,7 +51,7 @@ local function define()
             local change = assert(registry.snapshot()):changes()
             change:update({ id = id, kind = original.kind, meta = original.meta, data = data })
             assert(not select(2, change:apply()))
-            local input = { thread_id = h.id, range = { to_seq = position }, events = {} }
+            local input = { thread_id = h.id, range = { from_seq = position, to_seq = position }, events = {} }
             local ok, err = pcall(function()
                 local out, refused = funcs.call("kickside.pim.persist:projection", input)
                 test.is_nil(out)

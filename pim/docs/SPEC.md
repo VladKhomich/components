@@ -634,7 +634,8 @@ rows that are not yet eligible; retired products use the partial index on
 platform retention service. A fold that commits a model release request also
 notifies retention so the service can arm its settlement deadline.
 
-A committed catalog fold nudges the Jobs pool and returns any notification error.
+A catalog fold that commits job demand nudges the Jobs pool and returns any
+notification error. A replay repeats the notification for committed demand.
 
 The retention owner runs as `system:kickside.pim.retention`; purge events
 record that actor.

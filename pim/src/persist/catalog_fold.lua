@@ -40,7 +40,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
     local catalog, err = catalog_repo.get(tx, catalog_id, dialect)
     if err then return nil, err end
     local applied = catalog and catalog.applied_seq or 0
-    local result: persist_types.FoldResult = { last_seq = to_seq, jobs = {} }
+    local result: persist_types.FoldResult = { last_seq = to_seq, prior_seq = applied, jobs = {} }
     local receipts: { persist_types.FoldReceipt } = {}
     local history_rows: { persist_types.SqlParams } = {}
     local batch: persist_types.Batch = { cache = {}, ids = {}, rows = 0, derived = {}, usage = {}, products = 0, items = 0, trashed = 0,
