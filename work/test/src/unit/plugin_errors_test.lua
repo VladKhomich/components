@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local authoring = require("authoring")
 local catalog = require("catalog")
 local guards = require("guards")
 local registry = require("registry")
@@ -101,6 +102,34 @@ return { run = test.run_cases(function()
             check_error(search_err)
             test.eq(assert(missing):kind(), errors.INVALID)
             test.eq(missing:details().code, "unknown_scope")
+        end)
+
+        test.it("returns lookup failures instead of partial authoring options", function()
+            local plugin = { guards = {}, ui_apps = {},
+                scopes = { { id = "app:scope_probe", title = "Scope", plugin = "app:plugin_probe", reads = {} } },
+                search_resolvers = { { id = "app:search_probe", title = "Search", plugin = "app:plugin_probe", reads = {} } },
+            } :: types.Plugin
+            local plugins = { ["app:plugin_probe"] = plugin }
+            local scope_open, search_open = scopes.open, search.open
+            local denied = errors.new({ kind = errors.PERMISSION_DENIED, message = "scope is not admitted" })
+            local unavailable = errors.new({ kind = errors.UNAVAILABLE, message = "resolver is unavailable",
+                details = { code = "search_resolver_unavailable" } })
+            scopes.open = function() return nil, outage end
+            search.open = function() return nil, unavailable end
+            local scope_options, scope_err = authoring.list(plugins)
+            scopes.open = function() return nil, denied end
+            search.open = function() return nil, outage end
+            local search_options, search_err = authoring.list(plugins)
+            search.open = function() return nil, unavailable end
+            local absent_options, absent_err = authoring.list(plugins)
+            scopes.open, search.open = scope_open, search_open
+
+            test.is_nil(scope_options)
+            check_error(scope_err)
+            test.is_nil(search_options)
+            check_error(search_err)
+            test.is_nil(absent_err)
+            test.eq(#assert(absent_options).scopes, 0)
         end)
     end)
 end) }
