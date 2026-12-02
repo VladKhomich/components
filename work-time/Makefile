@@ -5,7 +5,7 @@ WORK_TIME_PG_DATABASE ?= kickside_test_work_time
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lint test test-pg structure
+.PHONY: setup lint test test-pg structure verify
 setup:
 	cd "$(TEST_DIR)" && "$(WIPPY)" install
 
@@ -21,3 +21,6 @@ test-pg:
 
 structure:
 	$(MAKE) -C ../work structure STRUCTURE_MODULE=work-time
+
+verify: setup
+	$(MAKE) lint test structure

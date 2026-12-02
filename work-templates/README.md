@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 -->
+# Work Templates
+
+`kickside/work-templates` adds reusable item presets to KickSide Work and
+requires Work 0.1.53 or newer. Bind `kickside.work.templates:target_db` to the
+same SQLite or PostgreSQL database as `kickside.work:target_db` and
+`kickside.work.templates:api_router` to Work's authenticated HTTP router.
+
+In Work Admin, enable `kickside.work.templates:plugin` on a board. A board
+administrator publishes a template version: an immutable preset in the pack
+starter create shape. Any member who can write to the board creates one item
+from an exact version. Archiving a version stops new use and keeps its existing
+requests replayable.
+
+| Surface | Use |
+| --- | --- |
+| `GET /work/boards/{id}/templates` | List the board's active versions and their statically readable defaults. |
+| `POST /work/boards/{id}/templates/instantiate` | Create one item from a version under an explicit Work idempotency key. |
+| `WorkListTemplates`, `WorkPublishTemplate`, `WorkArchiveTemplate`, `WorkInstantiateTemplate` | The same operations as agent tools; publish and archive require board ADMIN. |
+
+A request records the Work command it issued. A retry with the same key
+replays that result while Work retains the command's receipt; after the receipt
+is pruned the retry is refused with `template_replay_unavailable`. Templates
+reads Work only through `kickside.work:client` and the plugin feed, and keeps
+its own rows keyed by the exact Work attachment id. Disabling the plugin on a
+board closes its catalog to new work; deleting the board removes it.

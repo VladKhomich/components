@@ -143,6 +143,9 @@ entries:
             definition: file://schemas/list_messages.output.json
       - name: list_templates
         description: List mail library messages and their variable schemas.
+        input_schemas:
+          - format: application/schema+json
+            definition: '{"type":"object","additionalProperties":false}'
         output_schemas:
           - format: application/schema+json
             definition: file://schemas/list_templates.output.json
@@ -164,6 +167,9 @@ entries:
             definition: file://schemas/preview.output.json
       - name: delivery_status
         description: Read delivery readiness and admitted services as a delivery administrator.
+        input_schemas:
+          - format: application/schema+json
+            definition: '{"type":"object","additionalProperties":false}'
         output_schemas:
           - format: application/schema+json
             definition: file://schemas/delivery_status.output.json
@@ -349,6 +355,9 @@ entries:
             definition: file://schemas/transport.output.json
       - name: status
         description: Report display data, delivery limits and readiness without contacting the mail service.
+        input_schemas:
+          - format: application/schema+json
+            definition: '{"type":"object","additionalProperties":false}'
         output_schemas:
           - format: application/schema+json
             definition: file://schemas/transport.status.output.json

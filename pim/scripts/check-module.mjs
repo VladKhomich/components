@@ -69,8 +69,8 @@ if (installed.filter(entry => entry.kind === 'ns.definition').length !== 1) repo
 if (!installed.some(entry => entry.id === 'kickside.pim:types' && entry.kind === 'library.lua')) report('shared root types are missing')
 
 const entries = []
-// The gateway and the process host every KickSide application provides; a module may default to them.
-const hostDefaults = new Set(['app:gateway', 'app:processes'])
+// A process host requirement defaults to the application's process host; every other host resource is bound by the host.
+const hostDefaults = new Set(['app:processes'])
 for (let index = 0; index < registries.length; index += 1) {
   const registry = registries[index]
   const file = yamlFiles[index]
@@ -106,7 +106,6 @@ const retentionTestImports = new Map(Object.entries({
   'test/src/full_schema.yaml:full_schema_media_cases': ['asset_repo'],
   'test/src/retention_cases.yaml:archive_retention_test': ['catalog_repo', 'maintenance_repo'],
   'test/src/retention_cases.yaml:creation_retention_test': ['creation_repo'],
-  'test/src/retention_cases.yaml:retention_fixture': ['maintenance_repo'],
   'test/src/safety_tests.yaml:spec_contracts_test': ['receipt_repo'],
   'test/src/subject_retirement.yaml:subject_retirement_test': ['maintenance_repo'],
 }))

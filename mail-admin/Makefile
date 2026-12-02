@@ -8,7 +8,7 @@ export ENCRYPTION_KEY
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lockrefresh ui-kit ui-setup ui-lock ui-test test-ui typecheck build lint strict check test test-pg pack verify publish
+.PHONY: setup lockrefresh ui-kit ui-setup ui-lock ui-test test-ui typecheck build lint strict check test test-pg pack verify publish structure
 setup: ui-setup
 	cd test && $(WIPPY) install
 lockrefresh:
@@ -47,3 +47,6 @@ verify: setup build typecheck ui-test lint strict check test pack
 publish:
 	@echo "Releases use the repository's Release Please workflow." >&2
 	@exit 1
+
+structure:
+	python3 -B ../scripts/check_structure.py ../mail-admin --greenfield mail-admin --peer ../mail

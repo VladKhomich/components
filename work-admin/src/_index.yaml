@@ -28,7 +28,6 @@ entries:
   source: file://types.lua
 - name: ui_server
   kind: ns.requirement
-  default: app:gateway
   meta:
     value_kind: http.service
     comment: Server for the Work bundle.
