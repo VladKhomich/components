@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local asset_file_repo = require("asset_file_repo")
 local database = require("database")
+local error_envelope = require("error_envelope")
 local jobs = require("jobs")
 local notify = require("notify")
 local policy = require("policy")
@@ -87,8 +88,12 @@ function M.settle(row: types.MessageRow, lease: types.Lease, delivered: types.Tr
         return done :: types.JobCompletion, nil
     end)
     if commit_err then return nil, commit_err end
-    notify.activity()
-    if next_at then notify.nudge() end
+    local notify_err = notify.activity()
+    if next_at then
+        notify_err = error_envelope.cleanup(function() return nil, notify.nudge() end, notify_err,
+            "Mail job notification failed")
+    end
+    if notify_err then return nil, notify_err end
     return completion, nil
 end
 
@@ -111,7 +116,7 @@ function M.interrupt(rows: {types.DueRow}, statuses: {[string]: string}, now: in
         return interrupted, nil
     end)
     if err then return err end
-    if changed then notify.activity() end
+    if changed then return notify.activity() end
     return nil
 end
 

@@ -144,7 +144,7 @@ entries:
     kind: library.lua
     meta: {private: true}
     source: file://notify.lua
-    modules: [contract, logger]
+    modules: [contract]
     imports:
       types: kickside.mail:types
       notifier: kickside.core.retention:notifier
@@ -178,6 +178,7 @@ entries:
     source: file://outbox.lua
     modules: [time]
     imports:
+      error_envelope: kickside.contract:error_envelope
       types: kickside.mail:types
       asset_file_repo: kickside.mail.persist:asset_file_repo
       database: kickside.mail.persist:db
@@ -192,6 +193,7 @@ entries:
     source: file://send.lua
     modules: [security, time, uuid]
     imports:
+      error_envelope: kickside.contract:error_envelope
       types: kickside.mail:types
       client: kickside.mail:client
       settings: kickside.mail.read:settings

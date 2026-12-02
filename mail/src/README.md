@@ -185,7 +185,7 @@ Use `preview` to render a saved message or review a draft against a selected mes
 
 History pages list one item per retained event in descending sequence order. Request `read_revision` or `restore` with the History item’s `seq`. Core retains library events for 365 days under the component policy. A request for a pruned event returns `mail_revision_pruned`. Restore appends a new event with the selected historical content. Reset uses the currently shipped original.
 
-Mail broadcasts topic-only `mail.library` and `mail.activity` invalidations after writes commit. Subscribers read the affected view through the API using their own access.
+Mail broadcasts topic-only `mail.library` and `mail.activity` invalidations after writes commit. Subscribers read the affected view through the API using their own access. A notification error can reach the caller or job after the write commits.
 
 ## Library images
 

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
-local logger = require("logger")
 local types = require("types")
 local notifier = require("notifier")
 local jobs = require("jobs")
@@ -23,27 +22,22 @@ local function broadcast(topic: string): error?
     return nil
 end
 
-local function publish(topic: string)
-    local err = broadcast(topic)
-    if err then logger:warn("Mail realtime broadcast failed", {topic = topic, error = tostring(err)}) end
+function M.library(): error?
+    return broadcast("mail.library")
 end
 
-function M.library()
-    publish("mail.library")
+function M.activity(): error?
+    return broadcast("mail.activity")
 end
 
-function M.activity()
-    publish("mail.activity")
-end
-
-function M.retention()
+function M.retention(): error?
     local _, err = notifier.notify({kind = "owner_eligibility_changed"})
-    if err then logger:warn("Mail retention notification failed", {error = tostring(err)}) end
+    return err
 end
 
-function M.nudge()
+function M.nudge(): error?
     local _, err = jobs.nudge_workers()
-    if err then logger:warn("Mail job notification failed", {error = tostring(err)}) end
+    return err
 end
 
 return M

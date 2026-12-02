@@ -68,7 +68,8 @@ function M.add(input: types.AssetWrite): (types.Resource?, error?)
         return asset_file_repo.reserve(tx, version, now:unix_nano() // 1000000, deadline)
     end)
     if reserve_err then return nil, reserve_err end
-    notify.retention()
+    local notice_err = notify.retention()
+    if notice_err then return nil, notice_err end
     local adopted, adopt_err = funcs.call("kickside.uploads:adopt_component_upload", {
         component_id = content.library_component_id(), upload_id = input.upload_id, version_id = version,
         lease_until = lease:format(time.RFC3339),

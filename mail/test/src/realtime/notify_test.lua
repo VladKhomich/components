@@ -6,6 +6,9 @@ local sql = require("sql")
 local api_fixtures = require("api_fixtures")
 local delivery_wait = require("delivery_wait")
 local library_fixtures = require("library_fixtures")
+local notify = require("mail_notify")
+local notifier = require("notifier")
+local jobs = require("jobs")
 
 local PART = "realtime-failed-broadcast"
 local FAULT = "fixture.refuse_library"
@@ -19,7 +22,7 @@ return {run = test.run_cases(function()
             library_fixtures.remove({{kind = "part", name = PART}})
         end)
 
-        test.it("commits the library write when the realtime binding refuses the broadcast", function()
+        test.it("reports a refused realtime broadcast after committing the library write", function()
             local binding = assert(registry.get("app.mail_realtime:realtime_binding"))
             test.is_true(binding.data.contracts[1].default)
             test.is_nil((registry.get("kickside.realtime:realtime_binding")))
@@ -49,8 +52,27 @@ return {run = test.run_cases(function()
             test.is_true(saved.revision > 0)
 
             library_fixtures.await_sync_idle()
-            test.eq("done", assert(library_fixtures.sync_job(saved.seq)).status)
+            local failed = assert(library_fixtures.sync_job(saved.seq))
+            test.eq("dead", failed.status)
+            test.eq(1, failed.attempts)
+            test.not_nil(assert(failed.last_error):find("Fixture refuses library broadcast", 1, true))
             test.eq(tostring(saved.revision), observed)
+        end)
+
+        test.it("returns the native errors from retention notices and job wakes", function()
+            local notice, nudge = notifier.notify, jobs.nudge_workers
+            local notice_error = errors.new({kind = errors.UNAVAILABLE, retryable = true, message = "Retention unavailable"})
+            local wake_error = errors.new({kind = errors.TIMEOUT, retryable = true, message = "Job wake timed out"})
+            notifier.notify = function() return nil, notice_error end
+            jobs.nudge_workers = function() return nil, wake_error end
+            local retention_err, wake_err = notify.retention(), notify.nudge()
+            notifier.notify, jobs.nudge_workers = notice, nudge
+            test.eq(errors.UNAVAILABLE, assert(retention_err):kind())
+            test.eq("Retention unavailable", retention_err:message())
+            test.is_true(retention_err:retryable())
+            test.eq(errors.TIMEOUT, assert(wake_err):kind())
+            test.eq("Job wake timed out", wake_err:message())
+            test.is_true(wake_err:retryable())
         end)
     end)
 end)}

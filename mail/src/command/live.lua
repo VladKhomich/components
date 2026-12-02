@@ -30,7 +30,10 @@ function M.reconcile(boot: boolean?, after_seq: integer?): (boolean?, error?)
         return state.enqueue_sync(tx, dialect, thread_events.library_thread_id(), seq)
     end)
     if err then return nil, err end
-    if queued then notify.nudge() end
+    if queued then
+        local wake_err = notify.nudge()
+        if wake_err then return nil, wake_err end
+    end
     return queued, nil
 end
 
@@ -57,15 +60,12 @@ function M.publish(min_seq: integer?): (boolean?, error?)
         return snapshot(tx, marker)
     end, database.isolation.SERIALIZABLE)
     if read_err then return nil, read_err end
-    if not data or (min_seq and data.projected_seq < min_seq) then return true, nil end
+    if not data or (min_seq and data.projected_seq < min_seq) then return false, nil end
     local declared, declaration_err = originals.list()
     if declaration_err then return nil, declaration_err end
     local listed, list_err = overlay:entries()
     if list_err then return nil, list_err end
-    local changed, err = live.publish(overlay, listed :: {types.JetEntry}, data.rows, declared :: types.OriginalMap, data.seq)
-    if err then return nil, err end
-    if changed then notify.library() end
-    return true, nil
+    return live.publish(overlay, listed :: {types.JetEntry}, data.rows, declared :: types.OriginalMap, data.seq)
 end
 
 return M

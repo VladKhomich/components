@@ -41,11 +41,15 @@ entries:
     modules: [funcs]
     imports:
       notify: kickside.mail.command:notify
+      error_envelope: kickside.contract:error_envelope
     security:
       actor: {id: "system:kickside.mail.library"}
       policies:
         - kickside.mail.security:local_publish_call
         - kickside.core.retention:notify_access
+        - kickside.mail.security:realtime_calls
+        - kickside.mail.security:realtime_binding_open
+        - kickside.mail.security:realtime_topics
   - name: publish_local
     kind: function.lua
     meta: {private: true}
@@ -64,9 +68,6 @@ entries:
         - kickside.mail.security:live_entries
         - kickside.mail.security:live_marker_write
         - kickside.mail.security:overlay_originals
-        - kickside.mail.security:realtime_calls
-        - kickside.mail.security:realtime_binding_open
-        - kickside.mail.security:realtime_topics
   - name: reconcile
     kind: function.lua
     meta:
