@@ -57,7 +57,7 @@ entries:
       comment: Rebuild job - runs rewrite batches as the catalog's execution identity until the rebuild ends.
     source: file://rebuild.lua
     method: run
-    modules: [funcs, logger]
+    modules: [funcs]
     security:
       policies:
         - kickside.pim.security:catalog_registry
@@ -88,7 +88,7 @@ entries:
       comment: One rebuild batch - rewrites item rows and drops removed attribute values; the job calls it as the catalog's execution identity.
     source: file://rebuild.lua
     method: batch
-    modules: [funcs, logger]
+    modules: [funcs]
     security:
       policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry]
     imports: *rebuild_imports

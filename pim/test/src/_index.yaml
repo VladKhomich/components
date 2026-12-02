@@ -205,7 +205,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Fold budget, catalog counters, descendant stamping and the rebuild slot." }
     source: file://projection_test.lua
     method: run
-    modules: [funcs, uuid, time, json, security]
+    modules: [funcs, uuid, time, json, security, registry]
     imports:
       faults: app:thread_faults_lib
       steps: app:steps
