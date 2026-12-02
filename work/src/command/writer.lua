@@ -140,13 +140,15 @@ local function roll_back(outcome: domain.Outcome)
 end
 
 local function conflict_outcomes(outcomes: { domain.Outcome }, write: domain.Write, selected: { domain.Outcome }, code: string, err: error)
+    local message = code == "head_changed" and failure.head_changed():message() or err:message()
+    local details = err:details() or {}
+    details.code = code
     for _, i in ipairs(write.ops) do
         local o = selected[i]
         o.status = "conflict"
         o.version, o.rolled_back = nil, nil
-        local message = code == "head_changed" and failure.head_changed():message() or err:message()
         o.findings = { { code = code, message = message } }
-        o.error = { kind = err:kind(), message = err:message(), retryable = err:retryable(), details = err:details() }
+        o.error = { kind = err:kind(), message = message, retryable = err:retryable(), details = details }
         outcomes[i] = o
     end
 end

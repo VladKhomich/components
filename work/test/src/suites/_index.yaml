@@ -400,6 +400,7 @@ entries:
   method: run
   modules: [time]
   imports:
+    operations: app:operation_steps
     jobs: kickside.core.jobs:jobs
     probe: app:schema_guard_probe
     test: wippy.test:test

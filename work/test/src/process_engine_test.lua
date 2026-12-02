@@ -6,6 +6,7 @@ local rows = require("rows")
 local time = require("time")
 local jobs = require("jobs")
 local probe = require("probe")
+local operations = require("operations")
 local probe = require("probe")
 
 type Map = { [string]: unknown }
@@ -243,9 +244,13 @@ local function define()
             test.eq(steps.one(h, { op = "transition", item = id, transition = "start" }).status, "applied")
             local slot = steps.board_job(h.id, "kickside.work.jobs:process")
             local enrolled = assert(jobs.get_job(slot))
-            probe.arm(h.id, { method = "apply", request = {
-                ops = { { op = "set", item = id, values = { points = 7 } } },
-            } })
+            probe.arm(h.id, { wait = true })
+            steps.wait_for("the timer append after preparation", function()
+                return rows.scalar("SELECT arrived AS n FROM work_schema_guard_probe WHERE board_id=$1", { h.id }) == 1
+            end)
+            local edit = steps.one(h, { op = "set", item = id, values = { points = 7 } })
+            operations.release(h, "work_schema_guard_probe")
+            test.eq(edit.status, "applied")
             steps.wait_for_job(slot, function(job): boolean
                 return job.status == "pending" and type(job.last_error) == "string"
                     and job.last_error:find("subject version mismatch", 1, true) ~= nil
