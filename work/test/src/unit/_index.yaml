@@ -19,6 +19,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    probe: app:schema_guard_probe
     database: kickside.work.persist:db
     policy: kickside.work.domain:policy
     rollup: kickside.work.domain:rollup
