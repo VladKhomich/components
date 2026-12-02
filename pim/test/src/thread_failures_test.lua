@@ -5,6 +5,7 @@ local identity = require("identity")
 local faults = require("faults")
 local test = require("test")
 local channel = require("channel")
+local funcs = require("funcs")
 local process = require("process")
 local time = require("time")
 
@@ -96,7 +97,14 @@ local function define()
             test.eq(assert(h.call("apply", request)).outcomes[1].outcome, "created")
         end)
 
-        test.it("acknowledges a committed product even when publishing its metadata fails", function()
+        test.it("returns a public metadata refusal from the post-commit hook", function()
+            local result, err = funcs.call("kickside.pim.binding:projection_committed", {})
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INVALID)
+            test.eq(err:details().code, "catalog_id_required")
+        end)
+
+        test.it("acknowledges a committed product when its metadata notification is refused", function()
             local h = fixture.catalog()
             local topic = "meta_refused:" .. h.id
             local publication = assert(process.listen(topic))

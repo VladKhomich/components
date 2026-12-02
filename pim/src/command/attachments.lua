@@ -16,7 +16,7 @@ local M = {}
 function M.ensure(catalog_id: string, plugin_id: string, manifest: string, generation: integer, kind: string, title: string?, config: types.JsonObject, expected_id: string?): (string?, boolean?, error?)
     local id, ierr = identity.attachment_id(catalog_id, plugin_id, generation)
     if ierr or not id then return nil, nil, ierr end
-    local rows, rerr = component.list_system({ component_ids = { id }, include = { meta = true, private_context = true }, limit = 1 })
+    local rows, rerr = component.list_system({ component_ids = { id }, include = { private_context = true }, limit = 1 })
     if rerr then return nil, nil, rerr end
     local row = rows and rows[1]
     local request = { plugin = plugin_id, generation = generation, kind = kind }
@@ -49,10 +49,6 @@ function M.ensure(catalog_id: string, plugin_id: string, manifest: string, gener
         return creation_repo.confirm(tx, id)
     end)
     if confirm_err then return nil, nil, confirm_err end
-    if row and (row.meta or {}).owner ~= catalog_id then
-        local _, merr = component.set_meta(id, { owner = catalog_id })
-        if merr then return nil, nil, merr end
-    end
     if row and not values.equal((row.private_context or {}).config, config) then
         local _, cerr = component.update(id, { { type = "PATCH_CONTEXT", payload = { patch = { config = config }}}})
         if cerr then return nil, nil, cerr end

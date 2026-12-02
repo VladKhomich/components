@@ -12,7 +12,6 @@ local jobs = require("jobs")
 local budget = require("budget")
 local failure = require("failure")
 local component = require("component")
-local logger = require("logger"):named("kickside.pim.jobs.rebuild")
 local consts = require("consts")
 local funcs = require("funcs")
 local database = require("database")
@@ -106,11 +105,11 @@ function M.batch(input: types.JobCatalogInput): (types.JobBatchResult?, error?)
     if berr or not progress then return nil, berr end
     if progress.checks_job then
         local _, wake_err = jobs.wake_job(progress.checks_job, { control = true, ensure_due = true })
-        if wake_err then logger:warn("catalog checks wake failed", { catalog_id = input.catalog_id, error = tostring(wake_err) }) end
+        if wake_err then return nil, wake_err end
     end
     if progress.done or progress.published then
         local _, merr = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.catalog_id,projection_only=true })
-        if merr then logger:warn("catalog rebuild metadata refresh failed", { catalog_id = input.catalog_id, error = tostring(merr) }) end
+        if merr then return nil, merr end
     end
     return { done = progress.done }, nil
 end

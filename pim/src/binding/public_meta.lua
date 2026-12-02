@@ -4,7 +4,6 @@
 -- UIs render from component meta. The fold itself only writes PIM tables.
 local component = require("component")
 local funcs = require("funcs")
-local logger = require("logger"):named("kickside.pim.binding.public_meta")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local proposal_repo = require("proposal_repo")
@@ -47,7 +46,6 @@ function M.publish(input: binding_types.Input): (binding_types.Published?, error
         trashed_count = catalog.trashed_count, pending_proposal_count = pending, generation = catalog.generation,
         status = catalog.rebuild_after ~= nil and "rebuilding" or "ready",
         rebuild_error = rebuild_error }
-    if input.proposal_only then fields={pending_proposal_count=pending} end
     local ok,serr=component.set_meta(catalog_id,fields,{trusted_runtime=true})
     if not ok then return nil, serr and failure.coded(serr, "catalog_meta_write_failed") or failure.corrupt("catalog meta write returned no result") end
     return { published = true }, nil
@@ -56,12 +54,8 @@ end
 -- after_commit is the projection's post-commit hook; it publishes under the
 -- trusted meta policy of publish_meta.
 function M.after_commit(input: binding_types.Input): (binding_types.Published?, error?)
-    local out, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.thread_id, projection_only = true })
-    if err or type(out) ~= "table" or type((out :: { [string]: unknown }).published) ~= "boolean" then
-        logger:warn("catalog public metadata refresh failed", { catalog_id = input.thread_id, error = err and tostring(err) or "missing result" })
-        return { published = false }, nil
-    end
-    return { published = (out :: { [string]: unknown }).published :: boolean }, nil
+    local out, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.thread_id })
+    return out :: binding_types.Published?, err
 end
 
 return M

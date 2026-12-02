@@ -1185,7 +1185,7 @@ withdrawals. Channel plugins consume the publications feed (§12).
   decisions in the inbox. Replaying a settled decision or getting the same
   conflict outcome again returns the recorded result without another fact.
 - Proposals are reviewed in the shell's proposals view by WRITE holders;
-  public meta carries `pending_proposal_count`. Inbox routing is optional
+  the projection publishes `pending_proposal_count` after commit. Inbox routing is optional
   and built from platform parts: `pim-flow` exposes a `list_proposals` pullable,
   and an automation feeds it to the Inbox review Block under the
   application's assigner group, whose resolution calls `decide`.
