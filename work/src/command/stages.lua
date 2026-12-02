@@ -104,7 +104,8 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     local deadline, deadline_err = limits.deadline("command_deadline_ms")
     if not deadline then return data_error.failure(deadline_err :: error) :: types.WorkflowResult end
     local covered, cover_err = receipts.covered(board_id, deadline)
-    if not covered then return pending(tostring(cover_err)) end
+    if cover_err then return data_error.failure(cover_err) :: types.WorkflowResult end
+    if not covered then return pending("the board projection returned no position") end
     local entry = req.input or {}
     if entry.board_id ~= nil and entry.board_id ~= board_id then
         return data_error.failure(failure.invalid("stage entry targets another board")) :: types.WorkflowResult
@@ -132,7 +133,8 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     if target.item.life == "trashed" then return pending("stage visit is in trash") end
     local ref = delivery.flow_ref
     local key, kerr = hash.sha256(values.canonical({ board_id, token.item, token.visit, token.attempt }))
-    if kerr then return pending(tostring(kerr)) end
+    if kerr then return data_error.failure(kerr) :: types.WorkflowResult end
+    if not key then return pending("stage admission key is unavailable") end
     local definition, definition_err = contract.get("kickside.data:writable")
     if definition_err or not definition then return data_error.failure(definition_err :: error) :: types.WorkflowResult end
     local sink, open_err = definition:open("kickside.workflows:run")
@@ -141,9 +143,10 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
         completion = { component_id = board_id, token_fields = { "board_id", "item", "visit", "attempt" } } },
         input = { board_id = board_id, item = token.item, state = delivery.state, visit = token.visit, attempt = token.attempt },
         sink_op = "create", origin = origin, automation_ref = automation,
-        identity_key = tostring(key), idempotency_key = tostring(key), trace_context = req.trace_context })
+        identity_key = key, idempotency_key = key, trace_context = req.trace_context })
     local result = written :: types.WorkflowResult?
-    if err or not result then return pending(tostring(err or "run admission returned no acknowledgement")) end
+    if err then return data_error.failure(err) :: types.WorkflowResult end
+    if not result then return pending("run admission returned no acknowledgement") end
     if result.success or (result.error and result.error.retriable) then return result :: types.WorkflowResult end
     if not result.error or result.error.retriable ~= false then return pending("run admission returned no definite refusal") end
     local closed, cerr = M.finish(token, "failed", nil, true)
