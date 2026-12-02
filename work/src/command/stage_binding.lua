@@ -20,7 +20,7 @@ local SINK = "kickside.work.sink:stage_launch_port"
 function M.matches(child: component_types.ComponentRow, board_id: string, access: integer): (boolean?, error?)
     if child.parent_id ~= board_id or child.impl_id ~= SYNC then return false, nil end
     local state, err = automations.read_state(child.component_id, access)
-    if not state then return nil, err end
+    if not state then return nil, err :: error? end
     local sink, source = state.sink, state.source
     return type(sink) == "table" and sink.port == SINK
         and type(sink.config) == "table" and sink.config.board_id == board_id

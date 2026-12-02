@@ -77,7 +77,7 @@ function M.plan(board_id: string, base: domain.PackData?, incoming: domain.PackD
         if ferr then return nil, nil, nil, ferr :: error end
         if found and found[1] then
             local artifact, read_err = automations.export_artifact(id)
-            if not artifact then return nil, nil, nil, read_err end
+            if not artifact then return nil, nil, nil, read_err :: error? end
             local input = artifact.spec.input
             if type(input) ~= "table" then return nil, nil, nil, errors.new({ kind = errors.INTERNAL, message = "pack automation has no stored declaration", details = { code = "row_corrupt" } }) end
             local_automations[#local_automations + 1] = { id = entry.id, type = found[1].impl_id, input = input :: domain.JsonObject }

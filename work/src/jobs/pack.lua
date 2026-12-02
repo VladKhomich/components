@@ -54,7 +54,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
                     return nil, errors.new({ kind = errors.INVALID, message = "automation type change requires replacement", details = { code = "pack_automation_type_changed" } })
                 end
                 local artifact, read_err = automations.export_artifact(id)
-                if not artifact then return nil, read_err end
+                if not artifact then return nil, read_err :: error? end
                 local input = artifact.spec.input
                 if type(input) ~= "table" then return nil, errors.new({ kind = errors.INTERNAL, message = "pack automation has no stored declaration", details = { code = "row_corrupt" } }) end
                 if not values.equal(input, entry.input) then
