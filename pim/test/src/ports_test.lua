@@ -212,6 +212,25 @@ local function define()
                 test.is_true(port.data.config_schema.catalog_id.required)
             end
         end)
+
+        test.it("declares the write and pull output envelopes on the data ports", function()
+            local sink = assert(registry.get("kickside.pim.sink:products_port"))
+            test.eq("transform_output", sink.data.input_mode)
+            test.is_nil(sink.data.capabilities)
+            local failure = '{"success":false,"error":{"code":"invalid_config","message":"missing catalog","retriable":false,"scope":"flow"}}'
+            local write_schema = assert(json.decode(sink.data.output_schema))
+            test.is_true(json.validate_string(write_schema, '{"success":true,"result":"created","dest_ref":{"product_id":"p"}}'))
+            test.is_true(json.validate_string(write_schema, failure))
+            test.is_false(json.validate_string(write_schema, '{"product_id":"p"}'))
+            test.is_false(json.validate_string(write_schema, '{"success":true,"result":"created"}'))
+            for _, name in ipairs({ "publications", "products_feed", "proposals" }) do
+                local port = assert(registry.get("kickside.pim.sink:" .. name .. "_port"))
+                local schema = assert(json.decode(port.data.output_schema))
+                test.is_true(json.validate_string(schema, '{"success":true,"items":[],"next_cursor":{},"has_more":false}'), name)
+                test.is_true(json.validate_string(schema, failure), name)
+                test.is_false(json.validate_string(schema, '{"success":true,"items":[],"has_more":false}'), name)
+            end
+        end)
     end)
 end
 
