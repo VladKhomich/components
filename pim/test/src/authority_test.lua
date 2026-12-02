@@ -112,6 +112,12 @@ local function define()
             test.eq(policy.data.policy.resources[1], id)
             test.eq(#policy.data.policy.actions, 1)
             test.eq(policy.data.policy.actions[1], "funcs.call")
+            for _, name in ipairs({ "propose", "decide" }) do
+                local entry = assert(registry.get("kickside.pim.binding:" .. name))
+                for _, grant in ipairs(entry.data.security.policies) do
+                    test.is_true(grant ~= "kickside.pim.security:publish_meta_call")
+                end
+            end
         end)
         test.it("protects catalog state from unauthorized or malformed plugin configuration", function()
             local owner, stranger = scoped.member(), scoped.member()

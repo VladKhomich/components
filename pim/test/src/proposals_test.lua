@@ -110,16 +110,19 @@ local function define()
             end)
         end
 
-        test.it("keeps the pending count in public meta current", function()
+        test.it("publishes the pending count after projection commits", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local function pending(): unknown
-                return tonumber(assert(h.call("component_meta", {})).pending_proposal_count)
-            end
+            fixture.watch_meta(h, 9, 1, "ready", 0)()
+            local submitted = fixture.watch_meta(h, 9, 1, "ready", 1)
             local proposed = assert(h.call("propose", { items = { { product = { sku = "RDG" }, set = { { attr = "core.care", value = "p" } } } } }))
-            test.eq(pending(), 1)
+            submitted()
+            local unrelated = fixture.watch_meta(h, 10, 1, "ready", 1)
+            append_unrelated_product(h)
+            unrelated()
+            local rejected = fixture.watch_meta(h, 10, 1, "ready", 0)
             assert(h.call("decide", { proposal_id = proposed.proposal_id, decision = "reject" }))
-            test.eq(pending(), 0)
+            rejected()
         end)
 
         test.it("accepts through the write path with the proposal as provenance", function()

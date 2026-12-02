@@ -10,7 +10,7 @@ entries:
       comment: Publishes catalog public metadata after the projection commits.
     source: file://public_meta.lua
     method: after_commit
-    modules: [funcs, logger]
+    modules: [funcs]
     security:
       policies: [kickside.pim.security:publish_meta_call]
     imports: &public_meta_imports
@@ -32,7 +32,7 @@ entries:
       comment: Writes catalog counts and rebuild state to public component metadata.
     source: file://public_meta.lua
     method: publish
-    modules: [funcs, logger]
+    modules: [funcs]
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:catalog_public_meta]
     imports: *public_meta_imports
@@ -367,7 +367,7 @@ entries:
     method: propose
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:proposal_submit_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:proposal_submit_publish]
     imports: *catalog_imports
 
   - name: decide
@@ -378,7 +378,6 @@ entries:
     security:
       groups: [kickside.pim.security:plugins]
       policies:
-        - kickside.pim.security:publish_meta_call
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
         - kickside.pim.security:plugin_description_cache

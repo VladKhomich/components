@@ -6,7 +6,7 @@ local process = require("process")
 local M = {}
 
 type Notice = { user_id: string?, topic: string?,
-    data: { event: string?, component_id: string?, meta: { product_count: number?, generation: number?, status: string? }? }? }
+    data: { event: string?, component_id: string?, meta: { product_count: number?, generation: number?, status: string?, pending_proposal_count: number? }? }? }
 type Result = { success: boolean, error: string? }
 
 function M.notify(args: Notice): (Result?, error?)
@@ -28,6 +28,9 @@ function M.notify(args: Notice): (Result?, error?)
             if not fault and meta.generation and meta.status then
                 local revision = table.concat({ key, math.floor(meta.generation), meta.status }, ":")
                 fault = faults.take(revision, { meta_observed = true })
+                if not fault and meta.pending_proposal_count then
+                    fault = faults.take(revision .. ":" .. tostring(math.floor(meta.pending_proposal_count)), { meta_observed = true })
+                end
             end
             if fault then
                 local observed = assert(fault.request)

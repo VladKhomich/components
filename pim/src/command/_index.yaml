@@ -172,7 +172,7 @@ entries:
   - name: proposal_commands
     kind: library.lua
     source: file://proposal_commands.lua
-    modules: [funcs, logger, uuid]
+    modules: [uuid]
     imports:
       command_types: kickside.pim.command:types
       component: kickside.component:component
