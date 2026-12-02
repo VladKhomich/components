@@ -122,10 +122,11 @@ entries:
   - name: publication_cases
     kind: library.lua
     source: file://publication_cases.lua
-    modules: [contract, funcs, registry, security, uuid]
+    modules: [contract, funcs, json, registry, security, uuid]
     imports:
       fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
+      delivery_wait: app.mail_harness:delivery_wait
       autoinit: kickside.component:autoinit
   - name: publisher_fixture_catalog
     kind: security.policy

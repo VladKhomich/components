@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
 local funcs = require("funcs")
+local json = require("json")
 local registry = require("registry")
 local security = require("security")
 local uuid = require("uuid")
 local fixtures = require("fixtures")
 local api_fixtures = require("api_fixtures")
+local delivery_wait = require("delivery_wait")
 
 local function register(support)
     local test = support.test
@@ -38,20 +40,7 @@ local function register(support)
         return resume
     end
 
-    test.it("records an exhausted publication for its Jobs owner", function()
-        api_fixtures.settings("app.mail_harness:capture", "mail@example.org")
-        state.capture_configured = true
-        local member = api_fixtures.session("editor_sender")
-        local sender = assert(funcs.new():with_actor(member.actor):with_scope(member.scope))
-        local item = own(candidate("message", "publication-check",
-            "{{ block body() }}Old HTML{{ end }}", "{{ block body() }}Old text{{ end }}"))
-        item.base, item.subject = "plain", "Publication check"
-        local saved = assert(call("create", item))
-        fixtures.await_sync_idle()
-        item.html, item.expected_revision = "{{ block body() }}New HTML{{ end }}", saved.revision
-        item.preview_id = review({message = item.name, resources = {item}})
-        -- An overlay ownership conflict is permanent. Exercise exhausted transient
-        -- publication with a retryable worker error and the real Jobs scheduler.
+    local function fail_publication()
         local worker = "kickside.mail.jobs:library_sync"
         local snapshot = assert(registry.snapshot())
         local original = assert(snapshot:get(worker))
@@ -66,6 +55,85 @@ local function register(support)
         local changes = snapshot:changes()
         assert(changes:update(failing))
         assert(changes:apply())
+        return worker
+    end
+
+    test.it("delivers an untouched template while the edited template awaits publication", function()
+        api_fixtures.settings("app.mail_harness:capture", "mail@example.org")
+        state.capture_configured = true
+        local member = api_fixtures.session("editor_sender")
+        local sender = assert(funcs.new():with_actor(member.actor):with_scope(member.scope))
+        local admin = api_fixtures.session("log_reader")
+        local logs = assert(funcs.new():with_actor(admin.actor):with_scope(admin.scope))
+        local function delivered(result)
+            local receipt = delivery_wait.terminal(function()
+                return fixtures.mailer(logs, "get_message", result.message_id)
+            end, "10s")
+            test.eq("sent", receipt.status)
+            test.eq(1, receipt.attempts)
+            return assert(json.decode(receipt.provider_message_id))
+        end
+
+        local untouched = own(candidate("message", "publication-untouched",
+            "{{ block body() }}<p>Live HTML</p>{{ end }}", "{{ block body() }}Live text{{ end }}"))
+        untouched.base, untouched.subject = "plain", "Untouched template"
+        assert(call("create", untouched))
+        local edited = own(candidate("message", "publication-edited",
+            "{{ block body() }}<p>Old HTML</p>{{ end }}", "{{ block body() }}Old text{{ end }}"))
+        edited.base, edited.subject = "plain", "Edited template"
+        local saved = assert(call("create", edited))
+        fixtures.await_sync_idle()
+        edited.html = "{{ block body() }}<p>New HTML</p>{{ end }}"
+        edited.text, edited.expected_revision = "{{ block body() }}New text{{ end }}", saved.revision
+        edited.preview_id = review({message = edited.name, resources = {edited}})
+        fail_publication()
+
+        local updated = assert(fixtures.call(nil, "update", edited))
+        test.is_true(updated.projected)
+        test.eq(saved.revision + 1, updated.revision)
+        local sent, send_err = fixtures.call(sender, "send_test", {message = untouched.name})
+        local blocked, publish_err = fixtures.mailer(sender, "send", {
+            template = edited.name, vars = {}, to = {"reader@example.org"},
+        })
+        local preview, preview_err = fixtures.mailer(nil, "preview", {template = untouched.name, vars = {}})
+        test.is_nil(blocked)
+        test.eq(errors.UNAVAILABLE, assert(publish_err):kind())
+        test.eq("mail_library_publishing", publish_err:details().code)
+        test.is_true(publish_err:retryable())
+        assert(sent, tostring(send_err))
+        assert(preview, tostring(preview_err))
+        test.not_nil(preview.html:find("<p>Live HTML</p>", 1, true))
+        local live_delivery = delivered(sent)
+        test.eq("Untouched template", live_delivery.subject)
+        test.eq(preview.html, live_delivery.html)
+        test.eq("Live text", live_delivery.text:match("^%s*(.-)%s*$"))
+
+        fixtures.await_sync_exhaustion(updated.seq)
+        support.restore_originals()
+        test.eq("success", assert(fixtures.boot()).status)
+        fixtures.await_live(updated.seq)
+        local new_delivery = delivered(assert(fixtures.mailer(sender, "send", {
+            template = edited.name, vars = {}, to = {"reader@example.org"},
+        })))
+        test.eq("Edited template", new_delivery.subject)
+        test.not_nil(new_delivery.html:find("<p>New HTML</p>", 1, true))
+        test.is_nil(new_delivery.html:find("<p>Old HTML</p>", 1, true))
+        test.eq("New text", new_delivery.text:match("^%s*(.-)%s*$"))
+    end)
+
+    test.it("records an exhausted publication for its Jobs owner", function()
+        api_fixtures.settings("app.mail_harness:capture", "mail@example.org")
+        state.capture_configured = true
+        local member = api_fixtures.session("editor_sender")
+        local sender = assert(funcs.new():with_actor(member.actor):with_scope(member.scope))
+        local item = own(candidate("message", "publication-check",
+            "{{ block body() }}Old HTML{{ end }}", "{{ block body() }}Old text{{ end }}"))
+        item.base, item.subject = "plain", "Publication check"
+        local saved = assert(call("create", item))
+        fixtures.await_sync_idle()
+        item.html, item.expected_revision = "{{ block body() }}New HTML{{ end }}", saved.revision
+        item.preview_id = review({message = item.name, resources = {item}})
+        local worker = fail_publication()
         local result, err = fixtures.call(nil, "update", item)
         assert(result, tostring(err))
         test.eq(worker, assert(fixtures.sync_job(result.seq)).job_type)
