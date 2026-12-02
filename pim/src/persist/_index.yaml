@@ -435,16 +435,6 @@ entries:
       types: kickside.pim:types
       values: kickside.pim.domain:values
 
-  - name: creation_repo
-    kind: library.lua
-    source: file://creation_repo.lua
-    imports:
-      clock: kickside.pim.persist:clock
-      codec: kickside.pim.persist:codec
-      failure: kickside.pim.domain:failure
-      persist_types: kickside.pim.persist:types
-      values: kickside.pim.domain:values
-
   - name: types
     kind: library.lua
     source: file://types.lua

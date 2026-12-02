@@ -3,69 +3,32 @@ local test=require("test")
 local fixture=require("fixture")
 local database = require("database")
 local json=require("json")
-local time = require("time")
-local creation_repo = require("creation_repo")
-local retention = require("retention")
 local function define()
     test.describe("catalog creation and receipt retention",function()
-        test.it("keeps a pending creation request exclusive and renews it on replay", function()
+        test.it("lets a corrected request reuse a key after registration fails", function()
             local h = fixture.catalog({ bare = true })
-            local request = { idempotency_key = "renew", title = "Renew", parent_id = "missing-" .. h.id }
-            local _, refused = h.call("create", request)
-            test.eq(assert(refused):details().code, "catalog_create_failed")
-
-            local function reservation()
-                local db = assert(database.open())
-                local rows = assert(db:query("SELECT component_id,token,reserved_at FROM kickside_pim_creation WHERE request LIKE $1",
-                    { "%" .. request.parent_id .. "%" }))
-                assert(db:release())
-                test.eq(#rows, 1)
-                return assert(rows[1])
-            end
-
-            local original = reservation()
-            local competing, conflict = h.call("create", {
-                idempotency_key = request.idempotency_key, title = "Different", parent_id = request.parent_id,
+            local failed, refused = h.call("create", {
+                idempotency_key = "renew", title = "Original", parent_id = "missing-" .. h.id,
             })
+            test.is_nil(failed)
+            test.eq(assert(refused):details().code, "catalog_create_failed")
+            local registrations = assert(h.call("catalog_registrations", {}))
+            test.eq(#registrations, 1)
+            test.eq(registrations[1], h.id)
+
+            local request = { idempotency_key = "renew", title = "Corrected" }
+            local created = assert(h.call("create", request))
+            test.is_false(created.replayed)
+            test.eq(created.generation, 1)
+            local replay = assert(h.call("create", request))
+            test.is_true(replay.replayed)
+            test.eq(replay.catalog_id, created.catalog_id)
+
+            local competing, conflict = h.call("create", { idempotency_key = "renew", title = "Different" })
             test.is_nil(competing)
             test.eq(assert(conflict):kind(), errors.CONFLICT)
             test.eq(conflict:details().code, "idempotency_conflict")
-            local reserved = assert(time.parse(time.RFC3339, original.reserved_at))
-            local next_second = reserved:add(time.SECOND)
-            local remaining = next_second:unix_nano() - time.now():unix_nano()
-            if remaining > 0 then time.after(tostring(remaining) .. "ns"):receive() end
-            local retried, retry_err = h.call("create", request)
-            test.is_nil(retried)
-            test.eq(assert(retry_err):details().code, "catalog_create_failed")
-            local renewed = reservation()
-            test.eq(renewed.token, original.token)
-            test.is_true(renewed.reserved_at > original.reserved_at)
-            local function expire(before)
-                local removed, err = database.with_tx("expire denied creation", function(tx)
-                    local row = { component_id = renewed.component_id, token = renewed.token }
-                    return creation_repo.expire(tx, row, false, before)
-                end)
-                assert(not err, tostring(err))
-                return removed
-            end
-            test.is_false(expire(renewed.reserved_at))
-            local now = assert(time.parse(time.RFC3339, renewed.reserved_at)):unix() + 1
-            local candidates = assert(database.with_db(function(db)
-                return creation_repo.stale(db, retention.at(now), 500)
-            end))
-            local found = false
-            for _, row in ipairs(candidates) do
-                if row.component_id == renewed.component_id then
-                    test.eq(row.token, renewed.token)
-                    found = true
-                end
-            end
-            test.is_true(found)
-            test.is_true(expire(retention.at(now)))
-            local rows = assert(database.with_db(function(db)
-                return db:query("SELECT component_id FROM kickside_pim_creation WHERE component_id=$1", { renewed.component_id })
-            end))
-            test.eq(#rows, 0)
+            test.eq(#assert(h.call("catalog_registrations", {})), 2)
         end)
         test.it("uses product and published-only publication seeks on both engines", function()
             local h = fixture.catalog({ bare = true })
@@ -110,18 +73,26 @@ local function define()
             assert(tx:rollback())
             assert(db:release())
         end)
-        test.it("preserves registered catalog provenance on creation replay",function()
-            local h=fixture.catalog({bare=true})
-            local recovered,rerr=h.executor:call("app:pim_call",{op="create",request={idempotency_key="fixture",title="Fixture catalog"}})
-            test.is_nil(rerr,tostring(rerr));test.eq(recovered.catalog_id,h.id)
-            local out,err=h.call("apply_schema",{declaration=fixture.DECLARATION,idempotency={namespace="initial",key="schema"}})
-            test.is_nil(err,tostring(err));test.not_nil(out)
-            local db=assert(database.open())
-            local rows = assert(db:query("SELECT token,reserved_at FROM kickside_pim_creation WHERE component_id=$1",{h.id}))
-            test.eq(#rows, 1)
-            local stale = assert(creation_repo.stale(db, retention.at(time.now():unix() + retention.DAY), 500))
-            for _, row in ipairs(stale) do test.is_false(row.component_id == h.id) end
-            assert(db:release())
+        test.it("replays the registered request after the catalog schema changes", function()
+            local h = fixture.catalog({ bare = true })
+            local request = { idempotency_key = "fixture", title = "Fixture catalog" }
+            local first = assert(h.call("create", request))
+            test.is_true(first.replayed)
+            test.eq(first.catalog_id, h.id)
+            test.eq(first.generation, 1)
+            assert(h.call("apply_schema", { declaration = fixture.DECLARATION, idempotency = { namespace = "initial", key = "schema" } }))
+            test.eq(assert(h.call("get_schema", {})).schema_generation, 2)
+
+            local replay = assert(h.call("create", request))
+            test.is_true(replay.replayed)
+            test.eq(replay.catalog_id, h.id)
+            test.eq(replay.generation, 1)
+            local altered, conflict = h.call("create", {
+                idempotency_key = request.idempotency_key, title = request.title, declaration = fixture.DECLARATION,
+            })
+            test.is_nil(altered)
+            test.eq(assert(conflict):kind(), errors.CONFLICT)
+            test.eq(conflict:details().code, "idempotency_conflict")
         end)
     end)
 end

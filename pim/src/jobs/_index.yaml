@@ -35,8 +35,6 @@ entries:
       cleanup: kickside.pim.jobs:cleanup
       history: kickside.pim.persist:history_repo
       database: kickside.pim.persist:db
-      component: kickside.component:component
-      creation_repo: kickside.pim.persist:creation_repo
       maintenance: kickside.pim.command:maintenance
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo

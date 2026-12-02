@@ -26,13 +26,11 @@ entries:
     source: file://creation_retention_test.lua
     method: run
     meta: {type: test, suite: kickside_pim, timeout: 180s}
-    modules: [funcs, json, uuid, time]
+    modules: [json]
     imports:
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
-      creation_repo: kickside.pim.persist:creation_repo
-      retention: app:retention_fixture
   - name: retention_fixture
     kind: library.lua
     source: file://retention_fixture.lua

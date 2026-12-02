@@ -15,15 +15,14 @@ local json=require("json")
 
 local function define()
     test.describe("catalog maintenance and commands", function()
-        test.it("uses a catalog leading creation cleanup index",function()
-            local h=fixture.catalog()
-            local db=assert(database.open())
-            if db:type()~="sqlite" then db:release();return end
-            local plans=""
-            for _,row in ipairs(assert(db:query("EXPLAIN QUERY PLAN SELECT component_id FROM kickside_pim_creation WHERE catalog_id=$1 ORDER BY component_id LIMIT 50",{h.id}))) do plans=plans..row.detail end
-            assert(db:release())
-            test.not_nil(plans:find("SEARCH",1,true),plans)
-            test.is_nil(plans:find("TEMP B-TREE",1,true),plans)
+        test.it("removes only the requested Component registration", function()
+            local h = fixture.catalog({ bare = true })
+            local remaining = assert(h.call("create", { idempotency_key = "neighbor", title = "Neighbor" }))
+            test.eq(#assert(h.call("catalog_registrations", {})), 2)
+            catalog_fixture.delete(h)
+            local registrations = assert(h.call("catalog_registrations", {}))
+            test.eq(#registrations, 1)
+            test.eq(registrations[1], remaining.catalog_id)
         end)
         test.it("accepts the default schema supplied by the Agents tool catalog", function()
             local h = fixture.catalog({ bare = true })

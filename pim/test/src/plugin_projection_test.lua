@@ -182,6 +182,37 @@ local function define()
             test.eq(meta.title, "Replacement")
         end)
 
+        test.it("checks the Component execution root before reusing a registered attachment", function()
+            local h = fixture.catalog()
+            activate(h, true)
+            wait_for(h, false)
+            local original = assert(attachment(h))
+            local context = original.private_context :: Map
+            rows(h)
+            local deleted = assert((h.executor :: funcs.Executor):call("app:pim_call", {
+                op = "delete_component", catalog_id = original.component_id,
+            }))
+            test.is_true(deleted.success)
+            test.eq(job_wait.settled(assert(deleted.job_id), 30).status, "done")
+
+            local other = scoped.member()
+            local registered = assert(other.call("register_component", {
+                component_id = original.component_id, impl_id = original.impl_id,
+                private_context = {
+                    catalog_id = h.id, pim_plugin = PLUGIN, generation = context.generation, config = context.config,
+                },
+            }))
+            test.is_true(registered.success)
+            test.is_true(assert(other.call("set_component_meta", { owner = h.id }, original.component_id)).success)
+            assert(h.call("configure_plugin", { plugin = PLUGIN, config = { fail = false }, reset = true }))
+            fixture.await_plugin_job(h, 10)
+
+            local lifecycle = assert(h.call("plugin_context", { plugin = PLUGIN })).lifecycle
+            test.eq(lifecycle.state, "failed")
+            test.eq(lifecycle.error.kind, errors.CONFLICT)
+            test.eq(lifecycle.error.code, "attachment_mismatch")
+        end)
+
         test.it("keeps the state feed working after saving unchanged configuration",function()
             local h=fixture.catalog()
             assert(h.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={marker="stable"}}}))
@@ -388,10 +419,9 @@ local function define()
             test.eq((attached.private_context :: Map).catalog_id, h.id)
             test.eq((attached.meta :: Map).owner, h.id)
             test.is_nil(attached.parent_id)
-            local created_db=assert(sql.get("app:db"))
-            local receipt=assert(created_db:query("SELECT token FROM kickside_pim_creation WHERE catalog_id=$1 AND component_id=$2 AND reserved_at IS NULL",{h.id,attached.component_id}))[1]
-            assert(created_db:release())
-            test.eq(receipt.token,(attached.private_context :: Map).pim_creation)
+            test.eq((attached.private_context :: Map).pim_plugin, PLUGIN)
+            local generation = (attached.private_context :: Map).generation :: integer
+            test.eq(attached.component_id, assert(identity.attachment_id(h.id, PLUGIN, generation)))
             test.eq(#rows(h), 0)
             assert(h.call("apply", { items = { { product = { sku = "PLUGIN-1" }, expect_version = "any", set = { { attr = "core.care", value = "Dry clean" } } } } }))
             wait_for(h, false)
@@ -401,10 +431,8 @@ local function define()
             activate(h, false)
             fixture.await_plugin_job(h, 30, attached.component_id)
             test.is_nil(attachment(h))
-            local db=assert(sql.get("app:db"))
-            local provenance=assert(db:query("SELECT component_id FROM kickside_pim_creation WHERE catalog_id=$1 AND component_id=$2",{h.id,attached.component_id}))
-            assert(db:release())
-            test.eq(#provenance,0,"intentional attachment removal releases its creation record")
+            local removed = assert(component.list_system({ component_ids = { attached.component_id }, limit = 1 }))
+            test.eq(#removed, 0)
             test.is_false(view(h).active)
             local historical = h.call("get_schema", { generation = 2 }) :: types.SchemaView
             local was_active = false
@@ -419,21 +447,12 @@ local function define()
             test.is_true(assert(attachment(h)).component_id ~= attached.component_id)
         end)
 
-        test.it("reuses the confirmed activation receipt for a new physical attachment", function()
-            local function registration(id: unknown): Map
-                local db = assert(sql.get("app:db"))
-                local stored, err = db:query([[SELECT catalog_id,component_id,request,token,reserved_at
-                    FROM kickside_pim_creation WHERE component_id=$1]], {id})
-                assert(db:release())
-                assert(stored, tostring(err))
-                return assert(stored[1]) :: Map
-            end
+        test.it("registers a replacement attachment under the existing activation", function()
             local h = fixture.catalog()
             activate(h, true)
             wait_for(h, false)
             local before = assert(attachment(h))
-            local initial = registration(before.component_id)
-            test.is_nil(initial.reserved_at)
+            local initial = before.private_context :: Map
             rows(h) -- initialize the plugin's fold table used by its deletion hook
             local deleted = assert((h.executor :: funcs.Executor):call("app:pim_call", {
                 op="delete_component",catalog_id=before.component_id,request={}
@@ -446,13 +465,15 @@ local function define()
             test.not_nil(reset.seq)
             wait_for(h, false)
             local after = assert(attachment(h))
-            local replacement = registration(after.component_id)
-            for _, key in ipairs({"catalog_id", "component_id", "request", "token", "reserved_at"}) do
-                test.is_true(initial[key] == replacement[key], "PIM creation receipt changed at " .. key)
-            end
+            local replacement = after.private_context :: Map
             test.eq(after.component_id, before.component_id)
+            test.eq(after.impl_id, before.impl_id)
+            test.eq(replacement.catalog_id, h.id)
+            test.eq(replacement.pim_plugin, PLUGIN)
+            test.eq(replacement.generation, initial.generation)
+            test.eq((replacement.config :: Map).fail, false)
+            test.eq(view(h).attachment_id, after.component_id)
             test.eq(table.concat(lifecycle_trace.read(h.id).calls, ","), "attached,reset")
-            test.eq((after.private_context :: Map).pim_creation, (before.private_context :: Map).pim_creation)
             test.eq((after.meta :: Map).owner, h.id)
             test.is_nil(after.parent_id)
         end)

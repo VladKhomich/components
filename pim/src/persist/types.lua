@@ -38,7 +38,6 @@ type GenerationRow = {
     digest: string, class: string, actor: string, seq: integer, at: string,
 }
 type Generation = { declaration: types.Declaration, compiled: types.Compiled }
-type Reservation = { component_id: string, token: string }
 type Touched = { derived: { [string]: boolean }, cache: { [string]: types.Product } }
 type Driver = {
     applied: integer, budget: integer, accepts: { [string]: string },
@@ -98,7 +97,6 @@ return {
     CatalogInsert = CatalogInsert,
     GenerationRow = GenerationRow,
     Generation = Generation,
-    Reservation = Reservation,
     Touched = Touched,
     Driver = Driver,
     Batch = Batch,

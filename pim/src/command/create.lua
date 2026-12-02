@@ -21,8 +21,6 @@ local persist_types = require("persist_types")
 local values = require("values")
 local ui_app = require("ui_app")
 
-local creation_repo = require("creation_repo")
-local uuid = require("uuid")
 local M = {}
 
 local ICON = "tabler:packages"
@@ -38,21 +36,16 @@ function M.catalog_id(key: string): (string?, error?)
     return identity.catalog_id(actor:id(), key)
 end
 
-local function existing(catalog_id: string, request: types.JsonObject): (boolean?, error?)
+local function existing(catalog_id: string, fingerprint: string): (boolean?, error?)
     local rows, err = component.query({ component_ids = { catalog_id }, limit = 1 })
     if err then return nil, failure.coded(err, "catalog_lookup_failed") end
-    local first: unknown = type(rows) == "table" and (rows :: { unknown })[1] or nil
-    if first == nil then return false, nil end
-    if type(first) ~= "table" then return nil, failure.corrupt("catalog component row is malformed") end
-    local context,cerr=component.get_context(catalog_id, component.ACCESS.ADMIN)
+    local row = rows and rows[1]
+    if not row then return false, nil end
+    local context, cerr = component.get_context(catalog_id, component.ACCESS.ADMIN)
     if cerr then return nil, failure.coded(cerr, "catalog_access_denied") end
-    context=context or {}
-    local proven, perr = database.with_db(function(ex)
-        return creation_repo.proves(ex, catalog_id, catalog_id, request, context.pim_creation)
-    end)
-    if perr then return nil,perr end
-    if not proven then
-        return nil, errors.new({kind=errors.CONFLICT,retryable=false,message="catalog id has no matching PIM creation provenance",details={code="idempotency_conflict"}})
+    if row.impl_id ~= consts.CATALOG_IMPL or not context or context.pim_creation_fingerprint ~= fingerprint then
+        return nil, errors.new({ kind = errors.CONFLICT, retryable = false,
+            message = "catalog id has no matching creation request", details = { code = "idempotency_conflict" } })
     end
     return database.with_db(function(db: persist_types.Executor): (boolean?, error?)
         local present, err = catalog_repo.exists(db, catalog_id)
@@ -73,11 +66,11 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
     if not catalog_id then return nil, id_err end
 
     local schema_request: types.SchemaRequest = { declaration = input.declaration or {}, plugin_configs = input.plugin_configs }
-    local digest, herr = hash.sha256(values.canonical(schema_request))
-    if herr or not digest then return nil, herr or failure.corrupt("initial schema request hash is missing") end
-    local request: types.JsonObject = { title = title, parent_id = parent_id, schema_hash = tostring(digest),
-        pack = input.pack, ui_app = input.ui_app }
-    local found, ferr = existing(catalog_id, request)
+    local fingerprint, herr = hash.sha256(values.canonical({
+        title = title, parent_id = parent_id, schema = schema_request, pack = input.pack, ui_app = input.ui_app,
+    }))
+    if herr or not fingerprint then return nil, herr or failure.corrupt("catalog creation fingerprint is missing") end
+    local found, ferr = existing(catalog_id, fingerprint)
     if ferr then return nil, ferr end
     if found then return { catalog_id = catalog_id, title = title, generation = 1, replayed = true }, nil end
 
@@ -87,30 +80,29 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
     local plan, serr = schema_commands.prepare_initial_schema(catalog_id, schema_request)
     if serr or not plan then return nil, serr end
 
-    local service,oerr=component.get_service()
-    if oerr or not service then return nil,oerr end
-    local token, perr = database.with_tx("prepare catalog provenance", function(tx)
-        return creation_repo.prepare(tx, catalog_id, catalog_id, request, uuid.v4() :: string)
-    end)
-    if perr or not token then return nil,perr end
-    local raw,rawerr=service:register({component_id=catalog_id,impl_id=consts.CATALOG_IMPL,
-        parent_id=parent_id~="" and parent_id or nil,private_context={pim_creation=token},
-        thread={thread_class=consts.THREAD_CLASS,attrs=json.encode({owner_principal={kind="user",id=(security.actor() :: security.Actor):id()},user_ids={(security.actor() :: security.Actor):id()}}),parent_id=parent_id~="" and parent_id or nil},
-        meta={title=title,icon=ICON,type="thread",thread_class=consts.THREAD_CLASS,pim_ui_app=binding}})
-    local result=raw :: component_types.ServiceEnvelope?
-    local cerr=rawerr :: error?
-    if not cerr then cerr=envelope.error_of(result,"register") end
+    local service, oerr = component.get_service()
+    if oerr then return nil, oerr end
+    if not service then return nil, failure.corrupt("component service is missing") end
+    local actor_id = (security.actor() :: security.Actor):id()
+    local attrs, aerr = json.encode({ owner_principal = { kind = "user", id = actor_id }, user_ids = { actor_id } })
+    if aerr or not attrs then return nil, aerr or failure.corrupt("catalog thread attributes are missing") end
+    local parent = parent_id ~= "" and parent_id or nil
+    local raw, rawerr = service:register({
+        component_id = catalog_id, impl_id = consts.CATALOG_IMPL, parent_id = parent,
+        private_context = { pim_creation_fingerprint = fingerprint },
+        thread = { thread_class = consts.THREAD_CLASS, attrs = attrs, parent_id = parent },
+        meta = { title = title, icon = ICON, type = "thread", thread_class = consts.THREAD_CLASS, pim_ui_app = binding },
+    })
+    local cerr = (rawerr :: error?) or envelope.error_of(raw :: component_types.ServiceEnvelope?, "register")
     if cerr then
-        local winner, werr = existing(catalog_id, request)
+        if cerr:kind() ~= errors.CONFLICT or (cerr:details() or {}).code ~= "component_already_exists" then
+            return nil, failure.coded(cerr, "catalog_create_failed")
+        end
+        local winner, werr = existing(catalog_id, fingerprint)
         if werr then return nil, werr end
         if not winner then return nil, failure.coded(cerr, "catalog_create_failed") end
         return { catalog_id = catalog_id, title = title, generation = 1, replayed = true }, nil
     end
-
-    local _, confirm_err = database.with_tx("confirm catalog provenance", function(tx)
-        return creation_repo.confirm(tx, catalog_id)
-    end)
-    if confirm_err then return nil, confirm_err end
 
     local client,terr=threads.open()
     if terr or not client then return nil,terr end

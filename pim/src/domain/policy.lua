@@ -106,7 +106,6 @@ function M.cutoffs(policy: domain_types.RetentionWindows, now: integer): { [stri
         release_abandoned = now - policy.abandoned_work_days * 86400,
         import_map = now - policy.import_days * 86400,
         import_work = now - policy.import_days * 86400,
-        pending_creation = now - policy.pending_creation_days * 86400,
     }
 end
 
