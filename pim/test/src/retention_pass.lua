@@ -9,10 +9,13 @@ local policy = require("policy")
 local function observe(executor, observation, catalog_id)
     return setmetatable({}, { __index = function(_, method)
         return function(_, ...)
+            local statement, args = ...
+            if method == "query" or method == "execute" then
+                assert(not statement:find("kickside_pim_retention", 1, true), "explicit sweep accessed the owner's checkpoint")
+            end
             local result, err = executor[method](executor, ...)
             if err then return result, err end
             if method == "begin" then return observe(result, observation, catalog_id), nil end
-            local statement, args = ...
             if method == "query" and statement:find("^SELECT catalog_id, inclusive, product_after") then
                 local prior = result[1]
                 if prior then
