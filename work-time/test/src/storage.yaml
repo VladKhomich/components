@@ -7,7 +7,8 @@ entries:
   meta: {type: test, suite: work_time_storage}
   source: file://storage_test.lua
   method: run
-  modules: [registry]
+  modules: [registry, sql]
   imports:
+    db: kickside.work.time.persist:db
     estimate: kickside.work.time.domain:estimate
     test: wippy.test:test

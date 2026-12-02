@@ -6,6 +6,7 @@ entries:
   kind: library.lua
   source: file://db.lua
   modules: [registry, sql]
+  imports: {error_envelope: 'kickside.contract:error_envelope'}
 - name: worklog_repo
   kind: library.lua
   source: file://worklog_repo.lua
