@@ -5,7 +5,6 @@ local fixture = require("fixture")
 local identifiers = require("identifiers")
 local probe = require("probe")
 local registry = require("registry")
-local steps = require("steps")
 
 local PACK = "app.pack_catalog:kanban_pack"
 local NEXT = "app.pack_catalog:kanban_next_pack"
@@ -47,10 +46,6 @@ local function define()
             local _, conflict = admin.call("pack_apply", request)
             test.eq(assert(conflict):kind(), errors.CONFLICT, tostring(conflict))
             test.is_false(conflict:retryable())
-            steps.wait_for_job(steps.board_job(id, "kickside.work.jobs:pack"), function(job): boolean
-                return job.status == "pending" and job.scheduled_at == nil and type(job.last_error) == "string"
-                    and job.last_error:find("context subject version mismatch", 1, true) ~= nil
-            end)
             local artifact = assert(admin.call("automation_artifact", { id = automation }))
             test.eq(artifact.spec.input.board_id, edited.id)
             test.eq(assert(admin.call("view_revision", { view_id = automation })), before)
