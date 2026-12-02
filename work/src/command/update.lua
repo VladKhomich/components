@@ -38,7 +38,7 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
                 or metadata.ui_app ~= previous.ui_app then
                 local event: domain.Event = { type = consts.EVENTS.BOARD_UPDATED, subject = "board", body = {
                     title = metadata.title, description = metadata.description, icon = metadata.icon, ui_app = metadata.ui_app } }
-                writes[1] = { group = "board", events = { event }, ops = {}, expect_head = ctx.head, caller_expect = true }
+                writes[1] = { group = "board", events = { event }, ops = {}, expect_head = ctx.head }
             end
             return { as_of = ctx.head, outcomes = {}, writes = writes }, nil
         end)

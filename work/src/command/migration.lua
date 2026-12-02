@@ -160,7 +160,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
                     if state then
                         local events, eerr = migration_events(db, board, item, p, state, actor, at, trace_context)
                         if eerr or not events then return nil, eerr end
-                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {}, caller_expect = false,
+                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {},
                             expect_subject = "i:" .. item.item_id, expect_version = item.version }
                     else result.stranded = result.stranded + 1 end
                 end
@@ -171,21 +171,13 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     end)
     if not writes then return nil, plan_err end
     result.candidates = #writes
-    while #writes > 0 do
+    if #writes > 0 then
         local seq, _, aerr = writer.commit(c, board_id, writes, until_at)
-        if not aerr then
-            result.moved = #writes
-            break
+        if aerr then
+            if seq then return nil, aerr end
+            return nil, errors.wrap(aerr, "migration append failed")
         end
-        if seq then return nil, aerr end
-        local subject = threads.mismatch(aerr, "version_mismatch") and (aerr:details() or {}).subject or nil
-        if type(subject) ~= "string" then return nil, errors.wrap(aerr, "migration append failed") end
-        local kept: { domain.Write } = {}
-        for _, w in ipairs(writes) do
-            if w.expect_subject ~= subject then kept[#kept + 1] = w end
-        end
-        if #kept == #writes then return nil, errors.wrap(aerr, "migration append failed") end
-        writes = kept
+        result.moved = #writes
     end
     return result, nil
 end

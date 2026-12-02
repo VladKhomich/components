@@ -551,7 +551,7 @@ type OpPlan = {
 }
 type Write = {
     group: string, thread_id: string?, events: { Event }, ops: { integer }, expect_subject: string?, expect_version: integer?, expect_head: integer?,
-    expect_schema_version: integer?, guards: { [string]: integer }?, caller_expect: boolean,
+    expect_schema_version: integer?, guards: { [string]: integer }?,
 }
 
 type OperationRow = { deadline: Deadline?, board_id: string, operation_id: string, kind: string,

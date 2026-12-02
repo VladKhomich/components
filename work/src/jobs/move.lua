@@ -36,7 +36,7 @@ function M.batch(owner: domain.OperationRow): (boolean?, error?)
     for _, item in ipairs(plan.items) do
         local event: domain.Event = { type = consts.EVENTS.ITEM_MOVED_OUT, subject = "i:" .. item.from,
             body = { item = item.from, operation_id = owner.operation_id, old_key = item.old_key, moved_to = { board = plan.to_board, item = item.item } } }
-        writes[#writes + 1] = { group = event.subject, events = { event }, ops = {}, caller_expect = false,
+        writes[#writes + 1] = { group = event.subject, events = { event }, ops = {},
             expect_subject = event.subject, expect_version = item.version + 1 }
     end
     local _, oerr = events.system(owner.board_id, "move/" .. owner.operation_id .. "/out", writes, {}, owner.deadline)

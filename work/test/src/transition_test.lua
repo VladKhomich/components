@@ -384,19 +384,20 @@ local function define()
             test.eq(steps.version(h, id), 2)
         end)
 
-        test.it("re-prepares writers without a version and refuses the ones whose move is no longer open", function()
+        test.it("refuses competing transitions without a caller version", function()
             local h = board()
             local id = task(h)
             local requests: { Map } = {}
             for i = 1, 4 do requests[i] = { ops = { { op = "transition", item = id, transition = "start" } } } end
-            local applied, invalid = 0, 0
+            local applied, refused = 0, 0
             for _, r in ipairs(steps.parallel(h, requests)) do
                 local o = r.outcomes[1]
                 if o.status == "applied" then applied = applied + 1 end
-                if o.status == "invalid" then invalid = invalid + 1 end
+                if o.status == "invalid" or o.status == "conflict" then refused = refused + 1 end
+                if o.status == "conflict" then test.eq(o.findings[1].code, "version_mismatch") end
             end
             test.eq(applied, 1)
-            test.eq(invalid, 3)
+            test.eq(refused, 3)
             test.eq(view(h, id).state, "doing")
         end)
 

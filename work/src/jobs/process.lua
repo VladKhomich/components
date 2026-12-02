@@ -74,7 +74,7 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
                 local event: domain.Event = { type = consts.EVENTS.ITEM_CHECKED, subject = "board", body = { item = item.item_id, findings = findings },
                     trace_context = input.trace_context }
                 local _, append_err = writer.system(input.board_id, nil,
-                    { { group = "board", events = { event }, ops = {}, expect_head = board.applied_seq, caller_expect = false } }, {}, until_at)
+                    { { group = "board", events = { event }, ops = {}, expect_head = board.applied_seq } }, {}, until_at)
                 if append_err then
                     if threads.mismatch(append_err, "head_mismatch") then
                         return nil, errors.new({ kind = errors.CONFLICT, message = "board changed during invariant evaluation",

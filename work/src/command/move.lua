@@ -77,7 +77,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     for _, item in ipairs(plan.items) do
         local event: domain.Event = { type = consts.EVENTS.MOVE_PREPARED, subject = "i:" .. item.from,
             body = { item = item.from, operation_id = owner.operation_id } }
-        writes[#writes + 1] = { group = event.subject, events = { event }, ops = {}, caller_expect = false, expect_head = plan.source_seq }
+        writes[#writes + 1] = { group = event.subject, events = { event }, ops = {}, expect_head = plan.source_seq }
     end
     local _, perr = writer.system(owner.board_id, "move/" .. owner.operation_id .. "/prepared", writes, {})
     if perr then

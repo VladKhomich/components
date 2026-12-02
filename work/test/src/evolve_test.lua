@@ -218,9 +218,9 @@ local function define()
             local p = { id = "delivery", initial = "ready", states = { { id = "ready", category = "started" } }, map = { open = "ready" } }
             assert(h.call("apply_schema", { declaration = { processes = { p } } }))
             test.is_nil(assert(h.call("get_schema", {})).declaration.processes[1].map)
+            steps.wait_for("mapped item", function() return steps.get(h, id).item.state == "ready" end)
             assert(h.call("apply_schema", { declaration = { fields = { { code = "extra", form = "text" } } } }))
             test.is_nil(assert(h.call("get_schema", {})).declaration.processes[1].map)
-            steps.wait_for("mapped item", function() return steps.get(h, id).item.state == "ready" end)
             local ev = steps.events(h)
             for _, e in ipairs(ev) do
                 if e.type == "kickside.work.events:schema.applied" then

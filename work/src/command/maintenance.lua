@@ -12,14 +12,14 @@ local M = {}
 function M.rank_range(board_id: string, range: types.RankRange, count: integer, trace: types.TraceContext?, deadline: types.Deadline): error?
     local event: types.Event = { trace_context = trace, type = consts.EVENTS.RANK_REBALANCED, subject = "rank",
         body = { range = range, count = count, source = "rebalance" } }
-    local _, err = writer.system(board_id, nil, { { group = "rank", events = { event }, ops = {}, caller_expect = false } }, {}, deadline)
+    local _, err = writer.system(board_id, nil, { { group = "rank", events = { event }, ops = {} } }, {}, deadline)
     return err
 end
 
 function M.rebuild_range(board_id: string, range: types.RecomputeRange, trace: types.TraceContext?, deadline: types.Deadline): error?
     local event: types.Event = { trace_context = trace, type = consts.EVENTS.ROLLUPS_RECOMPUTED, subject = "recompute",
         body = { recompute = range, source = "recompute" } }
-    local _, err = writer.system(board_id, nil, { { group = "recompute", events = { event }, ops = {}, caller_expect = false } }, {}, deadline)
+    local _, err = writer.system(board_id, nil, { { group = "recompute", events = { event }, ops = {} } }, {}, deadline)
     return err
 end
 
@@ -52,7 +52,7 @@ function M.purge_items(client: types.ThreadClient, board_id: string, expired: { 
         local event: types.Event = { type = consts.EVENTS.ITEM_PURGED, subject = subject,
             body = { item = id, actor = writer.actor_id(), at = at, source = "retention" } }
         local _, append_err = threads.append(client, board_id, { { group = subject, ops = {}, events = { event },
-            expect_subject = subject, expect_version = version, caller_expect = false } })
+            expect_subject = subject, expect_version = version } })
         if append_err and not threads.mismatch(append_err, "version_mismatch") then return nil, append_err end
         if not append_err then purged = purged + 1 end
     end
