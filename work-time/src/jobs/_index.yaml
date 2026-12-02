@@ -6,7 +6,7 @@ entries:
   kind: function.lua
   meta:
     type: kickside.retention.owner
-    comment: Drains expired worklogs and retired Time scopes.
+    comment: Drains expired worklogs and retired item scopes.
   source: file://retention_owner.lua
   method: run
   modules: [time]
@@ -26,7 +26,6 @@ entries:
     aggregate_repo: kickside.work.time.persist:aggregate_repo
     item_repo: kickside.work.time.persist:item_repo
     attachment_repo: kickside.work.time.persist:attachment_repo
-    mark_repo: kickside.work.time.persist:mark_repo
     types: kickside.work.time:types
     dates: kickside.work.time.domain:dates
     estimate: kickside.work.time.domain:estimate
