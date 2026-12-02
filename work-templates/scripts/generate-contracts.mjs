@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
 const root = new URL('../', import.meta.url)
-const { definitions, contracts, tools } = JSON.parse(await readFile(new URL('contract-sources/vocabulary.json', root), 'utf8'))
+const { definitions, contracts, events, tools } = JSON.parse(await readFile(new URL('contract-sources/vocabulary.json', root), 'utf8'))
 const check = process.argv.includes('--check')
 
 function expand(value) {
@@ -40,6 +40,10 @@ function quoted(schema) {
 
 await output('src/_index.yaml', source => block(source, 'contracts', () =>
   contracts.replace(/'({[^\n]+})'/g, (_, schema) => quoted(expand(JSON.parse(schema))))
+    .replace(/@work_schema\(([^)]+)\)/g, (_, name) => JSON.stringify(expand(definitions[name])))))
+
+await output('src/events/_index.yaml', source => block(source, 'events', () =>
+  events.replace(/'({[^\n]+})'/g, (_, schema) => quoted(expand(JSON.parse(schema))))
     .replace(/@work_schema\(([^)]+)\)/g, (_, name) => JSON.stringify(expand(definitions[name])))))
 
 await output('src/traits/_index.yaml', source => block(source, 'tools', content => {

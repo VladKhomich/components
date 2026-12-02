@@ -2,6 +2,7 @@
 version: '1.0'
 namespace: kickside.work.templates.events
 entries:
+# BEGIN generated events
 - name: template.published
   kind: registry.entry
   meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}
@@ -10,3 +11,4 @@ entries:
   kind: registry.entry
   meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}
   schema: {"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."}},"required":["template_id","version","schema_generation"],"additionalProperties":false}
+# END generated events
