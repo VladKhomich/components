@@ -1479,7 +1479,8 @@ against its captured sequence, attachment, configuration and revision; inconsist
 registrations fail closed. Schema reads retain the plugin intent from their schema
 snapshot and validate sampled projection registrations against it. Plugin tools
 resolve through `kickside.agents:tools`; incomplete MCP scope descriptors refuse
-with `plugin_tool_invalid` before trait compilation.
+with `plugin_tool_invalid` before trait compilation. A trait configured with a
+catalog ID returns the native lookup or access error if the actor cannot read it.
 
 DataError transport fields use only the shared contract's allowed codes; native
 kind, retryability and condition code live inside `details`. Retention reports
