@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local time = require("time")
+local uuid = require("uuid")
 local json = require("json")
 local sql = require("sql")
 local clock = require("clock")
@@ -29,7 +30,7 @@ local function define()
             local dialect = db:type()
             local future = clock.offset(1, time.now())
             local first = assert(operations.retirement_candidate(db, dialect, board.id, future))
-            local second = assert(operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
+            local second = assert(operations.retirement_candidate(db, dialect, board.id, future,
                 assert(json.encode({ at = first.retention_at, id = first.operation_id }))))
             local selected = { [first.operation_id :: string] = true, [second.operation_id :: string] = true }
             test.eq(first.eligible, 1)
@@ -39,13 +40,41 @@ local function define()
             local premature, premature_err = operations.retirement_candidate(db, dialect, board.id, first.retention_at :: string)
             test.is_nil(premature_err)
             test.is_nil(premature)
-            local named = assert(operations.retirement_candidate(db, dialect, board.id, future, "bulk", "second"))
-            test.eq(named.operation_id, started[2].bulk_id)
-            local exhausted, exhausted_err = operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
+            local by_key = { [first.key :: string] = first.operation_id, [second.key :: string] = second.operation_id }
+            test.eq(by_key.second, started[2].bulk_id)
+            local exhausted, exhausted_err = operations.retirement_candidate(db, dialect, board.id, future,
                 assert(json.encode({ at = second.retention_at, id = second.operation_id })))
             test.is_nil(exhausted_err)
             test.is_nil(exhausted)
             db:release()
+        end)
+
+        test.it("holds an expired operation key until the retention owner releases it", function()
+            local board = fixture.board()
+            local key = "retained-operation-key"
+            local expired_id = uuid.v4()
+            local db = assert(sql.get("app:db"))
+            local tx = assert(db:begin())
+            assert(operations.insert(tx, board.id, expired_id, "bulk", key, "expired-request", board.actor:id(),
+                assert(json.encode({ captured_at = "2000-01-01T00:00:00Z" })), {}))
+            assert(operations.cancel(tx, board.id, expired_id))
+            assert(tx:commit())
+            db:release()
+
+            local request = { key = key, query = {}, ops_template = { { op = "set", values = { title = "Reuse" } } } }
+            local result, err = board.call("bulk", request)
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(err:details().code, "idempotency_conflict")
+            test.eq(steps.count_rows("kickside_work_operation", board.id), 1)
+
+            steps.retention_sweep(function(): boolean
+                return steps.count_rows("kickside_work_operation", board.id) == 0
+            end, function() return steps.retention_run(time.now():add(366 * 24 * time.HOUR)) end)
+            local reused = steps.call(board, "bulk", request)
+            test.is_true(reused.bulk_id ~= expired_id)
+            steps.wait_for_slot(reused.job_id :: string)
+            test.eq(steps.call(board, "bulk_status", { bulk_id = reused.bulk_id }).status, "done")
         end)
 
         test.it("collects a receipt only when the supplied sequence reaches its committed fact", function()
@@ -121,8 +150,9 @@ local function define()
             local db = assert(sql.get("app:db"))
             local tx = assert(db:begin())
             local future = clock.offset(1, time.now())
-            local row = assert(operations.retirement_candidate(tx, db:type(), board.id, future, "bulk", "cancelled-before-write"))
+            local row = assert(operations.retirement_candidate(tx, db:type(), board.id, future))
             test.eq(row.operation_id, id)
+            test.eq(row.key, "cancelled-before-write")
             test.eq(row.eligible, 1)
             local early, early_err = operations.delete_retirable(tx, db:type(), board.id, id, row.retention_at :: string)
             test.is_nil(early_err)
