@@ -4,7 +4,6 @@ local storage = require("storage")
 -- Batches can be delivered again before the cursor advances; the fold skips events
 -- at or below board.applied_seq, which commits with the folded rows.
 local jobs = require("jobs")
-local logger = require("logger")
 local database = require("database")
 local board_fold = require("board_fold")
 local sql = require("sql")
@@ -36,9 +35,7 @@ function M.run(raw: unknown): (storage.ProjectionOutput?, error?)
     for _, job_id in ipairs(wakes) do
         if job_id ~= "" then
             local _, wake_err = jobs.wake_job(job_id, { control = true, ensure_due = true })
-            if wake_err then
-                logger:warn("Work projection job wake failed", { board_id = board_id, job_id = job_id, error = tostring(wake_err) })
-            end
+            if wake_err then return nil, wake_err end
         end
     end
     return { body = input.projection and input.projection.body or {}, last_seq = folded.last_seq }, nil

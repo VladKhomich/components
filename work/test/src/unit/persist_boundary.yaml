@@ -29,3 +29,10 @@ entries:
   method: publication
   modules: [registry, sql, uuid, time, funcs]
   imports: *persist_boundary_imports
+- name: projection_wake_error_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://persist_boundary_test.lua
+  method: wake
+  modules: [registry, sql, uuid, time, funcs]
+  imports: *persist_boundary_imports

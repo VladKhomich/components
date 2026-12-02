@@ -107,8 +107,48 @@ local function publication()
     end)
 end
 
+local function wake()
+    test.describe("Work projection job wake", function()
+        test.it("returns a retryable wake error after the fold commits", function()
+            local funcs = require("funcs")
+            local source = assert(registry.get("kickside.work.persist:projection"))
+            local target = "app:projection_wake_probe"
+            local fold = "app:projection_fold_stub"
+            local jobs = "app:projection_jobs_stub"
+            local data = source.data
+            data.imports.jobs = jobs
+            data.imports.board_fold = fold
+            local changes = assert(registry.snapshot()):changes()
+            changes:create({id = fold, kind = "library.lua", data = {source = [[
+                return {fold = function(_, _, _, _, _, to_seq)
+                    return {last_seq = to_seq, reindex_job = "fixture reindex"}
+                end}
+            ]]}})
+            changes:create({id = jobs, kind = "library.lua", data = {source = [[
+                return {wake_job = function()
+                    return nil, errors.new({kind = errors.UNAVAILABLE, retryable = true,
+                        message = "fixture wake unavailable", details = {code = "fixture_wake_failed"}})
+                end}
+            ]]}})
+            changes:create({id = target, kind = source.kind, data = data})
+            assert(changes:apply())
+            local result, err = funcs.call(target, {thread_id = uuid.v4(), range = {to_seq = 1}})
+            local cleanup = assert(registry.snapshot()):changes()
+            cleanup:delete(target)
+            cleanup:delete(jobs)
+            cleanup:delete(fold)
+            assert(cleanup:apply())
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.is_true(err:retryable())
+            test.eq(err:details().code, "fixture_wake_failed")
+        end)
+    end)
+end
+
 return {
     run = test.run_cases(define),
     configuration = test.run_cases(configuration),
     publication = test.run_cases(publication),
+    wake = test.run_cases(wake),
 }
