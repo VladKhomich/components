@@ -268,6 +268,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -284,6 +285,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -361,6 +363,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch

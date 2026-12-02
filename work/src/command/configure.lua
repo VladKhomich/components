@@ -2,6 +2,7 @@
 -- Plugin configuration is validated at the attachment and recorded on the board thread.
 local storage_types = require("storage_types")
 local catalog = require("catalog")
+local plugin_lifecycle = require("plugin_lifecycle")
 local funcs = require("funcs")
 local defaults = require("defaults")
 local schema_commands = require("schema_commands")
@@ -49,6 +50,8 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
     end
     local deadline, deadline_err = limits.deadline("command_deadline_ms")
     if deadline_err or not deadline then return nil, deadline_err end
+    local reconcile_err = plugin_lifecycle.reconcile(request.board_id)
+    if reconcile_err then return nil, reconcile_err end
     local selected = snapshot.plugin
     local seq, err
     if config == nil then

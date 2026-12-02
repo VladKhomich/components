@@ -8,11 +8,14 @@ local database = require("database")
 local repository = require("repository")
 local operation_commands = require("operation_commands")
 local limits = require("limits")
+local plugin_lifecycle = require("plugin_lifecycle")
 local M = {}
 
 function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?, error?)
     local err = writer.require_access(request.board_id, writer.write_access())
     if err then return nil, err end
+    local reconcile_err = plugin_lifecycle.reconcile(request.board_id)
+    if reconcile_err then return nil, reconcile_err end
     for _, op in ipairs(request.ops_template) do
         if op.item ~= nil or op.op == "create" then return nil, errors.new({ kind = errors.INVALID, message = "bulk templates address each selected item", details = { code = "bulk_template_item" } }) end
     end
@@ -49,6 +52,8 @@ end
 function M.cancel(request: work_types.OperationLocator): (work_types.OperationStatus?, error?)
     local owner, err = operation_commands.owner(request, "bulk")
     if err or not owner then return nil, err end
+    local reconcile_err = plugin_lifecycle.reconcile(owner.board_id)
+    if reconcile_err then return nil, reconcile_err end
     if owner.status == "pending" or owner.status == "running" then
         local _, cerr = database.with_db(function(db) return repository.cancel(db, owner.board_id, owner.operation_id) end)
         if cerr then return nil, cerr end

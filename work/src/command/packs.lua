@@ -8,11 +8,14 @@ local writer = require("writer")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local operations = require("operations")
+local plugin_lifecycle = require("plugin_lifecycle")
 local M = {}
 function M.apply(request: work_types.PackRequest): (work_types.PackResult?, error?)
     local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
     if not request.key or request.key == "" then return nil, failure.invalid("pack key is required") end
+    local reconcile_err = plugin_lifecycle.reconcile(request.board_id)
+    if reconcile_err then return nil, reconcile_err end
     local hashed = receipts.request_hash({ board_id = request.board_id, pack = request.pack, version = request.version,
         expected_generation = request.expected_generation, starter = request.starter, maps = request.maps,
         resolutions = request.resolutions, declaration = request.declaration, plugin_configs = request.plugin_configs })

@@ -343,6 +343,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -359,6 +360,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -474,6 +476,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:operation_job_declarations
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
@@ -495,6 +498,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -530,6 +534,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
@@ -542,8 +547,11 @@ entries:
   source: file://board.lua
   method: resume_migration
   security:
+    groups: [kickside.work.security:plugins]
     policies:
     - kickside.work.security:database_config
+    - kickside.work.security:plugin_describe
+    - kickside.work.security:plugin_job_declaration
   imports: *board_imports
 - name: apply
   kind: function.lua
@@ -553,6 +561,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -687,6 +696,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
@@ -724,6 +734,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:operation_job_declarations
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
@@ -778,6 +789,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:operation_job_declarations
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
@@ -796,8 +808,11 @@ entries:
   source: file://board.lua
   method: cancel_bulk
   security:
+    groups: [kickside.work.security:plugins]
     policies:
     - kickside.work.security:database_config
+    - kickside.work.security:plugin_describe
+    - kickside.work.security:plugin_job_declaration
   imports: *board_imports
 - name: plan_move
   kind: function.lua
@@ -818,6 +833,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:operation_job_declarations
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
@@ -840,6 +856,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -853,6 +870,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call

@@ -67,6 +67,7 @@ entries:
     identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules
     plan_rules: kickside.work.domain:plans
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
 - name: sync
   kind: function.lua
   meta: {private: true}
@@ -122,6 +123,7 @@ entries:
   source: file://schema_commands.lua
   modules: [funcs]
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     board_repo: kickside.work.persist:board_repo
     schema_repo: kickside.work.persist:schema_repo
     job_repo: kickside.work.persist:job_repo
@@ -230,6 +232,7 @@ entries:
   source: file://configure.lua
   modules: [funcs]
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     defaults: kickside.work.settings:defaults
@@ -382,6 +385,7 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     operation_status: kickside.work.domain:operations
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
@@ -425,6 +429,7 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     threads: kickside.work.command:threads
     operation_status: kickside.work.domain:operations
     access: kickside.work.read:access
@@ -476,6 +481,7 @@ entries:
   modules:
   - funcs
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     work_types: kickside.work:types
     planner: kickside.work.command:pack_plan
     receipts: kickside.work.command:receipts
