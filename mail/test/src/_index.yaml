@@ -178,6 +178,7 @@ entries:
       delivery_wait: app.mail_harness:delivery_wait
       failure: kickside.mail.domain:failure
       library_fixtures: app.mail_library_harness:fixtures
+      render: kickside.mail.render:render
   - name: dep.blocks
     kind: ns.dependency
     component: kickside/blocks

@@ -248,7 +248,7 @@ invalid_address                        Use valid email addresses or supported us
 invalid_attachment                     Provide a supported attachment reference.
 invalid_attachment_filename            Provide a safe filename for the attachment.
 invalid_attachment_size                Provide an attachment with a valid byte length.
-invalid_body                           Provide text and HTML bodies as strings.
+invalid_body                           Provide text and HTML bodies as strings. Rendered text uses valid UTF-8.
 invalid_config                         Complete Mail or its provider's configuration.
 invalid_content_id                     Use a valid Content-ID for an inline attachment.
 invalid_header_text                    Remove control characters from the mail header.

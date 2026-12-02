@@ -12,14 +12,20 @@ local asset_refs = require("asset_refs")
 local M = {}
 local TEXT_WIDTH = 72
 
-local function wrap_line(line: string): string
-    if assert(utf8.len(line), "Invalid UTF-8 line") <= TEXT_WIDTH then return line end
+local function wrap_line(line: string): (string?, error?)
+    local line_width = utf8.len(line)
+    if not line_width then
+        return nil, errors.new({kind = errors.INVALID, message = "Mail template text must be UTF-8",
+            retryable = false, details = {code = "invalid_body"}})
+    end
+    if line_width <= TEXT_WIDTH then return line, nil end
 
     local lines = {}
     local current = ""
     local width = 0
     for space, word in line:gmatch("([ \t]*)([^ \t]+)") do
-        local word_width = assert(utf8.len(word), "Invalid UTF-8 word")
+        -- ASCII whitespace splits the validated line at UTF-8 character boundaries.
+        local word_width = utf8.len(word) :: integer
         if width > 0 and width + #space + word_width > TEXT_WIDTH then
             lines[#lines + 1] = current
             current, width = word, word_width
@@ -29,7 +35,17 @@ local function wrap_line(line: string): string
         end
     end
     lines[#lines + 1] = current .. line:match("[ \t]*$")
-    return table.concat(lines, "\n")
+    return table.concat(lines, "\n"), nil
+end
+
+local function wrap_text(text: string): (string?, error?)
+    local lines = {}
+    for line, breaks in text:gmatch("([^\r\n]*)([\r\n]*)") do
+        local wrapped, err = wrap_line(line)
+        if err then return nil, err end
+        lines[#lines + 1] = wrapped .. breaks
+    end
+    return table.concat(lines), nil
 end
 
 function M.face_error(item: types.ResourceKey, face: string, err: error, engine: boolean?): error
@@ -115,17 +131,14 @@ function M.faces(item: types.ResourceContent, vars: unknown, values: types.Rende
     local text, text_err = M.render_face(item, "text", text_set, name, context)
     if text_err then return nil, text_err end
     if not text:find("%S") then return nil, M.face_error(item, "text", empty_body("text")) end
-    if not utf8.len(text) then
-        return nil, M.face_error(item, "text", errors.new({kind = errors.INVALID, message = "Mail template text must be UTF-8",
-            retryable = false, details = {code = "invalid_body"}}))
-    end
+    local wrapped, wrap_err = wrap_text(text)
+    if wrap_err then return nil, M.face_error(item, "text", wrap_err) end
     local assets = values.assets or {}
     local asset_context = asset_refs.context(assets, attachments)
     context.assets = asset_context
     local body, body_err = M.render_face(item, "html", html_set, name, context)
     if body_err then return nil, body_err end
     if not body:find("%S") then return nil, M.face_error(item, "html", empty_body("html")) end
-    local wrapped = (text:gsub("[^\r\n]+", wrap_line))
     local text_limit = message.body_error(wrapped, nil)
     if text_limit then return nil, M.face_error(item, "text", text_limit) end
     return {subject = subject :: string, html = body, text = wrapped,
