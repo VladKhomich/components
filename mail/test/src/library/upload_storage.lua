@@ -30,7 +30,10 @@ local function get(id: string)
     end
     function storage:remove(path: string)
         local pause = ctx.get("mail_fixture_upload_pause")
-        if pause and path == pause.path then threads_fixture.pause(pause.gate) end
+        if pause and path == pause.path then
+            local _, err = threads_fixture.pause(pause.gate)
+            if err then return nil, err end
+        end
         return volume:remove(path)
     end
     function storage:signed_url()

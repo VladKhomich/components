@@ -15,7 +15,6 @@ entries:
     rows: app:rows
     jobs: kickside.core.jobs:jobs
     clock: kickside.work.domain:clock
-    policy: kickside.work.domain:policy
 - name: stage_delivery_actor
   kind: function.lua
   source: file://stage_delivery_actor.lua

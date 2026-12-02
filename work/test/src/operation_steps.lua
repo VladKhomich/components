@@ -18,7 +18,7 @@ local function gate(h: fixture.Handle, release: boolean?, principal_id: string?,
         stop_after = CASE WHEN excluded.released = 1 THEN 0 ELSE work_deferred_gate.stop_after END]],
         { h.id, principal_id or h.actor:id(), release and 1 or 0, principal_id and 1 or 0, mode or "execution" }))
     db:release()
-    if release then gates.released(h.id, "work_deferred_gate") end
+    if release then assert(gates.released(h.id, "work_deferred_gate")) end
 end
 local function finished(h: fixture.Handle, id: unknown): Status
     local request = { bulk_id = id }
@@ -51,7 +51,7 @@ local function release(h: fixture.Handle, gate_name: string)
     local db = assert(sql.get("app:db"))
     assert(db:execute("UPDATE " .. gate_name .. " SET released = 1 WHERE board_id = $1", { h.id }))
     db:release()
-    gates.released(h.id, gate_name)
+    assert(gates.released(h.id, gate_name))
 end
 local owned: { fixture.Handle } = {}
 local function board(options: { bare: boolean?, declaration: unknown? }?): fixture.Handle

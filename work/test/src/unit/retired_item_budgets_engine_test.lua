@@ -7,7 +7,6 @@ local steps=require("steps")
 local database = require("database")
 local limits=require("limits")
 local retention_repo = require("retention_repo")
-local policy = require("policy")
 local sql=require("sql")
 local clock=require("clock")
 local function define()
@@ -82,7 +81,7 @@ local function define()
             end
             local now = clock.deadline(0, time.now():add(366 * 24 * time.HOUR))
             local db = assert(database.open())
-            local cutoff = steps.retention_visit(db, h.id, policy.DEFAULTS, now).cutoffs
+            local cutoff = steps.retention_visit(db, h.id, now).cutoffs
             local tx = assert(db:begin())
             local cursor: string? = nil
             local generations, approvals, exhausted = false, false, false

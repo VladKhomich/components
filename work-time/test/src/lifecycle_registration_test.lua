@@ -28,6 +28,15 @@ local function define()
             test.eq(failure:details().code, "board_creation_denied")
         end)
 
+        test.it("lets a member discover both Work Time Automation triggers", function()
+            local ports = assert(scoped.member().call("automation_ports", {}))
+            local found: { [string]: string } = {}
+            for _, port in ipairs(ports) do found[port.id] = port.data.event end
+            local events = "kickside.work.time.events:"
+            test.eq(found[events .. "worklog_changed_port"], events .. "worklog.changed")
+            test.eq(found[events .. "over_estimate_port"], events .. "time.over_estimate")
+        end)
+
         test.it("registers a Work-managed projection when a board enables Time", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)

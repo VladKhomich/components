@@ -10,7 +10,7 @@ function M.validate(input: unknown): (unknown, error?)
         if err then return nil, err end
         return { valid = true }, nil
     end
-    local _, err = policy.effective({}, { [request.key] = request.value } :: types.PolicyDecl)
+    local err = policy.check({ [request.key] = request.value } :: types.PolicyDecl)
     if err then return nil, err end
     return { valid = true }, nil
 end

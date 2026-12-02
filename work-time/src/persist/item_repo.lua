@@ -78,16 +78,6 @@ function M.retired(ex: sql.DB | sql.Transaction, cutoff_ms: integer, limit: inte
     return rows :: { { attachment_id: string, item_id: string, retired_at_ms: integer } }?, err
 end
 
-function M.remove_keys(tx: sql.Transaction, attachment: string, limit: integer): (integer?, error?)
-    local keys, err = M.page_keys(tx, attachment, "", limit)
-    if err or not keys then return nil, err end
-    for _, key in ipairs(keys) do
-        local _, remove_err = M.drain(tx, attachment, key.item_id)
-        if remove_err then return nil, remove_err end
-    end
-    return #keys, nil
-end
-
 function M.drain(tx: sql.Transaction, attachment: string, item: string): (boolean?, error?)
     local _, err = tx:execute("DELETE FROM kickside_work_time_item WHERE attachment_id = $1 AND item_id = $2",
         { attachment, item })

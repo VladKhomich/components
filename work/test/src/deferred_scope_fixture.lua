@@ -11,7 +11,11 @@ local function resolve(input)
         db:release()
         if waiting[1] then
             gates.arrived()
-            assert(gates.wait_for_release(waiting[1].board_id, "work_deferred_gate"), "deferred fixture was never released")
+            local released, err = gates.wait_for_release(waiting[1].board_id, "work_deferred_gate")
+            if err then return nil, err end
+            if not released then
+                return nil, errors.new({ kind = errors.TIMEOUT, message = "deferred fixture waits for its test release" })
+            end
         end
     end
     local client = assert(assert(contract.get("kickside.contract:scope_resolver")):open("app:real_scope_resolver"))

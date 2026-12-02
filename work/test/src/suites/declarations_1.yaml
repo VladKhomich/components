@@ -210,7 +210,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    policy: kickside.work.domain:policy
 - name: board_retention_backlog_test
   kind: function.lua
   meta:
