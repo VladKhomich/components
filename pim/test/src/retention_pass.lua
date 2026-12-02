@@ -43,7 +43,8 @@ local function run(input)
         page.observation = observation
         return page, nil
     end)
-    return assert(result, tostring(err))
+    assert(result, tostring(err))
+    return result
 end
 
 return { run = run }
