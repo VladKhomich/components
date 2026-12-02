@@ -161,7 +161,6 @@ entries:
       message_repo: kickside.mail.persist:message_repo
       preview_repo: kickside.mail.persist:preview_repo
       content: kickside.mail.read:content
-      scratch: kickside.mail.render:scratch
       live_repo: kickside.mail.persist:live_repo
       thread_events: kickside.mail.read:thread_events
       upload_ref_repo: kickside.mail.persist:upload_ref_repo

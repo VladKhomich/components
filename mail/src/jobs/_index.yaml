@@ -31,8 +31,6 @@ entries:
         - kickside.core.security:module_access
         - kickside.mail.security:library_threads_read
         - kickside.mail.security:asset_reaper
-        - kickside.mail.security:scratch_sets
-        - kickside.mail.security:scratch_entries
   - name: library_sync
     kind: function.lua
     meta: {private: true, type: kickside.core.jobs.worker}

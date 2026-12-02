@@ -23,26 +23,16 @@ local function remove(overlay: registry.Snapshot, ids: {string}): (boolean?, err
     return true, nil
 end
 
-function M.clear_workspace(previews: {[string]: boolean}?): (boolean?, error?)
+function M.clear_workspace(): (boolean?, error?)
     local overlay, err = registry.overlay(jet.draft_owner)
     if err then return nil, err end
     local entries, list_err = overlay:entries()
     if list_err then return nil, list_err end
     local ids: {string} = {}
     for _, entry in ipairs(entries) do
-        local boundary = entry.id:find(".", #jet.draft_namespace + 1, true)
-        if not previews or (boundary and previews[entry.id:sub(1, boundary)]) then
-            ids[#ids + 1] = entry.id
-        end
+        ids[#ids + 1] = entry.id
     end
     return remove(overlay, ids)
-end
-
-function M.clear_expired(ids: {string}): (boolean?, error?)
-    if #ids == 0 then return true, nil end
-    local previews: {[string]: boolean} = {}
-    for _, id in ipairs(ids) do previews[jet.scratch_namespace(id)] = true end
-    return M.clear_workspace(previews)
 end
 
 local function open(selected: {types.ResourceContent}, checked: {types.ResourceContent},

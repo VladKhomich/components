@@ -101,12 +101,6 @@ local function preview(input: types.EditPreview, bind: boolean): (types.Rendered
     local values = globals.data(appearance :: types.Appearance)
     local id = uuid.v4()
     local expires_at = time.now():unix() + 15 * 60
-    -- The reservation survives cancellation during scratch rendering.
-    local _, reserve_err = database.with_db(function(ex: database.Executor): (boolean?, error?)
-        return preview_repo.reserve(ex, id, expires_at)
-    end)
-    if reserve_err then return nil, reserve_err end
-    notify.retention()
     local rendered, render_err = database.with_tx(function(tx: database.Transaction, dialect: string): (types.Rendered | types.DraftPreview | nil, error?)
         local _, lock_err = library_repo.lock(tx, dialect)
         if lock_err then return nil, lock_err end
@@ -148,40 +142,31 @@ local function preview(input: types.EditPreview, bind: boolean): (types.Rendered
         if dependency_err then return nil, dependency_err end
 
         local vars = input.vars or item.samples
-        local reserved, expiry_err = preview_repo.get(tx, id)
-        if expiry_err then return nil, expiry_err end
-        if not reserved or policy.expired(reserved.expires_at, time.now():unix()) then
+        if policy.expired(expires_at, time.now():unix()) then
             return nil, resources.error(errors.INVALID, "mail_preview_expired", "Start a new preview")
         end
         local _, clear_err = scratch.clear_workspace()
         if clear_err then return nil, clear_err end
         if not bind then
-            local result, draft_err = scratch.render(id, items, item, vars, candidates, values, input.attachments)
-            if draft_err then return nil, draft_err end
-            local _, discard_err = preview_repo.discard(tx, id)
-            if discard_err then return nil, discard_err end
-            return result, nil
+            return scratch.render(id, items, item, vars, candidates, values, input.attachments)
         end
         local result, draft_err = scratch.preview(id, items, item, vars, candidates, dependants, values, input.attachments)
         if draft_err then return nil, draft_err end
-        if #result.errors ~= 0 then
-            local _, discard_err = preview_repo.discard(tx, id)
-            if discard_err then return nil, discard_err end
-            return result, nil
-        end
+        if #result.errors ~= 0 then return result, nil end
         local hash, hash_err = edits.preview_digest(operation :: string, set :: edits.CandidateSet, batch)
         if hash_err then return nil, hash_err end
-        local completed, complete_err = preview_repo.complete(tx, {id = id, actor = author :: string,
+        local _, complete_err = preview_repo.complete(tx, {id = id, actor = author :: string,
             operation = operation :: string, digest = hash :: string, expected = set.expected, expires_at = expires_at})
         if complete_err then return nil, complete_err end
-        if not completed then
-            return nil, resources.error(errors.CONFLICT, "mail_preview_expired", "Start a new preview")
-        end
         result.preview_id = id
         return result, nil
     end)
     if render_err then return nil, render_err end
     local output = rendered :: types.DraftPreview
+    if output.preview_id then
+        local notify_err = notify.retention()
+        if notify_err then return nil, notify_err end
+    end
     if output.html then
         local inline, inline_err = live_preview.inline_assets(output :: types.Rendered, input.attachments)
         if inline_err then return nil, inline_err end

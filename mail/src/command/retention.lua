@@ -9,7 +9,6 @@ local outbox = require("outbox")
 local policy = require("policy")
 local preview_repo = require("preview_repo")
 local repo = require("message_repo")
-local scratch = require("scratch")
 local funcs = require("funcs")
 local upload_refs = require("upload_ref_repo")
 local history = require("history_repo")
@@ -83,8 +82,6 @@ local function prune_previews(now: integer): (integer?, error?)
     end)
     if err then return nil, err end
     if #ids > 0 then
-        local _, clear_err = scratch.clear_expired(ids)
-        if clear_err then return nil, clear_err end
         local _, prune_err = database.with_tx(function(tx: database.Transaction): (boolean?, error?)
             return preview_repo.prune(tx, ids)
         end)
