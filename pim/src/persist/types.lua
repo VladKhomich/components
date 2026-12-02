@@ -67,7 +67,6 @@ type Candidates = { kind: "ids", ids: { string } }
 type ItemFilter = { family: string?, status: string?, root_id: string?, parent_id: string? }
 type Tombstone = { product_id: string, updated_seq: integer }
 type Position = domain_types.SweepPosition
-type Cleanup = { catalog_id: string, cleaned: integer }
 type Key = string|integer
 type Cursor = { at:string, keys:{ Key }}
 type ArchivePage = { removed: integer, spent: integer, cursor: Cursor? }
@@ -112,7 +111,6 @@ return {
     ItemFilter = ItemFilter,
     Tombstone = Tombstone,
     Position = Position,
-    Cleanup = Cleanup,
     Key = Key,
     Cursor = Cursor,
     ArchivePage = ArchivePage,

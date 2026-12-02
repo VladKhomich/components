@@ -126,7 +126,6 @@ function M.sweep_position(position: domain_types.SweepPosition, progress: domain
         product_after = more and not restart and progress.cycle or "",
         deadline_ms = progress.scan_more and deadline or nil,
         pending = progress.scan_more and progress.backlog and 1 or 0,
-        cleanup_turn = progress.cleanup_turn,
     }, more, not due and deadline or nil
 end
 

@@ -109,7 +109,7 @@ What Kickside supplies and PIM does not rebuild:
 | Configuration | `kickside.settings:definition` (admin-editable deployment defaults) |
 | UI | `view.component` tags loaded by `loadByTagName`, `ui.nav_item`; Inbox review Block for optional proposal routing |
 
-One initial migration creates the catalog, asset ledger, merge, retention, release-job, schema-work and teardown-queue tables in both SQL dialects. The first retention sweep writes the position.
+One initial migration creates the catalog, asset ledger, merge, retention, release-job and schema-work tables in both SQL dialects. The first retention sweep writes the position.
 
 Native error codes identify conditions across entrypoints. Local infrastructure errors use `contract_unavailable`, `database_unavailable`, `row_corrupt` or `internal`; malformed stored JSON and required SQL columns share `row_corrupt`. Domain request conditions such as `unknown_source`, `proposal_not_found`, and `removal_target_not_found` retain distinct codes. Context wrapping preserves the received kind, retryability and details.
 
@@ -614,13 +614,12 @@ cursor. Failure state lives only on the Jobs row (`last_error`, read with
 `jobs.get_job` through `catalog.rebuild_job`); public meta shows it as
 `rebuild_error` while the rebuild is pending. `kickside.pim.jobs:owner` (`kickside.retention.owner`) purges trash past
 its window, change rows and tombstones past theirs. Each invocation shares the
-configured row budget (500 by default) across global creation and receipt expiry,
-teardown, and active catalog retention. Teardown and active retention also share
-the configured visit limit (ten by default). Both phases get a share when work
-is queued in both, and they alternate when the limit is one. One catalog receives
-at most 50 rows. The singleton `retention` row persists the catalog scan
-position, the next phase at a one-catalog limit, pending work and the minimum future deadline;
-each catalog retains its trash/archive keysets and row-class rotation. A version conflict keeps
+configured row budget (500 by default) across global creation and receipt expiry
+and active catalog retention. Each invocation visits at most the configured
+catalog limit (ten by default). One catalog receives at most 50 rows. The
+singleton `retention` row persists the catalog scan position, pending work and
+the minimum future deadline. Each catalog retains its trash/archive keysets
+and row-class rotation. A version conflict keeps
 the product and advances the scan so other rows and catalogs still progress.
 `sweep_complete` marks the end of one sweep; `needs_continue` also signals work
 deferred by a version conflict. Catalog failures retain their native errors
@@ -715,10 +714,10 @@ defaults and catalog overrides through shared controls. Event retention stays th
 `catalog_event_retention_days`, because it is fixed in the binding's
 `meta.retention`.
 
-Maintenance shares catalog slots between teardown visits and the ordinary catalog
-sweep. The sweep seeks a bounded page of catalog keys from its durable checkpoint.
-A key queued for teardown consumes a slot and advances the checkpoint without
-ordinary retention. One lookahead key indicates whether the sweep should continue.
+Maintenance seeks a bounded page of catalog keys from its durable checkpoint
+and checks their deletion state through Component. A deleting catalog advances
+the checkpoint without ordinary retention. One lookahead key indicates whether
+the sweep should continue.
 
 ## 6. Commands
 
@@ -1406,7 +1405,7 @@ Proposals expire after 30 days, including pending proposals.
 | Plugin declaration becomes invalid or missing | lifecycle fails for that plugin with structured `problem`; existing attachment and projections remain; host and other plugins continue |
 | Plugin worker fails | that projection parks; progress and error remain visible; host and other plugins continue |
 | Plugin UI tag missing | the shell's own view |
-| Catalog deleted | `deletable` requires component DELETE access or a framework maintenance identity before changing rows; a supplied `component_id` context grants no authority. It spends one 500-row budget across generated tables and every fixed catalog row class, including merge intent, release jobs and schema work; partial commits atomically enqueue the catalog in the retention owner's durable cleanup queue and answer success so Core can unregister the component. Fresh retention invocations resume bounded per-catalog shares from durable rows within their overall 500-row budget, excluding queued catalogs from ordinary trash retention. Generated tables are dropped after their rows drain. The cleanup queue retains completion until `lifecycle_report.component_deleted` succeeds, so no lifecycle report precedes removal of every PIM-owned row and a restart between pages or before reporting loses no work. The reaper deletes owned components children-first and purges the thread |
+| Catalog deleted | `deletable` requires component DELETE access or a framework maintenance identity before changing rows. Core's deletion fence stays active while the delete job invokes each page. A page reaps up to ten adopted assets and spends the rest of its 500-row budget across generated tables and fixed catalog row classes, including merge intent, release jobs and schema work. An active adoption lease makes the job retry at lease expiry when the page cannot progress. PIM returns a continuation after a partial page and drops generated tables after their rows drain. PIM calls `lifecycle_report.component_deleted` after all owned data is gone, then Core unregisters the component and purges its thread. |
 
 ## 16. Limits and scale
 
@@ -1537,9 +1536,9 @@ teardown drains the entire ownership ledger before reporting completion.
 
 
 One owner invocation has a shared budget of 500 examined/deleted rows and visits
-at most ten catalogs. Teardown reserves at most half the budget, and each
-catalog receives at most 50 rows per pass. Trash and other row classes share
-that catalog budget; exhausted classes rotate. Per-catalog keysets preserve
+at most ten catalogs. Each catalog receives at most 50 rows per pass. Trash
+and other row classes share that catalog budget, and exhausted classes rotate.
+Per-catalog keysets preserve
 trash and archive progress across rotation. Archive candidate pages are indexed
 and bounded even when every examined row is protected. Full pages request
 continuation until that archive scan completes; completed scans stay complete
@@ -1571,11 +1570,10 @@ generated-set cleanup seeks and orders `(col,value_key,product_id)`.
 
 ### Lifecycle and bounded work
 
-Receipt admission shares the catalog fold/teardown lock, requires a live
-catalog, and refuses pending catalog cleanup. Global expiry seeks reclaim receipts
-including absent catalogs; their future eligibility contributes an indexed deadline
-seek. These bounded pages share the existing 500-row
-owner budget. No write-path retention notification is introduced.
+Receipt admission takes the catalog fold and teardown lock and requires a
+catalog row. Global expiry seeks reclaim receipts including absent catalogs.
+Their future eligibility contributes an indexed deadline seek. These bounded
+pages share the 500-row owner budget.
 
 Release publication comparison seeks `(catalog_id, product_id)`; removing a channel
 selects ordered products only from its currently published partial index, so each

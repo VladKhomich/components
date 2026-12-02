@@ -54,40 +54,35 @@ end
 
 
 function M.position(db: persist_types.Executor): (persist_types.Position?, error?)
-    local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending, cleanup_turn FROM kickside_pim_retention WHERE owner_id = 'pim'", {})
+    local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending FROM kickside_pim_retention WHERE owner_id = 'pim'", {})
     if err then return nil, failure.coded(err, "retention_position_read") end
     if not rows or not rows[1] then return nil, nil end
-    local row, derr = codec.decode_row(rows[1], { catalog_id = "text", inclusive = "int", product_after = "text", cleanup_turn = "int" })
+    local row, derr = codec.decode_row(rows[1], { catalog_id = "text", inclusive = "int", product_after = "text" })
     if derr or not row then return nil, derr end
     return { catalog_id = row.catalog_id :: string, inclusive = row.inclusive :: integer, product_after = row.product_after :: string,
-        deadline_ms = tonumber(row.deadline_ms) :: integer?, pending = tonumber(row.pending) :: integer?, cleanup_turn = row.cleanup_turn :: integer }, nil
+        deadline_ms = tonumber(row.deadline_ms) :: integer?, pending = tonumber(row.pending) :: integer? }, nil
 end
 
 function M.advance(db: persist_types.Executor, position: persist_types.Position): (boolean?, error?)
     local _, err = db:execute([[INSERT INTO kickside_pim_retention (owner_id, catalog_id, inclusive, product_after,
-        deadline_ms, pending, cleanup_turn) VALUES ('pim', $1, $2, $3, $4, $5, $6)
+        deadline_ms, pending) VALUES ('pim', $1, $2, $3, $4, $5)
         ON CONFLICT (owner_id) DO UPDATE SET catalog_id = excluded.catalog_id, inclusive = excluded.inclusive,
-            product_after = excluded.product_after, deadline_ms = excluded.deadline_ms, pending = excluded.pending,
-            cleanup_turn = excluded.cleanup_turn
+            product_after = excluded.product_after, deadline_ms = excluded.deadline_ms, pending = excluded.pending
         WHERE kickside_pim_retention.catalog_id <> excluded.catalog_id
             OR kickside_pim_retention.inclusive <> excluded.inclusive
             OR kickside_pim_retention.product_after <> excluded.product_after
             OR kickside_pim_retention.deadline_ms IS DISTINCT FROM excluded.deadline_ms
-            OR kickside_pim_retention.pending <> excluded.pending
-            OR kickside_pim_retention.cleanup_turn <> excluded.cleanup_turn]],
-        { position.catalog_id, position.inclusive, position.product_after, position.deadline_ms or sql.NULL, position.pending or 0, position.cleanup_turn or 0 })
+            OR kickside_pim_retention.pending <> excluded.pending]],
+        { position.catalog_id, position.inclusive, position.product_after, position.deadline_ms or sql.NULL, position.pending or 0 })
     if err then return nil, failure.coded(err, "retention_position_write") end
     return true, nil
 end
 
-local CATALOGS_POSTGRES = [[SELECT page.catalog_id, page.compiled, page.retention_after,
-        COALESCE((SELECT 1 FROM kickside_pim_cleanup AS q WHERE q.catalog_id = page.catalog_id), 0) AS teardown
-        FROM (SELECT catalog_id, compiled, retention_after FROM kickside_pim_catalog
-            WHERE catalog_id COLLATE "C" >= $1 AND (catalog_id COLLATE "C" > $1 OR $2 = 1)
-            ORDER BY catalog_id COLLATE "C" LIMIT $3) AS page ORDER BY page.catalog_id COLLATE "C"]]
+local CATALOGS_POSTGRES = [[SELECT catalog_id, compiled, retention_after FROM kickside_pim_catalog
+    WHERE catalog_id COLLATE "C" >= $1 AND (catalog_id COLLATE "C" > $1 OR $2 = 1)
+    ORDER BY catalog_id COLLATE "C" LIMIT $3]]
 local CATALOGS_SQLITE = CATALOGS_POSTGRES:gsub(' COLLATE "C"', '')
 
--- Take the key page before probing teardown so queued keys can advance the sweep.
 function M.catalogs(db: persist_types.Executor, dialect: string?, position: persist_types.Position, limit: integer): ({ persist_types.Row }?, error?)
     local statement = dialect == sql.type.POSTGRES and CATALOGS_POSTGRES or CATALOGS_SQLITE
     local rows, err = db:query(statement, { position.catalog_id, position.inclusive, limit })
@@ -102,37 +97,6 @@ function M.plugin_catalogs(ex: persist_types.Executor, after: string, limit: int
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do ids[#ids + 1] = row.catalog_id :: string end
     return ids, nil
-end
-
-function M.enqueue_cleanup(tx: persist_types.Executor, catalog_id: string, cleaned: boolean): (boolean?, error?)
-    local _, err = tx:execute([[INSERT INTO kickside_pim_cleanup (catalog_id, cleaned) VALUES ($1, $2)
-        ON CONFLICT (catalog_id) DO UPDATE SET cleaned = excluded.cleaned]], { catalog_id, cleaned and 1 or 0 })
-    if err then return nil, failure.coded(err, "internal") end
-    return true, nil
-end
-
-function M.cleanup_page(db: persist_types.Executor, limit: integer): ({ persist_types.Cleanup }?, error?)
-    local rows, err = db:query("SELECT catalog_id,cleaned FROM kickside_pim_cleanup ORDER BY attempted_at,catalog_id LIMIT $1", { limit })
-    if err then return nil, failure.coded(err, "internal") end
-    local out:{ persist_types.Cleanup } = {}
-    for _, raw in ipairs(rows or {}) do
-        local row, derr = codec.decode_row(raw, { catalog_id = "text", cleaned = "int"})
-        if derr or not row then return nil, derr end
-        out[#out + 1] = { catalog_id = row.catalog_id :: string, cleaned = row.cleaned :: integer }
-    end
-    return out, nil
-end
-
-function M.attempt_cleanup(tx: persist_types.Executor, catalog_id: string, now: string): (boolean?, error?)
-    local _, err = tx:execute("UPDATE kickside_pim_cleanup SET attempted_at=$1 WHERE catalog_id=$2", { now, catalog_id })
-    if err then return nil, failure.coded(err, "internal") end
-    return true, nil
-end
-
-function M.finish_cleanup(tx: persist_types.Executor, catalog_id: string): (boolean?, error?)
-    local _, err = tx:execute("DELETE FROM kickside_pim_cleanup WHERE catalog_id = $1", { catalog_id })
-    if err then return nil, failure.coded(err, "internal") end
-    return true, nil
 end
 
 -- The strict age comparison makes a row eligible in the next timestamp second.
@@ -170,12 +134,6 @@ function M.deadline(db: persist_types.Executor, catalog_id: string, effective: t
         end
     end
     return earliest, nil
-end
-
-function M.cleanup_pending(ex: persist_types.Executor, catalog_id: string): (boolean?, error?)
-    local rows, err = ex:query("SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id = $1", { catalog_id })
-    if err then return nil, failure.coded(err, "internal") end
-    return rows ~= nil and rows[1] ~= nil, nil
 end
 
 local ARCHIVE_CLASSES:{ [string]:{ table:string, at:string, keys:{ string }, filter:string }} = {

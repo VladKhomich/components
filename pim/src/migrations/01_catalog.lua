@@ -226,7 +226,7 @@ local POSTGRES = {
     [[CREATE INDEX kickside_pim_merge_into ON kickside_pim_merge(catalog_id,vocabulary,into_code)]],
     [[CREATE TABLE kickside_pim_retention (
         owner_id text NOT NULL PRIMARY KEY, catalog_id text NOT NULL, inclusive integer NOT NULL, product_after text NOT NULL,
-        deadline_ms bigint, pending integer NOT NULL DEFAULT 0, cleanup_turn integer NOT NULL DEFAULT 0)]],
+        deadline_ms bigint, pending integer NOT NULL DEFAULT 0)]],
     [[CREATE TABLE kickside_pim_release_job (
         catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL, version integer NOT NULL,
         root integer NOT NULL, identity text NOT NULL, channels text, job_id text NOT NULL, trace_context text, completed_at text, created_at text,
@@ -237,9 +237,6 @@ local POSTGRES = {
     [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE done=1]],
     [[CREATE TABLE kickside_pim_schema_work (
         catalog_id text NOT NULL PRIMARY KEY, seq bigint NOT NULL)]],
-    [[CREATE TABLE kickside_pim_cleanup (
-        catalog_id text NOT NULL PRIMARY KEY, cleaned integer NOT NULL, attempted_at text NOT NULL DEFAULT '')]],
-    [[CREATE INDEX kickside_pim_cleanup_attempt ON kickside_pim_cleanup(attempted_at,catalog_id)]],
 }
 
 local SQLITE = {}
@@ -256,7 +253,6 @@ local DROP = {
     "DROP TABLE kickside_pim_import_map",
     "DROP TABLE kickside_pim_import_work",
     "DROP TABLE kickside_pim_receipt",
-    "DROP TABLE kickside_pim_cleanup",
     "DROP TABLE kickside_pim_schema_work",
     "DROP TABLE kickside_pim_release_job",
     "DROP TABLE kickside_pim_retention",

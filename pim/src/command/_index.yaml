@@ -331,7 +331,6 @@ entries:
       writer: kickside.pim.command:writer
       asset_repo: kickside.pim.persist:asset_repo
       consts: kickside.pim.domain:consts
-      maintenance_repo: kickside.pim.persist:maintenance_repo
       failure: kickside.pim.domain:failure
       types: kickside.pim:types
       database: kickside.pim.persist:db

@@ -47,7 +47,6 @@ entries:
         - kickside.pim.security:module_runtime
         - kickside.pim.security:retention_db_access
         - kickside.pim.security:purge_output_publish
-        - kickside.pim.security:catalog_delete_report
         - kickside.pim.security:subject_retirement
         - kickside.pim.security:upload_reap_call
         - kickside.pim.security:upload_reap

@@ -41,23 +41,27 @@ entries:
     kind: function.lua
     meta:
       private: true
-      comment: Removes a catalog's generated tables and rows.
+      comment: Removes one page of catalog data and reports completion to lifecycle.
     source: file://teardown.lua
     method: delete
-    modules: [ctx, security]
+    modules: [ctx, security, time]
     security:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:catalog_delete_report
+        - kickside.pim.security:upload_reap_call
+        - kickside.pim.security:upload_reap
     imports:
+      assets: kickside.pim.jobs:assets
       binding_types: kickside.pim.binding:types
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
       failure: kickside.pim.domain:failure
+      jobs_types: kickside.pim.jobs:types
+      lifecycle_report: kickside.core.lifecycle:report
       maintenance_repo: kickside.pim.persist:maintenance_repo
-      cleanup: kickside.pim.jobs:cleanup
 
   - name: catalog
     kind: contract.binding
