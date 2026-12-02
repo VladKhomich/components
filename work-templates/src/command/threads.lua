@@ -7,7 +7,7 @@ local time = require("time")
 local types = require("types")
 local work = require("work")
 
-local PUBLISHED = "kickside.work.templates:template.published"
+local PUBLISHED = "kickside.work.templates.events:template.published"
 local CATALOG = "kickside.work.templates:catalog_projection"
 
 local function catch_up(threads: work.ThreadClient, id: string, seq: integer, deadline: string): (boolean?, error?)

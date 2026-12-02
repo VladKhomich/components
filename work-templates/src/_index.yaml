@@ -81,8 +81,8 @@ entries:
       read: admin
       input: []
       output:
-      - {type: 'kickside.work.templates:template.published', system_only: true}
-      - {type: 'kickside.work.templates:template.archived', system_only: true}
+      - {type: 'kickside.work.templates.events:template.published', system_only: true}
+      - {type: 'kickside.work.templates.events:template.archived', system_only: true}
   contracts:
   - contract: kickside.contract:component
     methods: {get_status: 'kickside.core.threads:thread_status'}
@@ -136,14 +136,6 @@ entries:
     output_schemas:
     - format: application/schema+json
       definition: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object","properties":{"op":{"type":"integer"},"status":{"type":"string","enum":["applied","unchanged","conflict","invalid","denied","unavailable"]},"item":{"type":"string"},"key":{"type":"string"},"version":{"type":"integer"},"comment":{"type":"string"},"findings":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"message":{"type":"string"},"field":{"type":"string"}},"additionalProperties":false,"required":["code","message"]}},"rolled_back":{"type":"boolean"},"error":{"type":"object","description":"Native error envelope retaining the original condition and retry policy.","properties":{"kind":{"type":"string","description":"Native error kind."},"message":{"type":"string","description":"Original failure message."},"retryable":{"type":"boolean","description":"Original retry policy."},"details":{"type":"object","description":"Original condition details."}},"required":["kind","message","retryable"],"additionalProperties":false}},"additionalProperties":false,"required":["op","status"]},"description":"Ordered per-operation statuses, item ids, versions and findings."},"applied":{"type":"boolean","description":"Whether this command records changes."},"seq":{"type":"integer","description":"Sequence of the command append, absent when nothing is appended."},"as_of":{"type":"integer","description":"Committed sequence covered by the returned snapshot."},"replayed":{"type":"boolean","description":"True when this request reuses its previously recorded result."}},"additionalProperties":false,"required":["outcomes","applied"]}'
-- name: template.published
-  kind: registry.entry
-  meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}
-  schema: {"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"title":{"type":"string","minLength":1,"maxLength":255,"description":"Display title for this version."},"description":{"type":"string","minLength":1,"maxLength":2048,"description":"Display description for this version."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."},"preset":{"type":"object","properties":{"op":{"type":"string","const":"create"},"type":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"parent":{"type":"string","minLength":1,"maxLength":255,"description":"Optional visible parent item id on the same board."},"state":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"values":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":["op","type"],"additionalProperties":false},"override_fields":{"type":"array","items":{"type":"string","minLength":1,"maxLength":40,"pattern":"^[a-z][a-z0-9_]*$","description":"Stable Work schema code."},"uniqueItems":true,"maxItems":200,"description":"Field codes whose preset values an instantiation may replace or supply."}},"required":["template_id","version","title","schema_generation","preset","override_fields"],"additionalProperties":false}
-- name: template.archived
-  kind: registry.entry
-  meta: {type: kickside.core.threads.event, output_kind: 'kickside.work.templates:attachment'}
-  schema: {"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."}},"required":["template_id","version","schema_generation"],"additionalProperties":false}
 - name: recurring
   kind: registry.entry
   meta: {type: kickside.automation.port, title: Instantiate Work template}

@@ -43,9 +43,7 @@ entries:
   policy:
     resources:
     - kickside.pim.admin.api:principals
-    - kickside.pim.admin.api:principals.endpoint
     - kickside.pim.admin.api:defaults
-    - kickside.pim.admin.api:defaults.endpoint
     actions:
     - registry.get
     - funcs.call

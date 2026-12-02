@@ -104,7 +104,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [kickside.work.templates:template.published, kickside.work.templates:template.archived]
+    resources: [kickside.work.templates.events:template.published, kickside.work.templates.events:template.archived]
     actions: [threads.output.publish]
     effect: allow
 - name: prune_boundary

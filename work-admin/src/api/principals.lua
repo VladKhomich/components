@@ -14,7 +14,8 @@ local function invalid_refs(): error
         details = { code = "invalid_principal_refs" } })
 end
 function M.post()
-    local req, res, id = request.begin()
+    local req, res, id, begin_err = request.begin()
+    if begin_err then return nil, begin_err end
     if not req or not res or not id then return end
     local board, err = request.board()
     if err or not board then return fail(res, err :: error) end
