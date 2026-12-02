@@ -46,9 +46,10 @@ function M.send(input: mail.TransportRequest): (mail.TransportResult?, error?)
     local response, err = delivery.post(endpoint.url, body, delivery.bearer_json(endpoint.key), input.deadline)
     if err then return nil, err end
     if response.status_code < 200 or response.status_code >= 300 then
+        local detail, detail_err = delivery.response_detail(response, endpoint.key)
+        if detail_err then return nil, detail_err end
         return nil, delivery.status_error(response.status_code, 422,
-            delivery.retry_hint(response, "x-ratelimit-reset", "epoch_seconds"),
-            delivery.response_detail(response, endpoint.key))
+            delivery.retry_hint(response, "x-ratelimit-reset", "epoch_seconds"), detail)
     end
     return delivery.message_id(response)
 end

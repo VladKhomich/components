@@ -126,7 +126,7 @@ wiring. [Write a Mail driver](https://github.com/kicksideai/components/blob/main
 - `bearer_json(key)` returns authorization and JSON headers.
 - `encode_message(record)`, `encode_attachment(bytes)` return JSON or Base64 and a native error.
 - `retry_hint(response, reset_header, units)` returns milliseconds until retry or `nil`. Units are `seconds`, `epoch_seconds` or `epoch_milliseconds`.
-- `response_detail(response, key, basic_user?)` returns bounded provider detail after redaction.
+- `response_detail(response, key, basic_user?)` returns bounded provider detail when available. Return any native redaction error from the delivery attempt.
 - `failure(kind, code, message, retryable, status?, retry_after_ms?, provider_detail?)` builds a classified native error.
 - `status_error(status, rejected_status, retry_after_ms?, provider_detail?)`, `authorization_refused(status, provider_detail?)` classify HTTP errors.
 - `message_id(response)` returns an acceptance result with a nonempty JSON `id` if supplied.
@@ -211,146 +211,145 @@ The native error kind and retry flag come from the operation. The reference list
 <!-- BEGIN MAIL CODES -->
 
 ```text
-Code                                   Meaning
-access_denied                          The principal lacks the requested access.
-api_key_invalid                        Provide an API key without invalid characters.
-api_key_required                       Set the delivery provider API key.
-attachment_empty                       An attachment has no bytes.
-attachment_encoding_failed             Mail could not encode the attachment for the provider.
-attachment_unavailable                 The attachment could not be read.
-attachments_too_large                  Reduce the combined size of the attachments.
-authentication_required                Sign in before calling Mail.
-authorization_refused                  The provider refused the account or its sending permissions.
-body_required                          Supply a text or HTML body.
-credentials_invalid                    Check the credentials configured for the provider.
-delivery_deadline_exceeded             The delivery deadline elapsed.
-delivery_deadline_invalid              Provide the absolute Jobs deadline in RFC3339 format.
-delivery_failed                        Delivery failed without a public provider classification.
-delivery_interrupted                   The delivery job ended without a known outcome.
-delivery_state_changed                 The delivery record changed while the worker held it.
-delivery_uncertain                     Check the provider before sending the message again.
-driver_not_admitted                    The transport binding cannot open in Mail's transports group.
-driver_not_configured                  Configure the selected driver's Settings namespace.
-driver_not_installed                   Install the selected transport binding.
-driver_required                        Select an admitted transport in Mail delivery settings.
-duplicate_mail_resource                A request names the same resource more than once.
-duplicate_template_name                Installed declarations name the same Mail template.
-from_address_invalid                   Set a valid sender address in Mail settings.
-from_address_required                  Set a sender address in Mail settings.
-from_name_invalid                      Check the sender display name and its length.
-from_not_allowed                       Use the installation's configured sender.
-gmail_html_clipping                    The rendered HTML may be clipped by Gmail.
-html_too_large                         Reduce the size of the HTML body.
-http_context_required                  Call this handler through its HTTP endpoint.
-idempotency_conflict                   The same delivery or sender key was used with different content.
-incomplete_attachment                  The source returned fewer or inconsistent bytes for the attachment.
-invalid_address                        Use valid email addresses or supported user identifiers.
-invalid_attachment                     Provide a supported attachment reference.
-invalid_attachment_filename            Provide a safe filename for the attachment.
-invalid_attachment_size                Provide an attachment with a valid byte length.
-invalid_body                           Provide text and HTML bodies as strings. Rendered text uses valid UTF-8.
-invalid_config                         Complete Mail or its provider's configuration.
-invalid_content_id                     Use a valid Content-ID for an inline attachment.
-invalid_header_text                    Remove control characters from the mail header.
-invalid_idempotency_key                Use a nonempty delivery key of at most 2048 bytes without control characters.
-invalid_identity_key                   Supply a nonempty stable identity on an automation write.
-invalid_mail_asset                     Use a valid upload reference with the asset operation.
-invalid_mail_command_id                Provide a valid command ID.
-invalid_mail_draft                     Check the draft operation and content shape.
-invalid_mail_filter                    Use one of the supported library or Activity filters.
-invalid_mail_origin                    Provide a valid origin for the request's producer.
-invalid_mail_resource                  Check the kind, name and content of the resource.
-invalid_mail_resources                 Provide a valid batch of resource edits.
-invalid_mail_revision                  Provide a valid resource revision or event sequence.
-invalid_mail_test                      Send-test input must name a template or use the documented delivery test fields.
-invalid_message                        The send request contains unsupported fields or values.
-invalid_request                        Correct the operation's input and retry.
-invalid_revision_note                  Keep revision notes to 500 characters.
-invalid_subject                        Use a subject suitable for a mail header.
-invalid_template                       Provide a valid template name or pair variables with a template.
-invalid_template_declaration           Check the installed template declaration and its referenced faces.
-invalid_template_vars                  Check the supplied variables against the template schema.
-invalid_transport_status               The driver's status response is incomplete or malformed.
-lease_lost                             The delivery worker no longer holds its job lease.
-mail_activity_denied                   The principal lacks access to delivery Activity.
-mail_asset_media_type                  Use one of the supported image formats.
-mail_asset_size                        Use an image within the Mail asset size limit.
-mail_asset_source_gone                 The historical upload is no longer available for restore.
-mail_asset_version_unavailable         The requested image version cannot be read.
-mail_base_not_found                    Select an available base template.
-mail_command_id_conflict               The command ID already identifies a different edit.
-mail_content_unavailable               The Mail content source could not be read.
-mail_db_unconfigured                   Bind the Mail database requirement.
-mail_delivery_denied                   The principal lacks Administer mail delivery.
-mail_directory_unavailable             Mail could not resolve display names through the principal directory.
-mail_draft_workspace_unavailable       Mail could not open the draft template workspace.
-mail_event_snapshot_missing            The library event lacks its required resource snapshot.
-mail_job_link_missing                  Mail could not link a queued delivery to its durable job.
-mail_library_catching_up               The library projection has not processed the required events.
-mail_library_changed                   The library changed during the operation. Read it again before editing.
-mail_library_component_required        The operation requires the installation's Mail library component.
-mail_library_denied                    The principal lacks Edit mail library.
-mail_library_job_payload_invalid       The publication job lacks the template sequence it owns.
-mail_library_overlay_missing           The live template overlay could not be opened.
-mail_library_publishing                Wait for publication of the committed template revision.
-mail_library_read_denied               The principal lacks component READ on the Mail library.
-mail_library_thread_missing            The Mail library's component thread could not be found.
-mail_library_write_denied              The principal lacks component WRITE on the Mail library.
-mail_message_unavailable               Mail could not read the message needed by the operation.
-mail_original_changed                  The installed original differs from the reviewed source.
-mail_original_not_editable             The original's module has not granted Mail overlay access.
-mail_preview_digest_failed             Mail could not identify the reviewed draft.
-mail_preview_expired                   Review the draft again after its preview expires.
-mail_preview_mismatch                  The reviewed content, caller or operation differs from the save.
-mail_preview_required                  Review the draft before saving this edit.
-mail_preview_stale                     Review again using the current resource revisions.
-mail_projection_resource_missing       A projected resource required by the operation is missing.
-mail_projection_source_gap             Required events are missing from the projection input.
-mail_projection_timestamp              The event timestamp cannot be projected.
-mail_provider_detail_redaction_failed  Mail suppressed unsafe provider diagnostic detail.
-mail_realtime_refused                  The realtime service refused a Mail change notification.
-mail_resource_collision                A packaged or existing resource already uses this name.
-mail_resource_in_use                   Remove references before deleting the resource.
-mail_resource_is_shipped               Reset a shipped resource to its original instead of deleting it.
-mail_resource_not_customized           The resource has no customization to reset.
-mail_resource_not_found                The requested resource does not exist.
-mail_resource_too_large                Reduce combined source and description content to 512 KiB.
-mail_revision_conflict                 The resource was edited after the supplied expected revision.
-mail_revision_not_found                The requested history entry does not exist.
-mail_revision_pruned                   Retention removed the requested historical event.
-mail_revision_unrestorable             The historical action does not contain a restorable snapshot.
-mail_send_denied                       The principal lacks Send mail.
-mail_template_archived                 Restore the archived template before sending it.
-mail_unknown_event                     The library received an unsupported event type.
-message_encoding_failed                Mail could not encode the provider request.
-message_not_found                      The message does not exist or is hidden from the caller.
-message_rejected                       The provider rejected the message.
-message_too_large                      Reduce the size of the message before sending it.
-not_found                              A record required by the writable mail operation is unavailable.
-permission_denied                      The writable mail operation lacks the required authority.
-provider_endpoint_invalid              Supply an HTTPS endpoint in the required form.
-provider_error                         The writable mail operation encountered an unclassified provider failure.
-provider_rejected                      The provider refused delivery.
-provider_request_failed                The HTTP client refused or could not make the provider request.
-provider_response_invalid              The provider response could not be interpreted.
-provider_transport_failed              The HTTP exchange did not return a response.
-provider_unavailable                   The delivery service is temporarily unavailable.
-rate_limited                           Wait before retrying a rate-limited delivery.
-recipient_address_missing              A referenced user has no deliverable address.
-recipient_lookup_failed                Mail could not resolve a referenced recipient.
-recipient_required                     Supply at least one To recipient.
-reply_to_invalid                       Provide a valid Reply-To address.
-settings_read_failed                   The required Settings namespace could not be read.
-subject_required                       Provide a nonempty subject.
-subject_too_long                       Shorten the message subject.
-template_body_conflict                 Choose template rendering or supply a raw subject and body.
-template_not_found                     Select an available template.
-template_render_failed                 Mail could not render the selected template or draft.
-template_set_unavailable               The template set required for rendering could not be opened.
-text_too_large                         Reduce the size of the plain-text body.
-too_many_attachments                   Remove attachments to meet Mail's limit.
-too_many_recipients                    Reduce the combined number of To, Cc and Bcc recipients.
-unsupported_operation                  Use an operation declared by the Mail destination.
+Code                              Meaning
+access_denied                     The principal lacks the requested access.
+api_key_invalid                   Provide an API key without invalid characters.
+api_key_required                  Set the delivery provider API key.
+attachment_empty                  An attachment has no bytes.
+attachment_encoding_failed        Mail could not encode the attachment for the provider.
+attachment_unavailable            The attachment could not be read.
+attachments_too_large             Reduce the combined size of the attachments.
+authentication_required           Sign in before calling Mail.
+authorization_refused             The provider refused the account or its sending permissions.
+body_required                     Supply a text or HTML body.
+credentials_invalid               Check the credentials configured for the provider.
+delivery_deadline_exceeded        The delivery deadline elapsed.
+delivery_deadline_invalid         Provide the absolute Jobs deadline in RFC3339 format.
+delivery_failed                   Delivery failed without a public provider classification.
+delivery_interrupted              The delivery job ended without a known outcome.
+delivery_state_changed            The delivery record changed while the worker held it.
+delivery_uncertain                Check the provider before sending the message again.
+driver_not_admitted               The transport binding cannot open in Mail's transports group.
+driver_not_configured             Configure the selected driver's Settings namespace.
+driver_not_installed              Install the selected transport binding.
+driver_required                   Select an admitted transport in Mail delivery settings.
+duplicate_mail_resource           A request names the same resource more than once.
+duplicate_template_name           Installed declarations name the same Mail template.
+from_address_invalid              Set a valid sender address in Mail settings.
+from_address_required             Set a sender address in Mail settings.
+from_name_invalid                 Check the sender display name and its length.
+from_not_allowed                  Use the installation's configured sender.
+gmail_html_clipping               The rendered HTML may be clipped by Gmail.
+html_too_large                    Reduce the size of the HTML body.
+http_context_required             Call this handler through its HTTP endpoint.
+idempotency_conflict              The same delivery or sender key was used with different content.
+incomplete_attachment             The source returned fewer or inconsistent bytes for the attachment.
+invalid_address                   Use valid email addresses or supported user identifiers.
+invalid_attachment                Provide a supported attachment reference.
+invalid_attachment_filename       Provide a safe filename for the attachment.
+invalid_attachment_size           Provide an attachment with a valid byte length.
+invalid_body                      Provide text and HTML bodies as strings. Rendered text uses valid UTF-8.
+invalid_config                    Complete Mail or its provider's configuration.
+invalid_content_id                Use a valid Content-ID for an inline attachment.
+invalid_header_text               Remove control characters from the mail header.
+invalid_idempotency_key           Use a nonempty delivery key of at most 2048 bytes without control characters.
+invalid_identity_key              Supply a nonempty stable identity on an automation write.
+invalid_mail_asset                Use a valid upload reference with the asset operation.
+invalid_mail_command_id           Provide a valid command ID.
+invalid_mail_draft                Check the draft operation and content shape.
+invalid_mail_filter               Use one of the supported library or Activity filters.
+invalid_mail_origin               Provide a valid origin for the request's producer.
+invalid_mail_resource             Check the kind, name and content of the resource.
+invalid_mail_resources            Provide a valid batch of resource edits.
+invalid_mail_revision             Provide a valid resource revision or event sequence.
+invalid_mail_test                 Send-test input must name a template or use the documented delivery test fields.
+invalid_message                   The send request contains unsupported fields or values.
+invalid_request                   Correct the operation's input and retry.
+invalid_revision_note             Keep revision notes to 500 characters.
+invalid_subject                   Use a subject suitable for a mail header.
+invalid_template                  Provide a valid template name or pair variables with a template.
+invalid_template_declaration      Check the installed template declaration and its referenced faces.
+invalid_template_vars             Check the supplied variables against the template schema.
+invalid_transport_status          The driver's status response is incomplete or malformed.
+lease_lost                        The delivery worker no longer holds its job lease.
+mail_activity_denied              The principal lacks access to delivery Activity.
+mail_asset_media_type             Use one of the supported image formats.
+mail_asset_size                   Use an image within the Mail asset size limit.
+mail_asset_source_gone            The historical upload is no longer available for restore.
+mail_asset_version_unavailable    The requested image version cannot be read.
+mail_base_not_found               Select an available base template.
+mail_command_id_conflict          The command ID already identifies a different edit.
+mail_content_unavailable          The Mail content source could not be read.
+mail_db_unconfigured              Bind the Mail database requirement.
+mail_delivery_denied              The principal lacks Administer mail delivery.
+mail_directory_unavailable        Mail could not resolve display names through the principal directory.
+mail_draft_workspace_unavailable  Mail could not open the draft template workspace.
+mail_event_snapshot_missing       The library event lacks its required resource snapshot.
+mail_job_link_missing             Mail could not link a queued delivery to its durable job.
+mail_library_catching_up          The library projection has not processed the required events.
+mail_library_changed              The library changed during the operation. Read it again before editing.
+mail_library_component_required   The operation requires the installation's Mail library component.
+mail_library_denied               The principal lacks Edit mail library.
+mail_library_job_payload_invalid  The publication job lacks the template sequence it owns.
+mail_library_overlay_missing      The live template overlay could not be opened.
+mail_library_publishing           Wait for publication of the committed template revision.
+mail_library_read_denied          The principal lacks component READ on the Mail library.
+mail_library_thread_missing       The Mail library's component thread could not be found.
+mail_library_write_denied         The principal lacks component WRITE on the Mail library.
+mail_message_unavailable          Mail could not read the message needed by the operation.
+mail_original_changed             The installed original differs from the reviewed source.
+mail_original_not_editable        The original's module has not granted Mail overlay access.
+mail_preview_digest_failed        Mail could not identify the reviewed draft.
+mail_preview_expired              Review the draft again after its preview expires.
+mail_preview_mismatch             The reviewed content, caller or operation differs from the save.
+mail_preview_required             Review the draft before saving this edit.
+mail_preview_stale                Review again using the current resource revisions.
+mail_projection_resource_missing  A projected resource required by the operation is missing.
+mail_projection_source_gap        Required events are missing from the projection input.
+mail_projection_timestamp         The event timestamp cannot be projected.
+mail_realtime_refused             The realtime service refused a Mail change notification.
+mail_resource_collision           A packaged or existing resource already uses this name.
+mail_resource_in_use              Remove references before deleting the resource.
+mail_resource_is_shipped          Reset a shipped resource to its original instead of deleting it.
+mail_resource_not_customized      The resource has no customization to reset.
+mail_resource_not_found           The requested resource does not exist.
+mail_resource_too_large           Reduce combined source and description content to 512 KiB.
+mail_revision_conflict            The resource was edited after the supplied expected revision.
+mail_revision_not_found           The requested history entry does not exist.
+mail_revision_pruned              Retention removed the requested historical event.
+mail_revision_unrestorable        The historical action does not contain a restorable snapshot.
+mail_send_denied                  The principal lacks Send mail.
+mail_template_archived            Restore the archived template before sending it.
+mail_unknown_event                The library received an unsupported event type.
+message_encoding_failed           Mail could not encode the provider request.
+message_not_found                 The message does not exist or is hidden from the caller.
+message_rejected                  The provider rejected the message.
+message_too_large                 Reduce the size of the message before sending it.
+not_found                         A record required by the writable mail operation is unavailable.
+permission_denied                 The writable mail operation lacks the required authority.
+provider_endpoint_invalid         Supply an HTTPS endpoint in the required form.
+provider_error                    The writable mail operation encountered an unclassified provider failure.
+provider_rejected                 The provider refused delivery.
+provider_request_failed           The HTTP client refused or could not make the provider request.
+provider_response_invalid         The provider response could not be interpreted.
+provider_transport_failed         The HTTP exchange did not return a response.
+provider_unavailable              The delivery service is temporarily unavailable.
+rate_limited                      Wait before retrying a rate-limited delivery.
+recipient_address_missing         A referenced user has no deliverable address.
+recipient_lookup_failed           Mail could not resolve a referenced recipient.
+recipient_required                Supply at least one To recipient.
+reply_to_invalid                  Provide a valid Reply-To address.
+settings_read_failed              The required Settings namespace could not be read.
+subject_required                  Provide a nonempty subject.
+subject_too_long                  Shorten the message subject.
+template_body_conflict            Choose template rendering or supply a raw subject and body.
+template_not_found                Select an available template.
+template_render_failed            Mail could not render the selected template or draft.
+template_set_unavailable          The template set required for rendering could not be opened.
+text_too_large                    Reduce the size of the plain-text body.
+too_many_attachments              Remove attachments to meet Mail's limit.
+too_many_recipients               Reduce the combined number of To, Cc and Bcc recipients.
+unsupported_operation             Use an operation declared by the Mail destination.
 ```
 
 <!-- END MAIL CODES -->

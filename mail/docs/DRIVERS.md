@@ -100,7 +100,7 @@ The signatures below omit some Lua optional-return annotations for readability. 
 - `encode_message(payload)`, `encode_attachment(bytes)` — `(encoded, err)`. Encode the JSON request and Base64 attachment content.
 - `message_id(response)` — `(result, nil)`. Get the nonempty `id` property in a JSON acceptance response. Read provider-specific success headers yourself when needed.
 - `retry_hint(response, reset_header, units)` — Milliseconds until retry, or `nil`. `Retry-After` takes precedence. Provider reset units are `seconds`, `epoch_seconds`, or `epoch_milliseconds`.
-- `response_detail(response, key, basic_user?)` — Bounded provider detail with credentials and control characters removed. Keep it for the administrator-facing diagnostic.
+- `response_detail(response, key, basic_user?)` — `(detail, err)`. Keep the bounded redacted detail for the administrator-facing diagnostic. Return a native redaction error from the delivery attempt before classifying the provider status.
 - `failure(kind, code, message, retryable, status?, retry_after_ms?, provider_detail?)` — Construct a classified native error. `retry_after_ms` is carried on retryable failures.
 - `status_error(status, rejected_status, retry_after_ms?, provider_detail?)` — Common provider status classification. `rejected_status` is the provider status that means a message was refused. `authorization_refused(status, detail?)` creates the specific ambiguous authorization failure.
 

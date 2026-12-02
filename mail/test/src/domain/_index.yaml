@@ -10,8 +10,10 @@ entries:
     imports:
       test: wippy.test:test
       edit: kickside.mail.domain:edit
+      delivery: kickside.mail.driver:http
       jet: kickside.mail.domain:jet
       policy: kickside.mail.domain:policy
       references: kickside.mail.domain:references
+      redact: kickside.mail.domain:redact
       resource: kickside.mail.domain:resource
       types: kickside.mail:types
