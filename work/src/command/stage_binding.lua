@@ -17,14 +17,15 @@ local SYNC = "kickside.sync:sync"
 local SOURCE = "kickside.work.events:stage_entered_port"
 local SINK = "kickside.work.sink:stage_launch_port"
 
-function M.matches(child: component_types.ComponentRow, board_id: string): boolean
-    if child.parent_id ~= board_id or child.impl_id ~= SYNC then return false end
-    local context = child.private_context or {}
-    local input = context._portable_input
+function M.matches(child: component_types.ComponentRow, board_id: string): (boolean?, error?)
+    if child.parent_id ~= board_id or child.impl_id ~= SYNC then return false, nil end
+    local config, err = automations.read_config(child.component_id)
+    if not config then return nil, err end
+    local input = config._portable_input
     return type(input) == "table" and input.sink_port == SINK
         and type(input.sink_config) == "table" and input.sink_config.board_id == board_id
         and type(input.trigger) == "table" and input.trigger.source == SOURCE
-        and type(input.trigger.config) == "table" and input.trigger.config.thread_id == board_id
+        and type(input.trigger.config) == "table" and input.trigger.config.thread_id == board_id, nil
 end
 
 local function occupied(): error
@@ -37,12 +38,13 @@ function M.launcher(request: { board_id: string, id: string, execution: unknown?
     if err then return nil, err :: error end
     local child = rows and rows[1]
     if not child then return false, nil end
-    if child.parent_id ~= request.board_id or child.impl_id ~= SYNC then return nil, occupied() end
+    local matches, match_err = M.matches(child, request.board_id)
+    if match_err then return nil, match_err end
+    if not matches then return nil, occupied() end
+    if request.execution == nil then return true, nil end
     local context, cerr = component.get_context(request.id, component.ACCESS.ADMIN)
     if cerr then return nil, cerr :: error end
-    child.private_context = context
-    if not M.matches(child, request.board_id) then return nil, occupied() end
-    return request.execution == nil or values.equal(request.execution, context and context[execution_identity.CONTEXT_KEY]), nil
+    return values.equal(request.execution, context and context[execution_identity.CONTEXT_KEY]), nil
 end
 
 local function bound(compiled: types.Compiled): boolean

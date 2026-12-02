@@ -92,11 +92,11 @@ function M.run(input)
     if input.op == "pause_launcher" then return automations.call_action(id,"pause",{}) end
     if input.op == "resume_launcher" then return automations.call_action(id,"resume",{}) end
     if input.op == "launcher" then
-        local context, err = component.get_context(id, component.ACCESS.ADMIN)
+        local config, err = automations.read_config(id)
         if err then return nil, err end
         local identity, ierr = automations.get_execution_identity(id)
         if ierr then return nil, ierr end
-        return { id = id, context = context, identity = identity, execution_identity=assert(component.get_private_context(id))._execution_identity }, nil
+        return { id = id, config = config, identity = identity, execution_identity=assert(component.get_private_context(id))._execution_identity }, nil
     end
     if input.op == "occupy" then
         return assert(component.get_service()):register({ component_id = id, impl_id = "app:pack_automation", parent_id = input.board_id })

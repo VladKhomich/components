@@ -490,6 +490,7 @@ entries:
   kind: library.lua
   source: file://pack_resources.lua
   imports:
+    automations: kickside.automation:automation
     envelope: kickside.component:envelope
     component_types: kickside.component:types
     component: kickside.component:component
