@@ -5,8 +5,9 @@ type Code = "auth_expired" | "rate_limited" | "invalid_config" | "invalid_reques
     | "permission_denied" | "provider_unavailable" | "provider_error" | "cursor_expired" | "history_unavailable"
     | "stalled" | "dependency_missing" | "idempotency_conflict" | "unknown"
 type CodeOverride = Code | "source_gap" | "contract_unavailable"
+type Scope = "flow" | "provider" | "item"
 type NativeDetails = { code: string?, kind: string?, retryable: boolean? } & { [string]: unknown }
-type Failure = { success: boolean, error: { code: Code, message: string, retriable: boolean, scope: string,
+type Failure = { success: boolean, error: { code: Code, message: string, retriable: boolean, scope: Scope,
     details: NativeDetails } }
 type SourcesConfig = { catalog_id: string?, families: { string }?, aspects: { string }?, channel: string? }
 type SourcesRequest<Cursor> = { config: SourcesConfig?, cursor: Cursor?, limit: integer? }
@@ -24,6 +25,7 @@ type Details = { findings: { types.Finding } }
 return {
     Code = Code,
     CodeOverride = CodeOverride,
+    Scope = Scope,
     NativeDetails = NativeDetails,
     Failure = Failure,
     SourcesConfig = SourcesConfig,

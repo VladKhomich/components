@@ -16,15 +16,15 @@ end
 function M.products(req: sink_types.SourcesRequest<types.ChangesCursor>): sink_types.SourcesResult<types.ChangesCursor, unknown>
     local config = req.config or {}
     if not config.catalog_id or config.catalog_id == "" then
-        return data_error.failure(invalid_config("config.catalog_id is required"))
+        return data_error.failure(invalid_config("config.catalog_id is required"), "flow", "invalid_config")
     end
     local catalog, open_err = catalog_client.open()
-    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    if open_err then return data_error.failure(open_err, "provider", "contract_unavailable") end
     local page, rerr = catalog:list_changes({ catalog_id = config.catalog_id, cursor = req.cursor, limit = req.limit, families = config.families })
-    if rerr then return data_error.failure(rerr) end
+    if rerr then return data_error.failure(rerr, "flow") end
     if page.gap then
         return data_error.failure(errors.new({ kind = errors.CONFLICT, message = "product cursor precedes the tombstone floor",
-            details = { code = "source_gap", floor = page.gap.floor } }), "source_gap")
+            details = { code = "source_gap", floor = page.gap.floor } }), "flow", "source_gap")
     end
     local items: { sink_types.Item<unknown> } = {}
     for i, p in ipairs(page.items) do
@@ -46,13 +46,13 @@ end
 function M.proposals(req: sink_types.SourcesRequest<types.ProposalCursor>): sink_types.SourcesResult<types.ProposalCursor, types.Proposal>
     local config = req.config or {}
     if not config.catalog_id or config.catalog_id == "" then
-        return data_error.failure(invalid_config("config.catalog_id is required"))
+        return data_error.failure(invalid_config("config.catalog_id is required"), "flow", "invalid_config")
     end
     local catalog, open_err = catalog_client.open()
-    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    if open_err then return data_error.failure(open_err, "provider", "contract_unavailable") end
     local after = req.cursor or { created_at = "", proposal_id = "" }
     local page, rerr = catalog:list_proposals({ catalog_id = config.catalog_id, status = "pending", after = after, limit = req.limit })
-    if rerr then return data_error.failure(rerr) end
+    if rerr then return data_error.failure(rerr, "flow") end
     local items: { sink_types.Item<types.Proposal> } = {}
     for i, p in ipairs(page.proposals) do
         items[i] = { item_key = p.proposal_id, dedup_key = p.proposal_id, source_version = p.proposal_id,
@@ -70,15 +70,15 @@ function M.pull(req: sink_types.SourcesRequest<types.PublicationCursor>): sink_t
     local catalog_id = writable_sink.trim(config.catalog_id)
     local channel = writable_sink.trim(config.channel)
     if catalog_id == "" or channel == "" then
-        return data_error.failure(invalid_config("config.catalog_id and config.channel are required"), "invalid_config")
+        return data_error.failure(invalid_config("config.catalog_id and config.channel are required"), "flow", "invalid_config")
     end
     local catalog, open_err = catalog_client.open()
-    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    if open_err then return data_error.failure(open_err, "provider", "contract_unavailable") end
     local page, err = catalog:list_publications({
         catalog_id = catalog_id, channel = channel, after = req.cursor, limit = req.limit,
     })
     if err then return data_error.publications(err) end
-    if not page then return data_error.failure(errors.new({ kind = errors.INTERNAL, message = "publications read returns no page", details = { code = "internal" } })) end
+    if not page then return data_error.failure(errors.new({ kind = errors.INTERNAL, message = "publications read returns no page", details = { code = "internal" } }), "provider") end
     local items: { sink_types.Item<sink_types.Publication> } = {}
     for i, p in ipairs(page.items) do
         local item: sink_types.Item<sink_types.Publication> = { item_key = p.product_id, dedup_key = channel .. ":" .. p.product_id .. ":" .. p.seq,

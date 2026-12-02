@@ -106,6 +106,15 @@ local function define()
             test.eq(write(h.call, "k", { sku = "S" }, nil, { origin = "" }).success, false)
         end)
 
+        test.it("reports a missing catalog configuration at flow scope", function()
+            local h = fixture.catalog()
+            local out = assert(h.executor:call("app:pim_call", { op = "sink", request = {
+                sink_op = "upsert", origin = BASE_ORIGIN, idempotency_key = "k", input = { sku = "S" },
+            } }))
+            test.eq(out.error.code, "invalid_config")
+            test.eq(out.error.scope, "flow")
+        end)
+
         test.it("refuses fields outside the writable port before mapping to apply", function()
             local h = fixture.catalog()
             local out = write(h.call, "extra-field", { sku = "UNKNOWN", product = { sku = "OTHER" } })
@@ -222,6 +231,7 @@ local function define()
             fixture.boot(h)
             local out = write(fixture.user(h), "k", { sku = "RDG" })
             test.eq(code(out), "permission_denied")
+            test.eq(out.error.scope, "flow")
             test.eq(out.error.details.kind, errors.PERMISSION_DENIED)
             test.not_nil(out.error.details.code)
             local reader, id = fixture.user(h)
