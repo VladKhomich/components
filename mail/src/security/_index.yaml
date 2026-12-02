@@ -488,13 +488,6 @@ entries:
       effect: allow
   - name: local_publisher
     kind: security.scope
-  - name: local_publish_call
-    kind: security.policy
-    meta: {private: true}
-    policy:
-      resources: [kickside.mail.jobs:publish_local]
-      actions: [funcs.call]
-      effect: allow
   - name: live_marker_read
     kind: security.policy
     meta: {private: true}
