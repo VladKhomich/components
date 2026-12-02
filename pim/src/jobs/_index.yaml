@@ -252,32 +252,6 @@ entries:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
     imports: *plugin_job_imports
 
-  - name: import
-    kind: function.lua
-    meta: { private: true, type: kickside.core.jobs.worker }
-    source: file://import.lua
-    method: run
-    security:
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:import_defer]
-    imports: &import_imports
-      jobs_types: kickside.pim.jobs:types
-      types: kickside.pim:types
-      defaults: kickside.pim.read:settings
-      work: kickside.pim.command:import
-      import_repo: kickside.pim.persist:import_repo
-      database: kickside.pim.persist:db
-      budget: kickside.pim.jobs:budget
-      component: kickside.component:component
-  - name: import_batch
-    kind: function.lua
-    meta: {private: true}
-    source: file://import.lua
-    method: batch
-    security:
-      groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:item_output_publish, kickside.pim.security:schema_output_publish]
-    imports: *import_imports
-
   - name: cleanup
     kind: library.lua
     source: file://cleanup.lua

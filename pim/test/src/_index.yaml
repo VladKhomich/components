@@ -1368,11 +1368,10 @@ entries:
     method: run
     modules: [json, uuid, sql, fs]
     imports:
-      job_wait: app:job_wait
+      jobs: kickside.core.jobs:jobs
       steps: app:steps
       test: wippy.test:test
       fixture: app:fixture
-      database: app:database
 
   - name: portable_snapshot_test
     kind: function.lua

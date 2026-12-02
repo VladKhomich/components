@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Model release intent and frozen page commands survive worker interruptions.
+-- Model release intent and scan position survive worker interruptions.
 local codec = require("codec")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -49,11 +49,11 @@ function M.get(tx: persist_types.Executor, catalog_id: string, request_id: strin
     if err then return nil, failure.coded(err, "internal") end
     if not rows or not rows[1] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "model release request is missing", details = { code = "model_release_absent" } }) end
     local r, derr = codec.decode_row(rows[1], { request_id = "text", model_id = "text", root = "int", identity = "json", channels = "json?",
-        job_id = "text", after_product = "text", batch = "json?", status = "text", trace_context = "json?" })
+        job_id = "text", after_product = "text", status = "text", trace_context = "json?" })
     if derr or not r then return nil, derr end
     return { trace_context=r.trace_context :: types.TraceContext?,request_id = r.request_id :: string, model_id = r.model_id :: string, root = r.root :: integer,
         identity = r.identity :: types.JsonObject, channels = r.channels :: { string }?, job_id = r.job_id :: string,
-        after_product = r.after_product :: string, batch = r.batch :: types.ReleaseRequest?, status = r.status :: types.ModelReleaseStatus }, nil
+        after_product = r.after_product :: string, status = r.status :: types.ModelReleaseStatus }, nil
 end
 
 function M.insert(tx: persist_types.Executor, catalog_id: string, body: types.ModelReleaseBody, job_id: string,
@@ -68,13 +68,6 @@ function M.insert(tx: persist_types.Executor, catalog_id: string, body: types.Mo
     return true, nil
 end
 
-function M.freeze(tx: persist_types.Executor, catalog_id: string, request_id: string, batch: types.ReleaseRequest): (boolean?, error?)
-    local _, err = tx:execute("UPDATE kickside_pim_release_job SET batch = $1 WHERE catalog_id = $2 AND request_id = $3",
-        { values.canonical(batch), catalog_id, request_id })
-    if err then return nil, failure.coded(err, "internal") end
-    return true, nil
-end
-
 function M.finish(tx: persist_types.Executor, catalog_id: string, request_id: string): (boolean?, error?)
     local _, err = tx:execute("UPDATE kickside_pim_release_job SET status = 'done', completed_at = $1 WHERE catalog_id = $2 AND request_id = $3 AND status = 'queued'",
         { clock.now(), catalog_id, request_id })
@@ -83,7 +76,7 @@ function M.finish(tx: persist_types.Executor, catalog_id: string, request_id: st
 end
 
 function M.advance(ex: persist_types.Executor, catalog_id: string, request_id: string, after: string): (boolean?, error?)
-    local _, err = ex:execute([[UPDATE kickside_pim_release_job SET after_product = $1, batch = NULL
+    local _, err = ex:execute([[UPDATE kickside_pim_release_job SET after_product = $1
         WHERE catalog_id = $2 AND request_id = $3]], { after, catalog_id, request_id })
     if err then return nil, failure.coded(err, "internal") end
     return true, nil
@@ -105,7 +98,7 @@ local function settle(tx: persist_types.Transaction, catalog_id: string, rows: {
                 return failure.corrupt("unknown model release job status")
             end
             local terminal = status == "cancelled" and "cancelled" or "failed"
-            local _, write_err = tx:execute([[UPDATE kickside_pim_release_job SET status = $1, batch = NULL
+            local _, write_err = tx:execute([[UPDATE kickside_pim_release_job SET status = $1
                 WHERE catalog_id = $2 AND request_id = $3 AND status = 'queued']],
                 { terminal, catalog_id, row.request_id :: string })
             if write_err then return failure.coded(write_err, "internal") end

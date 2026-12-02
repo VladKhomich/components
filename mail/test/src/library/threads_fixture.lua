@@ -2,7 +2,7 @@
 local channel = require("channel")
 local contract = require("contract")
 local ctx = require("ctx")
-local events = require("events")
+local process = require("process")
 local registry = require("registry")
 local time = require("time")
 
@@ -42,29 +42,37 @@ local function real()
     return assert(assert(contract.get(CONTRACT)):open(REAL))
 end
 
-local SYSTEM = "mail.fixture.threads"
-
-local function receive(subscription, message)
-    local inbox = subscription:channel()
+local function receive(inbox, timeout_message)
     local timeout = assert(time.after("8s"))
     local wake = channel.select({inbox:case_receive(), timeout:case_receive()})
-    subscription:close()
-    assert(wake.channel == inbox, message)
+    local _, err = process.unlisten(inbox)
+    if err then return nil, err end
+    if wake.channel ~= inbox or not wake.ok then
+        return nil, errors.new({kind = errors.TIMEOUT, message = timeout_message})
+    end
+    return wake.value, nil
 end
 
 function M.pause(gate)
-    local resume = assert(events.subscribe(SYSTEM, gate .. ".resume"))
-    assert(events.send(SYSTEM, gate .. ".paused", gate))
-    receive(resume, "Threads fixture was not released")
+    local resume, err = process.listen(gate.topic .. ".resume")
+    if err then return nil, err end
+    local _, send_err = process.send(gate.observer, gate.topic .. ".paused", true)
+    if send_err then
+        assert(process.unlisten(resume))
+        return nil, send_err
+    end
+    return receive(resume, "Threads fixture was not released")
 end
 
-function M.observe_pause(gate)
-    local paused = assert(events.subscribe(SYSTEM, gate .. ".paused"))
-    return function() receive(paused, "Threads fixture did not pause") end
-end
-
-function M.resume(gate)
-    assert(events.send(SYSTEM, gate .. ".resume", gate))
+function M.observe_pause(topic)
+    local paused = assert(process.listen(topic .. ".paused", {message = true}))
+    local gate = {topic = topic, observer = assert(process.pid())}
+    local function wait()
+        local message = assert(receive(paused, "Threads fixture did not pause"))
+        local pid = message:from()
+        return function() assert(process.send(pid, topic .. ".resume", true)) end
+    end
+    return {gate = gate, wait = wait}, nil
 end
 
 function M.append(input)
@@ -74,20 +82,29 @@ function M.append(input)
             message = "Threads did not acknowledge the append",
             details = {code = "fixture_lost_append", cause = {kind = errors.UNAVAILABLE}}})
     end
-    if fault and fault.append == "pause" then M.pause(fault.gate) end
+    if fault and fault.append == "pause" then
+        local _, err = M.pause(fault.gate)
+        if err then return nil, err end
+    end
     return real():append_events(input)
 end
 
 function M.find(input)
     local fault = ctx.get("mail_fixture_threads")
-    if fault and fault.subject and fault.subject == input.subject then M.pause(fault.gate) end
+    if fault and fault.subject and fault.subject == input.subject then
+        local _, err = M.pause(fault.gate)
+        if err then return nil, err end
+    end
     return real():find(input)
 end
 
 function M.list(input)
     local page, err = real():list_events(input)
     local fault = ctx.get("mail_fixture_threads")
-    if not err and fault and fault.source_seq ~= nil and fault.source_seq == input.from_seq then M.pause(fault.gate) end
+    if not err and fault and fault.source_seq ~= nil and fault.source_seq == input.from_seq then
+        local _, pause_err = M.pause(fault.gate)
+        if pause_err then return nil, pause_err end
+    end
     return page, err
 end
 

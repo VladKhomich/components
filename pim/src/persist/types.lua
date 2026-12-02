@@ -81,7 +81,7 @@ type Output = { body: unknown, last_seq: integer }
 type Stored = { receipt: types.Receipt, first_seq: integer }
 type Reference = { request_id: string, job_id: string? }
 type Task = { request_id: string, model_id: string, root: integer, identity: types.JsonObject, channels: { string }?,
-    trace_context: types.TraceContext?, job_id: string, after_product: string, batch: types.ReleaseRequest?, status: types.ModelReleaseStatus }
+    trace_context: types.TraceContext?, job_id: string, after_product: string, status: types.ModelReleaseStatus }
 type Publication = { channel: string, release_id: string?, state: string, seq: integer }
 type Term = { vocabulary: string, code: string, parent: string?, retired: integer, labels: { [string]: string } }
 type Fragment = Condition & { equality_column: string? }

@@ -122,7 +122,7 @@ entries:
     kind: security.policy
     meta: {private: true, service_only: true}
     policy:
-      resources: [kickside.core:threads, kickside.core:threads_binding, find_event_by_external, prune_boundary]
+      resources: [kickside.core:threads, kickside.core:threads_binding, prune_boundary]
       actions: [contract.get, contract.open, contract.call]
       effect: allow
   - name: library_threads_read
@@ -488,13 +488,6 @@ entries:
       effect: allow
   - name: local_publisher
     kind: security.scope
-  - name: local_publish_call
-    kind: security.policy
-    meta: {private: true}
-    policy:
-      resources: [kickside.mail.jobs:publish_local]
-      actions: [funcs.call]
-      effect: allow
   - name: live_marker_read
     kind: security.policy
     meta: {private: true}

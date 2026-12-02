@@ -58,26 +58,39 @@ local function placement(raw: unknown, plugin: string, grants: domain.BoardAcces
     return { id = id, slot = slot, tag = tag, title = title, order = order, access = access, plugin = plugin, target = target, summary = summary }
 end
 
+local function binding_admitted(client: unknown, err: error?): (boolean, error?)
+    if not err then return client ~= nil, nil end
+    local kind = err:kind()
+    if kind == errors.NOT_FOUND or kind == errors.PERMISSION_DENIED then return false, nil end
+    return false, err
+end
+
 local function filter_admitted(target: string, board: domain.Board, grants: domain.BoardAccess,
-    active: { domain.Plugin }, resolve: domain.Resolver): boolean
+    active: { domain.Plugin }, resolve: domain.Resolver): (boolean, error?)
     local kind, id = target:match("^([a-z]+):(.+)$")
-    if not id then return false end
-    if kind == "field" then return resolve(id) ~= nil end
-    if kind == "operand" then return catalog.owns(active, id, "operands") and operands.open(id) ~= nil end
-    if kind ~= "scope" then return false end
+    if not id then return false, nil end
+    if kind == "field" then return resolve(id) ~= nil, nil end
+    if kind == "operand" then
+        if not catalog.owns(active, id, "operands") then return false, nil end
+        return binding_admitted(operands.open(id))
+    end
+    if kind ~= "scope" then return false, nil end
     local _, scope = catalog.owns(active, id, "scopes")
-    if scope then return grants[scope.access] == true and scopes.open(id) ~= nil end
+    if scope then
+        if grants[scope.access] ~= true then return false, nil end
+        return binding_admitted(scopes.open(id))
+    end
     local _, lexical = catalog.owns(active, id, "search_resolvers")
     if lexical and grants[lexical.access] then
         for _, adopted in ipairs(board.compiled.scopes or {}) do
-            if adopted == id then return search.validate_scope(board.compiled, lexical) == nil end
+            if adopted == id then return search.validate_scope(board.compiled, lexical) == nil, nil end
         end
     end
-    return false
+    return false, nil
 end
 
 function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { domain.PluginView },
-    admitted: { [string]: domain.Plugin }): { domain.ConsumerPlacement }
+    admitted: { [string]: domain.Plugin }): ({ domain.ConsumerPlacement }?, error?)
     local out: { domain.ConsumerPlacement } = table.create(1, 0)
     local active: { domain.Plugin } = {}
     local candidates: { domain.ConsumerPlacement } = {}
@@ -91,7 +104,7 @@ function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { dom
             end
         end
     end
-    if #candidates == 0 then return out end
+    if #candidates == 0 then return out, nil end
     table.sort(candidates, function(a: domain.ConsumerPlacement, b: domain.ConsumerPlacement): boolean
         if a.order ~= b.order then return a.order < b.order end
         if a.id ~= b.id then return a.id < b.id end
@@ -111,7 +124,9 @@ function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { dom
                 panels[item.target] = true
             elseif item.slot == "filter" then
                 if filters[item.target] == nil then
-                    filters[item.target] = filter_admitted(item.target, board, grants, active, resolve)
+                    local visible, err = filter_admitted(item.target, board, grants, active, resolve)
+                    if err then return nil, err end
+                    filters[item.target] = visible
                 end
                 admitted = filters[item.target]
             end
@@ -120,7 +135,7 @@ function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { dom
             end
         end
     end
-    return out
+    return out, nil
 end
 
 return M

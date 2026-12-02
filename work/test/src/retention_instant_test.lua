@@ -27,7 +27,7 @@ local function define()
             local at = deleted:add(24 * time.HOUR)
             local after = at:add(time.MILLISECOND)
             local deadline = deleted:unix_nano() // 1000000 + 86400001
-            local effective = assert(policy.effective(policy.DEFAULTS, declaration.policy))
+            local effective = assert(policy.effective(steps.policy_defaults(), declaration.policy))
 
             local db = assert(sql.get("app:db"))
             test.eq(#assert(items.expired_trash(db, board.id, clock.timestamp(deleted), 1)), 0)

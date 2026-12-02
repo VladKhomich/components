@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Exercises the Work, component and thread contracts under the fixture session.
 local contract = require("contract")
+local registry = require("registry")
 local security = require("security")
 local component = require("component")
 local component_envelope = require("component_envelope")
@@ -19,6 +20,9 @@ local function run(input: Map): (unknown, error?)
     local op = input.op :: string
     local id = input.board_id :: string?
     local request = (input.request or {}) :: Map
+    if op == "automation_ports" then
+        return registry.find({ ["meta.type"] = "kickside.automation.port" })
+    end
     if op == "events" then
         return open("kickside.core:threads"):list_events({
             thread_id = id, from_seq = 1, ascending = true, limit = 1000, event_type = request.event_type,

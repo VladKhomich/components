@@ -10,7 +10,7 @@ local values = require("values")
 local M = {}
 local callbacks = {
     "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
-    "kickside.pim.jobs:plugins_batch","kickside.pim.jobs:import","kickside.pim.jobs:import_batch",
+    "kickside.pim.jobs:plugins_batch",
     "kickside.pim.jobs:rebuild",
     "kickside.pim.jobs:term_merge", "kickside.pim.jobs:release_model",
     "kickside.pim.binding:delete_func", "kickside.pim.migrations:01_catalog", "kickside.pim.jobs:rebuild_batch", "kickside.pim.jobs:checks", "kickside.pim.jobs:checks_batch", "kickside.pim.jobs:term_merge_batch", "kickside.pim.jobs:release_model_batch",
@@ -63,7 +63,7 @@ local function define()
                     "plugin_context", "plugin_feed", "import_into", "trait_build", "trait_build_reads",
                     "adopt_asset", "rebuild", "withdraw" },
                 jobs = { "plugins_batch", "plugins_reconcile", "checks_batch", "term_merge_batch",
-                    "release_model_batch", "import_batch" },
+                    "release_model_batch" },
             }
             for namespace, names in pairs(frames) do
                 for _, name in ipairs(names) do
@@ -106,6 +106,13 @@ local function define()
                 local _, err = call(member, member.scope, id, {})
                 test.not_nil(err)
                 test.eq(err:kind(), errors.PERMISSION_DENIED)
+            end)
+        end
+        for _, id in ipairs({ "kickside.pim.jobs:import", "kickside.pim.jobs:import_batch" }) do
+            test.it("has no dispatch entry for " .. id, function()
+                test.is_nil((registry.get(id)))
+                local member = scoped.member()
+                test.is_true(member.scope:evaluate(member.actor, "funcs.call", id) ~= "allow")
             end)
         end
         test.it("reserves direct catalog metadata publication for its callers", function()

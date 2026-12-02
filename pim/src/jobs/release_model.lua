@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+-- A model release reads version-checked pages as its actor.
 local defaults=require("defaults")
--- A model release issues frozen, version-checked release commands as its actor.
 local release_job_repo = require("release_job_repo")
 local product_repo = require("product_repo")
 local database = require("database")
@@ -14,30 +14,23 @@ local failure = require("failure")
 local jobs_types = require("jobs_types")
 local M = {}
 
-local function prepare(catalog_id: string, request_id: string): (persist_types.Task?, error?)
-    return database.with_tx("model release page", function(tx): (persist_types.Task?, error?)
+local function prepare(catalog_id: string, request_id: string): (types.ReleaseRequest?, error?)
+    return database.with_tx("model release page", function(tx): (types.ReleaseRequest?, error?)
         local task, err = release_job_repo.get(tx, catalog_id, request_id)
         if err or not task then return nil, err end
-        if task.status ~= "queued" or task.batch then return task, nil end
+        if task.status ~= "queued" then return nil, nil end
         local products, page_err = product_repo.release_page(tx, catalog_id, task.model_id, task.root == 1,
             task.after_product, types.LIMITS.release_items)
         if page_err or not products then return nil, page_err end
         if #products == 0 then
             local _, finish_err = release_job_repo.finish(tx, catalog_id, request_id)
-            if finish_err then return nil, finish_err end
-            task.status = "done"
-        else
-            local items: { types.ReleaseItem } = {}
-            for i, product in ipairs(products) do
-                items[i] = { product = { id = product.product_id }, expect_version = product.version, channels = task.channels }
-            end
-            local batch: types.ReleaseRequest = { trace_context = task.trace_context, items = items,
-                idempotency = { namespace = "release_model", key = request_id .. ":" .. products[#products].product_id } }
-            local _, freeze_err = release_job_repo.freeze(tx, catalog_id, request_id, batch)
-            if freeze_err then return nil, freeze_err end
-            task.batch = batch
+            return nil, finish_err
         end
-        return task, nil
+        local items: { types.ReleaseItem } = {}
+        for i, product in ipairs(products) do
+            items[i] = { product = { id = product.product_id }, expect_version = product.version, channels = task.channels }
+        end
+        return { trace_context = task.trace_context, items = items }, nil
     end)
 end
 
@@ -46,10 +39,9 @@ function M.batch(input: jobs_types.ReleaseModelBatchInput): (types.JobBatchResul
     if access_err then return nil, failure.coded(errors.wrap(access_err, "model release catalog access"), "component_access_denied") end
     local deadline, derr = budget.deadline(input.deadline)
     if derr or not deadline then return nil, derr end
-    local task, terr = prepare(input.catalog_id, input.request_id)
-    if terr or not task then return nil, terr end
-    if task.status ~= "queued" then return { done = true }, nil end
-    local batch = task.batch :: types.ReleaseRequest
+    local batch, page_err = prepare(input.catalog_id, input.request_id)
+    if page_err then return nil, page_err end
+    if not batch then return { done = true }, nil end
     local out, err = product_commands.release(input.catalog_id, batch, deadline)
     if err or not out then return nil, err :: error end
     for _, outcome in ipairs(out.outcomes) do

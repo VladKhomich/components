@@ -83,7 +83,7 @@ local function run(input: Input): (Result?, error?)
         return db.with_tx(ex, function(tx: db.Transaction): (Result?, error?)
             local position, err = attachment_repo.lock(tx, attachment)
             if err then return nil, err end
-            if not position or position.retired then return result, nil end
+            if not position then return result, nil end
 
             local mark, mark_err = mark_repo.lock(tx, attachment)
             if mark_err or mark == nil then return nil, mark_err end
