@@ -4,7 +4,6 @@ local handles = require("handles")
 local registry = require("registry")
 local store = require("store")
 local json = require("json")
-local logger = require("logger"):named("kickside.pim.plugins.catalog")
 local failure = require("failure")
 local plugin_schema = require("plugin_schema")
 local plugin_shape = require("plugin_shape")
@@ -92,9 +91,7 @@ function M.load(id: string): (types.Described?, error?)
         save_err = err
     end
     cache:release()
-    if save_err then
-        logger:warn("plugin description cache write failed", { plugin = id, error = tostring(save_err) })
-    end
+    if save_err then return nil, failure.coded(save_err, "plugin_cache_unavailable") end
     return described, nil
 end
 

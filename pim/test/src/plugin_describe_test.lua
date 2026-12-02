@@ -5,6 +5,7 @@ local plugin_schema = require("plugin_schema")
 local types = require("types")
 local contract = require("contract")
 local fixture = require("fixture")
+local registry = require("registry")
 
 local function describe(id: string): (types.Described?, error?)
     local definition = assert(contract.get("kickside.pim:plugin"))
@@ -22,6 +23,28 @@ end
 
 local function define()
     test.describe("plugin descriptions", function()
+        test.it("returns a refused description cache write to the caller", function()
+            local h = fixture.catalog({ bare = true })
+            local id = "kickside.pim.security:plugin_description_cache"
+            local original = assert(registry.get(id))
+            local update = assert(registry.snapshot()):changes()
+            update:update({ id = id, kind = original.kind, meta = original.meta, data = {
+                policy = { resources = { "kickside.pim.plugins:descriptions" },
+                    actions = { "store.get", "store.key.get" }, effect = "allow" },
+            } })
+            assert(not select(2, update:apply()))
+            local ok, err = pcall(function()
+                local out, refused = h.call("schema_options", {})
+                test.is_nil(out)
+                test.eq(assert(refused):kind(), errors.PERMISSION_DENIED)
+                test.eq(refused:details().code, "plugin_cache_unavailable")
+            end)
+            local restore = assert(registry.snapshot()):changes()
+            restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, restore:apply()))
+            assert(ok, tostring(err))
+        end)
+
         test.it("rejects plugin claims for built-in link kinds", function()
             for _, kind in ipairs({ "asset", "component" }) do
                 local described, err = plugin_shape.describe("app:link_probe", {

@@ -1652,7 +1652,7 @@ entries:
     meta: { type: test, suite: kickside_pim, comment: "Plugin descriptions and configuration validation." }
     source: file://plugin_describe_test.lua
     method: run
-    modules: [contract, sql, security, funcs]
+    modules: [contract, sql, security, funcs, registry]
     imports:
       plugin_schema: kickside.contract:plugin_schema
       fixture: app:fixture

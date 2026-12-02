@@ -114,6 +114,8 @@ These are contract-only methods. They require catalog READ and active membership
 3. **Update.** Use `configure_plugin { catalog_id, plugin, config, reset? }` to replace the effective configuration or reset the projection at a new catalog event. Changed deployment defaults take effect on the next configuration command. PIM reconciles changed descriptions at boot. Reads report `stale` without scheduling writes. Bump projection revisions when rebuilding the plugin's projection is required and check revisions when findings need re-evaluation. Re-adopt a schema source through a schema apply.
 4. **Detach.** Remove membership with `remove.plugins` and update dependent checks, scopes, fields and families in the same reviewed schema change. PIM refuses removal while another active plugin requires it or the resulting schema still uses its seams. The lifecycle job removes projections, calls `detached`, then requests Component deletion. Make both callbacks idempotent and leave a bounded cleanup path for owned rows. If the package or a required binding is missing, restore it to finish pending cleanup. The attachment's deletable also owns cleanup on catalog teardown.
 
+Plugin discovery returns an error if it cannot write a validated description to the cache.
+
 A PIM `apply` commits accepted item changes and their catalog facts atomically. Rejected items still have individual outcomes. The plugin's operational writes commit in its own store. PIM's fold builds from committed facts and its own rows, including stamped check findings and schema copies. A failed plugin worker is isolated to its cursor. Catalog READ still governs catalog state and feed visibility.
 
 ### State and event projections
