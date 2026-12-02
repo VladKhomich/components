@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/kicksideai/components/compare/mail-v0.1.0...mail-v0.1.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* default boot, member time logging, Search resolvers, PIM tools and Mail table names ([#476](https://github.com/kicksideai/components/issues/476)) ([4942e1c](https://github.com/kicksideai/components/commit/4942e1c398e70bcb5ea79f90a8cbb17a1c09c3b2))
+* PIM retention deadline lost mid-pass; host-bound UI gateways; module consistency ([#478](https://github.com/kicksideai/components/issues/478)) ([a40089c](https://github.com/kicksideai/components/commit/a40089c600578914ce75d26f10970330d15c901f))
+
 ## 0.1.0 (2026-11-29)
 
 

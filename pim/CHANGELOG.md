@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.27](https://github.com/kicksideai/components/compare/pim-v0.1.26...pim-v0.1.27) (2026-12-02)
+
+
+### Features
+
+* **pim:** handbook conformance rewrite of PIM and PIM Admin ([#473](https://github.com/kicksideai/components/issues/473)) ([fe908a5](https://github.com/kicksideai/components/commit/fe908a5be31db80ab4ac8acc17b5d5c2b830d44b))
+
+
+### Bug Fixes
+
+* default boot, member time logging, Search resolvers, PIM tools and Mail table names ([#476](https://github.com/kicksideai/components/issues/476)) ([4942e1c](https://github.com/kicksideai/components/commit/4942e1c398e70bcb5ea79f90a8cbb17a1c09c3b2))
+* PIM retention deadline lost mid-pass; host-bound UI gateways; module consistency ([#478](https://github.com/kicksideai/components/issues/478)) ([a40089c](https://github.com/kicksideai/components/commit/a40089c600578914ce75d26f10970330d15c901f))
+
 ## [0.1.26](https://github.com/kicksideai/components/compare/pim-v0.1.25...pim-v0.1.26) (2026-11-28)
 
 
