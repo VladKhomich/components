@@ -88,11 +88,17 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
     local _, ensure_err = funcs.call(THREADS, { method = "ensure", attachment = attachment })
     if ensure_err then return nil, ensure_err end
     if not creating then
-        local _, pending = funcs.call(THREADS, { method = "catch_up", attachment = attachment })
-        if pending then return nil, pending end
-        local found, err = storage.with_db(function(db: storage.DB): (types.Entry?, error?)
-            return worklog_repo.get(db, position, request.id)
-        end)
+        local function read_entry(): (types.Entry?, error?)
+            return storage.with_db(function(db: storage.DB)
+                return worklog_repo.get(db, position, request.id)
+            end)
+        end
+        local found, err = read_entry()
+        if errors.is(err, errors.NOT_FOUND) then
+            local _, pending = funcs.call(THREADS, { method = "catch_up", attachment = attachment })
+            if pending then return nil, pending end
+            found, err = read_entry()
+        end
         if err or not found then return nil, err end
         prior, item_id = found, found.item_id
     end
@@ -109,6 +115,9 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
     local subject = facts.subject(item.id)
     local today, cutoff = dates.dates(time.now())
 
+    local found, head_err = funcs.call(THREADS, { method = "find", attachment = attachment, subject = subject })
+    if head_err or not found then return nil, head_err end
+    local head = found :: Head
     local digest: string? = nil
     local key: string? = nil
     if creating then
@@ -120,10 +129,7 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         if receipt_err or existing then return existing, receipt_err end
     end
 
-    local found, head_err = funcs.call(THREADS, { method = "find", attachment = attachment, subject = subject })
-    if head_err or not found then return nil, head_err end
-    local head = found :: Head
-    -- Core reads the thread head and subject separately. Sample catch-up after both reads.
+    -- Fold through the sampled subject version before reading totals.
     local _, catch_err = funcs.call(THREADS, { method = "catch_up", attachment = attachment })
     if catch_err then return nil, catch_err end
 
@@ -142,15 +148,6 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
             return aggregate_repo.total(tx, attachment, item.id)
         end)
     end)
-    local latest, latest_err = funcs.call(THREADS, { method = "find", attachment = attachment, subject = subject })
-    if latest_err or not latest then return nil, latest_err end
-    if (latest :: Head).subject_version ~= head.subject_version then
-        if key and digest then
-            local existing, receipt_err = replay(attachment, key, digest)
-            if receipt_err or existing then return existing, receipt_err end
-        end
-        return nil, item_changed()
-    end
     if total_err or not total then return nil, total_err end
     if prior then
         if not context.access.admin and person ~= prior.person_id then
@@ -188,10 +185,6 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         if request.note ~= nil then entry.note = request.note end
     end
 
-    if key and digest then
-        local existing, receipt_err = replay(attachment, key, digest)
-        if receipt_err or existing then return existing, receipt_err end
-    end
     local removed = operation == "delete"
     local next_minutes, sum_err = estimate.add(total.minutes - (prior and prior.minutes or 0), removed and 0 or entry.minutes)
     if sum_err or not next_minutes then
