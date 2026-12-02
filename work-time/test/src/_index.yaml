@@ -243,6 +243,7 @@ entries:
   method: run
   modules:
   - contract
+  - registry
   - security
   imports:
     component: kickside.component:component

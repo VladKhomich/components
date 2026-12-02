@@ -35,7 +35,7 @@ end
 
 function M.scope_revision(ex: sql.DB | sql.Transaction, attachment: string): (integer?, error?)
     local rows, err = ex:query([[SELECT scope_revision FROM kickside_work_time_attachment
-        WHERE attachment_id = $1 AND retired_at_ms IS NULL]], { attachment })
+        WHERE attachment_id = $1]], { attachment })
     if err then return nil, err end
     return rows[1] and (tonumber(rows[1].scope_revision) :: integer) or nil, nil
 end

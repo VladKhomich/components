@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
 local sql = require("sql")
+local error_envelope = require("error_envelope")
 type DB = sql.DB
 type Transaction = sql.Transaction
 type Executor = DB | Transaction
@@ -21,8 +22,8 @@ function M.with_db<T>(run: (DB) -> (T?, error?)): (T?, error?)
     local db, err = M.open()
     if err or not db then return nil, err end
     local value, run_err = run(db)
-    local _, release_err = db:release()
-    if run_err or release_err then return nil, run_err or release_err end
+    local final_err = error_envelope.cleanup(function() return db:release() end, run_err, "Work Time database release failed")
+    if final_err then return nil, final_err end
     return value, nil
 end
 
@@ -31,8 +32,7 @@ function M.with_tx<T>(db: DB, run: (Transaction) -> (T?, error?)): (T?, error?)
     if err or not tx then return nil, err end
     local value, run_err = run(tx)
     if run_err or value == nil then
-        local _, cleanup_err = tx:rollback()
-        return nil, run_err or cleanup_err
+        return nil, error_envelope.cleanup(function() return tx:rollback() end, run_err, "Work Time transaction rollback failed")
     end
     local _, commit_err = tx:commit()
     if commit_err then return nil, commit_err end
@@ -52,8 +52,8 @@ function M.with_snapshot<T>(db: DB, read: (Transaction) -> (T?, error?)): (T?, e
     end
     local value: T?
     if not failure then value, failure = read(tx) end
-    local _, rollback_err = tx:rollback()
-    if failure or rollback_err then return nil, failure or rollback_err end
+    local final_err = error_envelope.cleanup(function() return tx:rollback() end, failure, "Work Time snapshot rollback failed")
+    if final_err then return nil, final_err end
     return value, nil
 end
 
