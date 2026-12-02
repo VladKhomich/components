@@ -1020,6 +1020,7 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
+      steps: app:steps
       types: kickside.pim:types
 
   - name: leaky_plugin_manifest
