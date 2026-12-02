@@ -28,7 +28,7 @@ and runtime grants for this module's entries; it grants no PIM catalog ACL.
 All catalog calls use the signed-in user's PIM backend endpoints. Two helpers
 verify catalog schema read access and catalog ADMIN access:
 
-- `POST /pim-admin/catalogs/{id}/principal_labels` resolves at most 200 user/group references through the directory contract.
+- `POST /pim-admin/catalogs/{id}/principal_labels` resolves at most 200 user/group references through the directory contract, with a 4 MiB request body limit.
 - `GET /pim-admin/catalogs/{id}/policy_defaults` and the `PIMPolicyDefaults` administration tool use the catalog contract's `policy_defaults` method. It requires catalog READ and ADMIN and reads the caller-visible PIM namespace through Settings. The result describes deployment defaults independently of catalog overrides.
 
 Install and authorize `kickside/pim` separately; readers and writers cannot apply

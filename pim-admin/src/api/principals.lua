@@ -14,7 +14,7 @@ local function invalid_refs(): error
         details = { code = "invalid_principal_refs" } })
 end
 function M.post()
-    local req, res, id, err = http_request.open()
+    local req, res, id, err = http_request.open(4 * 1024 * 1024)
     if err then return nil, err end
     if not req or not res or not id then return end
     local catalog, open_err = catalog_client.open()
@@ -39,8 +39,9 @@ function M.post()
         if schema_err then return fail(res, schema_err, "directory_schema_invalid") end
         schema = decoded
     end
-    local raw = req:body() or ""
-    if not json.validate_string(schema, raw) then return fail(res, invalid_refs()) end
+    local raw, read_err = req:body()
+    if read_err then return fail(res, read_err) end
+    if not raw or not json.validate_string(schema, raw) then return fail(res, invalid_refs()) end
     local body, body_err = json.decode(raw)
     if body_err then return fail(res, body_err, "invalid_principal_refs") end
     local request = body :: types.PrincipalRefs
