@@ -59,7 +59,11 @@ function M.before_append(client, board, writes)
     if not hold and row.mode ~= "crash_before_report" and row.mode ~= "cas_report" then return nil end
     local reported=false
     for _,w in ipairs(writes) do
-        for _,e in ipairs(w.events) do if e.type=="kickside.work.events:stage.reported" then reported=e.body end end
+        for _, e in ipairs(w.events) do
+            if e.type == "kickside.work.events:stage.reported" and (not hold or e.body.source == "flow_completion") then
+                reported = e.body
+            end
+        end
     end
     if not reported then return nil end
     if not hold then M.set(board,"success") end
