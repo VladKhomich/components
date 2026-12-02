@@ -1,6 +1,35 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local registry = require("registry")
+local funcs = require("funcs")
+
+local function placements_with_binding(kind: string, refusal: string)
+    local source = assert(registry.get("kickside.work.read:placements"))
+    local target, binding = "app:placements_open_probe", "app:placements_binding_stub"
+    local data = source.data
+    data.method = "list"
+    data.imports[kind == "operand" and "operands" or "scopes"] = binding
+    local changes = assert(registry.snapshot()):changes()
+    changes:create({id = binding, kind = "library.lua", data = {source = [[
+        return {open = function(id)
+            local kind = errors[id:match("^app:(.+)$")]
+            return nil, errors.new({kind = kind, retryable = kind == errors.UNAVAILABLE,
+                message = "fixture binding refused", details = {code = "fixture_binding_refused"}})
+        end}
+    ]]}})
+    changes:create({id = target, kind = "function.lua", data = data})
+    assert(changes:apply())
+    local plugin, id = "app:fixture_plugin", "app:" .. refusal
+    local result, err = funcs.call(target, {compiled = {fields = {}}}, {read = true},
+        {{plugin = plugin, active = true, config = {}, lifecycle = {state = "ready"}}},
+        {[plugin] = {id = plugin, operands = {id}, scopes = {{id = id, access = "read"}},
+            placements = {{id = "app:fixture_filter", kind = "filter", title = "Filter", target = kind .. ":" .. id}}}})
+    local cleanup = assert(registry.snapshot()):changes()
+    cleanup:delete(target)
+    cleanup:delete(binding)
+    assert(cleanup:apply())
+    return result, err
+end
 
 local function define()
     test.describe("board read surfaces", function()
@@ -23,6 +52,25 @@ local function define()
                 end
             end
         end)
+    end)
+    test.describe("plugin filter placement admission", function()
+        for _, kind in ipairs({"operand", "scope"}) do
+            test.it("returns a retryable " .. kind .. " binding failure", function()
+                local result, err = placements_with_binding(kind, "UNAVAILABLE")
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.is_true(err:retryable())
+                test.eq(err:details().code, "fixture_binding_refused")
+            end)
+
+            test.it("omits a missing or denied " .. kind .. " binding", function()
+                for _, refusal in ipairs({"NOT_FOUND", "PERMISSION_DENIED"}) do
+                    local result, err = placements_with_binding(kind, refusal)
+                    test.is_nil(err)
+                    test.eq(#assert(result), 0)
+                end
+            end)
+        end
     end)
 end
 
