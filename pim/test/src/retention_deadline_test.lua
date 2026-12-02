@@ -4,9 +4,13 @@ local registry = require("registry")
 local policy = require("policy")
 local function define()
     test.describe("retention eligibility deadlines", function()
-        test.it("starts Core retention from the host service declaration", function()
+        test.it("starts Core retention while PIM retention uses the explicit sweep", function()
             local service = assert(registry.get("kickside.core.retention.service:sweeper.service"))
             test.is_true(service.data.lifecycle.auto_start)
+            local owners = assert(registry.find({ ["meta.type"] = "kickside.retention.owner" }))
+            for _, owner in ipairs(owners) do
+                test.is_false(owner.id == "kickside.pim.jobs:owner", "wall-clock PIM retention shares the explicit sweep checkpoint")
+            end
         end)
         test.it("advances one catalog at a time and resets the checkpoint after the last catalog", function()
             local position = { catalog_id = "", inclusive = 0, product_after = "" }
