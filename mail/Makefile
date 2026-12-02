@@ -22,10 +22,10 @@ test-pg:
 	WIPPY="$(WIPPY)" ./test/run.sh --profile postgres $(WIPPY_ARGS)
 
 test-faults:
-	WIPPY="$(WIPPY)" ./test/run.sh $(WIPPY_ARGS) --profile upload-race -- app.mail_library:asset_race_test
+	WIPPY="$(WIPPY)" ./test/run.sh $(WIPPY_ARGS) --profile upload-race -- app.mail_library_harness:asset_race_test
 
 test-faults-pg:
-	WIPPY="$(WIPPY)" ./test/run.sh --profile postgres $(WIPPY_ARGS) --profile upload-race -- app.mail_library:asset_race_test
+	WIPPY="$(WIPPY)" ./test/run.sh --profile postgres $(WIPPY_ARGS) --profile upload-race -- app.mail_library_harness:asset_race_test
 
 check-module:
 	WIPPY="$(WIPPY)" node scripts/check-module.mjs

@@ -145,7 +145,7 @@ local function register(support)
         sequence(n) AS (
             SELECT 2 UNION ALL SELECT n+1 FROM sequence WHERE n<10001
         )
-        INSERT INTO mail_message (id,created_at,finished_at,sender,recipients,subject,from_address,attachments,driver_id,status)
+        INSERT INTO kickside_mail_message (id,created_at,finished_at,sender,recipients,subject,from_address,attachments,driver_id,status)
         SELECT 'window-' || fixture.sender || '-' || n,fixture.first_at+n,fixture.first_at+n,fixture.sender,
             '{"to":["reader@example.org"]}','Digest','mail@example.org','[]','fixture','failed'
         FROM sequence, fixture]], {start, sender.id}))
@@ -281,7 +281,7 @@ local function register(support)
         local first = assert(library_fixtures.call(caller, "preview", draft))
         local second = assert(library_fixtures.call(caller, "preview", draft))
         local db = assert(sql.get("app:db"))
-        local rows, read_err = db:query([[SELECT id, digest, expected_json, actor, expires_at FROM mail_library_preview
+        local rows, read_err = db:query([[SELECT id, digest, expected_json, actor, expires_at FROM kickside_mail_library_preview
             WHERE id IN ($1, $2)]], {first.preview_id or "", second.preview_id or ""})
         assert(db:release())
         assert(rows, read_err)

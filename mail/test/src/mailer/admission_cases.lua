@@ -95,7 +95,7 @@ local function register(support)
         local value, err = invoke(sender, "send", input)
         refusal(value, err, errors.CONFLICT, "idempotency_conflict")
 
-        local messages = query("SELECT id, job_id FROM mail_message WHERE sender=$1", {sent.sender})
+        local messages = query("SELECT id, job_id FROM kickside_mail_message WHERE sender=$1", {sent.sender})
         test.eq(1, #messages)
         test.eq(admitted.message_id, messages[1].id)
         test.eq(original_job, messages[1].job_id)
@@ -213,7 +213,7 @@ local function register(support)
         await_message(sender, queued.message_id, function(row) return row.last_error ~= nil end)
         local job_id = persisted(queued.message_id).job_id
         local db = assert(sql.get("app:db"))
-        assert(db:execute("UPDATE mail_message SET attempts=$1 WHERE id=$2",
+        assert(db:execute("UPDATE kickside_mail_message SET attempts=$1 WHERE id=$2",
             {policy.MAX_ATTEMPTS - 1, queued.message_id}))
         assert(db:release())
         local failed = terminal(sender, queued)

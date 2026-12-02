@@ -269,7 +269,7 @@ return {run = test.run_cases(function()
             local resources = {candidate}
             local preview = ok(editor, "library_preview", {message = "notice", resources = resources})
             local db = assert(sql.get("app:db"))
-            local rows = assert(db:query([[SELECT actor, expected_json, expires_at FROM mail_library_preview
+            local rows = assert(db:query([[SELECT actor, expected_json, expires_at FROM kickside_mail_library_preview
                 WHERE id=$1]], {preview.preview_id}))
             assert(db:release())
             test.eq(1, #rows)
@@ -301,7 +301,7 @@ return {run = test.run_cases(function()
             local resources = {candidate}
             local preview = ok(editor, "library_preview", {message = "notice", resources = resources})
             local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE mail_library_preview SET expires_at=$1 WHERE id=$2",
+            assert(db:execute("UPDATE kickside_mail_library_preview SET expires_at=$1 WHERE id=$2",
                 {time.now():unix() - 1, preview.preview_id}))
             assert(db:release())
             local result, err = fixtures.call(editor, "save", {resources = resources, preview_id = preview.preview_id})
@@ -312,7 +312,7 @@ return {run = test.run_cases(function()
             local swept = assert(funcs.call(fixtures.retention_id(), {}))
             test.is_true(swept.success)
             db = assert(sql.get("app:db"))
-            local rows = assert(db:query("SELECT id FROM mail_library_preview WHERE id=$1", {preview.preview_id}))
+            local rows = assert(db:query("SELECT id FROM kickside_mail_library_preview WHERE id=$1", {preview.preview_id}))
             assert(db:release())
             test.eq(0, #rows)
         end)

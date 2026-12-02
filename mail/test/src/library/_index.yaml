@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: "1.0"
-namespace: app.mail_library
+namespace: app.mail_library_harness
 entries:
   - name: teardown_test
     kind: function.lua
@@ -10,8 +10,8 @@ entries:
     modules: [contract, fs, funcs, registry, security, sql, time]
     imports:
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
-      lookup: app.mail_library:upload_fixture
+      fixtures: app.mail_library_harness:fixtures
+      lookup: app.mail_library_harness:upload_fixture
       api_fixtures: app.mail_api:fixtures
       component: kickside.component:component
       jobs: kickside.core.jobs:jobs
@@ -43,7 +43,7 @@ entries:
   - name: site_url
     kind: env.variable
     variable: PUBLIC_API_URL
-    storage: app.mail_library:site_url_storage
+    storage: app.mail_library_harness:site_url_storage
   - name: site_title
     kind: registry.entry
     meta: { type: "kickside.settings:definition" }
@@ -65,7 +65,7 @@ entries:
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
       jet: kickside.mail.domain:jet
-      retention_fixture: app.mail_library:retention_fixture
+      retention_fixture: app.mail_library_harness:retention_fixture
   - name: retention_fixture
     kind: library.lua
     source: &retention_source file://retention_fixture.lua
@@ -99,37 +99,37 @@ entries:
     groups: [app.mail_api:editor, app.mail_api:editor_sender, app.mail_api:sender, app.mail_api:upload_sender,
       app.mail_api:library_capability_only, app.mail_api:driver_only, app.mail_api:delivery_sender, app.mail_api:log_reader]
     policy:
-      resources: [app.mail_library:invoke, app.mail_library:foreign_list, app.mail_library:invoke_mailer]
+      resources: [app.mail_library_harness:invoke, app.mail_library_harness:foreign_list, app.mail_library_harness:invoke_mailer]
       actions: [funcs.call]
       effect: allow
   - name: library_test
     kind: function.lua
-    meta: { type: test, suite: mail_library }
+    meta: { type: test, suite: mail_library_harness }
     source: file://library_test.lua
     method: run
     modules: [registry, templates]
     imports:
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       jet: kickside.mail.domain:jet
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
-      publication_cases: app.mail_library:publication_cases
-      resource_cases: app.mail_library:resource_cases
-      history_cases: app.mail_library:history_cases
+      publication_cases: app.mail_library_harness:publication_cases
+      resource_cases: app.mail_library_harness:resource_cases
+      history_cases: app.mail_library_harness:history_cases
   - name: publication_cases
     kind: library.lua
     source: file://publication_cases.lua
     modules: [contract, funcs, registry, security, uuid]
     imports:
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
   - name: publisher_fixture_catalog
     kind: security.policy
     groups: [kickside.mail.security:local_publisher]
     policy:
-      resources: [app.templates:reminder_template, app.mail_library:invalid_module_update, app.mail_library:invalid_template]
+      resources: [app.templates:reminder_template, app.mail_library_harness:invalid_module_update, app.mail_library_harness:invalid_template]
       actions: [registry.get]
       effect: allow
   - name: deny_marker_read
@@ -155,7 +155,7 @@ entries:
     source: file://resource_cases.lua
     modules: [funcs, registry, security]
     imports:
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       jet: kickside.mail.domain:jet
       api_fixtures: app.mail_api:fixtures
   - name: history_cases
@@ -163,7 +163,7 @@ entries:
     source: file://history_cases.lua
     modules: [contract, funcs, security, sql]
     imports:
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       prune: kickside.core.retention:prune
       api_fixtures: app.mail_api:fixtures
   - name: draft_workspace_test
@@ -174,12 +174,12 @@ entries:
     modules: [funcs, registry, security, time, uuid]
     imports:
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       database: app:database_fixture
       jet: kickside.mail.domain:jet
       references: kickside.mail.domain:references
-      threads_fixture: app.mail_library:threads_fixture
+      threads_fixture: app.mail_library_harness:threads_fixture
       types: kickside.mail:types
   - name: assets_test
     kind: function.lua
@@ -190,15 +190,15 @@ entries:
     imports: &assets_imports
       delivery_wait: app.mail_harness:delivery_wait
       test: wippy.test:test
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       upload_types: kickside.uploads:types
-      lookup: app.mail_library:upload_fixture
+      lookup: app.mail_library_harness:upload_fixture
       settings: app.mail_api:fixtures
       prune: kickside.core.retention:prune
-      asset_lifetime_cases: app.mail_library:asset_lifetime_cases
-      asset_content_cases: app.mail_library:asset_content_cases
-      asset_delivery_cases: app.mail_library:asset_delivery_cases
-      threads_fixture: app.mail_library:threads_fixture
+      asset_lifetime_cases: app.mail_library_harness:asset_lifetime_cases
+      asset_content_cases: app.mail_library_harness:asset_content_cases
+      asset_delivery_cases: app.mail_library_harness:asset_delivery_cases
+      threads_fixture: app.mail_library_harness:threads_fixture
   - name: asset_race_test
     kind: function.lua
     meta: { type: harness.fixture, suite: mail_asset_race }
@@ -216,7 +216,7 @@ entries:
     modules: *threads_fixture_modules
     method: append
     security: &threads_fixture_security
-      policies: [app.mail_library:threads_fixture_dispatch, app.mail_library:threads_fixture_events]
+      policies: [app.mail_library_harness:threads_fixture_dispatch, app.mail_library_harness:threads_fixture_events]
   - name: threads_fixture_list
     kind: function.lua
     source: *threads_fixture_source
@@ -238,7 +238,7 @@ entries:
   - name: threads_fixture_dispatch
     kind: security.policy
     policy:
-      resources: [app.mail_library:threads_fault_binding, kickside.core:threads_binding]
+      resources: [app.mail_library_harness:threads_fault_binding, kickside.core:threads_binding]
       actions: [registry.get, contract.open]
       effect: allow
   - name: threads_fixture_events
@@ -252,29 +252,29 @@ entries:
     source: file://asset_lifetime_cases.lua
     modules: [contract, funcs, security, sql, uuid, base64, time]
     imports:
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       delivery_wait: app.mail_harness:delivery_wait
       jobs: kickside.core.jobs:jobs
-      lookup: app.mail_library:upload_fixture
+      lookup: app.mail_library_harness:upload_fixture
       settings: app.mail_api:fixtures
-      threads_fixture: app.mail_library:threads_fixture
+      threads_fixture: app.mail_library_harness:threads_fixture
   - name: asset_content_cases
     kind: library.lua
     source: file://asset_content_cases.lua
     modules: [contract, fs, funcs, security, sql, uuid, base64, time, json]
     imports:
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       upload_types: kickside.uploads:types
-      lookup: app.mail_library:upload_fixture
+      lookup: app.mail_library_harness:upload_fixture
       settings: app.mail_api:fixtures
   - name: asset_delivery_cases
     kind: library.lua
     source: file://asset_delivery_cases.lua
     modules: [contract, security, uuid]
     imports:
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       upload_types: kickside.uploads:types
-      lookup: app.mail_library:upload_fixture
+      lookup: app.mail_library_harness:upload_fixture
       settings: app.mail_api:fixtures
       database: app:database_fixture
   - name: asset_expiry_test
@@ -289,7 +289,7 @@ entries:
     source: file://upload_storage.lua
     modules: [fs, ctx]
     imports:
-      threads_fixture: app.mail_library:threads_fixture
+      threads_fixture: app.mail_library_harness:threads_fixture
   - name: acl_test
     kind: function.lua
     meta: { type: test, suite: mail_library_acl }
@@ -298,7 +298,7 @@ entries:
     modules: [contract, funcs, security, uuid]
     imports:
       autoinit: kickside.component:autoinit
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       test: wippy.test:test
   - name: projection_test
@@ -311,7 +311,7 @@ entries:
       events: kickside.mail.domain:events
       jobs: kickside.core.jobs:jobs
       resource: kickside.mail.domain:resource
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
       test: wippy.test:test
@@ -320,14 +320,14 @@ entries:
   - name: projection_fixture_composition
     kind: registry.entry
     meta: {type: kickside.security.group_composition}
-    group_id: app.mail_library:projection_fixture
+    group_id: app.mail_library_harness:projection_fixture
     policies:
       - kickside.core.security:module_access
       - kickside.core.jobs.security:module_access
       - kickside.component.security:module_access
-      - app.mail_library:fixture_threads
+      - app.mail_library_harness:fixture_threads
       - app.mail_harness:fixture_db
-      - app.mail_library:fixture_projection_context
+      - app.mail_library_harness:fixture_projection_context
   - name: fixture_projection_context
     kind: security.policy
     policy:
@@ -350,6 +350,6 @@ entries:
     imports:
       test: wippy.test:test
       resource: kickside.mail.domain:resource
-      fixtures: app.mail_library:fixtures
+      fixtures: app.mail_library_harness:fixtures
       jet: kickside.mail.domain:jet
       client: kickside.mail:client

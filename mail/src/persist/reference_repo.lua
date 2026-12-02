@@ -5,7 +5,7 @@ local types = require("types")
 local M = {}
 
 function M.delete_from(tx: database.Transaction, from: types.ResourceKey): (boolean?, error?)
-    local _, err = tx:execute([[DELETE FROM mail_library_reference WHERE from_kind=$1 AND from_name=$2]],
+    local _, err = tx:execute([[DELETE FROM kickside_mail_library_reference WHERE from_kind=$1 AND from_name=$2]],
         {from.kind, from.name})
     if err then return nil, err end
     return true, nil
@@ -15,15 +15,15 @@ function M.replace(tx: database.Transaction, from: types.ResourceKey, refs: {typ
     local _, delete_err = M.delete_from(tx, from)
     if delete_err then return nil, delete_err end
     for _, target in ipairs(refs) do
-        local _, err = tx:execute([[INSERT INTO mail_library_reference (from_kind,from_name,to_kind,to_name)
+        local _, err = tx:execute([[INSERT INTO kickside_mail_library_reference (from_kind,from_name,to_kind,to_name)
             VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING]], {from.kind, from.name, target.kind, target.name})
         if err then return nil, err end
     end
     return true, nil
 end
 
-local ACTIVE_REFERRERS = [[ FROM mail_library_reference r
-    JOIN mail_library l ON l.kind=r.from_kind AND l.name=r.from_name AND l.archived=FALSE
+local ACTIVE_REFERRERS = [[ FROM kickside_mail_library_reference r
+    JOIN kickside_mail_library l ON l.kind=r.from_kind AND l.name=r.from_name AND l.archived=FALSE
     WHERE r.to_kind=$1 AND r.to_name=$2]]
 
 function M.referrers(ex: database.Executor, to: types.ResourceKey, limit: integer?): ({types.ResourceKey}?, error?)

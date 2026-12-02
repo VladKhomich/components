@@ -64,7 +64,7 @@ local function register(support)
                 test.eq("html", details.face)
                 test.eq("standard", details.resource.name)
                 test.eq(errors.INTERNAL, details.engine_kind)
-                test.eq(0, #query("SELECT id FROM mail_message WHERE sender=$1", {sender_id}))
+                test.eq(0, #query("SELECT id FROM kickside_mail_message WHERE sender=$1", {sender_id}))
             end
         end
 

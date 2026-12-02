@@ -120,7 +120,7 @@ local function register(support)
         test.is_true(state.storage:exists(record.storage_path), "The failed delivery keeps the adopted bytes")
         local expired_at = assert(failure.finished_at) - 31 * 24 * 60 * 60 * 1000
         assert(database.with_db(function(db)
-            return db:execute("UPDATE mail_message SET created_at=$1,finished_at=$1 WHERE id=$2",
+            return db:execute("UPDATE kickside_mail_message SET created_at=$1,finished_at=$1 WHERE id=$2",
                 {expired_at, denied.message_id})
         end))
         sweep()

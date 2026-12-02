@@ -47,7 +47,7 @@ local function register(support)
                     job_id = job.id :: string
                     row.job_id = job_id
                 end
-                local _, insert_err = tx:execute([[INSERT INTO mail_message
+                local _, insert_err = tx:execute([[INSERT INTO kickside_mail_message
                     (id,created_at,status,next_attempt_at,next_check_at,sender,actor_context,
                     recipients,subject,from_address,attachments,job_id,html,text)
                     VALUES ($1,$2,'queued',$2,$3,$4,'{}','{"to":["reader@example.org"]}',
@@ -90,7 +90,7 @@ local function register(support)
         end
         local started = now_ms()
         assert(database.with_db(function(db)
-            return db:execute("UPDATE mail_message SET next_check_at=$1 WHERE id IN ($2,$3)",
+            return db:execute("UPDATE kickside_mail_message SET next_check_at=$1 WHERE id IN ($2,$3)",
                 {started - 1, cancelled.id, missing.id})
         end))
         owner()
@@ -113,7 +113,7 @@ local function register(support)
         local recheck_at = admitted_at + policy.RECHECK_MS
         state.settlement_rows = {{id = id, job_id = job.id}}
         assert(database.with_db(function(db)
-            return db:execute([[INSERT INTO mail_message
+            return db:execute([[INSERT INTO kickside_mail_message
                 (id,created_at,status,next_attempt_at,next_check_at,sender,actor_context,
                 recipients,subject,from_address,attachments,job_id,html,text)
                 VALUES ($1,$2,'queued',$2,$3,$4,'{}','{"to":["reader@example.org"]}',
@@ -129,7 +129,7 @@ local function register(support)
         test.eq("queued", persisted(id).status)
         local started = now_ms()
         assert(database.with_db(function(db)
-            return db:execute("UPDATE mail_message SET next_check_at=$1 WHERE id=$2", {started - 1, id})
+            return db:execute("UPDATE kickside_mail_message SET next_check_at=$1 WHERE id=$2", {started - 1, id})
         end))
         sweep()
         local message = assert(invoke(sender, "get_message", id))
@@ -148,14 +148,14 @@ local function register(support)
         assert(database.with_tx(function(tx)
             for i = 1, policy.BATCH + 2 do
                 local expiry = i > policy.BATCH + 1 and future or due
-                local _, err = tx:execute([[INSERT INTO mail_library_preview (id,actor,operation,digest,expected_json,expires_at)
+                local _, err = tx:execute([[INSERT INTO kickside_mail_library_preview (id,actor,operation,digest,expected_json,expires_at)
                     VALUES ($1,$2,'update','fixture','{}',$3)]], {uuid.v4(), fixture, expiry})
                 if err then return nil, err end
             end
             return true, nil
         end))
         local function count()
-            return query("SELECT COUNT(*) AS n FROM mail_library_preview WHERE actor=$1", {fixture})[1].n
+            return query("SELECT COUNT(*) AS n FROM kickside_mail_library_preview WHERE actor=$1", {fixture})[1].n
         end
         local function sweep()
             local report = assert(funcs.call(owner_id, {}))
@@ -171,7 +171,7 @@ local function register(support)
         test.eq(future * 1000, next_page.deadline_ms, "remaining future row")
         test.is_false(next_page.needs_continue)
         assert(database.with_db(function(db)
-            return db:execute("UPDATE mail_library_preview SET expires_at=$1 WHERE actor=$2", {due, fixture})
+            return db:execute("UPDATE kickside_mail_library_preview SET expires_at=$1 WHERE actor=$2", {due, fixture})
         end))
         sweep()
         test.eq(0, count())
@@ -218,14 +218,14 @@ local function register(support)
         local db = assert(sql.get("app:db"))
         local tx = assert(db:begin())
         for _ = 1, slots do
-            assert(tx:execute([[INSERT INTO mail_message
+            assert(tx:execute([[INSERT INTO kickside_mail_message
                 (id,created_at,status,finished_at,sender,recipients,subject,from_address,attachments)
                 VALUES($1,$2,'failed',$2,'retention-fixture','{"to":["reader@example.org"]}',
                 'Retention test','mail@example.org','[]')]], {uuid.v7(), cutoff}))
         end
         assert(tx:commit())
         assert(db:release())
-        local count = "SELECT COUNT(*) AS n FROM mail_message WHERE sender='retention-fixture'"
+        local count = "SELECT COUNT(*) AS n FROM kickside_mail_message WHERE sender='retention-fixture'"
         test.eq(slots, query(count)[1].n)
         test.is_false(change(admin, "log_retention_days", 0).success)
         local retention = change(admin, "log_retention_days", 1)

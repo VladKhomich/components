@@ -12,16 +12,16 @@ local function install_link_fault()
         if dialect == "postgres" then
             assert(db:execute([[CREATE FUNCTION refuse_fixture_job_link() RETURNS trigger LANGUAGE plpgsql
                 AS $$ BEGIN RETURN NULL; END $$]]))
-            assert(db:execute([[CREATE TRIGGER refuse_fixture_job_link BEFORE UPDATE OF job_id ON mail_message
+            assert(db:execute([[CREATE TRIGGER refuse_fixture_job_link BEFORE UPDATE OF job_id ON kickside_mail_message
                 FOR EACH ROW WHEN (NEW.subject = 'Fixture rollback') EXECUTE FUNCTION refuse_fixture_job_link()]]))
         else
-            assert(db:execute([[CREATE TRIGGER refuse_fixture_job_link BEFORE UPDATE OF job_id ON mail_message
+            assert(db:execute([[CREATE TRIGGER refuse_fixture_job_link BEFORE UPDATE OF job_id ON kickside_mail_message
                 WHEN NEW.subject = 'Fixture rollback' BEGIN SELECT RAISE(IGNORE); END]]))
         end
         return function()
             assert(database.with_db(function(db)
                 if dialect == "postgres" then
-                    assert(db:execute("DROP TRIGGER refuse_fixture_job_link ON mail_message"))
+                    assert(db:execute("DROP TRIGGER refuse_fixture_job_link ON kickside_mail_message"))
                     return db:execute("DROP FUNCTION refuse_fixture_job_link()")
                 end
                 return db:execute("DROP TRIGGER refuse_fixture_job_link")
