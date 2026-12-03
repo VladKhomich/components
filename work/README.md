@@ -23,6 +23,8 @@ Work reads the key for private continuation tokens through the `kickside.work:en
 
 `list({limit?, after?})` returns at most 50 boards and a `next` continuation. Pass `next` as `after` to continue through HTTP or `WorkListBoards`. Counts use caller-visible items and the same visibility-index rebuild fence as queries; public component metadata contains no population counts.
 
+Board summaries report `error` when a migration or rebuild fails, `migrating` while a follow migration is pending or running, `reindexing` while index or rollup rebuilds are active, and `ready` otherwise, in that order of precedence. `get_schema` reports the parked migration message as `migration_error`. Pass `include_counts = false` to read board summaries without waiting for visibility indexes to rebuild.
+
 Board discovery, saved-view listing and pack fleet listing page by offset over live Component results. Inserts, deletes or access changes before the offset can repeat or skip entries between calls. Restart from the first page to refresh a traversal.
 
 A successful `create` always establishes an initial schema generation. Omitting `declaration` creates an empty declaration with prefix `W` followed by the first nine hexadecimal characters of the deterministic board ID, uppercased. Work checks the first declaration and whether its prefix is already held before registering the board. The versioned claim on schema apply arbitrates concurrent registrations with the same prefix. Existing schema-less boards and interrupted initializations can apply their first declaration at expected generation 0.
