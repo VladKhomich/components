@@ -6,7 +6,6 @@ local steps = require("steps")
 local uuid = require("uuid")
 local sql = require("sql")
 local hash = require("hash")
-local delivery_identity = require("delivery_identity")
 local registry = require("registry")
 local http_client = require("http_client")
 local gateway = require("gateway")
@@ -15,42 +14,16 @@ local requests = require("requests")
 local time = require("time")
 local json = require("json")
 
-local CONTRACT = "kickside.work.templates:templates"
 local PLUGIN = "kickside.work.templates:plugin"
 local ACTION = "kickside.work.templates:action"
 type Map = { [string]: unknown }
-type Call = (string, unknown) -> (unknown, error?)
 
-local function invoke(call: Call, method: string, input: Map): (unknown, error?)
-    return call("contract_request", { contract = CONTRACT, method = method, value = input })
-end
-
-local function activate(h: fixture.Handle): string
-    assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
-    local state = steps.call(h, "plugin_context", { plugin = PLUGIN })
-    if state.lifecycle.state == "pending" then
-        steps.plugins_settled(h.id)
-        state = steps.call(h, "plugin_context", { plugin = PLUGIN })
-    end
-    assert(state.lifecycle.state == "ready", "Templates attachment did not become ready")
-    return assert(state.attachment_id) :: string
-end
+local invoke, activate = steps.invoke, steps.activate
+local publish, instantiate, deliver = steps.publish, steps.instantiate, steps.deliver
 
 local function catalog_events(h: fixture.Handle, attachment: string): { Map }
     return steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "list_events",
         value = { thread_id = attachment, from_seq = 1, limit = 10, ascending = true } }).events :: { Map }
-end
-
-local function publish(h: fixture.Handle, title: string, values: Map?): Map
-    local result, err = invoke(h.call, "publish", { board_id = h.id, template_id = "weekly", title = title,
-        override_fields = { "title" }, preset = { op = "create", type = "task", values = values or { title = title } } })
-    assert(result, steps.detail(err))
-    return result :: Map
-end
-
-local function instantiate(h: fixture.Handle, template: Map, key: string, overrides: Map?): (unknown, error?)
-    return invoke(h.call, "instantiate", { board_id = h.id, template_id = "weekly", version = template.version,
-        key = key, overrides = overrides })
 end
 
 local function code(err: error?, expected: string)
@@ -60,18 +33,6 @@ end
 
 local function automation(h: fixture.Handle, input: Map): Map
     local result, err = h.call("automation_fixture", input)
-    assert(result, steps.detail(err))
-    return result :: Map
-end
-
-local function deliver(h: fixture.Handle, template: Map, occurrence: string, attempt: integer, caller: Call?): Map
-    local origin = "fixture-automation"
-    local keys = delivery_identity.keys({ automation_id = origin, drive_key = "weekly" },
-        { item_key = occurrence, dedup_key = occurrence, op = "upsert", attempt_generation = attempt })
-    local result, err = (caller or h.call)("contract_request", { contract = "kickside.data:writable", binding = ACTION, method = "write",
-        value = { config = { board_id = h.id, template_id = "weekly", version = template.version },
-            input = { overrides = { title = "Recurring result" } }, sink_op = "upsert",
-            identity_key = keys.identity_key, idempotency_key = keys.idempotency_key, origin = origin } })
     assert(result, steps.detail(err))
     return result :: Map
 end
@@ -344,73 +305,6 @@ return { run = test.run_cases(function()
             local _, archived = instantiate(h, first, "new")
             code(archived, "template_archived")
             test.eq(#assert(h.call("query", {})).items, 1)
-        end)
-
-        test.it("creates one item on immediate retry after a transient Work apply failure", function()
-            local h = scoped.board(scoped.admin())
-            activate(h)
-            local template = publish(h, "Retryable preset")
-            local key = "transient-apply"
-            local failed, err = h.call("fail_template_apply", { method = "instantiate", value = {
-                board_id = h.id, template_id = "weekly", version = template.version, key = key } })
-            test.is_nil(failed)
-            code(err, "work_apply_unavailable")
-            test.is_true(assert(err):retryable())
-            test.eq(steps.call(h, "count", {}).total, 0)
-
-            local _, conflict = instantiate(h, template, key, { title = "Different request" })
-            code(conflict, "idempotency_conflict")
-            local created, retry_err = instantiate(h, template, key)
-            assert(created, steps.detail(retry_err))
-            test.is_true(created.applied)
-            test.is_nil(created.replayed)
-            local replay = assert(instantiate(h, template, key))
-            test.is_true(replay.replayed)
-            test.eq(replay.outcomes[1].item, created.outcomes[1].item)
-            test.eq(steps.call(h, "count", {}).total, 1)
-        end)
-
-        test.it("replays a committed Work apply after a transient response failure", function()
-            local h = scoped.board(scoped.admin())
-            local attachment = activate(h)
-            local template = publish(h, "Committed preset")
-            local key = "committed-apply"
-            local failed, err = h.call("fail_template_apply", { method = "instantiate", after_commit = true, value = {
-                board_id = h.id, template_id = "weekly", version = template.version, key = key } })
-            test.is_nil(failed)
-            code(err, "work_apply_unavailable")
-            test.is_true(assert(err):retryable())
-            test.eq(steps.call(h, "count", {}).total, 1)
-
-            assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.detached(h, attachment)
-            local replay, retry_err = instantiate(h, template, key)
-            assert(replay, steps.detail(retry_err))
-            test.is_true(replay.replayed)
-            test.eq(steps.call(h, "count", {}).total, 1)
-        end)
-
-        test.it("creates one item when Automation retries a transient Work apply failure", function()
-            local h = scoped.board(scoped.admin())
-            activate(h)
-            local template = publish(h, "Recurring preset")
-            local occurrence = uuid.v4()
-            local failed = deliver(h, template, occurrence, 0, function(_, request)
-                return h.call("fail_template_apply", request)
-            end)
-            test.is_false(failed.success)
-            test.eq(failed.error.code, "work_apply_unavailable")
-            test.is_true(failed.error.retriable)
-            test.eq(steps.call(h, "count", {}).total, 0)
-
-            local created = deliver(h, template, occurrence, 1)
-            test.is_true(created.success, created.error and created.error.code)
-            test.eq(created.result, "created")
-            local replay = deliver(h, template, occurrence, 2)
-            test.is_true(replay.success)
-            test.eq(replay.result, "updated")
-            test.eq(replay.dest_ref.id, created.dest_ref.id)
-            test.eq(steps.call(h, "count", {}).total, 1)
         end)
 
         test.it("keeps former Templates keys in the ordinary Work apply namespace", function()

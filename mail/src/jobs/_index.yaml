@@ -36,6 +36,7 @@ entries:
       live: kickside.mail.command:live
       notify: kickside.mail.command:notify
       error_envelope: kickside.contract:error_envelope
+      types: kickside.mail:types
     security:
       actor: {id: "system:kickside.mail.library"}
       groups: [kickside.mail.security:local_publisher]
