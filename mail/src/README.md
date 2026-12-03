@@ -37,8 +37,6 @@ Read the log entry with `get_message(message_id)`. Subscribe to the payload-free
 
 On the first attempt the worker pins the active binding. Each attempt checks that the binding is still admitted and that the sender still holds **Send mail**. It passes the message ID to providers with idempotency support. For retryable rate limits, timeouts, provider unavailability, or sends already in progress, Mail allows up to 32 attempts with exponential delays from one second to five minutes. A provider retry hint can extend an interval up to 15 minutes. When the HTTP client reports a retryable error without a response, Mail records `provider_transport_failed`. If a non-idempotent transport might have accepted the request before communication failed, Mail records `delivery_uncertain` and leaves it for an administrator to check.
 
-If a notification fails after settlement, the worker returns the committed Jobs completion and a separate `notification_error` diagnostic.
-
 The `notice` template supplies plain-text and HTML parts. Set `subject` and any combination of an opening message, headings, paragraphs, labeled details, a web action link, or an inline image. Use `MailGetTemplate` for its variable schema and `MailPreview` for the rendered parts.
 
 `MailSend` appears as a virtual Block. A Workflow can pass the message from a preceding step and fix optional fields in Block configuration. The `kickside.mail.sink:send_email` automation destination queues one message per origin and stable `identity_key` and returns `dest_ref.message_id`. Redelivery replays the first message within the log retention window. A new delivery with changed content for that identity returns the original message ID and `dest_ref.content_changed = true`. Reusing the same delivery key with different content returns `idempotency_conflict`. When the caller omits `identity_key`, Mail uses the origin, operation and per-delivery `idempotency_key`. The port accepts `upsert` and `delete`, and direct callers of its writable binding can also use `create`. A source `delete` requires **Send mail** and succeeds without a payload, a delivery key, or a new message.
@@ -166,13 +164,13 @@ The library stores messages, base templates, parts, and image assets. Messages, 
 
 Each edit appends an event to the library component’s thread. Create, update, base change, reset, and restore events carry the resulting resource snapshot. Content across both faces and the description is limited to 512 KiB per resource. The projection updates the library, reference index, and History together. The resource revision is its subject version, and `seq` is its position on the shared library thread. Unedited packaged originals start at revision zero.
 
+If waking the Jobs worker fails after a library edit commits, the native error has `details.code = "mail_notification_failed"`, `details.committed = true`, and the edit's `details.seq`.
+
 The `library_sync` job reads the projection sequence and templates in one transaction before publishing the Jet sets. Core Jobs retries retryable publication failures. Sends and send previews compare the selected message's sequence in the projection with the current runtime's Jet marker and render from its live sets. Direct body sends check the Standard base's sequence. A revision ahead of the marker returns retryable `mail_library_publishing`. An edit to another resource can publish while the selected message continues to render using its live base and parts.
 
 Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces.
 
 Core Jobs gives a publication job up to three attempts and records an exhausted or permanent failure as a dead job with its error under the Mail library owner. Committed edits remain available through the library read model after projection. The next template edit schedules publication from the committed library. At boot, Mail enqueues publication if the live marker is behind the committed template sequence.
-
-If the boot reconciliation queues publication and the worker wake fails, the boot result carries `details.notification_error` alongside its success status. The publication job remains queued in Core Jobs.
 
 A message selects its base as data. The base provides a `body()` block and the message supplies that block's content. Include a part by its absolute Jet name and pass its inputs as the context.
 

@@ -74,7 +74,7 @@ return {run = test.run_cases(function()
             test.is_true(wake_err:retryable())
         end)
 
-        test.it("returns the committed settlement with its activity notification error", function()
+        test.it("returns a typed activity notification error after settlement commits", function()
             local complete, finish, activity = jobs.complete_tx, message_repo.finish, notify.activity
             local expected = {run_history_settled = true}
             local fault = errors.new({kind = errors.UNAVAILABLE, retryable = true, message = "Activity unavailable"})
@@ -86,7 +86,7 @@ return {run = test.run_cases(function()
                 subject = "Fixture settlement"}, {token = "fixture-lease", execution_seq = 1}, nil, refusal, false)
             jobs.complete_tx, message_repo.finish, notify.activity = complete, finish, activity
 
-            test.eq(expected, completion)
+            test.is_nil(completion)
             test.eq(errors.UNAVAILABLE, assert(err):kind())
             local details = err:details()
             test.eq("mail_notification_failed", details.code)

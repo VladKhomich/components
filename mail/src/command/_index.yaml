@@ -8,6 +8,7 @@ entries:
     source: file://library.lua
     modules: [logger, uuid, time]
     imports:
+      error_envelope: kickside.contract:error_envelope
       usage: kickside.mail.read:usage
       types: kickside.mail:types
       resource: kickside.mail.domain:resource

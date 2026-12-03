@@ -34,7 +34,7 @@ function M.reconcile(boot: boolean?, after_seq: integer?): (boolean?, error?)
     if queued then
         local wake_err = notify.nudge()
         if wake_err then
-            return queued, error_envelope.wrap(wake_err, "Mail library synchronization was queued with a notification failure", {
+            return nil, error_envelope.wrap(wake_err, "Mail library synchronization was queued with a notification failure", {
                 code = "mail_notification_failed", committed = true,
             })
         end

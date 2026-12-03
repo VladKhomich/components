@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local content = require("content")
 local delivery = require("delivery")
-local error_envelope = require("error_envelope")
 local transports = require("transports")
 local config = require("config")
 local identity = require("identity")
@@ -72,8 +71,8 @@ local function run(input: types.JobInput): (types.Record?, error?)
         delivery_err = settings_err
     end
     local completion, err = outbox.settle(row, lease, delivered, delivery_err, safe_to_retry)
-    if not completion then return nil, err end
-    return {self_completed = true, completion = completion, notification_error = err and error_envelope.encode(err)}, nil
+    if err then return nil, err end
+    return {self_completed = true, completion = completion}, nil
 end
 
 return {run = run}

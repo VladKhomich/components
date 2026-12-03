@@ -94,7 +94,7 @@ function M.settle(row: types.MessageRow, lease: types.Lease, delivered: types.Tr
             "Mail job notification failed")
     end
     if notify_err then
-        return completion, error_envelope.wrap(notify_err, "Mail delivery settlement was committed with a notification failure", {
+        return nil, error_envelope.wrap(notify_err, "Mail delivery settlement was committed with a notification failure", {
             code = "mail_notification_failed", committed = true, message_id = row.id,
         })
     end
