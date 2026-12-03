@@ -189,7 +189,7 @@ Use `preview` to render a saved message or review a draft against a selected mes
 
 History pages list one item per retained event in descending sequence order. Request `read_revision` or `restore` with the History item’s `seq`. Core retains library events for 365 days under the component policy. A request for a pruned event returns `mail_revision_pruned`. Restore appends a new event with the selected historical content. Reset uses the currently shipped original.
 
-Mail broadcasts topic-only `mail.library` and `mail.activity` invalidations after writes commit. Subscribers read the affected view through the API using their own access. A refusal or missing realtime binding leaves the write successful. The publication job records a reported refusal in its completed run result. Broadcast transport and internal errors, retention notice failures, and Jobs wake failures reach the caller or job after the write commits.
+Mail broadcasts topic-only `mail.library` and `mail.activity` invalidations after writes commit. Subscribers read the affected view through the API using their own access. A refusal or missing realtime binding leaves the write successful. The publication job records a reported refusal in its completed run result as a native error envelope, preserving the kind, message, retry policy and details. Broadcast transport and internal errors, retention notice failures, and Jobs wake failures reach the caller or job after the write commits.
 
 ## Library images
 

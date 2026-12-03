@@ -260,6 +260,10 @@ type WritableSink = {
     fail: (string, string?, boolean?, string?, Record?) -> SinkFailure,
 }
 type Realtime = {broadcast: (self: Realtime, input: {topic: string}) -> ({success: boolean, error: string?}?, error?)}
+type RefusedBroadcast = {
+    record: {status: "completed"},
+    realtime_refusal: {kind: string, message: string, retryable: boolean?, details: Record?},
+}
 type TestSend = {message: string, vars: JsonObject?}
 
 type Library = {
@@ -324,5 +328,6 @@ return {
     DriverSelection = DriverSelection,
     Mailer = Mailer, Transport = Transport, TransportStatus = TransportStatus, TransportReadiness = TransportReadiness, AdmittedTransport = AdmittedTransport, Users = Users, ContentInfo = ContentInfo, Content = Content, AttachmentInput = AttachmentInput,
     ContentFailure = ContentFailure, ContentProvider = ContentProvider, SinkRequest = SinkRequest,
+    RefusedBroadcast = RefusedBroadcast,
     SinkResult = SinkResult, SinkFailure = SinkFailure, WritableSink = WritableSink, Realtime = Realtime, DeliveryStatus = DeliveryStatus, TestSend = TestSend, HttpAuth = HttpAuth, HttpResponse = HttpResponse,
 }
