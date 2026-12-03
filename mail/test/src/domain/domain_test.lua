@@ -1,14 +1,31 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local edit = require("edit")
+local delivery = require("delivery")
 local jet = require("jet")
 local policy = require("policy")
 local references = require("references")
+local redact = require("redact")
 local resource = require("resource")
 local test = require("test")
 local types = require("types")
 
 return {run = test.run_cases(function()
     test.describe("Mail domain", function()
+        test.it("returns the native provider detail redaction error", function()
+            local original = redact.response_detail
+            redact.response_detail = function()
+                return nil, errors.new({kind = errors.INTERNAL, retryable = false,
+                    message = "Cannot safely redact the Basic credential", details = {fixture = "redaction"}})
+            end
+            local detail, err = delivery.response_detail({headers = {}, status_code = 403, body = "Refused"}, "key", "api")
+            redact.response_detail = original
+            test.is_nil(detail)
+            test.eq(errors.INTERNAL, assert(err):kind())
+            test.eq("Cannot safely redact the Basic credential", err:message())
+            test.is_false(err:retryable())
+            test.eq("redaction", err:details().fixture)
+        end)
+
         test.it("expires preview and asset deadlines at the inclusive boundary", function()
             local deadline = 1000
             test.is_false(policy.expired(deadline, deadline - 1))

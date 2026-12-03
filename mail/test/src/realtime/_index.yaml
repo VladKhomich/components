@@ -54,3 +54,6 @@ entries:
       api_fixtures: app.mail_api:fixtures
       delivery_wait: app.mail_harness:delivery_wait
       library_fixtures: app.mail_library_harness:fixtures
+      mail_notify: kickside.mail.command:notify
+      notifier: kickside.core.retention:notifier
+      jobs: kickside.core.jobs:jobs

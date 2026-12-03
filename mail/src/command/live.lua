@@ -30,27 +30,24 @@ function M.reconcile(boot: boolean?, after_seq: integer?): (boolean?, error?)
         return state.enqueue_sync(tx, dialect, thread_events.library_thread_id(), seq)
     end)
     if err then return nil, err end
-    if queued then notify.nudge() end
+    if queued then
+        local wake_err = notify.nudge()
+        if wake_err then return nil, wake_err end
+    end
     return queued, nil
 end
 
-local function snapshot(ex: database.Executor, marker: integer?): (types.LiveSnapshot?, error?)
-    local before, err = state.get(ex)
+local function snapshot(tx: database.Transaction, marker: integer?): (types.LiveSnapshot?, error?)
+    local mark, err = state.get(tx)
     if err then return nil, err end
     -- Replayed jobs only need the singleton sequence when this overlay is current.
-    if marker and marker >= before.template_seq then return nil, nil end
-    local rows, read_err = reader.live_rows(ex)
+    if marker and marker >= mark.template_seq then return nil, nil end
+    local rows, read_err = reader.live_rows(tx)
     if read_err then return nil, read_err end
-    local after, mark_err = state.get(ex)
-    if mark_err then return nil, mark_err end
-    if before.template_seq ~= after.template_seq then
-        return nil, errors.new({kind = errors.CONFLICT, retryable = true, message = "Mail templates changed during publication",
-            details = {code = "mail_library_publish_conflict"}})
-    end
-    return {seq = before.template_seq, projected_seq = after.projected_seq, rows = rows :: {types.Resource}}, nil
+    return {seq = mark.template_seq, projected_seq = mark.projected_seq, rows = rows :: {types.Resource}}, nil
 end
 
-local function attempt(min_seq: integer?): (boolean?, error?)
+function M.publish(min_seq: integer?): (boolean?, error?)
     local overlay, open_err = live.open()
     if open_err then return nil, open_err end
     if not overlay then
@@ -59,31 +56,16 @@ local function attempt(min_seq: integer?): (boolean?, error?)
     end
     local marker, marker_err = live.marker(overlay)
     if marker_err then return nil, marker_err end
-    local data, read_err = database.with_db(function(ex: database.Executor): (types.LiveSnapshot?, error?)
-        return snapshot(ex, marker)
-    end)
+    local data, read_err = database.with_tx(function(tx: database.Transaction): (types.LiveSnapshot?, error?)
+        return snapshot(tx, marker)
+    end, database.isolation.SERIALIZABLE)
     if read_err then return nil, read_err end
-    if not data then return false, nil end
-    if min_seq and data.projected_seq < min_seq then return false, nil end
+    if not data or (min_seq and data.projected_seq < min_seq) then return false, nil end
     local declared, declaration_err = originals.list()
     if declaration_err then return nil, declaration_err end
     local listed, list_err = overlay:entries()
     if list_err then return nil, list_err end
     return live.publish(overlay, listed :: {types.JetEntry}, data.rows, declared :: types.OriginalMap, data.seq)
-end
-
-function M.publish(min_seq: integer?): (boolean?, error?)
-    local last: error?
-    for _ = 1, 5 do
-        local changed, err = attempt(min_seq)
-        if not err then
-            if changed then notify.library() end
-            return true, nil
-        end
-        if not errors.is(err, errors.CONFLICT) then return nil, err end
-        last = err
-    end
-    return nil, last
 end
 
 return M

@@ -5,6 +5,7 @@ local transports = require("transports")
 local settings = require("settings")
 local config = require("config")
 local canonical_json = require("canonical_json")
+local error_envelope = require("error_envelope")
 local identity = require("identity")
 local asset_file_repo = require("asset_file_repo")
 local database = require("database")
@@ -215,9 +216,12 @@ local function admit(input: types.SendRequest, rendered: types.Rendered?, resend
     })
     if save_err then return nil, save_err end
     if saved.inserted then
-        notify.activity()
-        notify.retention()
-        notify.nudge()
+        local notify_err = notify.activity()
+        notify_err = error_envelope.cleanup(function() return nil, notify.retention() end, notify_err,
+            "Mail retention notification failed")
+        notify_err = error_envelope.cleanup(function() return nil, notify.nudge() end, notify_err,
+            "Mail job notification failed")
+        if notify_err then return nil, notify_err end
     end
     return saved.message, nil
 end

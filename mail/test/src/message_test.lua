@@ -9,6 +9,7 @@ local delivery_wait = require("delivery_wait")
 local templates = require("templates")
 local failure = require("failure")
 local fixtures = require("library_fixtures")
+local render = require("render")
 
 local function valid()
     return { to = {"to@example.org"}, subject = "Status", text = "Ready" }
@@ -232,6 +233,22 @@ return { run = test.run_cases(function()
                 test.is_true(line == url or #line <= 72)
             end
             test.not_nil(result.html:find("?a=1&amp;b=2", 1, true))
+        end)
+        test.it("returns an invalid body error for malformed UTF-8 in the text face", function()
+            local item = {kind = "message", name = "invalid-text",
+                schema = {type = "object", properties = {message = {type = "string"}}}}
+            local values = {site = {title = "Mail", url = ""}, sender = {name = "Mail"}}
+            local text = {render = function(_, name)
+                if name == "message/invalid-text.subject" then return "Status" end
+                return "First line\r\nInvalid " .. string.char(255)
+            end}
+            local result, err = render.faces(item, {message = "Valid input"}, values, {}, text)
+            test.is_nil(result)
+            test.eq(errors.INVALID, assert(err):kind())
+            test.is_false(err:retryable())
+            test.eq("invalid_body", err:details().code)
+            test.eq("text", err:details().face)
+            test.eq(item.name, err:details().resource.name)
         end)
         test.it("uses the default label in both standalone button faces", function()
             local button = {action_url = "https://example.org/report"}
