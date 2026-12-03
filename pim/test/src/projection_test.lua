@@ -36,6 +36,79 @@ local function settle(h: fixture.Handle)
 end
 
 local function define()
+    test.describe("generated layout errors", function()
+        local projection = "kickside.pim.persist:projection"
+        local original
+        test.before_each(function()
+            original = assert(registry.get(projection))
+            local data = {}
+            for key, value in pairs(original.data) do data[key] = value end
+            local source, replaced = (data.source :: string):gsub("return M%s*$", [[
+                local run = M.run
+                function M.run(input)
+                    local returned, result, err = pcall(run, input)
+                    if not returned then
+                        return nil, errors.new({ kind = errors.INTERNAL, message = "projection raised an error",
+                            details = { code = "projection_raised" } })
+                    end
+                    return result, err
+                end
+                return M
+            ]])
+            test.eq(replaced, 1)
+            data.source = source
+            local changes = assert(registry.snapshot()):changes()
+            changes:update({ id = projection, kind = original.kind, meta = original.meta, data = data })
+            assert(not select(2, changes:apply()))
+        end)
+        test.after_each(function()
+            local changes = assert(registry.snapshot()):changes()
+            changes:update({ id = projection, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, changes:apply()))
+        end)
+
+        local function project_layout(h: fixture.Handle, c: types.CatalogState)
+            local compiled = c.compiled
+            compiled.layout.columns[1] = { column = "invalid-column", ctx = "", kind = "text", attribute_id = 1 }
+            local seq = c.applied_seq + 1
+            return funcs.call(projection, {
+                thread_id = h.id, range = { from_seq = seq, to_seq = seq },
+                events = { { seq = seq, type = "kickside.pim.events:schema.applied",
+                    body = { generation = c.generation + 1, declaration = {}, compiled = compiled, class = "semantic" } } },
+            })
+        end
+
+        test.it("returns native errors for an invalid stored table base", function()
+            local h = fixture.catalog({ bare = true })
+            local c = catalog(h)
+            local db = assert(database.open())
+            local update = "UPDATE kickside_pim_catalog SET item_table = $1 WHERE catalog_id = $2"
+            for _, base in ipairs({ "wrong_prefix", "kickside_pim_bad-name" }) do
+                assert(db:execute(update, { base, h.id }))
+                local result, err = h.call("query", {})
+                local projected, projection_err = project_layout(h, c)
+                assert(db:execute(update, { c.item_table, h.id }))
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.INTERNAL)
+                test.eq(err:details().code, "internal")
+                test.is_nil(projected)
+                test.eq(assert(projection_err):kind(), errors.INTERNAL)
+                test.eq(projection_err:details().code, "internal")
+            end
+            db:release()
+        end)
+
+        test.it("returns a native projection error and preserves the live tables for an invalid column", function()
+            local h = fixture.catalog({ bare = true })
+            local c = catalog(h)
+            local result, err = project_layout(h, c)
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "internal")
+            test.eq(assert(h.call("query", {})).generation, c.generation)
+        end)
+    end)
+
     test.describe("projection job notification", function()
         test.it("returns a failed Jobs nudge even when the fold replays", function()
             local h = fixture.catalog()

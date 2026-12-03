@@ -2,33 +2,8 @@
 local fixture = require("fixture")
 local test = require("test")
 local failure = require("failure")
-local layout = require("layout")
 
 local function define()
-    test.describe("generated layout errors", function()
-        test.it("returns a native error for an invalid stored table base", function()
-            for _, base in ipairs({ "wrong_prefix", "kickside_pim_bad-name" }) do
-                local generated, err = layout.of(base, { columns = {}, sets = {}, search = {}, flags = {} })
-                test.is_nil(generated)
-                test.eq(assert(err):kind(), errors.INTERNAL)
-                test.eq(err:details().code, "internal")
-            end
-        end)
-
-        test.it("returns a native error before executing DDL for an invalid column", function()
-            local generated = assert(layout.of("kickside_pim_test", {
-                columns = { { column = "invalid-column", ctx = "", kind = "text", attribute_id = 1 } },
-                sets = {}, search = {}, flags = {},
-            }))
-            local executed = false
-            local db = { execute = function() executed = true end }
-            local err = layout.create(db :: unknown, "sqlite", generated)
-            test.eq(assert(err):kind(), errors.INTERNAL)
-            test.eq(err:details().code, "internal")
-            test.is_false(executed)
-        end)
-    end)
-
     test.describe("native public error codes", function()
         test.it("gives shared invalid requests a stable code while keeping supplied details", function()
             test.eq(failure.invalid("request is malformed"):details().code, "invalid_request")
