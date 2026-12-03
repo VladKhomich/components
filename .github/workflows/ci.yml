@@ -60,7 +60,7 @@ jobs:
       with:
         base: ${{ github.event.pull_request.base.sha }}
   modules:
-    name: ${{ matrix.module }} / ${{ matrix.engine }}
+    name: ${{ matrix.module }} / ${{ matrix.engine }}${{ matrix.shard && format(' / shard {0}', matrix.shard) || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.timeout_minutes || 30 }}
     strategy:
@@ -295,27 +295,24 @@ jobs:
         - module: work
           wippy_version: 0.3.70a
           engine: postgres
+          shard: 1
           timeout_minutes: 45
-          commands: |
+          commands: &work_postgres |
             set -euo pipefail
-            source_root="$PWD"
-            export TMPDIR="$source_root/work/.wippy/tmp"
+            export TMPDIR="$PWD/work/.wippy/tmp"
             mkdir -p "$TMPDIR"
-            make -C work setup
             cd work/test
-            databases=()
-            cleanup_databases() { for database in "${databases[@]}"; do dropdb "$database"; done; }
-            trap cleanup_databases EXIT
-            database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_0"
+            database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_${WORK_SHARD}"
             createdb "$database"
-            databases+=("$database")
-            wippy lint --strict-any --ns kickside.work --ns 'kickside.work.*' --ns example.shelf --ns 'example.shelf.*' --ns example.dispatch --ns 'example.dispatch.*' --profile postgres --set "vars.pg_database=${databases[0]}" --set vars.pg_host=127.0.0.1 --set "vars.pg_port=$PGPORT"
-            wippy test --profile postgres --set "vars.pg_database=${databases[0]}" --set vars.pg_host=127.0.0.1 --set "vars.pg_port=$PGPORT" 2>&1 | tee .wippy-test.log
-            LC_ALL=C sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' .wippy-test.log > .wippy-test.clean.log
-            awk '/No tests found/ { empty=1 } /^[[:space:]]*FAILED([[:space:]]|$)/ { failed=1 } /^[[:space:]]*PASSED([[:space:]]|$)/ { passed=1 } END { exit(empty || failed || !passed) }' .wippy-test.clean.log
-            cd "$source_root"
-            version=$(jq -er --arg path work '.[$path]' .release-please-manifest.json)
-            wippy publish --config work --version "$version" --dry-run --create --module-visibility public --module-type plugin
+            trap 'dropdb "$database"' EXIT
+            mapfile -t entries < ".wippy/postgres-tests-$WORK_SHARD"
+            ./run.sh --profile postgres --set "vars.pg_database=$database" --set "vars.pg_host=$PGHOST" --set "vars.pg_port=$PGPORT" -- "${entries[@]}"
+        - module: work
+          wippy_version: 0.3.70a
+          engine: postgres
+          shard: 2
+          timeout_minutes: 45
+          commands: *work_postgres
         - module: work-templates
           engine: sqlite
           commands: |
@@ -669,11 +666,47 @@ jobs:
         python3 -B scripts/test_check_structure.py
         make -C pim structure plugin-structure
         python3 -B scripts/check_structure.py pim-admin --greenfield pim-admin --peer pim --platform "$STRUCTURE_PLATFORM"
+    - name: Check Work PostgreSQL shard coverage
+      if: ${{ matrix.module == 'work' && matrix.engine == 'postgres' }}
+      working-directory: source/work/test
+      run: |
+        set -euo pipefail
+        export LC_ALL=C
+        export TMPDIR="$PWD/../.wippy/tmp"
+        mkdir -p "$TMPDIR"
+        make -C .. setup
+        wippy registry list --profile postgres --meta type=test --json |
+          jq -er '.[].id' | sort > .wippy/postgres-tests-all
+        # Most entries share one Wippy suite group. Balance the heavier entries by ID.
+        sort > .wippy/postgres-tests-1 <<'TESTS'
+        app:blocks_test
+        app:board_test
+        app:bulk_move_contract_test
+        app:bulk_move_test
+        app:cross_board_test
+        app:hardening_test
+        app:migration_test
+        app:model_budgets_test
+        app:pack_test
+        app:plugin_projection_test
+        app:query_benchmark_test
+        app:rollup_test
+        app:stage_delivery_test
+        TESTS
+        comm -23 .wippy/postgres-tests-all .wippy/postgres-tests-1 > .wippy/postgres-tests-2
+        diff -u .wippy/postgres-tests-all <(sort .wippy/postgres-tests-{1,2})
+        # Wippy filters by literal substring. Check that each filter matches only its own entries.
+        for shard in .wippy/postgres-tests-{1,2}; do
+          test -s "$shard"
+          diff -u "$shard" <(grep -Ff "$shard" .wippy/postgres-tests-all)
+        done
+        wc -l .wippy/postgres-tests-{1,2}
     - name: Build, lint and Lua module tests
       env:
         PGPORT: '5433'
         MODULE_ENGINE: ${{ matrix.engine }}
         MODULE_COMMANDS: ${{ matrix.commands }}
+        WORK_SHARD: ${{ matrix.shard }}
         TEST_POSTGRES_LOG: ${{ runner.temp }}/components-postgres.log
       run: |
         if [[ "$MODULE_ENGINE" == postgres ]]; then
@@ -702,7 +735,7 @@ jobs:
       if: ${{ failure() && matrix.engine == 'postgres' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
-        name: postgres-${{ matrix.module }}
+        name: postgres-${{ matrix.module }}${{ matrix.shard && format('-shard-{0}', matrix.shard) || '' }}
         path: ${{ runner.temp }}/components-postgres.log
     defaults:
       run:
