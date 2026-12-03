@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.31](https://github.com/kicksideai/components/compare/pim-v0.1.30...pim-v0.1.31) (2026-12-03)
+
+
+### Bug Fixes
+
+* **pim:** return conflicts after one write attempt ([#514](https://github.com/kicksideai/components/issues/514)) ([1e66d8f](https://github.com/kicksideai/components/commit/1e66d8f794a82f1503f079ada4b238eb2e7656ac))
+
 ## [0.1.30](https://github.com/kicksideai/components/compare/pim-v0.1.29...pim-v0.1.30) (2026-12-03)
 
 
