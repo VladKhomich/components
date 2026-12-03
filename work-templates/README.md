@@ -18,6 +18,9 @@ requests replayable.
 | `POST /work/boards/{id}/templates/instantiate` | Create one item from a version under an explicit Work idempotency key. |
 | `WorkListTemplates`, `WorkPublishTemplate`, `WorkArchiveTemplate`, `WorkInstantiateTemplate` | The same operations as agent tools; publish and archive require board ADMIN. |
 
+The HTTP endpoints report request-body read failures with their native error
+kind and any supplied details.
+
 A request records the Work command it issues. If a transient Work failure
 leaves the command uncommitted, callers and Automation can retry it immediately
 with the same key. A committed command replays its result while Work retains

@@ -17,17 +17,19 @@ local function endpoint(invoke: (types.TemplatesClient, unknown) -> (unknown, er
                 message = "authentication required", details = { code = "access_denied" } })))
             return
         end
-        local raw = tostring(request:body() or "")
-        local body = raw == "" and {} or json.decode(raw)
-        local result, err
-        if type(body) == "table" then
-            local input = body :: types.Map
-            input.board_id = tostring(request:param("id") or "")
-            local handle
-            handle, err = client.templates()
-            if handle then result, err = invoke(handle, input) end
-        else
-            err = errors.new({ kind = errors.INVALID, message = "invalid json", details = { code = "invalid_json" } })
+        local raw, err = request:body()
+        local result
+        if not err then
+            local body = (not raw or raw == "") and {} or json.decode(raw)
+            if type(body) == "table" then
+                local input = body :: types.Map
+                input.board_id = tostring(request:param("id") or "")
+                local handle
+                handle, err = client.templates()
+                if handle then result, err = invoke(handle, input) end
+            else
+                err = errors.new({ kind = errors.INVALID, message = "invalid json", details = { code = "invalid_json" } })
+            end
         end
         if err then
             response:set_status(http_errors.classify(err))
