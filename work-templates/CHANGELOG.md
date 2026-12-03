@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/kicksideai/components/compare/work-templates-v0.1.1...work-templates-v0.1.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* return native errors from PIM, Work, and Work Templates ([#516](https://github.com/kicksideai/components/issues/516)) ([1774a09](https://github.com/kicksideai/components/commit/1774a09671064e59ca628f908ab99c9b7df6f62d))
+
 ## [0.1.1](https://github.com/kicksideai/components/compare/work-templates-v0.1.0...work-templates-v0.1.1) (2026-12-03)
 
 

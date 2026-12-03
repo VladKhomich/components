@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.30](https://github.com/kicksideai/components/compare/pim-v0.1.29...pim-v0.1.30) (2026-12-03)
+
+
+### Bug Fixes
+
+* return native errors from PIM, Work, and Work Templates ([#516](https://github.com/kicksideai/components/issues/516)) ([1774a09](https://github.com/kicksideai/components/commit/1774a09671064e59ca628f908ab99c9b7df6f62d))
+
 ## [0.1.29](https://github.com/kicksideai/components/compare/pim-v0.1.28...pim-v0.1.29) (2026-12-03)
 
 

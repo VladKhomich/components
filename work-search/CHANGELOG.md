@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.11](https://github.com/kicksideai/components/compare/work-search-v0.1.10...work-search-v0.1.11) (2026-12-03)
+
+
+### Bug Fixes
+
+* declare package dependencies and preserve Work errors ([#517](https://github.com/kicksideai/components/issues/517)) ([f21487c](https://github.com/kicksideai/components/commit/f21487c408d071fc46fb4595ffad28688f9256e1))
+
 ## [0.1.10](https://github.com/kicksideai/components/compare/work-search-v0.1.9...work-search-v0.1.10) (2026-12-03)
 
 

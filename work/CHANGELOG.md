@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.59](https://github.com/kicksideai/components/compare/work-v0.1.58...work-v0.1.59) (2026-12-03)
+
+
+### Bug Fixes
+
+* declare encryption keys for Work modules ([#515](https://github.com/kicksideai/components/issues/515)) ([494601b](https://github.com/kicksideai/components/commit/494601b503a9c6cec1c38b1d5b2912eebfc7f3d0))
+* declare package dependencies and preserve Work errors ([#517](https://github.com/kicksideai/components/issues/517)) ([f21487c](https://github.com/kicksideai/components/commit/f21487c408d071fc46fb4595ffad28688f9256e1))
+* return native errors from PIM, Work, and Work Templates ([#516](https://github.com/kicksideai/components/issues/516)) ([1774a09](https://github.com/kicksideai/components/commit/1774a09671064e59ca628f908ab99c9b7df6f62d))
+
 ## [0.1.58](https://github.com/kicksideai/components/compare/work-v0.1.57...work-v0.1.58) (2026-12-03)
 
 
