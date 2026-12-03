@@ -351,7 +351,7 @@ entries:
     public: true
     title: Work move status
     llm_alias: WorkMoveStatus
-    llm_description: 'Read a move by move_id under source board WRITE and operation-owner or ADMIN authority, or read a pack installation by operation_id under board ADMIN. Supply exactly one operation ID. Supply board_id in the call or omit it to use trait context; the call argument takes precedence.'
+    llm_description: 'Read a move by move_id under source board WRITE and operation-owner or ADMIN authority, or read a pack installation by operation_id under board ADMIN. Provide board_id to override the board in trait context.'
     mcp:
       required_scopes:
       - state.read
@@ -725,7 +725,7 @@ entries:
     public: true
     title: Work pack apply
     llm_alias: WorkPackApply
-    llm_description: 'Queue a WorkListPacks pack using decisions from WorkPackPlan under board ADMIN. Follow operation_id with WorkMoveStatus until installation completes. Supply board_id in the call or omit it to use trait context; the call argument takes precedence.'
+    llm_description: 'Queue a WorkListPacks pack using WorkPackPlan decisions under board ADMIN and follow operation_id with WorkMoveStatus until installation completes. Provide board_id to override the board in trait context.'
     mcp:
       required_scopes:
       - state.write
