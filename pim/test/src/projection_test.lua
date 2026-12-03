@@ -107,6 +107,52 @@ local function define()
             test.eq(err:details().code, "internal")
             test.eq(assert(h.call("query", {})).generation, c.generation)
         end)
+
+        test.it("returns a native error when the stored base would produce a 64-byte item table name", function()
+            local h = fixture.catalog({ bare = true })
+            local c = catalog(h)
+            local db = assert(database.open())
+            local update = "UPDATE kickside_pim_catalog SET item_table = $1 WHERE catalog_id = $2"
+            local base = "kickside_pim_" .. string.rep("a", 46)
+            assert(db:execute(update, { base, h.id }))
+            local result, err = h.call("query", {})
+            assert(db:execute(update, { c.item_table, h.id }))
+            db:release()
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "internal")
+        end)
+
+        test.it("returns a native projection error for an invalid system index column name", function()
+            local h = fixture.catalog({ bare = true })
+            local c = catalog(h)
+            local id = "kickside.pim.persist:layout"
+            local entry = assert(registry.get(id))
+            local data = {}
+            for key, value in pairs(entry.data) do data[key] = value end
+            local source, replaced = (data.source :: string):gsub('(local INDEXES[^\n]-)"root_id"', '%1"root-id"', 1)
+            test.eq(replaced, 1)
+            data.source = source
+            local change = assert(registry.snapshot()):changes()
+            change:update({ id = id, kind = entry.kind, meta = entry.meta, data = data })
+            assert(not select(2, change:apply()))
+
+            local compiled = c.compiled
+            compiled.layout.columns[1] = { column = "test_column", ctx = "", kind = "text", attribute_id = 1 }
+            local seq = c.applied_seq + 1
+            local result, err = funcs.call(projection, {
+                thread_id = h.id, range = { from_seq = seq, to_seq = seq },
+                events = { { seq = seq, type = "kickside.pim.events:schema.applied",
+                    body = { generation = c.generation + 1, declaration = {}, compiled = compiled, class = "semantic" } } },
+            })
+            local restore = assert(registry.snapshot()):changes()
+            restore:update({ id = id, kind = entry.kind, meta = entry.meta, data = entry.data })
+            assert(not select(2, restore:apply()))
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "internal")
+            test.eq(err:message(), "fold of event " .. seq .. " failed: invalid generated identifier: root-id")
+        end)
     end)
 
     test.describe("projection job notification", function()

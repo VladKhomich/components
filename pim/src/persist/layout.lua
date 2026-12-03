@@ -50,7 +50,13 @@ function M.from_base(base: string): (persist_types.Names?, error?)
     end
     local name, err = ident(base)
     if not name then return nil, err end
-    return { base = name, item = name .. "_item", set = name .. "_set", fts = name .. "_fts" }, nil
+    local item, item_err = ident(base .. "_item")
+    if not item then return nil, item_err end
+    local set, set_err = ident(base .. "_set")
+    if not set then return nil, set_err end
+    local fts, fts_err = ident(base .. "_fts")
+    if not fts then return nil, fts_err end
+    return { base = name, item = item, set = set, fts = fts }, nil
 end
 
 -- of returns the descriptor of a catalog's generated tables at base with layout l.
@@ -84,7 +90,11 @@ function M.create(db: persist_types.Executor, dialect: string, t: persist_types.
     local text_t = pg and "text" or "TEXT"
     local cols: { string } = { "product_id " .. text_t .. " NOT NULL PRIMARY KEY" }
     local scalar = typed(layout)
-    for _, s in ipairs(SYSTEM) do cols[#cols + 1] = s.name .. " " .. column_type(s.kind, pg) .. " NOT NULL" end
+    for _, s in ipairs(SYSTEM) do
+        local column, err = ident(s.name)
+        if not column then return err end
+        cols[#cols + 1] = column .. " " .. column_type(s.kind, pg) .. " NOT NULL"
+    end
     for _, c in ipairs(scalar) do
         local column, err = ident(c.column)
         if not column then return err end
@@ -100,15 +110,22 @@ function M.create(db: persist_types.Executor, dialect: string, t: persist_types.
         "CREATE INDEX " .. lookup .. " ON " .. names.set .. " (col, value_key, product_id)",
     }
     for n, index in ipairs(INDEXES) do
+        local parts: { string } = {}
+        for i, column_name in ipairs(index) do
+            local column, err = ident(column_name)
+            if not column then return err end
+            parts[i] = column
+        end
         local name, err = ident(names.item .. "_s" .. n)
         if not name then return err end
-        stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " (" .. table.concat(index, ", ") .. ")"
+        stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " (" .. table.concat(parts, ", ") .. ")"
     end
     for n, c in ipairs(scalar) do
         -- An ordinal keeps the index name within 63 bytes at any generation.
         local name, err = ident(names.base .. "_i" .. n)
         if not name then return err end
-        local key = c.column
+        local key, key_err = ident(c.column)
+        if not key then return key_err end
         stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " (" .. key .. ", product_id)"
         -- Descending values still break ties by ascending product ID.
         if c.kind ~= "flag" then
