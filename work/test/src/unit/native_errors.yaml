@@ -11,6 +11,8 @@ entries:
   imports: &native_error_imports
     test: wippy.test:test
     db: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    limits: kickside.work.settings:limits
 - name: work_database_probe
   kind: function.lua
   source: file://native_errors_test.lua
