@@ -5,6 +5,8 @@ Work tracking on KickSide threads: boards of typed items, process transitions, h
 
 Call `kickside.work:board` through the default service binding. HTTP handlers expose the same service under `/work/boards`. Component ACLs gate each operation; private producer policies reserve durable facts for validated commands and jobs.
 
+HTTP handlers return request body read failures in the standard error envelope. Malformed JSON returns `INVALID` with `details.code = invalid_json`.
+
 - `kickside.work.domain`: schema, process, value forms, filter tree, predicates, layout, plugin manifests, rank and rollups.
 - `kickside.work.persist`: repositories, generated tables, bulk writes, the threads client and event projection.
 - `kickside.work.command`: prepare, apply, schema commands, query-driven bulk, cross-board moves and board creation.
