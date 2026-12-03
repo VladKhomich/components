@@ -70,6 +70,7 @@ return { run = test.run_cases(function()
         test.it("declares Planning configuration and mounts its endpoints on the harness router", function()
             local expected = {
                 ["kickside.work.planning:target_db"] = true,
+                [PLANNING .. "encryption_key"] = true,
                 ["kickside.work.planning.security:user_security_scope"] = true,
                 [PLANNING .. "api_router"] = true,
                 [PLANNING .. "ui_server"] = true,

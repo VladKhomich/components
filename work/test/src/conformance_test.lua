@@ -91,6 +91,7 @@ local function define()
             local literal_types = { boolean = true, number = true, integer = true, string = true, object = true, array = true }
             local expected = { ["kickside.work:target_db"] = true, ["kickside.work:api_router"] = true,
                 ["kickside.work:registry_admin_grant"] = true, ["kickside.work:board_event_retention_days"] = true,
+                ["kickside.work:encryption_key"] = true,
                 ["kickside.work.security:user_security_scope"] = true,
                 ["kickside.work.agent_queue.security:user_security_scope"] = true }
             for _, entry in ipairs(requirements) do
