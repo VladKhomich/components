@@ -26,6 +26,12 @@ function M.catalog_not_initialized(): error
         details = { code = "catalog_not_initialized" } })
 end
 
+function M.catalog_changed(cause: error?): error
+    local details = cause and cause:details()
+    return errors.new({ kind = errors.CONFLICT, retryable = true, message = "catalog changed during the command",
+        cause = cause, details = { code = "catalog_changed", reason = details and details.reason } })
+end
+
 function M.unknown_source(source: string): error
     return M.invalid("unknown source " .. source, {code="unknown_source",source=source})
 end
