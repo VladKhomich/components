@@ -59,8 +59,12 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
         local done, err = database.with_db(function(ex)
             return job_repo.finish_rebuild(ex, board_id, job_id, "recompute", row.key)
         end)
-        if done then failures.publish(board_id) end
-        return { done = done :: boolean }, err
+        if err then return nil, err end
+        if done then
+            local publish_err = failures.publish(board_id)
+            if publish_err then return nil, publish_err end
+        end
+        return { done = done :: boolean }, nil
     end
     local aerr = maintenance.rebuild_range(board_id,
         { after = state.after :: string, through = items[#items], generation = state.generation :: integer }, trace_context, until_at)

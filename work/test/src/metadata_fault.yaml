@@ -39,27 +39,29 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [app:probe_work_write_access, app:reject_work_metadata]
+    producers: [app:probe_work_write_access, app:probe_work_metadata, app:reject_work_metadata]
   policy:
     resources: [app:real_component_metadata]
     actions: [contract.open, registry.get]
     effect: allow
-- name: reject_work_metadata
+- name: probe_work_metadata
   kind: function.lua
-  method: run
+  method: probe
   modules: [contract]
+  imports:
+    reindex: app:reindex_threads
   security:
     policies: [app:fixture_component_open]
-  source: |
-    local contract = require("contract")
-    return {run = function(input)
-        if input.fields.title == "Committed title" then
-            return nil, errors.new({kind = errors.UNAVAILABLE, message = "fixture metadata unavailable",
-                details = {code = "fixture_metadata_unavailable"}})
-        end
-        local client = assert(assert(contract.get("kickside.component:component_service")):open("app:real_component_metadata"))
-        return client:set_meta(input)
-    end}
+  source: file://metadata_fault.lua
+- name: reject_work_metadata
+  kind: function.lua
+  method: reject
+  modules: [contract]
+  imports:
+    reindex: app:reindex_threads
+  security:
+    policies: [app:fixture_component_open]
+  source: file://metadata_fault.lua
 - name: real_component_metadata
   kind: contract.binding
   contracts:

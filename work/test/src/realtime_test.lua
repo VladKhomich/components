@@ -7,6 +7,18 @@ local sql = require("sql")
 local json = require("json")
 local process = require("process")
 local reindex = require("reindex")
+type Map = steps.Map
+
+local function rebuild_patch(h: fixture.Handle, kind: string): Map
+    if kind == "reindex" then
+        return { fields = { { code = "title", form = "text", index = "key", track = true } } }
+    end
+    local task = fixture.declaration(h.prefix).item_types[3]
+    table.insert(task.fields, "child_count")
+    return { fields = { { code = "child_count", type = "rollup", form = "int", of = "children", fn = "count" } },
+        item_types = { task } }
+end
+
 local function define()
     test.describe("board realtime", function()
         test.after_each(function() reindex.release() end)
@@ -176,6 +188,39 @@ local function define()
                 end
             end
         end)
+        for _, kind in ipairs({ "reindex", "recompute" }) do
+            test.it("retries " .. kind .. " after metadata publication fails", function()
+                local h = scoped.board(scoped.admin())
+                local member = scoped.member()
+                assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+                local function meta(): Map
+                    return assert(member.call("get_meta", {}, h.id)).meta
+                end
+                steps.create(h, "task", { title = "Indexed", estimate = 5 })
+                reindex.hold(h.id)
+                steps.call(h, "apply_schema", { declaration = rebuild_patch(h, kind) })
+                local job_id = steps.board_job(h.id, reindex.job_type(kind))
+                steps.wait_for_job(job_id, function() return meta().reindexing == "true" end)
+                reindex.refuse_metadata(h.id)
+                steps.wait_for_job(job_id, function(job)
+                    local err = job.last_error :: string?
+                    if job.status == "running" or (job.status == "pending" and job.scheduled_at ~= nil and err == nil) then
+                        return false
+                    end
+                    test.is_true(err ~= nil and err:find("fixture refused rebuild metadata", 1, true) ~= nil)
+                    test.eq(job.status, "pending")
+                    test.not_nil(job.scheduled_at)
+                    return true
+                end)
+                test.eq(meta().status, "reindexing")
+                reindex.release()
+                steps.wait_for_job(job_id, function(job)
+                    return job.status == "pending" and job.scheduled_at == nil and job.last_error == nil
+                end)
+                test.eq(meta().status, "ready")
+                test.eq(meta().reindexing, "false")
+            end)
+        end
     end)
 end
 return { run = test.run_cases(define) }

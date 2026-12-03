@@ -124,7 +124,7 @@ entries:
   kind: function.lua
   meta:
     private: true
-    comment: Bounded rollup recompute under the board execution identity.
+    comment: Commits bounded rollup recompute and publishes the completed status.
   source: file://range_batch.lua
   method: batch
   imports:
@@ -177,7 +177,7 @@ entries:
   kind: function.lua
   meta:
     private: true
-    comment: Bounded index backfill under the board execution identity.
+    comment: Commits bounded index backfill and publishes the completed status.
   source: file://reindex_batch.lua
   method: batch
   imports:
@@ -205,7 +205,7 @@ entries:
 - name: failures
   kind: library.lua
   source: file://failures.lua
-  modules: [funcs, logger, time]
+  modules: [funcs, time]
   imports:
     database: kickside.work.persist:db
     clock: kickside.work.domain:clock
