@@ -2,10 +2,9 @@
 local live = require("live")
 local notify = require("notify")
 local error_envelope = require("error_envelope")
+local types = require("types")
 
-type RefusedBroadcast = {record: {status: string}, realtime_refusal: {[string]: any}}
-
-local function run(input: {payload: {seq: integer}}): (boolean | RefusedBroadcast | nil, error?)
+local function run(input: {payload: {seq: integer}}): (boolean | types.RefusedBroadcast | nil, error?)
     local changed, err = live.publish(input.payload.seq)
     if err then return nil, err end
     local broadcast_err, refusal: error?

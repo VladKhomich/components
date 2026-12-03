@@ -7,3 +7,4 @@ Recurring-item waits subscribe to board invalidations before reading Work. Attac
 
 Database cleanup cases check that release and rollback errors retain the original operation error in `details.operation_error`.
 Catalog error cases check that a missing encoded preset, Work client, or request key hash returns a native `INTERNAL` error.
+Apply fault cases inject a Work failure around the catalog and action writer in the unit suite. Board setup, retry and replay calls use the public contracts.
