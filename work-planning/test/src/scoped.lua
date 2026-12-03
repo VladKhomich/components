@@ -75,9 +75,9 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     }
 end
 
--- member is a user of the platform Members group.
-function M.member(): Session
-    local actor = actors.member()
+-- member provisions a platform Member with optional Planning tool access.
+function M.member(tools: boolean?): Session
+    local actor = actors.member(tools and "app:planning_tools" or nil)
     return open(actor, actors.scope(actor))
 end
 

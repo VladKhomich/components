@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Calls Work and platform contracts under the fixture actor.
+-- Calls Work contracts and Planning tools under the fixture actor.
 local contract = require("contract")
+local funcs = require("funcs")
 local security = require("security")
 local component = require("component")
 local registry = require("registry")
@@ -36,6 +37,8 @@ end
 
 function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.board_id, input.request or {}
+    local tool = op:match("^tool%.(.+)$")
+    if tool then return funcs.call("kickside.work.planning.traits:" .. tool, req) end
     if op == "contract_request" then
         local service, err = open(req.contract, req.binding)
         if err or not service then return nil, err end

@@ -244,7 +244,7 @@ local function define()
         end)
 
         test.it("allows only one concurrent capacity replacement for the same version", function()
-            local admin = scoped.admin()
+            local admin = scoped.admin("app:planning_tools")
             local h = board(admin)
             local target = sprint(h, "Capacity")
             local exec = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
