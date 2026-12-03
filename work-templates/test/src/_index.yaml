@@ -297,9 +297,20 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: run
-  modules: [contract, security, funcs]
-  imports:
+  modules: &work_call_modules [contract, security, funcs]
+  imports: &work_call_imports
     component: kickside.component:component
+    catalog: kickside.work.templates.command:catalog
+    action: kickside.work.templates.binding:write
+    catalog_board: app:templates_catalog_board
+- name: fail_template_apply
+  kind: function.lua
+  source: file://work_call.lua
+  method: fail_template_apply
+  modules: *work_call_modules
+  imports: *work_call_imports
+  security:
+    policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]
 - name: templates_test
   kind: function.lua
   meta: {type: test, suite: work_templates}
@@ -336,6 +347,7 @@ entries:
   policy:
     resources:
     - app:work_call
+    - app:fail_template_apply
     actions:
     - funcs.call
     - funcs.security

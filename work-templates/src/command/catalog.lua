@@ -127,56 +127,93 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
         local result, err = db.with_db(function(handle) return requests.get(handle, board_id, actor_id, key) end)
         return result, err and sourced(err, "template_request_read_failed")
     end
-    local request, err = stored()
+    local function check(request: work.ApplyRequest): error?
+        local pinned = request.origin
+        if not pinned then
+            return problem(errors.INTERNAL, "template_request_invalid", "Stored template request has no origin")
+        end
+        if pinned.template_id ~= origin.template_id or pinned.version ~= origin.version or pinned.overrides_hash ~= origin.overrides_hash then
+            return problem(errors.CONFLICT, "idempotency_conflict", "idempotency key reused with a different request")
+        end
+        return nil
+    end
+    local previous, err = stored()
     if err then return nil, err end
-    local fresh = false
-    if not request then
-        if replay_only then return nil, unavailable() end
+    local request: work.ApplyRequest? = previous and previous.request
+    if request then
+        local mismatch = check(request)
+        if mismatch then return nil, mismatch end
+    elseif replay_only then
+        return nil, unavailable()
+    end
+    local lease: integer?
+    if not previous or previous.released then
         local selected, _, version_err = version(input)
         if version_err or not selected then return nil, version_err end
         if selected.archived > 0 then
             return nil, problem(errors.CONFLICT, "template_archived", "template version is archived; pin an active version")
         end
-        local preset, merge_err = presets.merge(selected, input.overrides)
-        if merge_err or not preset then return nil, merge_err end
-        local size_err = preset_size(preset)
-        if size_err then return nil, size_err end
-        request = { board_id = board_id, mode = "atomic", ops = { preset :: work.Op }, key = key,
-            expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
-        local encoded, encode_err = canonical.encode(request)
-        if encode_err then return nil, sourced(encode_err, "template_request_encoding_failed") end
+        local encoded = previous and previous.encoded
+        if not request then
+            local preset, merge_err = presets.merge(selected, input.overrides)
+            if merge_err or not preset then return nil, merge_err end
+            local size_err = preset_size(preset)
+            if size_err then return nil, size_err end
+            request = { board_id = board_id, mode = "atomic", ops = { preset :: work.Op }, key = key,
+                expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
+            local encode_err: error?
+            encoded, encode_err = canonical.encode(request)
+            if encode_err then return nil, sourced(encode_err, "template_request_encoding_failed") end
+        end
+        if not encoded then
+            return nil, problem(errors.INTERNAL, "template_request_encoding_failed", "Request encoder returned no value")
+        end
         local now = time.now():unix_nano() // 1000000
         local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, encoded, now) end)
         if claim_err then return nil, sourced(claim_err, "template_request_claim_failed") end
-        fresh = claimed == true
-        if not fresh then
-            request, err = stored()
-            if err or not request then return nil, err or unavailable() end
+        if claimed then
+            lease = now
+        else
+            previous, err = stored()
+            if err or not previous then return nil, err or unavailable() end
+            request = previous.request
+            local mismatch = check(request)
+            if mismatch then return nil, mismatch end
         end
     end
-    local pinned = request.origin
-    if not pinned then
-        return nil, problem(errors.INTERNAL, "template_request_invalid", "Stored template request has no origin")
-    end
-    if pinned.template_id ~= origin.template_id or pinned.version ~= origin.version or pinned.overrides_hash ~= origin.overrides_hash then
-        return nil, problem(errors.CONFLICT, "idempotency_conflict", "idempotency key reused with a different request")
-    end
-    request.replay_only = not fresh or nil
+    if not request then return nil, unavailable() end
+    request.replay_only = lease == nil or nil
     local result, apply_err = client:apply(request)
     local code = apply_err and (apply_err:details() or {}).code
     if code == "replay_unavailable" then return nil, unavailable() end
-    if fresh and ((result and not result.applied) or code == "generation_changed") then
-        local _, forget_err = db.with_db(function(handle) return requests.refused(handle, board_id, actor_id, key) end)
+    if lease and apply_err and apply_err:retryable() then
+        -- Work can fail while waiting for a committed write to project.
+        request.replay_only = true
+        local receipt, receipt_err = client:apply(request)
+        if receipt_err and (receipt_err:details() or {}).code == "replay_unavailable" then
+            local _, release_err = db.with_db(function(handle) return requests.release(handle, board_id, actor_id, key, lease) end)
+            if release_err then
+                local failure = envelope.wrap_secondary(release_err, apply_err, "Release template claim")
+                return nil, sourced(failure, "template_request_release_failed")
+            end
+        elseif receipt_err then
+            local failure = envelope.wrap(apply_err, "Verify Work receipt", { receipt_error = envelope.encode(receipt_err) })
+            return nil, sourced(failure, "template_apply_failed")
+        else
+            result = receipt
+        end
+    elseif lease and ((result and not result.applied) or code == "generation_changed") then
+        local _, forget_err = db.with_db(function(handle) return requests.refused(handle, board_id, actor_id, key, lease) end)
         if forget_err then return nil, sourced(forget_err, "template_request_release_failed") end
+    end
+    if result and result.seq and result.applied then
+        local _, save_err = db.with_db(function(handle) return requests.complete(handle, board_id, actor_id, key, result.seq :: integer) end)
+        if save_err then return nil, sourced(save_err, "template_request_complete_failed") end
     end
     if apply_err then return nil, sourced(apply_err, "template_apply_failed") end
     local outcome = result and result.outcomes[1]
     if not result or not outcome then
         return nil, problem(errors.INTERNAL, "template_apply_missing", "Work returned no template apply outcome")
-    end
-    if result.seq and result.applied then
-        local _, save_err = db.with_db(function(handle) return requests.complete(handle, board_id, actor_id, key, result.seq :: integer) end)
-        if save_err then return nil, sourced(save_err, "template_request_complete_failed") end
     end
     if outcome.status ~= "applied" and outcome.status ~= "unchanged" then
         local failure = outcome.error

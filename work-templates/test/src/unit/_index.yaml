@@ -7,6 +7,7 @@ entries:
   source: file://catalog_board.lua
   imports:
     work: kickside.work:types
+    client: kickside.work:client
 - name: templates_catalog_canonical
   kind: library.lua
   source: |
