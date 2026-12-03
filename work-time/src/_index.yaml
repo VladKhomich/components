@@ -17,6 +17,10 @@ entries:
   kind: ns.dependency
   component: kickside/contract
   version: '>=0.3.13'
+- name: dep.execution
+  kind: ns.dependency
+  component: kickside/execution
+  version: '*'
 - name: target_db
   kind: ns.requirement
   meta:

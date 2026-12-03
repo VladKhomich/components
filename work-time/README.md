@@ -2,7 +2,7 @@
 # Work Time
 
 `kickside/work-time` adds time tracking to KickSide Work and requires Work
-0.1.52 or newer. Bind
+0.1.52 or newer and `kickside/execution`. Bind
 `kickside.work.time:target_db` to the same SQLite or PostgreSQL database as
 `kickside.work:target_db`. Bind `kickside.work.time:api_router` to Work's
 authenticated HTTP router. Work Time can be enabled on a board without Planning

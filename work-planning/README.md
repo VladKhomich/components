@@ -2,7 +2,8 @@
 # Work Planning
 
 Work Planning requires `kickside/work` 0.1.52 or newer for reads that stay
-consistent across index rebuilds.
+consistent across index rebuilds. It also declares direct dependencies on
+`kickside/component` and `kickside/execution`.
 
 Install `kickside.work.planning:pack` through Work pack plan and apply. On a new
 board, Work board creation can install it in the same request. Installation
