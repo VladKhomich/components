@@ -53,6 +53,40 @@ local function define()
             test.eq(plan.config.args.config.timeout_ms, 2000)
         end)
 
+        test.it("reads at a committed sequence and waits at the same position with board READ", function()
+            local h = scoped.board(scoped.admin(), fixture.workflow(fixture.fresh_prefix()))
+            local reader = scoped.member()
+            assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
+            local item = steps.create(h, "task", { title = "Reader target" })
+            local seq = assert(steps.get(h, item)).as_of
+
+            local page = assert(reader.call("query", { min_seq = seq }, h.id))
+            test.is_true(page.as_of >= seq)
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, item)
+            local point = assert(reader.call("get", { item = { id = item }, min_seq = seq }, h.id))
+            test.is_true(point.as_of >= seq)
+            test.eq(point.item.id, item)
+
+            local client = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
+            local waited, wait_err = client:call(execution, {
+                input = { board_id = h.id, item = item, state = "canceled", cursor = { seq = seq, item_id = "" } },
+                config = { timeout_ms = 100 },
+            })
+            assert(waited, steps.detail(wait_err))
+            test.eq(waited.status, "timed_out")
+            test.is_nil(waited.item)
+            test.is_true(waited.cursor.seq >= seq)
+
+            local cursor, core_err = reader.call("contract_request", {
+                contract = "kickside.core:threads", method = "get_projection_cursor",
+                value = { thread_id = h.id, kind = "kickside.work:board_model" },
+            })
+            test.is_nil(cursor)
+            test.eq(assert(core_err):kind(), errors.PERMISSION_DENIED, steps.detail(core_err))
+            test.eq(core_err:details().code, "thread_event_read_denied", steps.detail(core_err))
+        end)
+
         test.it("checks current state and wakes on a target change under the caller's READ access", function()
             local h = scoped.board(scoped.admin(), fixture.workflow(fixture.fresh_prefix()))
             local item = steps.create(h, "task", { title = "Target" })

@@ -987,6 +987,13 @@ local function define()
             test.eq(#page.items, 1)
             test.eq(page.items[1].id, item)
             test.eq(page.items[1].values.title, "After")
+            local cursor, core_err = member.call("contract_request", {
+                contract = "kickside.core:threads", method = "get_projection_cursor",
+                value = { thread_id = h.id, kind = "app:item_fold", projection_key = "kickside.work.plugin:" .. PLUGIN },
+            })
+            test.is_nil(cursor)
+            test.eq(assert(core_err):kind(), errors.PERMISSION_DENIED, steps.detail(core_err))
+            test.eq(core_err:details().code, "thread_event_read_denied", steps.detail(core_err))
             test.eq(assert(member.call("count", { scopes = { scope }, min_seq = seq }, h.id)).total, 1)
             local matched = assert(member.call("query", { where = { match = item }, min_seq = seq }, h.id))
             test.eq(#matched.items, 1)
