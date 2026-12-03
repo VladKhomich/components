@@ -150,6 +150,30 @@ local function define()
             test.eq(schema.generation, 1)
             test.eq(schema.key_prefix, h.prefix)
         end)
+        test.it("applies a keyed command and reads its committed result with board WRITE", function()
+            local h = scoped.board(scoped.admin())
+            local writer = scoped.member()
+            assert(h.call("grant", { subject_id = writer.id, mask = 3 }))
+            local applied, apply_err = writer.call("apply", { key = "writer-command", ops = {
+                { op = "create", type = "task", values = { title = "Writer target" } },
+            } }, h.id)
+            assert(applied, steps.detail(apply_err))
+            test.eq(applied.outcomes[1].status, "applied")
+            local item = applied.outcomes[1].item
+            local seq = assert(applied.as_of)
+            local point = assert(writer.call("get", { item = { id = item }, min_seq = seq }, h.id))
+            test.eq(point.item.id, item)
+            test.eq(point.item.values.title, "Writer target")
+            test.is_true(point.as_of >= seq)
+
+            local progress, core_err = writer.call("contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = "kickside.work:board_model", target_seq = seq },
+            })
+            test.is_nil(progress)
+            test.eq(assert(core_err):kind(), errors.PERMISSION_DENIED, steps.detail(core_err))
+            test.eq(core_err:details().code, "thread_event_read_denied", steps.detail(core_err))
+        end)
         test.it("publishes board metadata from one projected board event", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
