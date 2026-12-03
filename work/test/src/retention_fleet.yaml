@@ -48,7 +48,7 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 120s}
   source: file://retention_selection_test.lua
   method: run
-  modules: [json, sql, time, uuid]
+  modules: [channel, json, sql, time, uuid]
   imports:
     test: wippy.test:test
     clock: kickside.work.domain:clock
