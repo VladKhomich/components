@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/kicksideai/components/compare/work-time-v0.1.4...work-time-v0.1.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* make Planning and Time agent tools opt-in ([#529](https://github.com/kicksideai/components/issues/529)) ([2392f15](https://github.com/kicksideai/components/commit/2392f15ce128a02637d525ca30fe6b2cf4dead27))
+
 ## [0.1.4](https://github.com/kicksideai/components/compare/work-time-v0.1.3...work-time-v0.1.4) (2026-12-03)
 
 
