@@ -11,3 +11,13 @@ entries:
   imports:
     db: kickside.work.time.persist:db
     test: wippy.test:test
+- name: week_dates_test
+  kind: function.lua
+  meta: {type: test, suite: work_time_week_dates}
+  source: file://week_dates_test.lua
+  method: run
+  modules: [time]
+  imports:
+    test: wippy.test:test
+    cursor: kickside.work.time.read:cursor
+    windows: kickside.work.time.domain:windows

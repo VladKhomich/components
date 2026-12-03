@@ -34,7 +34,7 @@ end
 local function preset_size(preset: types.Preset): error?
     local encoded, err = canonical.encode(preset)
     if err then return sourced(err, "template_preset_encoding_failed") end
-    assert(encoded)
+    if not encoded then return problem(errors.INTERNAL, "template_preset_encoding_failed", "Preset encoder returned no value") end
     if #encoded > 65536 then
         return problem(errors.INVALID, "template_preset_too_large", "template preset exceeds 65536 bytes")
     end
@@ -115,11 +115,11 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     if admission then return nil, sourced(admission, "template_board_access_failed") end
     local client, client_err = board.board()
     if client_err then return nil, sourced(client_err, "template_work_open_failed") end
-    assert(client)
+    if not client then return nil, problem(errors.INTERNAL, "template_work_open_failed", "Work returned no board client") end
     local actor_id, board_id = actor:id(), input.board_id
     local key, key_err = hash.sha256("work-templates/" .. channel .. "/" .. input.key)
     if key_err then return nil, sourced(key_err, "template_request_key_failed") end
-    assert(key)
+    if not key then return nil, problem(errors.INTERNAL, "template_request_key_failed", "Request key hash returned no value") end
     local digest, digest_err = canonical.hash(input.overrides or {})
     if digest_err then return nil, sourced(digest_err, "template_override_encoding_failed") end
     local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest, request_key = key }

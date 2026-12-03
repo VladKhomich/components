@@ -2,6 +2,61 @@
 version: '1.0'
 namespace: app
 entries:
+- name: templates_catalog_board
+  kind: library.lua
+  source: file://catalog_board.lua
+  imports:
+    work: kickside.work:types
+- name: templates_catalog_canonical
+  kind: library.lua
+  source: |
+    local canonical = require("canonical")
+    return { encode = function(_value: unknown): (string?, error?) return nil, nil end, hash = canonical.hash }
+  imports:
+    canonical: kickside.contract:canonical_json
+- name: templates_catalog_component
+  kind: library.lua
+  source: |
+    local access = require("component").ACCESS
+    return { ACCESS = access, validate_access = function(_id: string, _access: integer): (integer, error?)
+        return access.READ | access.WRITE | access.ADMIN, nil
+    end }
+  imports:
+    component: kickside.component:component
+- name: templates_catalog_hash
+  kind: library.lua
+  source: |
+    return { sha256 = function(_value: string): (string?, error?) return nil, nil end }
+- name: templates_catalog_security
+  kind: library.lua
+  source: |
+    return { actor = function() return { id = function() return "templates-catalog-test" end } end }
+- name: templates_catalog_under_test
+  kind: library.lua
+  source: file://catalog_under_test.lua
+  modules: [funcs, uuid, time]
+  imports:
+    board: app:templates_catalog_board
+    canonical: app:templates_catalog_canonical
+    component: app:templates_catalog_component
+    hash: app:templates_catalog_hash
+    security: app:templates_catalog_security
+    work: kickside.work:types
+    envelope: kickside.contract:error_envelope
+    db: kickside.work.templates.persist:db
+    repo: kickside.work.templates.persist:catalog_repo
+    requests: kickside.work.templates.persist:request_repo
+    presets: kickside.work.templates.domain:presets
+    types: kickside.work.templates:types
+- name: templates_catalog_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates_catalog}
+  source: file://catalog_test.lua
+  method: run
+  imports:
+    board: app:templates_catalog_board
+    catalog: app:templates_catalog_under_test
+    test: wippy.test:test
 - name: templates_database_test
   kind: function.lua
   meta: {type: test, suite: work_templates_database}
@@ -11,3 +66,15 @@ entries:
   imports:
     database: kickside.work.templates.persist:db
     test: wippy.test:test
+- name: action_errors_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates_action_errors}
+  source: file://action_errors_test.lua
+  method: run
+  modules: [uuid]
+  imports:
+    test: wippy.test:test
+    action: kickside.work.templates.binding:write
+    catalog_writer: kickside.work.templates.command:catalog
+    canonical: kickside.contract:canonical_json
+    delivery_identity: kickside.automation:delivery_identity
