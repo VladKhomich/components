@@ -2,10 +2,7 @@
 -- Attachments belong to the catalog lifecycle and hold each plugin's private state.
 local identity = require("identity")
 local component = require("component")
-local database = require("database")
 local registration = require("registration")
-local creation_repo = require("creation_repo")
-local uuid = require("uuid")
 local component_types = require("component_types")
 local envelope = require("envelope")
 local contract = require("contract")
@@ -19,41 +16,39 @@ function M.ensure(catalog_id: string, plugin_id: string, manifest: string, gener
     local rows, rerr = component.list_system({ component_ids = { id }, include = { private_context = true }, limit = 1 })
     if rerr then return nil, nil, rerr end
     local row = rows and rows[1]
-    local request = { plugin = plugin_id, generation = generation, kind = kind }
     if row then
-        local proven, perr = database.with_db(function(ex)
-            return creation_repo.proves(ex, catalog_id, id, request, (row.private_context or {}).pim_creation)
-        end)
-        if perr then return nil, nil, perr end
-        if not proven then return nil, nil, errors.new({ kind = errors.CONFLICT, retryable = false, message = "attachment has no PIM creation provenance", details = { code = "attachment_mismatch"}}) end
-    end
-    if not row then
-        local service, serr = component.get_service()
-        if serr then return nil, nil, serr end
-        if not service then return nil, nil, errors.new({ kind = errors.UNAVAILABLE, message = "component service unavailable", details = { code = "contract_unavailable" } }) end
-        if expected_id ~= id then
-            return nil, nil, errors.new({ kind = errors.CONFLICT, retryable = false, message = "attachment differs from the activation intent",
-                details = { code = "attachment_mismatch"}})
+        local context = row.private_context or {}
+        if row.impl_id ~= kind or context.catalog_id ~= catalog_id
+            or context.pim_plugin ~= plugin_id or context.generation ~= generation then
+            return nil, nil, errors.new({ kind = errors.CONFLICT, retryable = false,
+                message = "attachment does not match its catalog and activation", details = { code = "attachment_mismatch" } })
         end
-        local token, perr = database.with_tx("prepare attachment provenance", function(tx)
-            return creation_repo.prepare(tx, catalog_id, id :: string, request, uuid.v4() :: string)
-        end)
-        if perr or not token then return nil, nil, perr end
-        local registered = registration.register_root_attachment({ component_id = id, impl_id = kind,
-            private_context = { pim_creation = token, catalog_id = catalog_id, pim_plugin = plugin_id, generation = generation, config = config },
-            meta = { title = title or "Plugin"}}, catalog_id, manifest)
-        local eerr = envelope.error_of(registered :: component_types.ServiceEnvelope?, "register")
-        if eerr then return nil, nil, eerr end
+        local receipt, receipt_err = component.get_identity_receipt(id)
+        if receipt_err then return nil, nil, receipt_err end
+        local stored = receipt :: { execution_identity: { component_id: string? }? }?
+        local bound = stored and stored.execution_identity
+        if not bound or bound.component_id ~= catalog_id then
+            return nil, nil, errors.new({ kind = errors.CONFLICT, retryable = false,
+                message = "attachment execution identity differs from its catalog", details = { code = "attachment_mismatch" } })
+        end
+        if not values.equal(context.config, config) then
+            local _, cerr = component.update(id, { { type = "PATCH_CONTEXT", payload = { patch = { config = config } } } })
+            if cerr then return nil, nil, cerr end
+        end
+        return id, false, nil
     end
-    local _, confirm_err = database.with_tx("confirm attachment provenance", function(tx)
-        return creation_repo.confirm(tx, id)
-    end)
-    if confirm_err then return nil, nil, confirm_err end
-    if row and not values.equal((row.private_context or {}).config, config) then
-        local _, cerr = component.update(id, { { type = "PATCH_CONTEXT", payload = { patch = { config = config }}}})
-        if cerr then return nil, nil, cerr end
+    if expected_id ~= id then
+        return nil, nil, errors.new({ kind = errors.CONFLICT, retryable = false,
+            message = "attachment differs from the activation intent", details = { code = "attachment_mismatch" } })
     end
-    return id, row == nil, nil
+    local registered = registration.register_root_attachment({
+        component_id = id, impl_id = kind,
+        private_context = { catalog_id = catalog_id, pim_plugin = plugin_id, generation = generation, config = config },
+        meta = { title = title or "Plugin" },
+    }, catalog_id, manifest)
+    local eerr = envelope.error_of(registered :: component_types.ServiceEnvelope?, "register")
+    if eerr then return nil, nil, eerr end
+    return id, true, nil
 end
 
 -- An uninstalled component kind cannot run its deletion hook.
@@ -86,9 +81,6 @@ function M.remove(id: string, before_delete: (string) -> error?): error?
         local envelope_err = envelope.error_of(result :: component_types.ServiceEnvelope?, "delete")
         if envelope_err then return envelope_err end
     end
-    local _, forget_err = database.with_tx("retire attachment provenance", function(tx)
-        return creation_repo.forget(tx, id)
-    end)
-    return forget_err
+    return nil
 end
 return M

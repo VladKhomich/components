@@ -22,6 +22,16 @@ entries:
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [generation, declaration, compiled, class]
 
+  - name: rebuild.completed
+    kind: registry.entry
+    meta: { type: kickside.core.threads.event, internal: true, comment: "Catalog index rows are ready for the rebuild triggered by this sequence." }
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        rebuild_seq: { type: integer, minimum: 1 }
+      required: [rebuild_seq]
+
   - name: product.created
     kind: registry.entry
     meta: { type: kickside.core.threads.event, comment: "A product is created." }
@@ -322,7 +332,7 @@ entries:
     schema: {"type":"object","additionalProperties":false,"required":["proposal_id","decision","status","actor","at"],"properties":{"proposal_id":{"type":"string"},"actor":{"type":"string","description":"Actor who issued the command."},"at":{"type":"string","description":"Command time in RFC3339 UTC."},"decision":{"type":"string","enum":["accept","reject"],"description":"Accept to apply the proposal at its captured versions, or reject to close it without applying."},"status":{"type":"string","enum":["accepted","conflict","failed","rejected"]},"result":{"type":"object","required":["outcomes","applied"],"properties":{"outcomes":{"type":"array","items":{"type":"object","required":["outcome"],"properties":{"index":{"type":"integer"},"outcome":{"type":"string","enum":["created","updated","unchanged","conflict","invalid","forbidden"],"description":"Per-item result in request order."},"product_id":{"type":"string"},"sku":{"type":"string"},"version":{"type":"integer"},"term":{"type":"string"},"findings":{"type":"array","items":{"type":"object","properties":{"attribute":{"type":"string"},"holder":{"type":"string"},"product_id":{"type":"string"},"set":{"type":"string"},"check":{"type":"string"},"context":{"type":"string"},"channel":{"type":"string"},"version":{"type":"integer"},"code":{"type":"string","description":"Machine-readable finding code when the validator supplies one."},"message":{"type":"string","description":"Human-readable explanation of the finding."}},"anyOf":[{"required":["code"]},{"required":["message"]}]}},"rewritten":{"type":"integer"},"deferred":{"type":"integer"},"trashed":{"type":"boolean"},"restored":{"type":"boolean"}}},"description":"Per-item outcomes, identifiers, versions and refusal findings in request order."},"applied":{"type":"boolean","description":"Atomic mode commits only when all items succeed; independent mode reports true even when every item is refused."},"seq":{"type":"integer","description":"Sequence at which this command completes."},"as_of":{"type":"integer","description":"Applied catalog sequence represented by this answer."},"replayed":{"type":"boolean","description":"Whether this result reuses a previously completed command."}}}}}
   # END
 
-  # Event source ports: one per catalog event; the config picks the catalog thread.
+  # Event source ports for catalog automation; the config picks the catalog thread.
   - name: schema_applied_port
     kind: registry.entry
     meta: { type: kickside.automation.port, title: PIM schema applied, icon: "tabler:schema" }

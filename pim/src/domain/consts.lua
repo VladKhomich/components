@@ -20,6 +20,7 @@ M.EVENTS = {
     PLUGIN_REBUILD = NS .. "plugin.rebuild",
     PLUGIN_CONFIGURED = NS .. "plugin.configured",
     SCHEMA_APPLIED = NS .. "schema.applied",
+    REBUILD_COMPLETED = NS .. "rebuild.completed",
     PRODUCT_CREATED = NS .. "product.created",
     PRODUCT_CHANGED = NS .. "product.changed",
     PRODUCT_CHECKED = NS .. "product.checked",

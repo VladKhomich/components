@@ -10,10 +10,6 @@ local function run(db, statements)
 end
 
 local POSTGRES = {
-    [[CREATE TABLE kickside_pim_creation (
-        catalog_id text NOT NULL, component_id text NOT NULL PRIMARY KEY, request text NOT NULL, token text NOT NULL, reserved_at text)]],
-    [[CREATE INDEX kickside_pim_creation_expiry ON kickside_pim_creation(reserved_at,component_id) WHERE reserved_at IS NOT NULL]],
-    [[CREATE INDEX kickside_pim_creation_catalog ON kickside_pim_creation(catalog_id,component_id)]],
     [[CREATE TABLE kickside_pim_receipt (
         catalog_id text NOT NULL, marker text NOT NULL, request_hash text NOT NULL,
         result text NOT NULL, first_seq bigint NOT NULL, event_count integer NOT NULL,
@@ -230,20 +226,19 @@ local POSTGRES = {
     [[CREATE INDEX kickside_pim_merge_into ON kickside_pim_merge(catalog_id,vocabulary,into_code)]],
     [[CREATE TABLE kickside_pim_retention (
         owner_id text NOT NULL PRIMARY KEY, catalog_id text NOT NULL, inclusive integer NOT NULL, product_after text NOT NULL,
-        deadline_ms bigint, pending integer NOT NULL DEFAULT 0, cleanup_turn integer NOT NULL DEFAULT 0)]],
+        deadline_ms bigint, pending integer NOT NULL DEFAULT 0)]],
     [[CREATE TABLE kickside_pim_release_job (
         catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL, version integer NOT NULL,
         root integer NOT NULL, identity text NOT NULL, channels text, job_id text NOT NULL, trace_context text, completed_at text, created_at text,
-        after_product text NOT NULL, done integer NOT NULL,
+        after_product text NOT NULL, status text NOT NULL,
         PRIMARY KEY (catalog_id, request_id))]],
-    [[CREATE INDEX kickside_pim_release_job_model ON kickside_pim_release_job(catalog_id,model_id,version) WHERE done=0]],
-    [[CREATE INDEX kickside_pim_release_job_abandoned ON kickside_pim_release_job(catalog_id,created_at,request_id) WHERE done=0]],
-    [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE done=1]],
+    [[CREATE INDEX kickside_pim_release_job_model ON kickside_pim_release_job(catalog_id,model_id,version) WHERE status = 'queued']],
+    [[CREATE INDEX kickside_pim_release_job_abandoned ON kickside_pim_release_job(catalog_id,created_at,request_id) WHERE status IN ('failed', 'cancelled')]],
+    [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE status = 'done']],
+    [[CREATE INDEX kickside_pim_release_job_unsettled ON kickside_pim_release_job(catalog_id,request_id) WHERE status = 'queued']],
+    [[CREATE INDEX kickside_pim_release_job_lookup ON kickside_pim_release_job(catalog_id,job_id) WHERE status = 'queued']],
     [[CREATE TABLE kickside_pim_schema_work (
         catalog_id text NOT NULL PRIMARY KEY, seq bigint NOT NULL)]],
-    [[CREATE TABLE kickside_pim_cleanup (
-        catalog_id text NOT NULL PRIMARY KEY, cleaned integer NOT NULL, attempted_at text NOT NULL DEFAULT '')]],
-    [[CREATE INDEX kickside_pim_cleanup_attempt ON kickside_pim_cleanup(attempted_at,catalog_id)]],
 }
 
 local SQLITE = {}
@@ -259,9 +254,7 @@ POSTGRES[#POSTGRES + 1] = [[CREATE INDEX kickside_pim_catalog_page ON kickside_p
 local DROP = {
     "DROP TABLE kickside_pim_import_map",
     "DROP TABLE kickside_pim_import_work",
-    "DROP TABLE kickside_pim_creation",
     "DROP TABLE kickside_pim_receipt",
-    "DROP TABLE kickside_pim_cleanup",
     "DROP TABLE kickside_pim_schema_work",
     "DROP TABLE kickside_pim_release_job",
     "DROP TABLE kickside_pim_retention",

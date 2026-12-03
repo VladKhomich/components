@@ -106,7 +106,6 @@ function M.cutoffs(policy: domain_types.RetentionWindows, now: integer): { [stri
         release_abandoned = now - policy.abandoned_work_days * 86400,
         import_map = now - policy.import_days * 86400,
         import_work = now - policy.import_days * 86400,
-        pending_creation = now - policy.pending_creation_days * 86400,
     }
 end
 
@@ -127,7 +126,6 @@ function M.sweep_position(position: domain_types.SweepPosition, progress: domain
         product_after = more and not restart and progress.cycle or "",
         deadline_ms = progress.scan_more and deadline or nil,
         pending = progress.scan_more and progress.backlog and 1 or 0,
-        cleanup_turn = progress.cleanup_turn,
     }, more, not due and deadline or nil
 end
 

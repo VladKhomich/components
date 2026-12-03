@@ -50,7 +50,7 @@ entries (editors, link views, panels).
 
 1. **One log.** Every catalog change is an event on the catalog's Core
    thread. Catalog tables are written only by the projection and its jobs,
-   with owner-held exceptions: creation provenance, frozen import work and replay admission; `proposal`, review state written by the
+   with owner-held exceptions: frozen import work and replay admission; `proposal`, review state written by the
    `propose`/`decide` commands (§11), and retention pruning of expired
    change rows and tombstones (§5.8), which removes rows and never adds
    state.
@@ -109,7 +109,7 @@ What Kickside supplies and PIM does not rebuild:
 | Configuration | `kickside.settings:definition` (admin-editable deployment defaults) |
 | UI | `view.component` tags loaded by `loadByTagName`, `ui.nav_item`; Inbox review Block for optional proposal routing |
 
-One initial migration creates the catalog, asset ledger, merge, retention, release-job, schema-work and teardown-queue tables in both SQL dialects. The first retention sweep writes the position.
+One initial migration creates the catalog, asset ledger, merge, retention, release-job and schema-work tables in both SQL dialects. The first retention sweep writes the position.
 
 Native error codes identify conditions across entrypoints. Local infrastructure errors use `contract_unavailable`, `database_unavailable`, `row_corrupt` or `internal`; malformed stored JSON and required SQL columns share `row_corrupt`. Domain request conditions such as `unknown_source`, `proposal_not_found`, and `removal_target_not_found` retain distinct codes. Context wrapping preserves the received kind, retryability and details.
 
@@ -601,8 +601,9 @@ Jobs carry no identity. Jobs that append events (`release_model`,
 `term_merge`, `import`) store the requesting actor's captured identity
 (`execution_identity.capture()` → row) on a PIM job row; the worker resolves
 it with `kickside.execution.defer` on its exact worker entry and issues
-ordinary commands as that actor. `rebuild` appends nothing and runs as the
-catalog identity. The host plugin lifecycle job runs as the catalog's stored
+ordinary commands as that actor. `rebuild` runs as the catalog identity and appends a
+completion fact for the sequence that scheduled the build. The projection switches
+to the completed indexes and its post-commit hook publishes the catalog metadata. The host plugin lifecycle job runs as the catalog's stored
 execution identity; its revision-only `plugin.rebuild` appends use the host's
 producer capability. One-shot jobs use Jobs' `max_attempts` and end `dead`. The `rebuild` slot
 never dies: a run that fails with a retryable error is retried by Jobs; any
@@ -614,13 +615,12 @@ cursor. Failure state lives only on the Jobs row (`last_error`, read with
 `jobs.get_job` through `catalog.rebuild_job`); public meta shows it as
 `rebuild_error` while the rebuild is pending. `kickside.pim.jobs:owner` (`kickside.retention.owner`) purges trash past
 its window, change rows and tombstones past theirs. Each invocation shares the
-configured row budget (500 by default) across global creation and receipt expiry,
-teardown, and active catalog retention. Teardown and active retention also share
-the configured visit limit (ten by default). Both phases get a share when work
-is queued in both, and they alternate when the limit is one. One catalog receives
-at most 50 rows. The singleton `retention` row persists the catalog scan
-position, the next phase at a one-catalog limit, pending work and the minimum future deadline;
-each catalog retains its trash/archive keysets and row-class rotation. A version conflict keeps
+configured row budget (500 by default) across global creation and receipt expiry
+and active catalog retention. Each invocation visits at most the configured
+catalog limit (ten by default). One catalog receives at most 50 rows. The
+singleton `retention` row persists the catalog scan position, pending work and
+the minimum future deadline. Each catalog retains its trash/archive keysets
+and row-class rotation. A version conflict keeps
 the product and advances the scan so other rows and catalogs still progress.
 `sweep_complete` marks the end of one sweep; `needs_continue` also signals work
 deferred by a version conflict. Catalog failures retain their native errors
@@ -632,8 +632,11 @@ A complete idle sweep still returns that deadline. Partial pages persist the
 minimum with the discovery position. Each row class uses one indexed seek over
 rows that are not yet eligible; retired products use the partial index on
 `(catalog_id, state, state_at) WHERE state <> 'live'`. Thread activity wakes the
-platform retention service; user writes and projection commits send no retention
-notification. The service wakes at the deadline without another write.
+platform retention service. The projection's post-commit hook also notifies
+retention after a model release request so the service can arm its settlement deadline.
+
+A catalog fold that commits job demand nudges the Jobs pool and returns any
+notification error. A replay repeats the notification for committed demand.
 
 The retention owner runs as `system:kickside.pim.retention`; purge events
 record that actor.
@@ -652,8 +655,8 @@ The projection and post-commit entrypoints therefore require exact framework
 invocation grants, with no member invocation grant. Metadata validation of a
 plugin worker uses a separate read-only declaration capability.
 
-`kickside.pim.binding:publish_meta` admits catalog readers and republishes stored
-counts; The plugin lifecycle demand requires WRITE and enrolls
+The projection post-commit hook publishes the stored counts and rebuild state.
+The plugin lifecycle demand requires WRITE and enrolls
 the host lifecycle job to converge only toward stored desired plugin state. It does not
 perform convergence in the catalog projection or wait for attachment deletion.
 Neither accepts caller-provided counts or plugin choices as authority.
@@ -686,7 +689,7 @@ the settings UI):
 | `completed_work_days` | int, 1–3650 | 180 | Completed release work retention (days) |
 | `abandoned_work_days` | int, 1–3650 | 180 | Abandoned release work retention (days) |
 | `import_days` | int, 1–3650 | 180 | Completed import retention (days) |
-| `pending_creation_days` | int, 1–3650 | 90 | Pending creation expiry (days) |
+| `pending_creation_days` | int, 1–3650 | 90 | Field returned by `policy_defaults`; Component registration has no pending creation window |
 | `proposal_count` | int, 1–1000 | 1000 | Proposal quota |
 | `proposal_bytes` | int, 1024–262144 | 262144 | Proposal size (bytes) |
 | `command_deadline_ms` | int, 100–5000 | 5000 | Command execution budget (ms) |
@@ -715,10 +718,10 @@ defaults and catalog overrides through shared controls. Event retention stays th
 `catalog_event_retention_days`, because it is fixed in the binding's
 `meta.retention`.
 
-Maintenance shares catalog slots between teardown visits and the ordinary catalog
-sweep. The sweep seeks a bounded page of catalog keys from its durable checkpoint.
-A key queued for teardown consumes a slot and advances the checkpoint without
-ordinary retention. One lookahead key indicates whether the sweep should continue.
+Maintenance seeks a bounded page of catalog keys from its durable checkpoint
+and checks their deletion state through Component. A deleting catalog advances
+the checkpoint without ordinary retention. One lookahead key indicates whether
+the sweep should continue.
 
 ## 6. Commands
 
@@ -868,6 +871,7 @@ with a digest for longer encodings. PostgreSQL stores these lexemes in an indexe
 array so the search representation can hold every token across the lineage.
 An input with no tokens has no text matches. SKU prefix matching uses the entire
 input, including punctuation.
+Search encoding and continuation serialization failures return native errors to the caller.
 
 An item sort puts nulls last in both directions and breaks ties by ascending
 product ID. A filtered page admits candidates in that order before applying
@@ -1129,14 +1133,15 @@ backfill commits.
   entry point requires catalog WRITE, including direct calls by module members.
   `released`, `unchanged` and `not_ready` all advance the cursor. A fresh
   request over already-published items reaches `done`. A refused item surfaces a
-  native error on the Jobs row. Completed tasks expire 180 days after completion;
-  abandoned unfinished tasks expire 180 days after request creation.
+  native error on the Jobs row. Completed tasks expire 180 days after completion.
+  Failed and cancelled requests expire 180 days after request creation.
   With catalog READ, `get_model_release` takes the queued outcome's `request_id`.
   It returns the request, model and job ids, plus `after_product` once a page
-  completes. Its status is `queued`, `running`, `done`, `failed`, `cancelled`, or
-  `expired` when the Jobs row has been pruned before the PIM request records
-  completion. `done` means the scan finished and can include items skipped for
-  readiness. A request absent from the addressed catalog returns
+  completes. Its status is `queued`, `running`, `done`, `failed`, or `cancelled`.
+  The retention owner settles requests when Jobs releases a lease and checks
+  unsettled requests again at startup and at its deadline. It records `failed`
+  when the Jobs row is missing and the request has no recorded result.
+  `done` means the scan finished and can include items skipped for readiness. A request absent from the addressed catalog returns
   `model_release_absent`.
 - `withdraw`, trashing and channel removal append or imply withdrawals.
 - An item naming a channel the schema lacks is `invalid` in `release` and `withdraw`.
@@ -1406,7 +1411,7 @@ Proposals expire after 30 days, including pending proposals.
 | Plugin declaration becomes invalid or missing | lifecycle fails for that plugin with structured `problem`; existing attachment and projections remain; host and other plugins continue |
 | Plugin worker fails | that projection parks; progress and error remain visible; host and other plugins continue |
 | Plugin UI tag missing | the shell's own view |
-| Catalog deleted | `deletable` requires component DELETE access or a framework maintenance identity before changing rows; a supplied `component_id` context grants no authority. It spends one 500-row budget across generated tables and every fixed catalog row class, including merge intent, release jobs and schema work; partial commits atomically enqueue the catalog in the retention owner's durable cleanup queue and answer success so Core can unregister the component. Fresh retention invocations resume bounded per-catalog shares from durable rows within their overall 500-row budget, excluding queued catalogs from ordinary trash retention. Generated tables are dropped after their rows drain. The cleanup queue retains completion until `lifecycle_report.component_deleted` succeeds, so no lifecycle report precedes removal of every PIM-owned row and a restart between pages or before reporting loses no work. The reaper deletes owned components children-first and purges the thread |
+| Catalog deleted | `deletable` requires component DELETE access or a framework maintenance identity before changing rows. Core's deletion fence stays active while the delete job invokes each page. A page reaps up to ten adopted assets and spends the rest of its 500-row budget across generated tables and fixed catalog row classes, including merge intent, release jobs and schema work. An active adoption lease makes the job retry at lease expiry when the page cannot progress. PIM returns a continuation after a partial page and drops generated tables after their rows drain. PIM calls `lifecycle_report.component_deleted` after all owned data is gone, then Core unregisters the component and purges its thread. |
 
 ## 16. Limits and scale
 
@@ -1484,11 +1489,9 @@ catalog ID returns the native lookup or access error if the actor cannot read it
 
 DataError transport fields use only the shared contract's allowed codes; native
 kind, retryability and condition code live inside `details`. Retention reports
-per-component failures in `blocked` while preserving healthy continuation and
-rotates cleanup attempts past blocked components. Trash pages use indexed
+per-component failures in `blocked` while preserving healthy continuation. Trash pages use indexed
 `(catalog_id,state,state_at,product_id)` keysets with the limit in the selection.
-A bounded page of simultaneously failing cleanup owners is a known rare case.
-Projection callbacks publish catalog counts; proposal commands publish only proposal counts, so a delayed projection callback cannot overwrite a newer proposal count.
+The projection post-commit hook publishes catalog and pending proposal counts.
 Trace context survives event folding, Jobs admission and child commands.
 Imports freeze each command before execution and durably advance progress and ID
 mappings after its receipt, under one captured requesting identity and Jobs lease.
@@ -1496,13 +1499,13 @@ mappings after its receipt, under one captured requesting identity and Jobs leas
 
 ### Storage and read guarantees
 
-PIM creation provenance identifies a component creation instance, using a random
-token reserved durably in PIM before registration and placed atomically in
-private context at registration. The catalog reservation includes the initial
-schema request hash. Reuse requires the matching token and request. A replacement
-component at a previously owned predictable ID is refused. Intentional PIM
-attachment removal retires that instance's creation record; external repair
-deletion preserves the record so a replacement still fails comparison.
+Component registration records a catalog's canonical creation request fingerprint
+in private context in the same transaction as the catalog ID. A retry reuses the
+catalog when the fingerprint matches. A different request at the same ID returns
+`CONFLICT / idempotency_conflict`. A failed registration leaves the key available.
+Plugin attachment reuse checks the catalog root in Component's execution identity
+receipt, along with the attachment binding, plugin and activation generation.
+Component deletion removes the attachment registration.
 
 Restore computes the axis key from the current compiled schema, checks that
 current slot, and carries the replacement key in its restore event. Text-form
@@ -1537,9 +1540,9 @@ teardown drains the entire ownership ledger before reporting completion.
 
 
 One owner invocation has a shared budget of 500 examined/deleted rows and visits
-at most ten catalogs. Teardown reserves at most half the budget, and each
-catalog receives at most 50 rows per pass. Trash and other row classes share
-that catalog budget; exhausted classes rotate. Per-catalog keysets preserve
+at most ten catalogs. Each catalog receives at most 50 rows per pass. Trash
+and other row classes share that catalog budget, and exhausted classes rotate.
+Per-catalog keysets preserve
 trash and archive progress across rotation. Archive candidate pages are indexed
 and bounded even when every examined row is protected. Full pages request
 continuation until that archive scan completes; completed scans stay complete
@@ -1571,21 +1574,10 @@ generated-set cleanup seeks and orders `(col,value_key,product_id)`.
 
 ### Lifecycle and bounded work
 
-Unregistered creation reservations expire after 90 days without another matching
-attempt. Preparing a matching retry renews the pending age while preserving its
-token; registration confirmation clears that age permanently. Before expiry,
-the retention owner checks the exact component IDs through the component contract.
-Registered instances retain their provenance even if registration was interrupted
-before confirmation. A single
-registration call still running after its renewed 90-day lifetime is a known
-operator repair race. Provenance for registered instances remains until accepted
-PIM removal or catalog teardown; it is not an abandonment candidate.
-
-Receipt admission shares the catalog fold/teardown lock, requires a live
-catalog, and refuses pending catalog cleanup. Global expiry seeks reclaim receipts
-including absent catalogs; their future eligibility and pending creation ages
-contribute indexed deadline seeks. These bounded pages share the existing 500-row
-owner budget. No write-path retention notification is introduced.
+Receipt admission takes the catalog fold and teardown lock and requires a
+catalog row. Global expiry seeks reclaim receipts including absent catalogs.
+Their future eligibility contributes an indexed deadline seek. These bounded
+pages share the 500-row owner budget.
 
 Release publication comparison seeks `(catalog_id, product_id)`; removing a channel
 selects ordered products only from its currently published partial index, so each

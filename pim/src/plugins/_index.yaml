@@ -12,7 +12,7 @@ entries:
   - name: catalog
     kind: library.lua
     source: file://catalog.lua
-    modules: [contract, registry, store, json, logger]
+    modules: [contract, registry, store, json]
     imports:
       plugins_types: kickside.pim.plugins:types
       handles: kickside.pim.plugins:handles

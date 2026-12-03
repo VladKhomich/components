@@ -201,6 +201,7 @@ entries:
       proposal_repo: kickside.pim.persist:proposal_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       release_job_repo: kickside.pim.persist:release_job_repo
+      rebuild_repo: kickside.pim.persist:rebuild_repo
       schema_cleanup: kickside.pim.persist:schema_cleanup
       types: kickside.pim:types
 
@@ -297,13 +298,13 @@ entries:
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua
     method: run
-    modules: [logger]
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events]
     imports:
       catalog_fold: kickside.pim.persist:catalog_fold
       database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
+      narrow: kickside.pim.domain:narrow
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
 
@@ -416,6 +417,7 @@ entries:
     source: file://release_job_repo.lua
     modules: [sql]
     imports:
+      jobs: kickside.core.jobs:jobs
       clock: kickside.pim.persist:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
@@ -433,16 +435,6 @@ entries:
       failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
-      values: kickside.pim.domain:values
-
-  - name: creation_repo
-    kind: library.lua
-    source: file://creation_repo.lua
-    imports:
-      clock: kickside.pim.persist:clock
-      codec: kickside.pim.persist:codec
-      failure: kickside.pim.domain:failure
-      persist_types: kickside.pim.persist:types
       values: kickside.pim.domain:values
 
   - name: types

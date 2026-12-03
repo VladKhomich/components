@@ -27,7 +27,7 @@ type Condition = { sql: string, args: { unknown } }
 type RowPage = { rows: integer, more: boolean }
 type Due = {ids: {string}, head: integer?}
 type Column = { name: string, expr: string? }
-type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer }
+type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer, prior_seq: integer }
 type FoldReceipt = { seq: integer, at: string, receipt: types.Receipt }
 type GenerationUpdate = {
     generation: integer, compiled: string, digest: string, layout_digest: string, at: string,
@@ -38,7 +38,6 @@ type GenerationRow = {
     digest: string, class: string, actor: string, seq: integer, at: string,
 }
 type Generation = { declaration: types.Declaration, compiled: types.Compiled }
-type Reservation = { component_id: string, token: string }
 type Touched = { derived: { [string]: boolean }, cache: { [string]: types.Product } }
 type Driver = {
     applied: integer, budget: integer, accepts: { [string]: string },
@@ -68,7 +67,6 @@ type Candidates = { kind: "ids", ids: { string } }
 type ItemFilter = { family: string?, status: string?, root_id: string?, parent_id: string? }
 type Tombstone = { product_id: string, updated_seq: integer }
 type Position = domain_types.SweepPosition
-type Cleanup = { catalog_id: string, cleaned: integer }
 type Key = string|integer
 type Cursor = { at:string, keys:{ Key }}
 type ArchivePage = { removed: integer, spent: integer, cursor: Cursor? }
@@ -81,7 +79,7 @@ type Output = { body: unknown, last_seq: integer }
 type Stored = { receipt: types.Receipt, first_seq: integer }
 type Reference = { request_id: string, job_id: string? }
 type Task = { request_id: string, model_id: string, root: integer, identity: types.JsonObject, channels: { string }?,
-    trace_context: types.TraceContext?, job_id: string, after_product: string, done: integer }
+    trace_context: types.TraceContext?, job_id: string, after_product: string, status: types.ModelReleaseStatus }
 type Publication = { channel: string, release_id: string?, state: string, seq: integer }
 type Term = { vocabulary: string, code: string, parent: string?, retired: integer, labels: { [string]: string } }
 type Fragment = Condition & { equality_column: string? }
@@ -98,7 +96,6 @@ return {
     CatalogInsert = CatalogInsert,
     GenerationRow = GenerationRow,
     Generation = Generation,
-    Reservation = Reservation,
     Touched = Touched,
     Driver = Driver,
     Batch = Batch,
@@ -114,7 +111,6 @@ return {
     ItemFilter = ItemFilter,
     Tombstone = Tombstone,
     Position = Position,
-    Cleanup = Cleanup,
     Key = Key,
     Cursor = Cursor,
     ArchivePage = ArchivePage,

@@ -18,7 +18,8 @@ type SubmittedEvent = { kind: "proposal_submitted", seq: integer, type: string, 
 type DecidedEvent = { kind: "proposal_decided", seq: integer, type: string, body: types.ProposalDecidedBody }
 type AssetEvent = { kind: "asset_reserved", seq: integer, type: string, body: types.AssetReserveBody }
 type ReapEvent = { kind: "assets_reaping", seq: integer, type: string, body: types.AssetReapBody }
-type Event = types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
+type RebuildCompletedEvent = { kind: "rebuild_completed", seq: integer, type: string, body: types.RebuildCompletedBody }
+type Event = RebuildCompletedEvent | types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
 type ItemRow = {
     id: string, system: { [string]: types.ColumnValue }, values: { [string]: types.ColumnValue }, sets: { [string]: { string } },
     text: string?, flags: { [string]: integer },
@@ -26,12 +27,12 @@ type ItemRow = {
 type Resolver = (string, types.PluginEntry, types.PluginEntry?) -> (types.PluginSchema?, error?)
 type RetentionWindows = {
     audit_days: integer, trash_days: integer, tombstone_days: integer, proposal_days: integer,
-    completed_work_days: integer, abandoned_work_days: integer, import_days: integer, pending_creation_days: integer,
+    completed_work_days: integer, abandoned_work_days: integer, import_days: integer,
 }
-type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
+type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer? }
 type SweepProgress = {
     last_catalog_id: string?, scan_more: boolean, backlog: boolean, deferred: boolean,
-    cycle: string, deadline_ms: integer?, now_ms: integer, cleanup_turn: integer,
+    cycle: string, deadline_ms: integer?, now_ms: integer,
 }
 type Capture = { items: { types.CapturedProposalItem }, base: { [string]: integer } }
 type Shape = types.ValueShape & { vocabulary: string? }

@@ -14,12 +14,13 @@ entries:
     modules: [time]
     security:
       actor: { id: system:kickside.pim.retention }
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
     imports:
       jobs_types: kickside.pim.jobs:types
       database: kickside.pim.persist:db
       defaults: kickside.pim.read:settings
       maintenance_repo: kickside.pim.persist:maintenance_repo
+      release_job_repo: kickside.pim.persist:release_job_repo
       owner: kickside.pim.jobs:retention
 
   - name: retention
@@ -32,17 +33,16 @@ entries:
       assets: kickside.pim.jobs:assets
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
-      cleanup: kickside.pim.jobs:cleanup
       history: kickside.pim.persist:history_repo
       database: kickside.pim.persist:db
-      component: kickside.component:component
-      creation_repo: kickside.pim.persist:creation_repo
       maintenance: kickside.pim.command:maintenance
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
+      component: kickside.component:component
       release_repo: kickside.pim.persist:release_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       maintenance_repo: kickside.pim.persist:maintenance_repo
+      release_job_repo: kickside.pim.persist:release_job_repo
       product_repo: kickside.pim.persist:product_repo
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
@@ -57,7 +57,6 @@ entries:
       comment: Rebuild job - runs rewrite batches as the catalog's execution identity until the rebuild ends.
     source: file://rebuild.lua
     method: run
-    modules: [funcs]
     security:
       policies:
         - kickside.pim.security:catalog_registry
@@ -78,6 +77,7 @@ entries:
       evaluate: kickside.pim.domain:evaluate
       fold_checks: kickside.pim.persist:fold_checks
       item_index: kickside.pim.persist:item_index
+      threads: kickside.pim.command:threads
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -88,9 +88,8 @@ entries:
       comment: One rebuild batch - rewrites item rows and drops removed attribute values; the job calls it as the catalog's execution identity.
     source: file://rebuild.lua
     method: batch
-    modules: [funcs]
     security:
-      policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry]
+      policies: [kickside.pim.security:rebuild_output_publish, kickside.pim.security:catalog_registry]
     imports: *rebuild_imports
 
   - name: checks
@@ -161,7 +160,7 @@ entries:
     method: batch
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:item_output_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:item_output_publish]
     imports: *merge_imports
 
   - name: budget
@@ -250,17 +249,6 @@ entries:
       groups: [kickside.pim.security:plugins]
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
     imports: *plugin_job_imports
-
-  - name: cleanup
-    kind: library.lua
-    source: file://cleanup.lua
-    imports:
-      jobs_types: kickside.pim.jobs:types
-      assets: kickside.pim.jobs:assets
-      database: kickside.pim.persist:db
-      maintenance_repo: kickside.pim.persist:maintenance_repo
-      lifecycle_report: kickside.core.lifecycle:report
-      persist_types: kickside.pim.persist:types
 
   - name: assets
     kind: library.lua

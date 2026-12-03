@@ -13,7 +13,6 @@ local budget = require("budget")
 local failure = require("failure")
 local component = require("component")
 local consts = require("consts")
-local funcs = require("funcs")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
@@ -22,6 +21,7 @@ local document = require("document")
 local evaluate = require("evaluate")
 local fold_checks = require("fold_checks")
 local item_index = require("item_index")
+local threads = require("threads")
 local types = require("types")
 local persist_types = require("persist_types")
 local jobs_types = require("jobs_types")
@@ -84,9 +84,7 @@ local function rewrite(catalog_id: string): (jobs_types.Progress?, error?)
             if aerr then return nil, aerr end
             return { done = false, checks_job = checks_job }, nil
         end
-        local done, ferr = rebuild_repo.finish(tx, current)
-        if ferr or done == nil then return nil, ferr end
-        return { done = done, published = true, checks_job = checks_job }, nil
+        return { done = false, completed_seq = rebuild_seq, checks_job = checks_job }, nil
     end)
 end
 
@@ -107,9 +105,16 @@ function M.batch(input: types.JobCatalogInput): (types.JobBatchResult?, error?)
         local _, wake_err = jobs.wake_job(progress.checks_job, { control = true, ensure_due = true })
         if wake_err then return nil, wake_err end
     end
-    if progress.done or progress.published then
-        local _, merr = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.catalog_id,projection_only=true })
-        if merr then return nil, merr end
+    if progress.completed_seq then
+        local client, open_err = threads.open()
+        if open_err or not client then return nil, open_err end
+        local seq, append_err = threads.append(client, input.catalog_id, { {
+            type = consts.EVENTS.REBUILD_COMPLETED, body = { rebuild_seq = progress.completed_seq },
+            external = { external_source = "pim.rebuild", external_id = tostring(progress.completed_seq) },
+        } })
+        if append_err or not seq then return nil, append_err end
+        local _, catch_err = threads.catch_up(client, input.catalog_id, consts.PROJECTION_KIND, deadline, seq)
+        if catch_err then return nil, catch_err end
     end
     return { done = progress.done }, nil
 end
@@ -139,7 +144,9 @@ function M.run(input: jobs_types.CatalogJobInput): (jobs_types.RebuildRunResult 
     end
     if err then
         if err:retryable() == false then
-            return { park = true, record = { status = "failed", error = tostring(err) } }, nil
+            local cause = (err:details() or {}).cause
+            local message = type(cause) == "table" and type(cause.message) == "string" and cause.message or err:message()
+            return { park = true, record = { status = "failed", error = message } }, nil
         end
         return nil, err
     end

@@ -16,8 +16,8 @@ end
 
 function M.require_reservation(db: persist_types.Executor, catalog: string, id: string, lease: string): (boolean?, error?)
     local rows, err = db:query([[SELECT 1 FROM kickside_pim_asset
-        WHERE catalog_id=$1 AND asset_id=$2 AND adopting=1 AND reaping=0 AND due_at=$3 AND due_at>$4
-        AND NOT EXISTS (SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id=$1)]], {catalog, id, lease, clock.now()})
+        WHERE catalog_id=$1 AND asset_id=$2 AND adopting=1 AND reaping=0 AND due_at=$3 AND due_at>$4]],
+        {catalog, id, lease, clock.now()})
     if err then return nil, failure.coded(err, "internal") end
     if not rows or #rows == 0 then
         return nil, errors.new({kind = errors.CONFLICT, message = "catalog asset reservation is unavailable",

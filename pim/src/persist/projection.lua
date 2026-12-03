@@ -2,18 +2,11 @@
 local catalog_fold = require("catalog_fold")
 local database = require("database")
 local jobs = require("jobs")
-local logger = require("logger"):named("kickside.pim.persist.projection")
+local narrow = require("narrow")
 local persist_types = require("persist_types")
 local types = require("types")
 
 local M = {}
-
-local function wake(catalog_id: string, job_id: string)
-    local result, err = jobs.wake_job(job_id, { control = true, ensure_due = true })
-    if err or not result then
-        logger:warn("catalog job wake failed", { catalog_id = catalog_id, job_id = job_id, error = err and tostring(err) or "missing result" })
-    end
-end
 
 function M.run(raw: unknown): (persist_types.Output?, error?)
     local input = raw :: types.ProjectionInput
@@ -31,8 +24,12 @@ function M.run(raw: unknown): (persist_types.Output?, error?)
         return catalog_fold.fold(tx, dialect, catalog_id, input.events or {}, to_seq, types.LIMITS.fold_rows, receipt_days)
     end)
     if err or not folded then return nil, err end
-    if folded.rebuild_job then wake(catalog_id, folded.rebuild_job) end
-    for _, job in ipairs(folded.jobs) do wake(catalog_id, job) end
+    -- An overlapping range can replay a commit whose Jobs notification fails.
+    local from_seq = narrow.int(input.range.from_seq)
+    if folded.rebuild_job or #folded.jobs > 0 or (from_seq and from_seq <= folded.prior_seq) then
+        local _, nudge_err = jobs.nudge_workers()
+        if nudge_err then return nil, nudge_err end
+    end
     return { body = input.projection and input.projection.body or {}, last_seq = folded.last_seq }, nil
 end
 

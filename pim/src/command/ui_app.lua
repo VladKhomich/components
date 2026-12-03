@@ -4,6 +4,7 @@ local consts = require("consts")
 local failure = require("failure")
 local plugins = require("plugins")
 local types = require("types")
+local writer = require("writer")
 
 local M = {}
 
@@ -34,12 +35,16 @@ function M.update(id: string, binding: string): (types.UpdateResult?, error?)
             details = { code = "catalog_access_denied" } })
     end
     if binding == "" then
+        local reconcile_err = writer.reconcile_plugins(id)
+        if reconcile_err then return nil, reconcile_err end
         local _, clear_err = component.set_meta(id, {}, { trusted_runtime = true, delete_keys = { "pim_ui_app" } })
         if clear_err then return nil, failure.coded(clear_err, "catalog_meta_write_failed") end
         return { catalog_id = id }, nil
     end
     local _, validation_err = M.validate(binding)
     if validation_err then return nil, validation_err end
+    local reconcile_err = writer.reconcile_plugins(id)
+    if reconcile_err then return nil, reconcile_err end
     local _, set_err = component.set_meta(id, { pim_ui_app = binding }, { trusted_runtime = true })
     if set_err then return nil, failure.coded(set_err, "catalog_meta_write_failed") end
     return { catalog_id = id, ui_app = binding }, nil

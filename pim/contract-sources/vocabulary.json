@@ -1519,8 +1519,7 @@
               "running",
               "done",
               "failed",
-              "cancelled",
-              "expired"
+              "cancelled"
             ],
             "description": "Current model release state. Expired means the job record was removed before PIM recorded completion."
           },
@@ -1949,7 +1948,7 @@
     },
     "get_model_release": {
       "alias": "PIMModelReleaseGet",
-      "description": "Read a catalog model release using request_id from a queued PIMRelease outcome. Check status and after_product before advancing: done means the scan finished, while failed, cancelled and expired are terminal.",
+      "description": "Read a catalog model release using request_id from a queued PIMRelease outcome. Check status and after_product before advancing: done means the scan finished, while failed and cancelled are terminal.",
       "scope": "state.read"
     },
     "wait_for_product": {

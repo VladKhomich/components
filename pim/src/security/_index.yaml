@@ -308,6 +308,7 @@ entries:
         - kickside.pim.events:plugin.rebuild
         - kickside.pim.events:plugin.configured
         - kickside.pim.events:schema.applied
+        - kickside.pim.events:rebuild.completed
         - kickside.pim.events:product.created
         - kickside.pim.events:product.changed
         - kickside.pim.events:product.checked
@@ -376,6 +377,14 @@ entries:
     policy:
       resources: [kickside.pim.jobs:checks]
       actions: [kickside.execution.defer]
+      effect: allow
+
+  - name: rebuild_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.events:rebuild.completed]
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: checks_output_publish

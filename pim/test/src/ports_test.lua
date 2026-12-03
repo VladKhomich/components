@@ -134,11 +134,12 @@ local function define()
                 if event.meta.internal == true then internal[#internal + 1] = o.type
                 else outputs[o.type] = true end
             end
-            test.eq(#internal, 3)
+            test.eq(#internal, 4)
             table.sort(internal)
             test.eq(internal[1], "kickside.pim.events:asset.reserved")
             test.eq(internal[2], "kickside.pim.events:assets.reaping")
             test.eq(internal[3], "kickside.pim.events:product.checked")
+            test.eq(internal[4], "kickside.pim.events:rebuild.completed")
             local ports = assert(registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.automation.port" }))
             local seen = {}
             for _, p in ipairs(ports) do
@@ -154,6 +155,7 @@ local function define()
             end
             for t in pairs(outputs) do test.is_true(seen[t] == true, t) end
             test.is_nil(registry.get("kickside.pim.events:product_checked_port"))
+            test.is_nil(registry.get("kickside.pim.events:rebuild_completed_port"))
         end)
 
         test.it("emits schema-valid public events from catalog commands and retention", function()

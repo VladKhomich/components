@@ -42,8 +42,7 @@ end
 
 -- The fold holds the catalog lock and writes the schema before its receipt.
 function M.record(tx: persist_types.Executor, catalog_id: string, receipt: types.Receipt, seq: integer, at: string, days: integer): (boolean?, error?)
-    local rows, err = tx:query([[SELECT catalog_id FROM kickside_pim_catalog WHERE catalog_id = $1
-        AND NOT EXISTS (SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id = $1)]], { catalog_id })
+    local rows, err = tx:query("SELECT catalog_id FROM kickside_pim_catalog WHERE catalog_id = $1", { catalog_id })
     if err then return nil, failure.coded(err, "internal") end
     if #(rows or {}) == 0 then return nil, absent() end
     return record(tx, catalog_id, receipt, seq, at, days)
@@ -55,9 +54,6 @@ local function reserve(tx: persist_types.Executor, catalog_id: string, marker: s
     local catalog, err = catalog_repo.get(tx, catalog_id, dialect)
     if err then return nil, err end
     if not catalog then return nil, absent() end
-    local deleting, delete_err = tx:query("SELECT catalog_id FROM kickside_pim_cleanup WHERE catalog_id = $1", { catalog_id })
-    if delete_err then return nil, failure.coded(delete_err, "internal") end
-    if #(deleting or {}) > 0 then return nil, absent() end
     local stored, read_err = M.get(tx, catalog_id, marker)
     if read_err then return nil, read_err end
     local prior = stored and stored.receipt

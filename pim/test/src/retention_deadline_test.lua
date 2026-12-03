@@ -16,7 +16,7 @@ local function define()
                 local more = id ~= "catalog-z"
                 position = policy.sweep_position(position, {
                     last_catalog_id = id, scan_more = more, backlog = false, deferred = false,
-                    cycle = "round", deadline_ms = 1000, now_ms = 500, cleanup_turn = 0,
+                    cycle = "round", deadline_ms = 1000, now_ms = 500,
                 })
                 test.eq(position.catalog_id, more and id or "")
                 test.eq(position.inclusive, 0)
@@ -26,7 +26,7 @@ local function define()
         test.it("keeps future eligibility and resumes immediately at its deadline", function()
             local position = { catalog_id = "catalog-a", inclusive = 0, product_after = "" }
             local progress = { scan_more = false, backlog = false, deferred = false,
-                cycle = "round", deadline_ms = 1000, now_ms = 999, cleanup_turn = 0 }
+                cycle = "round", deadline_ms = 1000, now_ms = 999 }
             local saved, pending, deadline = policy.sweep_position(position, progress)
             test.is_false(pending)
             test.eq(deadline, 1000)
@@ -42,15 +42,15 @@ local function define()
             local position = policy.sweep_position(
                 { catalog_id = "", inclusive = 0, product_after = "" },
                 { last_catalog_id = "catalog-a", scan_more = true, backlog = false, deferred = false,
-                    cycle = "round", deadline_ms = due_at, now_ms = due_at - 1, cleanup_turn = 0 })
+                    cycle = "round", deadline_ms = due_at, now_ms = due_at - 1 })
             test.eq(position.deadline_ms, due_at)
             position = policy.sweep_position(position, {
                 last_catalog_id = "catalog-b", scan_more = true, backlog = position.pending == 1, deferred = false,
-                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at, cleanup_turn = 0,
+                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at,
             })
             local wrapped, pending = policy.sweep_position(position, {
                 last_catalog_id = "catalog-c", scan_more = false, backlog = position.pending == 1, deferred = false,
-                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at + 1, cleanup_turn = 0,
+                cycle = "round", deadline_ms = position.deadline_ms, now_ms = due_at + 1,
             })
             test.eq(wrapped.catalog_id, "")
             test.is_true(pending, "the wrapped sweep owes catalog-a another visit")
@@ -59,7 +59,7 @@ local function define()
             local position = { catalog_id = "catalog-a", inclusive = 0, product_after = "round", deadline_ms = 1000 }
             local saved, pending, deadline = policy.sweep_position(position, {
                 scan_more = true, backlog = false, deferred = false, cycle = "round",
-                deadline_ms = position.deadline_ms, now_ms = 1000, cleanup_turn = 0,
+                deadline_ms = position.deadline_ms, now_ms = 1000,
             })
             test.eq(saved.catalog_id, "catalog-a")
             test.eq(saved.deadline_ms, 1000)

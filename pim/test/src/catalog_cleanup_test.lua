@@ -7,17 +7,15 @@ local catalog_fixture = require("catalog_fixture")
 local database = require("database")
 local types = require("types")
 local retention = require("retention")
-local maintenance_repo = require("maintenance_repo")
-local receipt_repo = require("receipt_repo")
 local component = require("component")
 local contract = require("contract")
 local security = require("security")
 local json = require("json")
 local time = require("time")
-local uuid = require("uuid")
+local job_wait = require("job_wait")
 local trash_fixture = require("trash_fixture")
 
-local TABLES = { "cleanup", "asset", "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
+local TABLES = { "asset", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
 local function counts(catalog_id: string, item_table: string?): integer
     local db = assert(database.open())
@@ -94,7 +92,7 @@ local function define()
             end
         end)
 
-        test.it("unregisters a multi-page catalog teardown without affecting another catalog", function()
+        test.it("keeps a catalog registered until Core finishes its bounded delete pages", function()
             local h, other = fixture.catalog(), fixture.catalog()
             fixture.boot(h)
             fixture.boot(other)
@@ -118,57 +116,33 @@ local function define()
             local live_product = assert(other.call("get", { product = { sku = "RDG-moss-40" } })).product
             assert(other.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
             local victim = trash_fixture.trash(other, "RDG-moss-41")
-            local adopted, missing = h.call("adopt_asset", { upload_id = uuid.v4() })
-            test.is_nil(adopted)
-            test.eq(assert(missing):details().code, "upload_not_found")
             local item_table = catalog_fixture.catalog(h).item_table
             local before = counts(h.id)
-            catalog_fixture.delete(h)
-            test.eq(#assert(h.call("catalog_registrations", {})), 0, "Core unregisters the component while cleanup is queued")
-            test.eq(counts(h.id, item_table), before + 1, "the lease holds the queued cleanup for the explicit sweep")
-            test.eq(reports(h.id), 0, "a queued teardown has no deletion report")
-            local after_delete = assert(database.with_db(function(db, dialect)
-                return maintenance_repo.catalogs(db, dialect, { catalog_id = h.id, inclusive = 1, product_after = "" }, 1)
-            end))
-            test.eq(after_delete[1].catalog_id, h.id)
-            test.eq(tonumber(after_delete[1].teardown), 1, "the catalog scan identifies the teardown key")
-            local function receipts()
-                return catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id })
-            end
-            test.eq(receipts(), 6, "the initial teardown page leaves receipts behind the generated rows")
-            local expiry = assert(database.with_db(function(db)
-                local rows = assert(db:query("SELECT MAX(expires_at) AS expires_at FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id }))
-                return rows[1].expires_at, nil
-            end))
-            local at = assert(time.parse(time.RFC3339, expiry)):unix() + 1
-            assert(database.with_tx("expire receipts of unregistered catalog", function(tx)
-                return receipt_repo.expire_orphans(tx, 5000, retention.at(at))
-            end))
-            test.eq(receipts(), 0)
+            local partial, pending = h.call("deletable", {})
+            if partial then test.is_false(partial.success) end
+            local pending_details = assert(pending or (partial and partial.error)):details()
+            test.is_true(pending_details.cleanup_pending)
+            test.is_true(pending_details.needs_continue)
+            test.eq(counts(h.id, item_table), before - 500, "one callback commits exactly one bounded page")
+            test.eq(#assert(component.list_system({ component_ids = { h.id }, limit = 1 })), 1)
+            test.eq(reports(h.id), 0, "a partial page has no deletion report")
+            test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id }),
+                6, "the first page leaves receipts behind the generated rows")
+
+            local deletion = assert(h.call("delete_component", {}))
+            test.is_true(deletion.success)
+            test.is_true(deletion.cleanup_pending)
+            test.is_false(deletion.deleted)
+            local job = job_wait.settled(assert(deletion.job_id), 30)
+            test.eq(job.status, "done", tostring(job.last_error))
+            test.eq(#assert(component.list_system({ component_ids = { h.id }, limit = 1 })), 0)
+            test.eq(counts(h.id, item_table), 0, "Core finishes all catalog rows and drops its generated tables")
+            test.eq(reports(h.id), 1, "the delete job produces one deletion report")
 
             local now = time.now():unix() + 2 * retention.DAY
-            local budget = { maintenance_rows = 20, maintenance_catalogs = 1 }
-            local alternated, cursor = false, nil
-            repeat
-                local cleanup_turn = cursor and cursor.cleanup_turn == 1 and cursor.catalog_id ~= ""
-                local before_cleanup = cleanup_turn and counts(h.id, item_table)
-                local pass = retention.pass(now, budget, cursor, h.id)
-                test.is_true(pass.deleted <= 20)
-                test.is_true(pass.catalogs <= 1)
-                if before_cleanup and pass.observation.attempted_at and counts(h.id, item_table) < before_cleanup then
-                    test.eq(pass.catalogs, 1, "a progressing teardown consumes one catalog visit")
-                    test.eq(pass.observation.attempted_at, retention.at(now), "the cleanup queue records the supplied sweep instant")
-                    test.eq(pass.cursor.catalog_id, cursor.catalog_id, "cleanup keeps the active checkpoint")
-                    alternated = true
-                end
-                cursor = pass.cursor
-            until alternated or not pass.needs_continue
-            test.is_true(alternated, "one-visit passes alternate an active checkpoint with cleanup")
             retention.drain(now, { maintenance_rows = 40, maintenance_catalogs = 2 })
             test.is_true(assert(other.call("settle", {})).done)
             test.eq(assert(trash_fixture.product(other, victim)).state, "purged")
-            test.eq(counts(h.id, item_table), 0)
-            test.eq(reports(h.id), 1, "the full drain produces one deletion report")
             retention.pass(now)
             test.eq(reports(h.id), 1, "a later pass does not duplicate the deletion report")
             local _, err = h.call("get_catalog", {})

@@ -8,7 +8,7 @@ local function define()
     test.describe("catalog fold domain", function()
         test.it("dispatches every folded event to its event kind", function()
             local expected = {
-                ["schema.applied"] = "schema", ["product.created"] = "created", ["product.changed"] = "product",
+                ["schema.applied"] = "schema", ["rebuild.completed"] = "rebuild_completed", ["product.created"] = "created", ["product.changed"] = "product",
                 ["product.moved"] = "product", ["product.checked"] = "checked", ["product.deleted"] = "product", ["product.restored"] = "product",
                 ["product.purged"] = "product", ["product.released"] = "release",
                 ["product.withdrawn"] = "withdraw", ["term.changed"] = "term",

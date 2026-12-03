@@ -5,6 +5,7 @@ local plugin_schema = require("plugin_schema")
 local types = require("types")
 local contract = require("contract")
 local fixture = require("fixture")
+local registry = require("registry")
 
 local function describe(id: string): (types.Described?, error?)
     local definition = assert(contract.get("kickside.pim:plugin"))
@@ -22,6 +23,45 @@ end
 
 local function define()
     test.describe("plugin descriptions", function()
+        test.it("returns a refused description cache write to the caller", function()
+            local h = fixture.catalog({ bare = true })
+            local id = "kickside.pim.plugins:catalog"
+            local original = assert(registry.get(id))
+            local data = {}
+            for key, value in pairs(original.data) do data[key] = value end
+            local source, injected = (data.source :: string):gsub('local store = require%("store"%)', [[
+                local runtime_store = require("store")
+                local store = { get = function(name)
+                    local cache, err = runtime_store.get(name)
+                    if err then return nil, err end
+                    return {
+                        get = function(_, key) return cache:get(key) end,
+                        release = function() return cache:release() end,
+                        set = function()
+                            return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false,
+                                message = "fixture refused cache write", details = { marker = "cache refusal" } })
+                        end,
+                    }, nil
+                end }
+            ]], 1)
+            test.eq(injected, 1)
+            data.source = source
+            local update = assert(registry.snapshot()):changes()
+            update:update({ id = id, kind = original.kind, meta = original.meta, data = data })
+            assert(not select(2, update:apply()))
+            local ok, err = pcall(function()
+                local out, refused = h.call("schema_options", {})
+                test.is_nil(out)
+                test.eq(assert(refused):kind(), errors.PERMISSION_DENIED, tostring(refused))
+                test.eq(refused:details().code, "plugin_cache_unavailable")
+                test.eq(refused:details().marker, "cache refusal")
+            end)
+            local restore = assert(registry.snapshot()):changes()
+            restore:update({ id = id, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, restore:apply()))
+            assert(ok, tostring(err))
+        end)
+
         test.it("rejects plugin claims for built-in link kinds", function()
             for _, kind in ipairs({ "asset", "component" }) do
                 local described, err = plugin_shape.describe("app:link_probe", {
