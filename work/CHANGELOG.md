@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.58](https://github.com/kicksideai/components/compare/work-v0.1.57...work-v0.1.58) (2026-12-03)
+
+
+### Bug Fixes
+
+* Work Admin request errors; Templates events namespace; Mail listener policy private ([#483](https://github.com/kicksideai/components/issues/483)) ([67f4eb2](https://github.com/kicksideai/components/commit/67f4eb2e26544d61c34cb7bb18103b77e93f948c))
+* **work:** hand concurrent writes back to Core Jobs ([#491](https://github.com/kicksideai/components/issues/491)) ([a54e4a7](https://github.com/kicksideai/components/commit/a54e4a77094c06a53899ccbb04e83764eef3a3ff))
+* **work:** preserve native errors and use registered limits ([#505](https://github.com/kicksideai/components/issues/505)) ([b46c60a](https://github.com/kicksideai/components/commit/b46c60a193d5edb800196a418eac765387b5d020))
+* **work:** report plugin failures and use platform defaults and retention ([#503](https://github.com/kicksideai/components/issues/503)) ([597d010](https://github.com/kicksideai/components/commit/597d010062edf1839802b867a05771cd392fc7a6))
+* **work:** retry failed board job metadata publication ([#509](https://github.com/kicksideai/components/issues/509)) ([7efd08f](https://github.com/kicksideai/components/commit/7efd08f27961abe25899798bae0cb42f79b18f2c))
+* **work:** return projection and filter binding errors ([#497](https://github.com/kicksideai/components/issues/497)) ([42b4ae1](https://github.com/kicksideai/components/commit/42b4ae1a1647547c560610c138adc31ce8dad0cb))
+
 ## [0.1.57](https://github.com/kicksideai/components/compare/work-v0.1.56...work-v0.1.57) (2026-12-02)
 
 

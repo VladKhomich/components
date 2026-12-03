@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.15](https://github.com/kicksideai/components/compare/work-planning-v0.1.14...work-planning-v0.1.15) (2026-12-03)
+
+
+### Bug Fixes
+
+* return typed errors from Work plugins ([#504](https://github.com/kicksideai/components/issues/504)) ([35cc1fb](https://github.com/kicksideai/components/commit/35cc1fb3f98045c66c3dfdeedb27da8373f7b72d))
+* return Work Planning and Work Search errors ([#492](https://github.com/kicksideai/components/issues/492)) ([c809645](https://github.com/kicksideai/components/commit/c809645f50bfa55f94d35e627c3a1712911eca0b))
+
 ## [0.1.14](https://github.com/kicksideai/components/compare/work-planning-v0.1.13...work-planning-v0.1.14) (2026-12-02)
 
 

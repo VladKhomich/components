@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.2](https://github.com/kicksideai/components/compare/mail-v0.1.1...mail-v0.1.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **mail:** publish library templates directly from Jobs ([#502](https://github.com/kicksideai/components/issues/502)) ([5e19c38](https://github.com/kicksideai/components/commit/5e19c38b80e789511ee64c3507c711b0e9ee598a))
+* **mail:** scope publication checks to the selected template ([#508](https://github.com/kicksideai/components/issues/508)) ([64d83e0](https://github.com/kicksideai/components/commit/64d83e0e32ed1555f3df8ac46d1673eaad1414dd))
+* **mail:** use consistent publication snapshots and return native failures ([#494](https://github.com/kicksideai/components/issues/494)) ([abfc69f](https://github.com/kicksideai/components/commit/abfc69fdd87f46ec84f1d662a77b1cf97320a1fb))
+* **mail:** use platform outcomes for library writes and publication ([#495](https://github.com/kicksideai/components/issues/495)) ([1e89d55](https://github.com/kicksideai/components/commit/1e89d55894e692458fbad13612d6d15e3e9a991b))
+* Work Admin request errors; Templates events namespace; Mail listener policy private ([#483](https://github.com/kicksideai/components/issues/483)) ([67f4eb2](https://github.com/kicksideai/components/commit/67f4eb2e26544d61c34cb7bb18103b77e93f948c))
+
 ## [0.1.1](https://github.com/kicksideai/components/compare/mail-v0.1.0...mail-v0.1.1) (2026-12-02)
 
 

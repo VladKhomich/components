@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.3](https://github.com/kicksideai/components/compare/work-time-v0.1.2...work-time-v0.1.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* return typed errors from Work plugins ([#504](https://github.com/kicksideai/components/issues/504)) ([35cc1fb](https://github.com/kicksideai/components/commit/35cc1fb3f98045c66c3dfdeedb27da8373f7b72d))
+* **work-time:** align automation discovery, teardown, and worklog errors ([#498](https://github.com/kicksideai/components/issues/498)) ([e13587a](https://github.com/kicksideai/components/commit/e13587a3c4917dec21afc79f200e6a85e524a4df))
+* **work-time:** preserve estimate triggers across append retries ([#511](https://github.com/kicksideai/components/issues/511)) ([9500f21](https://github.com/kicksideai/components/commit/9500f2192bed5e569e9803b106d05afb77e2e793))
+
 ## [0.1.2](https://github.com/kicksideai/components/compare/work-time-v0.1.1...work-time-v0.1.2) (2026-12-02)
 
 

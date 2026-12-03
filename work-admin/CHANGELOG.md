@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.31](https://github.com/kicksideai/components/compare/work-admin-v0.1.30...work-admin-v0.1.31) (2026-12-03)
+
+
+### Bug Fixes
+
+* Work Admin request errors; Templates events namespace; Mail listener policy private ([#483](https://github.com/kicksideai/components/issues/483)) ([67f4eb2](https://github.com/kicksideai/components/commit/67f4eb2e26544d61c34cb7bb18103b77e93f948c))
+* **work-admin:** resolve names for shareable board grants ([#512](https://github.com/kicksideai/components/issues/512)) ([f4a44e0](https://github.com/kicksideai/components/commit/f4a44e08af203d817686cd25207f1de529e7bdd2))
+
 ## [0.1.30](https://github.com/kicksideai/components/compare/work-admin-v0.1.29...work-admin-v0.1.30) (2026-12-02)
 
 

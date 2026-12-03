@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.28](https://github.com/kicksideai/components/compare/pim-admin-v0.1.27...pim-admin-v0.1.28) (2026-12-03)
+
+
+### Bug Fixes
+
+* preserve PIM errors and background job outcomes ([#501](https://github.com/kicksideai/components/issues/501)) ([9349757](https://github.com/kicksideai/components/commit/934975700a24a1c6889b1da4e6be371f737fb8b4))
+
 ## [0.1.27](https://github.com/kicksideai/components/compare/pim-admin-v0.1.26...pim-admin-v0.1.27) (2026-12-02)
 
 

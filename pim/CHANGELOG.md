@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.29](https://github.com/kicksideai/components/compare/pim-v0.1.28...pim-v0.1.29) (2026-12-03)
+
+
+### Bug Fixes
+
+* **pim:** creation, delete and metadata use the platform's guarantees ([#507](https://github.com/kicksideai/components/issues/507)) ([a278c8f](https://github.com/kicksideai/components/commit/a278c8f6764f87a7e01dfdc14949e23aa75c98fb))
+* **pim:** data ports follow the platform data contracts ([#487](https://github.com/kicksideai/components/issues/487)) ([030550e](https://github.com/kicksideai/components/commit/030550e6ae5657350eddddb29ae79474ac0e12c1))
+* **pim:** return wake and metadata errors; drop the per-command plugin probe ([#486](https://github.com/kicksideai/components/issues/486)) ([25be800](https://github.com/kicksideai/components/commit/25be80012ea720277ae7b87780c215d5ab632f5b))
+* **pim:** use Core Transfer for catalog portability ([#499](https://github.com/kicksideai/components/issues/499)) ([809aed0](https://github.com/kicksideai/components/commit/809aed0d4cf1de19464f113e0c8c8e0329dd3cd1))
+* preserve PIM errors and background job outcomes ([#501](https://github.com/kicksideai/components/issues/501)) ([9349757](https://github.com/kicksideai/components/commit/934975700a24a1c6889b1da4e6be371f737fb8b4))
+* Work Admin request errors; Templates events namespace; Mail listener policy private ([#483](https://github.com/kicksideai/components/issues/483)) ([67f4eb2](https://github.com/kicksideai/components/commit/67f4eb2e26544d61c34cb7bb18103b77e93f948c))
+
 ## [0.1.28](https://github.com/kicksideai/components/compare/pim-v0.1.27...pim-v0.1.28) (2026-12-02)
 
 

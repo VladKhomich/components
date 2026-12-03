@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.1](https://github.com/kicksideai/components/compare/work-templates-v0.1.0...work-templates-v0.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* return typed errors from Work plugins ([#504](https://github.com/kicksideai/components/issues/504)) ([35cc1fb](https://github.com/kicksideai/components/commit/35cc1fb3f98045c66c3dfdeedb27da8373f7b72d))
+* Work Admin request errors; Templates events namespace; Mail listener policy private ([#483](https://github.com/kicksideai/components/issues/483)) ([67f4eb2](https://github.com/kicksideai/components/commit/67f4eb2e26544d61c34cb7bb18103b77e93f948c))
+* **work-templates:** preserve database cleanup errors ([#490](https://github.com/kicksideai/components/issues/490)) ([ddf6ed0](https://github.com/kicksideai/components/commit/ddf6ed063e07d4e59dc25172ff690c038fc0f68d))
+* **work-templates:** release claims after transient apply failures ([#510](https://github.com/kicksideai/components/issues/510)) ([801489e](https://github.com/kicksideai/components/commit/801489ec6bda1792306af9e9cbd547a3ed30d279))
+* **work-templates:** return native catalog dependency errors ([#506](https://github.com/kicksideai/components/issues/506)) ([7ab7811](https://github.com/kicksideai/components/commit/7ab7811084f18ea6b165e3057de99ef4c01d2e35))
+
 ## 0.1.0 (2026-12-02)
 
 
