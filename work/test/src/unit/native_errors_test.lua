@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local db = require("db")
+local defaults = require("defaults")
 local funcs = require("funcs")
+local limits = require("limits")
 local registry = require("registry")
 local security = require("security")
 local sql = require("sql")
@@ -19,6 +21,18 @@ end
 
 return { database_probe = database_probe, run = test.run_cases(function()
     test.describe("Work native errors", function()
+        test.it("returns a native error when the operational settings read has no result", function()
+            local namespace = defaults.namespace
+            defaults.namespace = function() return nil, nil end
+            local ok, settings, err = pcall(limits.read)
+            defaults.namespace = namespace
+
+            test.is_true(ok)
+            test.is_nil(settings)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "settings_missing")
+        end)
+
         test.it("preserves permission denials from database configuration and connection lookup", function()
             local actor = assert(security.new_actor("system:work-database-probe", {}))
             local scope = assert(security.new_scope({})):with(assert(security.policy("app:work_database_probe_call")))

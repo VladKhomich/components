@@ -196,6 +196,8 @@ entries:
   kind: library.lua
   source: file://cursor_codec.lua
   modules: [base64, crypto, env]
+  imports:
+    secret_cipher: kickside.contract:secret_cipher
 - name: groups
   kind: library.lua
   source: file://groups.lua

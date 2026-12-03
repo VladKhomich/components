@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local failure = require("failure")
-local failure=require("failure")
 -- Command state: each item sees the catalog as the items before it left it. It
 -- holds the products, keys, axis slots and terms the command has touched.
 local derived_repo = require("derived_repo")

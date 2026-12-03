@@ -128,6 +128,7 @@ entries:
       api_fixtures: app.mail_api:fixtures
       delivery_wait: app.mail_harness:delivery_wait
       autoinit: kickside.component:autoinit
+      jobs: kickside.core.jobs:jobs
   - name: publisher_fixture_catalog
     kind: security.policy
     groups: [kickside.mail.security:local_publisher]
@@ -140,6 +141,12 @@ entries:
     policy:
       resources: [kickside.mail.projection:marker]
       actions: [registry.get]
+      effect: deny
+  - name: deny_job_nudge
+    kind: security.policy
+    policy:
+      resources: [kickside.core.jobs:nudge_workers]
+      actions: [funcs.call]
       effect: deny
   - name: deny_library_wait
     kind: security.policy

@@ -50,7 +50,9 @@ function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.C
     if not storage then return true, nil end
     local other = storage.other
     if other and other.retired_after ~= nil then
-        local last, err = retire(tx, dialect, layout.of(other.base, other.layout), other.retired_after, limit)
+        local generated, layout_err = layout.of(other.base, other.layout)
+        if not generated then return nil, layout_err end
+        local last, err = retire(tx, dialect, generated, other.retired_after, limit)
         if err then return nil, err end
         if last then
             other.retired_after = last
@@ -65,9 +67,10 @@ function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.C
         return false, nil
     end
     if not other and not layout.same(storage.active, catalog.compiled.layout) then
-        local names = layout.names(catalog.catalog_id, catalog.generation)
+        local names, names_err = layout.names(catalog.catalog_id, catalog.generation)
+        if not names then return nil, names_err end
         local desired = catalog.compiled.layout
-        local err = layout.create(tx, dialect, layout.of(names.base, desired))
+        local err = layout.create(tx, dialect, { names = names, layout = desired })
         if err then return nil, failure.coded(err, "internal") end
         storage.other = { base = names.base, layout = desired }
         local write_err = save_storage(tx, catalog.catalog_id, storage)

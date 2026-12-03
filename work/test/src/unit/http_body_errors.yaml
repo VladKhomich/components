@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: work_http_body_errors_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://http_body_errors_test.lua
+  method: run
+  modules: [funcs, registry]
+  imports:
+    test: wippy.test:test
+- name: work_http_body_fixture
+  kind: library.lua
+  source: file://http_body_fixture.lua

@@ -77,7 +77,7 @@ entries:
   modules: [json]
   imports: *handler_imports
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:secret_key_access]
 - name: handle_totals
   kind: function.lua
   source: file://contracts.lua
@@ -85,7 +85,7 @@ entries:
   modules: [json]
   imports: *handler_imports
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:secret_key_access]
     groups: [kickside.work.planning.security:sprint_reference_providers]
 - name: handle_summary
   kind: function.lua

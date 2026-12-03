@@ -16,8 +16,10 @@ entries:
   meta: {type: test, suite: work_time_week_dates}
   source: file://week_dates_test.lua
   method: run
-  modules: [time]
+  modules: [time, registry]
   imports:
     test: wippy.test:test
     cursor: kickside.work.time.read:cursor
     windows: kickside.work.time.domain:windows
+  security:
+    policies: [kickside.work.time.security:secret_key_access]

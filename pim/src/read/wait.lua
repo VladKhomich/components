@@ -32,10 +32,11 @@ local function complete(tx: persist_types.Executor, catalog: types.CatalogState,
     local lineage, err = product_repo.lineage(tx, catalog.catalog_id, product)
     if err or not lineage then return nil, err end
     if target then
-        local findings = evaluate.channel(compiled, product, lineage, target, {})
+        local findings, channel_err = evaluate.channel(compiled, product, lineage, target, {})
+        if channel_err then return nil, channel_err end
         return findings ~= nil and #findings == 0, nil
     end
-    return evaluate.locale_complete(compiled, product, lineage, locale :: string), nil
+    return evaluate.locale_complete(compiled, product, lineage, locale :: string)
 end
 
 local function matches(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, predicate: types.WaitPredicate): (boolean?, error?)

@@ -30,9 +30,10 @@ local function begin(): (http.Response?, http.Request?)
     return res, req
 end
 
-local function body_of(req: http.Request): types.Body?
-    local text = tostring(req:body() or "")
-    if text == "" then return {} end
+local function body_of(req: http.Request): (types.Body?, error?)
+    local text, err = req:body()
+    if err then return nil, err end
+    if not text or text == "" then return {} end
     local decoded: unknown = json.decode(text)
     if type(decoded) ~= "table" then return nil end
     return decoded :: types.Body
@@ -44,7 +45,8 @@ local function endpoint<Client>(open: () -> (Client?, error?),
     return function()
         local res, req = begin()
         if not res or not req then return end
-        local input = body_of(req)
+        local input, body_err = body_of(req)
+        if body_err then return reject(res, body_err) end
         if not input then return invalid_json(res) end
         if param then input[param] = tostring(req:param("id") or "") end
         if query then query(req, input) end

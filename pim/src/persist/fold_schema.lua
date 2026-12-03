@@ -43,8 +43,9 @@ function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.
     local err: error?
     local job: string? = nil
     if not catalog then
-        local names = layout.names(catalog_id)
-        err = layout.create(tx, dialect, layout.of(names.base, compiled.layout))
+        local names, names_err = layout.names(catalog_id)
+        if not names then return nil, nil, names_err end
+        err = layout.create(tx, dialect, { names = names, layout = compiled.layout })
         if err then return nil, nil, err end
         _, err = catalog_repo.insert(tx, { catalog_id = catalog_id, generation = body.generation, compiled = encoded,
             digest = compiled.digest, layout_digest = compiled.layout_digest, item_table = names.base, seq = event.seq, at = stamp })
@@ -60,8 +61,10 @@ function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.
         if not layout.same(prev.layout, compiled.layout) then
             if not populated and not storage then
                 -- An empty catalog can adopt the new layout immediately.
-                err = layout.drop(tx, layout.from_base(catalog.item_table))
-                if not err then err = layout.create(tx, dialect, layout.of(catalog.item_table, compiled.layout)) end
+                local generated, layout_err = layout.of(catalog.item_table, compiled.layout)
+                if not generated then return nil, nil, layout_err end
+                err = layout.drop(tx, generated.names)
+                if not err then err = layout.create(tx, dialect, generated) end
                 if err then return nil, nil, err end
             else
                 storage = storage or { active = prev.layout }

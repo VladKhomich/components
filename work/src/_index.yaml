@@ -57,6 +57,18 @@ entries:
     path: .policy.resources
   - entry: kickside.work.security:plugin_reconcile_db
     path: .policy.resources
+- name: key_storage
+  kind: env.storage.os
+- name: encryption_key_variable
+  kind: env.variable
+  storage: kickside.work:key_storage
+  default: ENCRYPTION_KEY
+- name: encryption_key
+  kind: ns.requirement
+  default: ENCRYPTION_KEY
+  targets:
+  - {entry: 'kickside.work:encryption_key_variable', path: .default}
+  - {entry: 'kickside.work.security:secret_key_access', path: '.policy.resources +='}
 - name: api_router
   kind: ns.requirement
   meta:

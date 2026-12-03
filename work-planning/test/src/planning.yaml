@@ -15,7 +15,7 @@ entries:
   meta: {type: test, suite: kickside_work_planning, timeout: 300s}
   source: file://planning_test.lua
   method: run
-  modules: [uuid, contract, funcs, http_client]
+  modules: [uuid, contract, funcs, http_client, registry]
   imports:
     test: wippy.test:test
     gateway: app:gateway_url

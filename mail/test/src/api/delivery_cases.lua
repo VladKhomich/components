@@ -2,6 +2,7 @@
 local json = require("json")
 local sql = require("sql")
 local delivery_wait = require("delivery_wait")
+local retention_notice = require("retention_notice")
 
 local function register(support)
     local test = support.test
@@ -78,6 +79,32 @@ local function register(support)
             end
         end
         test.eq(1, count)
+    end)
+
+    test.it("identifies the committed test email in the HTTP notification error", function()
+        local admin = session("delivery_sender")
+        state.activity_sender = admin.id
+        configure()
+        local clear = retention_notice.refuse(admin.id)
+        local status, response, raw = request(admin, "POST", "/delivery/send-test")
+        clear()
+
+        test.eq(503, status, raw)
+        test.is_false(response.success)
+        test.eq("mail_notification_failed", response.code)
+        test.eq(errors.UNAVAILABLE, response.kind)
+        test.is_true(response.retryable)
+        test.is_true(response.committed)
+        test.eq("queued", response.status)
+        test.eq(response.code, response.details.code)
+        test.is_true(response.details.committed)
+        test.eq(response.status, response.details.status)
+        test.eq(response.message_id, response.details.message_id)
+        test.eq(errors.UNAVAILABLE, response.details.cause.kind)
+        test.is_true(response.details.cause.retryable)
+        local sent = await_delivery(admin, assert(response.message_id))
+        test.eq(1, sent.attempts)
+        test.eq(admin.email, sent.to[1])
     end)
 
     test.it("lists the admitted transport status through the delivery endpoint", function()

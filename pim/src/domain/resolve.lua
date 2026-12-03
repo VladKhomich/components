@@ -5,22 +5,24 @@ local types = require("types")
 
 local M = {}
 
-local function dim_named(compiled: types.Compiled, name: string): types.Dimension
+local function dim_named(compiled: types.Compiled, name: string): (types.Dimension?, error?)
     for _, d in ipairs(compiled.dimensions) do
         if d.name == name then return d end
     end
-    error(errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "unknown dimension " .. name }))
+    return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "unknown dimension " .. name })
 end
 
 -- candidates(compiled, attr, ctx) lists context keys in resolution order. ctx maps a
 -- dimension to a requested member, or "*"; a missing dimension requests "*".
-function M.candidates(compiled: types.Compiled, attr: types.Attribute, ctx: types.Ctx?): { string }
+function M.candidates(compiled: types.Compiled, attr: types.Attribute, ctx: types.Ctx?): ({ string }?, error?)
     local scope = attr.scope
     if #scope == 0 then return { "" } end
     local requested: types.Ctx = ctx or {}
     local chains: { { string } } = {}
     for i, name in ipairs(scope) do
-        chains[i] = schema.chain(dim_named(compiled, name), requested[name] or "*")
+        local dimension, err = dim_named(compiled, name)
+        if not dimension then return nil, err end
+        chains[i] = schema.chain(dimension, requested[name] or "*")
     end
     local out: { string } = {}
     local function expand(i: integer, parts: { string })
@@ -57,12 +59,14 @@ function M.owner(compiled: types.Compiled, product: types.Product, lineage: type
     return lineage[level]
 end
 
-function M.resolve(compiled: types.Compiled, product: types.Product, lineage: types.Lineage, attr: types.Attribute, ctx: types.Ctx?): types.Resolution
+function M.resolve(compiled: types.Compiled, product: types.Product, lineage: types.Lineage, attr: types.Attribute, ctx: types.Ctx?): (types.Resolution?, error?)
     local owner = M.owner(compiled, product, lineage, attr)
     if not owner then return { state = "not_applicable" } end
     local inherited = owner.product_id ~= product.product_id
     local coords: types.Coordinates = owner.document[tostring(attr.id)] or {}
-    for i, key in ipairs(M.candidates(compiled, attr, ctx)) do
+    local candidates, err = M.candidates(compiled, attr, ctx)
+    if not candidates then return nil, err end
+    for i, key in ipairs(candidates) do
         local cell = coords[key]
         if cell ~= nil then
             if cell.c then return { state = "cleared", owner = owner, ctx = key, inherited = inherited } end

@@ -2,7 +2,8 @@
 # Work Planning
 
 Work Planning requires `kickside/work` 0.1.52 or newer for reads that stay
-consistent across index rebuilds.
+consistent across index rebuilds. It also declares direct dependencies on
+`kickside/component` and `kickside/execution`.
 
 Install `kickside.work.planning:pack` through Work pack plan and apply. On a new
 board, Work board creation can install it in the same request. Installation
@@ -37,6 +38,9 @@ returns the affected item IDs and versions, the Work snapshot, and a token bound
 to the caller and that snapshot. Completed and canceled issues stay on the
 source sprint. Trash is excluded from rollover and keeps its membership if
 restored later.
+
+The `kickside.work.planning:encryption_key` requirement selects the host
+environment variable for preview tokens and defaults to `ENCRYPTION_KEY`.
 
 Preview requires live board WRITE, visibility of the entire live sprint
 membership, and write access to the membership field on each unfinished issue.

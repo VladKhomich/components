@@ -28,6 +28,7 @@ entries:
     canonical_json: kickside.contract:canonical_json
     board: kickside.work.time.read:board
     dates: kickside.work.time.domain:dates
+    secret_cipher: kickside.contract:secret_cipher
     types: kickside.work.time:types
 - name: context
   kind: library.lua

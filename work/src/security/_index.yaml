@@ -132,6 +132,13 @@ entries:
     - kickside.work.settings:interval_days
     actions: registry.get
     effect: allow
+- name: secret_key_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work:encryption_key_variable]
+    actions: [env.get]
+    effect: allow
 - name: projection_job_declarations
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.persist:projection]}

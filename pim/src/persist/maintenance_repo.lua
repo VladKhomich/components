@@ -305,10 +305,17 @@ function M.teardown_page(tx: persist_types.Executor, dialect: string, catalog_id
     if asset_err then return nil, asset_err end
     if owned and #owned > 0 then return { done = false, removed = 0 }, nil end
     local remaining = limit
+    local generated: { persist_types.Table } = {}
     if current then
-        local generated = { layout.active(current) }
+        local active, layout_err = layout.active(current)
+        if not active then return nil, layout_err end
+        generated[1] = active
         local other = current.rebuild_storage and current.rebuild_storage.other
-        if other then generated[#generated + 1] = layout.of(other.base, other.layout) end
+        if other then
+            local previous, other_err = layout.of(other.base, other.layout)
+            if not previous then return nil, other_err end
+            generated[2] = previous
+        end
         for _, t in ipairs(generated) do
             local page, err = generated_page(tx, dialect, t, remaining)
             if err or not page then return nil, err end
@@ -324,12 +331,9 @@ function M.teardown_page(tx: persist_types.Executor, dialect: string, catalog_id
     end
     if current then
         if remaining == 0 then return { done = false, removed = limit - remaining }, nil end
-        local derr = layout.drop(tx, layout.from_base(current.item_table))
-        if derr then return nil, derr end
-        local other = current.rebuild_storage and current.rebuild_storage.other
-        if other then
-            local oerr = layout.drop(tx, layout.from_base(other.base))
-            if oerr then return nil, oerr end
+        for _, t in ipairs(generated) do
+            local derr = layout.drop(tx, t.names)
+            if derr then return nil, derr end
         end
         local _, err = tx:execute("DELETE FROM kickside_pim_catalog WHERE catalog_id = $1", { catalog_id })
         if err then return nil, failure.coded(err, "internal") end

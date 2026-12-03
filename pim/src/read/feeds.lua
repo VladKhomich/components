@@ -58,7 +58,8 @@ function M.changes_snapshot(tx: persist_types.Executor,dialect: string,catalog: 
             if p.state == "live" then
                 local lineage, lerr2 = product_repo.lineage(tx, catalog_id, p, cache)
                 if lerr2 or not lineage then return nil, lerr2 end
-                local snap, term_refs = snapshot.build(catalog.compiled, p, lineage)
+                local snap, term_refs, _, snap_err = snapshot.build(catalog.compiled, p, lineage)
+                if not snap or not term_refs then return nil, snap_err end
                 item.values = snap.values
                 local refs: { types.TermRef } = {}
                 for ref in pairs(term_refs) do

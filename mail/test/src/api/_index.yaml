@@ -58,6 +58,7 @@ entries:
     modules: [json, sql]
     imports:
       delivery_wait: app.mail_harness:delivery_wait
+      retention_notice: app.mail_realtime:retention_notice
   - name: sender
     kind: security.scope
   - name: module_only

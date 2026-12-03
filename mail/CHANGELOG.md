@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.3](https://github.com/kicksideai/components/compare/mail-v0.1.2...mail-v0.1.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* declare package dependencies and preserve Work errors ([#517](https://github.com/kicksideai/components/issues/517)) ([f21487c](https://github.com/kicksideai/components/commit/f21487c408d071fc46fb4595ffad28688f9256e1))
+* **mail:** preserve committed outcomes when notifications fail ([#513](https://github.com/kicksideai/components/issues/513)) ([9add80c](https://github.com/kicksideai/components/commit/9add80cba92073bb22d248ff1fa3d037fef5276a))
+* restore Mail and Work CI checks ([#519](https://github.com/kicksideai/components/issues/519)) ([7c123cc](https://github.com/kicksideai/components/commit/7c123ccca9afc7aeb66f10055601e38e2c6b496f))
+
 ## [0.1.2](https://github.com/kicksideai/components/compare/mail-v0.1.1...mail-v0.1.2) (2026-12-03)
 
 

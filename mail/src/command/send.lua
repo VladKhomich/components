@@ -221,7 +221,12 @@ local function admit(input: types.SendRequest, rendered: types.Rendered?, resend
             "Mail retention notification failed")
         notify_err = error_envelope.cleanup(function() return nil, notify.nudge() end, notify_err,
             "Mail job notification failed")
-        if notify_err then return nil, notify_err end
+        if notify_err then
+            return nil, error_envelope.wrap(notify_err, "Mail was queued with a notification failure", {
+                code = "mail_notification_failed", committed = true,
+                message_id = saved.message.message_id, status = saved.message.status,
+            })
+        end
     end
     return saved.message, nil
 end

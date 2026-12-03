@@ -13,7 +13,8 @@ local M = {}
 -- row computes the generated row of one item from its lineage.
 function M.row(compiled: types.Compiled, item: types.Product, lineage: types.Lineage,
     findings: { types.Finding }): (domain_types.ItemRow?, error?)
-    local readiness = evaluate.item(compiled, item, lineage, findings)
+    local readiness, readiness_err = evaluate.item(compiled, item, lineage, findings)
+    if not readiness then return nil, readiness_err end
     local columns = compiled.layout
     local by_id = compiled.by_id or {}
     local row: domain_types.ItemRow = { id = item.product_id, system = {}, values = {}, sets = {}, flags = {} }
@@ -31,7 +32,8 @@ function M.row(compiled: types.Compiled, item: types.Product, lineage: types.Lin
         updated_seq = item.updated_seq or 0, findings = values.canonical(open), sku_fold = sku_fold }
     for _, c in ipairs(columns.columns) do
         local attr = by_id[c.attribute_id]
-        local r = resolve.resolve(compiled, item, lineage, attr, resolve.parse_ctx(c.ctx))
+        local r, resolve_err = resolve.resolve(compiled, item, lineage, attr, resolve.parse_ctx(c.ctx))
+        if not r then return nil, resolve_err end
         if r.value ~= nil then
             local v: types.ColumnValue?
             local verr: error?
@@ -46,7 +48,8 @@ function M.row(compiled: types.Compiled, item: types.Product, lineage: types.Lin
     end
     for _, c in ipairs(columns.sets) do
         local attr = by_id[c.attribute_id]
-        local r = resolve.resolve(compiled, item, lineage, attr, resolve.parse_ctx(c.ctx))
+        local r, resolve_err = resolve.resolve(compiled, item, lineage, attr, resolve.parse_ctx(c.ctx))
+        if not r then return nil, resolve_err end
         if r.value ~= nil then
             local keys = {}
             for _, member in ipairs(values.members(attr, r.value)) do
@@ -60,7 +63,8 @@ function M.row(compiled: types.Compiled, item: types.Product, lineage: types.Lin
     local text = {}
     for _, c in ipairs(columns.search) do
         local attr = by_id[c.attribute_id]
-        local r = resolve.resolve(compiled, item, lineage, attr, resolve.parse_ctx(c.ctx))
+        local r, resolve_err = resolve.resolve(compiled, item, lineage, attr, resolve.parse_ctx(c.ctx))
+        if not r then return nil, resolve_err end
         if r.value ~= nil then
             for _, member in ipairs(values.members(attr, r.value)) do
                 if type(member) == "string" then text[#text + 1] = member end

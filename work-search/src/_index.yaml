@@ -13,6 +13,14 @@ entries:
   kind: ns.dependency
   component: kickside/search-index
   version: '>=0.1.4'
+- name: dep.migration
+  kind: ns.dependency
+  component: wippy/migration
+  version: '*'
+- name: dep.contract
+  kind: ns.dependency
+  component: kickside/contract
+  version: '*'
 - name: target_db
   kind: ns.requirement
   meta: { value_kind: db.sql }

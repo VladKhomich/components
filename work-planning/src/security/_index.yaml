@@ -124,6 +124,13 @@ entries:
     resources: [kickside.work.planning:db_config]
     actions: [registry.get]
     effect: allow
+- name: secret_key_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.planning:encryption_key_variable]
+    actions: [env.get]
+    effect: allow
 - name: work_plugin
   kind: security.policy
   meta: {private: true}

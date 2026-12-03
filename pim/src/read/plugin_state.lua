@@ -6,7 +6,6 @@ local json = require("json")
 local plugin_feed = require("plugin_feed")
 local types = require("types")
 local values=require("values")
-local failure=require("failure")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
 local function current(pair: types.ProjectionCursor, projection: types.PluginProjection, intent: types.PluginIntent?): (types.PluginProjectionState?, error?)

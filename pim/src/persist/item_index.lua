@@ -44,9 +44,15 @@ function M.recompute(tx: persist_types.Executor, dialect: string, catalog: types
         if not err then err = layout.write_rows(tx, dialect, t, rows, compiled.layout) end
         return err
     end
-    local err = write(layout.active(catalog))
+    local active, layout_err = layout.active(catalog)
+    if not active then return layout_err end
+    local err = write(active)
     local other = catalog.rebuild_storage and catalog.rebuild_storage.other
-    if not err and other and other.retired_after == nil then err = write(layout.of(other.base, other.layout)) end
+    if not err and other and other.retired_after == nil then
+        local generated, other_err = layout.of(other.base, other.layout)
+        if not generated then return other_err end
+        err = write(generated)
+    end
     return err
 end
 

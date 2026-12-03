@@ -19,6 +19,7 @@ workspace:
     kickside/users: ../../../kickside/platform/users
     kickside/doc2md: ../../../converters/doc2md
 override:
+  kickside.mail.command:notify:imports.notifier: app.mail_realtime:retention_notice
   # Cases that assert individual retention pages own each sweep.
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
   app:dep.driver_example:parameters:

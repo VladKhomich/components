@@ -169,7 +169,8 @@ function M.release(db: persist_types.Executor, catalog: types.CatalogState, requ
                 local wanted = item.channels == nil
                 for _, c in ipairs(item.channels or {}) do if c == id then wanted = true end end
                 if wanted then
-                    local findings = evaluate.channel(compiled, p, lineage, compiled.channels[id] :: types.Channel, view_wide)
+                    local findings, channel_err = evaluate.channel(compiled, p, lineage, compiled.channels[id] :: types.Channel, view_wide)
+                    if channel_err then return nil, channel_err end
                     if findings and #findings == 0 then ready[#ready + 1] = id
                     elseif findings then
                         for _, f in ipairs(findings) do
@@ -182,7 +183,8 @@ function M.release(db: persist_types.Executor, catalog: types.CatalogState, requ
             if #ready == 0 then
                 outcome = { outcome = "not_ready", product_id = p.product_id, version = p.version, findings = blocked }
             else
-                local snap, refs, linked = snapshot.build(compiled, p, lineage)
+                local snap, refs, linked, snap_err = snapshot.build(compiled, p, lineage)
+                if not snap or not refs or not linked then return nil, snap_err end
                 local labels, terr = terms(db, catalog.catalog_id, refs)
                 if terr or not labels then return nil, terr end
                 snap.terms = labels
