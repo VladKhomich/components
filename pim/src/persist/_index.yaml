@@ -119,7 +119,6 @@ entries:
     source: file://layout.lua
     modules: [hash, sql]
     imports:
-      failure: kickside.pim.domain:failure
       search: kickside.pim.domain:search
       bulk: kickside.pim.persist:bulk
       types: kickside.pim:types

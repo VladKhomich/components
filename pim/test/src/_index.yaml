@@ -2134,6 +2134,7 @@ entries:
     imports:
       test: wippy.test:test
       failure: kickside.pim.domain:failure
+      layout: kickside.pim.persist:layout
       fixture: app:fixture
 
 

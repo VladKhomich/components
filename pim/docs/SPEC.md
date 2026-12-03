@@ -504,6 +504,8 @@ use stable attribute ids:
 
 Item tables derive entirely from `product` + schema and can always be
 rebuilt. Indexed columns ≤ 400 per catalog.
+An invalid generated identifier or stored table base returns `INTERNAL` with
+code `internal`.
 
 ### 5.5 Projection
 

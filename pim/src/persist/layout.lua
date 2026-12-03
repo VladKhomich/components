@@ -5,7 +5,6 @@
 -- system columns; the catalog's layout declares the indexed attributes.
 local hash = require("hash")
 local sql = require("sql")
-local failure = require("failure")
 local bulk = require("bulk")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -20,9 +19,11 @@ local SYSTEM: { persist_types.SystemColumn } = {
 }
 local INDEXES: { { string } } = { { "root_id" }, { "family", "status" } }
 
-local function ident(name: string): string
-    if not name:match("^[a-z][a-z0-9_]*$") or #name > 63 then error(errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "invalid generated identifier: " .. name })) end
-    return name
+local function ident(name: string): (string?, error?)
+    if not name:match("^[a-z][a-z0-9_]*$") or #name > 63 then
+        return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "invalid generated identifier: " .. name })
+    end
+    return name, nil
 end
 
 local function is_pg(dialect: string): boolean
@@ -35,24 +36,28 @@ local function exec(db: persist_types.Executor, statement: string): error?
 end
 
 -- Each layout replacement builds under a fresh base.
-function M.names(catalog_id: string, generation: integer?): persist_types.Names
+function M.names(catalog_id: string, generation: integer?): (persist_types.Names?, error?)
     local token = tostring(hash.sha256(catalog_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
     local suffix = generation and ("_g" .. generation) or ""
     return M.from_base("kickside_pim_" .. token .. suffix)
 end
 
 -- from_base derives the table names of a stored table-set base.
-function M.from_base(base: string): persist_types.Names
+function M.from_base(base: string): (persist_types.Names?, error?)
     -- Leave room for the search index and FTS shadow suffixes.
     if not base:match("^kickside_pim_") or #base > 50 then
-        error(errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "invalid generated table base: " .. base }))
+        return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "invalid generated table base: " .. base })
     end
-    return { base = ident(base), item = ident(base .. "_item"), set = ident(base .. "_set"), fts = ident(base .. "_fts") }
+    local name, err = ident(base)
+    if not name then return nil, err end
+    return { base = name, item = name .. "_item", set = name .. "_set", fts = name .. "_fts" }, nil
 end
 
 -- of returns the descriptor of a catalog's generated tables at base with layout l.
-function M.of(base: string, l: types.Layout): persist_types.Table
-    return { names = M.from_base(base), layout = l }
+function M.of(base: string, l: types.Layout): (persist_types.Table?, error?)
+    local names, err = M.from_base(base)
+    if not names then return nil, err end
+    return { names = names, layout = l }, nil
 end
 
 local function column_type(kind: string, pg: boolean): string
@@ -79,33 +84,48 @@ function M.create(db: persist_types.Executor, dialect: string, t: persist_types.
     local text_t = pg and "text" or "TEXT"
     local cols: { string } = { "product_id " .. text_t .. " NOT NULL PRIMARY KEY" }
     local scalar = typed(layout)
-    for _, s in ipairs(SYSTEM) do cols[#cols + 1] = ident(s.name) .. " " .. column_type(s.kind, pg) .. " NOT NULL" end
-    for _, c in ipairs(scalar) do cols[#cols + 1] = ident(c.column) .. " " .. column_type(c.kind, pg) end
+    for _, s in ipairs(SYSTEM) do cols[#cols + 1] = s.name .. " " .. column_type(s.kind, pg) .. " NOT NULL" end
+    for _, c in ipairs(scalar) do
+        local column, err = ident(c.column)
+        if not column then return err end
+        cols[#cols + 1] = column .. " " .. column_type(c.kind, pg)
+    end
     if pg and #layout.search > 0 then cols[#cols + 1] = "search text[]" end
+    local lookup, lookup_err = ident(names.set .. "_lookup")
+    if not lookup then return lookup_err end
     local stmts: { string } = {
         "CREATE TABLE " .. names.item .. " (" .. table.concat(cols, ", ") .. ")" .. (pg and "" or " STRICT"),
         "CREATE TABLE " .. names.set .. " (product_id " .. text_t .. " NOT NULL, col " .. text_t .. " NOT NULL, value_key "
             .. text_t .. " NOT NULL, PRIMARY KEY (product_id, col, value_key))" .. (pg and "" or " STRICT"),
-        "CREATE INDEX " .. ident(names.set .. "_lookup") .. " ON " .. names.set .. " (col, value_key, product_id)",
+        "CREATE INDEX " .. lookup .. " ON " .. names.set .. " (col, value_key, product_id)",
     }
     for n, index in ipairs(INDEXES) do
-        local parts: { string } = {}
-        for i, name in ipairs(index) do parts[i] = ident(name) end
-        stmts[#stmts + 1] = "CREATE INDEX " .. ident(names.item .. "_s" .. n) .. " ON " .. names.item .. " (" .. table.concat(parts, ", ") .. ")"
+        local name, err = ident(names.item .. "_s" .. n)
+        if not name then return err end
+        stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " (" .. table.concat(index, ", ") .. ")"
     end
     for n, c in ipairs(scalar) do
         -- An ordinal keeps the index name within 63 bytes at any generation.
-        local name = ident(names.base .. "_i" .. n)
-        local key = ident(c.column)
+        local name, err = ident(names.base .. "_i" .. n)
+        if not name then return err end
+        local key = c.column
         stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " (" .. key .. ", product_id)"
         -- Descending values still break ties by ascending product ID.
         if c.kind ~= "flag" then
-            stmts[#stmts + 1] = "CREATE INDEX " .. ident(name .. "_desc") .. " ON " .. names.item .. " (" .. key
+            local desc, desc_err = ident(name .. "_desc")
+            if not desc then return desc_err end
+            stmts[#stmts + 1] = "CREATE INDEX " .. desc .. " ON " .. names.item .. " (" .. key
                 .. " DESC, product_id) WHERE " .. key .. " IS NOT NULL"
         end
     end
     if #layout.search > 0 then
-        stmts[#stmts + 1] = pg and ("CREATE INDEX " .. ident(names.item .. "_search") .. " ON " .. names.item .. " USING GIN (search)") or fts_create(names)
+        if pg then
+            local name, err = ident(names.item .. "_search")
+            if not name then return err end
+            stmts[#stmts + 1] = "CREATE INDEX " .. name .. " ON " .. names.item .. " USING GIN (search)"
+        else
+            stmts[#stmts + 1] = fts_create(names)
+        end
     end
     for _, s in ipairs(stmts) do
         local err = exec(db, s)
@@ -139,7 +159,7 @@ function M.same(before: types.Layout, after: types.Layout): boolean
         and same_columns(before.search, after.search) and same_columns(before.flags, after.flags)
 end
 
-function M.active(catalog: types.CatalogState): persist_types.Table
+function M.active(catalog: types.CatalogState): (persist_types.Table?, error?)
     local storage = catalog.rebuild_storage
     return M.of(catalog.item_table, storage and storage.active or catalog.compiled.layout)
 end
