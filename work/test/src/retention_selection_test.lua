@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local channel = require("channel")
 local test = require("test")
 local time = require("time")
 local uuid = require("uuid")
@@ -171,6 +172,68 @@ local function define()
             test.is_nil(err)
             test.eq(removed, 0)
             test.is_true(more)
+        end)
+
+        test.it("completes overlapping checkpoint advances with opposite board orders", function()
+            local ids = { fixture.board().id, fixture.board().id }
+            table.sort(ids)
+            local db = assert(sql.get("app:db"))
+            local position = assert(retention.position(db))
+            local now = time.now():unix_nano() // 1000000
+            local boards = assert(db:query("SELECT board_id, applied_seq FROM kickside_work_board WHERE board_id IN ($1, $2) ORDER BY board_id", ids))
+            local first = { board_id = ids[1], applied_seq = boards[1].applied_seq :: integer }
+            local second = { board_id = ids[2], applied_seq = boards[2].applied_seq :: integer }
+            local function advance(tx: sql.Transaction, checkpoints: { typeof(first) }, executor: sql.Transaction?): error?
+                local _, err = retention.advance(executor or tx, position, checkpoints, false, false, now)
+                if err then
+                    tx:rollback()
+                    return err
+                end
+                local _, commit_err = tx:commit()
+                return commit_err
+            end
+
+            local forward = assert(db:begin())
+            local postgres = db:type() == sql.type.POSTGRES
+            local finished = channel.new(1)
+            if postgres then
+                local locked = assert(forward:query("SELECT board_id FROM kickside_work_board WHERE board_id = $1 FOR NO KEY UPDATE", { ids[1] }))
+                test.eq(#locked, 1)
+                local reverse = assert(db:begin())
+                local started = channel.new(1)
+                local first_update = true
+                local executor = {
+                    execute = function(_, statement: string, params: any)
+                        if not first_update then return reverse:execute(statement, params) end
+                        first_update = false
+                        -- Signal before waiting for the held row or after locking the other row.
+                        local waits = params[5] == ids[1]
+                        if waits then started:send(true) end
+                        local result, err = reverse:execute(statement, params)
+                        if not waits then started:send(true) end
+                        return result, err
+                    end,
+                    query = function(_, statement: string, params: any) return reverse:query(statement, params) end,
+                }
+                coroutine.spawn(function() finished:send({ err = advance(reverse, { second, first }, executor :: any) }) end)
+                local deadline = time.after("15s")
+                local result = channel.select({ started:case_receive(), deadline:case_receive() })
+                assert(result.channel == started, "reverse advance reaches its first checkpoint")
+            end
+
+            local forward_err = advance(forward, { first, second })
+            local reverse_err: error?
+            if postgres then
+                local deadline = time.after("15s")
+                local result = channel.select({ finished:case_receive(), deadline:case_receive() })
+                assert(result.channel == finished, "reverse advance completes")
+                reverse_err = result.value.err
+            else
+                reverse_err = advance(assert(db:begin()), { second, first })
+            end
+            db:release()
+            assert(not forward_err, steps.detail(forward_err))
+            assert(not reverse_err, steps.detail(reverse_err))
         end)
     end)
 end

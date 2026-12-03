@@ -132,7 +132,10 @@ end
 -- that committed after the visit's read leaves the board immediately due.
 function M.advance(tx: sql.Transaction, position: local_types.Position, checkpoints: { local_types.Checkpoint }?, at_end: boolean?,
     orphan_more: boolean?, now: integer): (integer?, error?)
-    for _, checkpoint in ipairs(checkpoints or {}) do
+    local ordered = checkpoints or {}
+    -- Concurrent advances acquire board row locks in the same order.
+    table.sort(ordered, function(a, b) return a.board_id < b.board_id end)
+    for _, checkpoint in ipairs(ordered) do
         local _, err = tx:execute([[UPDATE kickside_work_board SET retention_after = $1,
             retention_due_ms = CASE WHEN applied_seq = $2 OR CAST($3 AS bigint) <= $4
                 THEN CAST($3 AS bigint) ELSE $4 END
