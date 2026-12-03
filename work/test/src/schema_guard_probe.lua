@@ -31,13 +31,17 @@ function M.interleave(client: domain.ThreadClient, board_id: string, record: boo
     local db = open()
     local rows = assert(db:query("SELECT action FROM work_schema_guard_probe WHERE board_id=$1", { board_id }))
     local row = rows[1]
-    if row and row.action ~= "" then
+    local action = row and row.action ~= "" and assert(json.decode(row.action)) :: domain.Row or nil
+    if action and action.skip_schema and record == false then
+        db:release()
+        return client
+    end
+    if action then
         assert(db:execute("UPDATE work_schema_guard_probe SET action='' WHERE board_id=$1", { board_id }))
     end
     db:release()
     if not row then return client end
-    if row.action ~= "" then
-        local action = assert(json.decode(row.action)) :: domain.Row
+    if action then
         if action.wait then
             local db = open()
             assert(db:execute("UPDATE work_schema_guard_probe SET arrived=1 WHERE board_id=$1", { board_id }))

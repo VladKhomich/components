@@ -89,6 +89,35 @@ function M.rebuilt(h: fixture.Handle, field: string, value: unknown)
     end)
 end
 
+local function board_summary(h: fixture.Handle): (Map?, error?)
+    local after: integer?
+    repeat
+        local page, err = h.call("contract_request", {
+            contract = "kickside.work:board", method = "list",
+            value = { after = after, include_counts = false },
+        })
+        if err then return nil, err end
+        local result = page :: Map
+        for _, summary in ipairs(result.boards :: { Map }) do
+            if summary.board_id == h.id then return summary, nil end
+        end
+        after = result.next :: integer?
+    until after == nil
+    return nil, nil
+end
+
+function M.wait_for_board_ready(h: fixture.Handle, prefix: string)
+    local summary, err
+    M.wait_for("component." .. h.id, "board " .. h.id .. " to become ready", function(): boolean
+        summary, err = board_summary(h)
+        -- Match the published prefix to the schema the fixture applies.
+        return err ~= nil or (summary ~= nil and summary.key_prefix == prefix
+            and (summary.status == "ready" or summary.status == "error"))
+    end)
+    assert(not err, M.detail(err))
+    assert(summary and summary.status == "ready", json.encode(summary))
+end
+
 -- apply runs one command and returns its result.
 function M.apply(h: fixture.Handle, ops: { Map }, extra: Map?): (Map?, error?)
     local request: Map = { ops = ops }

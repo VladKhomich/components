@@ -70,6 +70,18 @@ local function item_view(h: fixture.Handle, id: string): Map
     return (assert(steps.get(h, id)) :: Map).item :: Map
 end
 
+local function board_summary(h: fixture.Handle): Map
+    local after: integer?
+    repeat
+        local page = steps.call(h, "list", { after = after, include_counts = false })
+        for _, summary in ipairs(page.boards :: { Map }) do
+            if summary.board_id == h.id then return summary end
+        end
+        after = page.next :: integer?
+    until after == nil
+    error("list does not include board " .. h.id)
+end
+
 local function create_many(h: fixture.Handle, count: integer): { string }
     local ids: { string } = {}
     while #ids < count do
@@ -165,6 +177,40 @@ local function define()
     end)
 
     test.describe("follow migration", function()
+        test.it("publishes migrating until the follow migration finishes", function()
+            local h = board()
+            local item = steps.create(h, "task")
+            local prefix = fixture.fresh_prefix()
+            probe.arm(h.id, { wait = true, skip_schema = true })
+            local applied = steps.call(h, "apply_schema", { declaration = renamed(prefix, { todo = "backlog" }) })
+            steps.wait_for("the migration append after preparation", function()
+                return rows.scalar("SELECT arrived AS n FROM work_schema_guard_probe WHERE board_id=$1", { h.id }) == 1
+            end)
+            local migrating = board_summary(h)
+            operations.release(h, "work_schema_guard_probe")
+            steps.migrated(h)
+            test.eq(migrating.key_prefix, prefix)
+            test.eq(migrating.status, "migrating")
+            test.eq(board_summary(h).status, "ready")
+            test.eq(item_view(h, item).process_generation, applied.generation)
+        end)
+
+        test.it("publishes error while a follow migration is parked", function()
+            local h = board()
+            steps.create(h, "task")
+            local admin, admin_id = fixture.user(h)
+            assert(h.call("grant", { subject_id = admin_id, mask = READ + WRITE + ADMIN }))
+            authorization_probe.fail(h.id, ADMIN, errors.PERMISSION_DENIED)
+            assert(admin("apply_schema", { declaration = renamed(h.prefix, { todo = "backlog" }) }))
+            local slot = steps.board_job(h.id, "kickside.work.jobs:migrate")
+            steps.wait_for_job(slot, function(job): boolean
+                return job.last_error ~= nil and job.status ~= "running"
+            end)
+            authorization_probe.clear(h.id)
+            test.not_nil(steps.call(h, "get_schema", {}).migration_error)
+            test.eq(board_summary(h).status, "error")
+        end)
+
         test.it("refuses the whole stale batch and reads the changed item on the Jobs retry", function()
             local h = board()
             local changed, peer = steps.create(h, "task"), steps.create(h, "task")

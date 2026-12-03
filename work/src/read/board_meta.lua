@@ -26,9 +26,13 @@ function M.public_fields(db: storage.Executor, board_id: string): ({ [string]: u
         if row.status == "failed" then rebuild_error = codec.text(row.error) or "board rebuild failed"
         else rebuilding = true end
     end
+    local migration, migration_err = job_repo.migration_status(db, board_id)
+    if migration_err then return nil, migration_err end
+    local failed = rebuild_error ~= "" or migration == "failed"
+    local migrating = migration == "pending" or migration == "running"
     fields.key_prefix = board.key_prefix
     fields.reindexing, fields.rebuild_error = rebuilding, rebuild_error
-    fields.status = rebuild_error ~= "" and "error" or rebuilding and "reindexing" or "ready"
+    fields.status = failed and "error" or migrating and "migrating" or rebuilding and "reindexing" or "ready"
     return fields, nil
 end
 
