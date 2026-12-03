@@ -19,12 +19,13 @@ entries:
   - name: pipeline
     kind: library.lua
     meta:
-      comment: Command pipeline - idempotent receipts, one guarded append, read-your-writes.
+      comment: Command pipeline - idempotent receipts, append under the attempt's guard, rebuild on a lost race, read-your-writes.
     source: file://pipeline.lua
     imports:
       command_types: kickside.pim.command:types
       clock: kickside.pim.persist:clock
       threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
       failure: kickside.pim.domain:failure
       receipts: kickside.pim.command:receipts
       types: kickside.pim:types
@@ -71,9 +72,9 @@ entries:
       runner: kickside.pim.plugins:checks
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
-      failure: kickside.pim.domain:failure
       types: kickside.pim:types
       threads: kickside.pim.command:threads
+      clock: kickside.pim.persist:clock
 
   - name: item_state
     kind: library.lua

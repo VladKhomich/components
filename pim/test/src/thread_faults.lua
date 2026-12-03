@@ -67,10 +67,9 @@ function M.append(input)
         end
     end
     local fault = M.take(input.thread_id, { append = true, acknowledgement = true, conflict = true,
-        revoke_on_append = true, version_conflict = true,
+        revoke_on_append = true, contention = true,
         purge_refused = first and first.type == "kickside.pim.events:product.purged",
         release_failed = first and first.type == "kickside.pim.events:product.released",
-        release_conflict = first and first.type == "kickside.pim.events:product.released",
     })
     if fault then
         if fault.mode == "purge_refused" or fault.mode == "release_failed" then
@@ -79,18 +78,14 @@ function M.append(input)
         if fault.mode == "append" then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture append refused" })
         end
-        if fault.mode == "version_conflict" then
-            return nil, errors.new({ kind = errors.CONFLICT, retryable = false, message = "fixture subject version mismatch",
-                details = { reason = "version_mismatch" } })
-        end
-        if fault.mode == "release_conflict" then
-            return nil, errors.new({ kind = errors.CONFLICT, retryable = false, message = "fixture head mismatch",
+        if fault.mode == "contention" then
+            require("time").after(assert(fault.request).duration):receive()
+            return nil, errors.new({ kind = errors.CONFLICT, message = "fixture head moved through the command deadline",
                 details = { reason = "head_mismatch" } })
         end
         if fault.mode == "conflict" or fault.mode == "revoke_on_append" then
             if fault.declaration then change(input.thread_id, fault.declaration) end
-            return nil, errors.new({ kind = errors.CONFLICT, retryable = false, message = "fixture head mismatch",
-                details = { reason = "head_mismatch" } })
+            return nil, errors.new({ kind = errors.CONFLICT, message = "fixture head mismatch", details = { reason = "head_mismatch" } })
         end
     end
     local threads = native()

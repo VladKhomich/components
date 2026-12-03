@@ -3,7 +3,6 @@ local test = require("test")
 local fixture = require("fixture")
 local catalog_fixture = require("catalog_fixture")
 local database = require("database")
-local steps = require("steps")
 local types = require("types")
 local json = require("json")
 local time = require("time")
@@ -279,8 +278,6 @@ local function define()
                     return f
                 end)() } } })
             test.is_nil(err)
-            steps.rebuilt(h)
-            steps.checked(h)
             local function set(sku: string, w: string)
                 local v = h.call("get", { product = { sku = sku } }).product.version
                 local out = h.call("apply", { items = { { product = { sku = sku }, expect_version = v, set = { { attr = "logistics.shipping_weight", value = w } } } } })
@@ -336,33 +333,19 @@ local function define()
             for w = 1, 6 do
                 local requests = {}
                 for n = 1, 5 do
-                    requests[n] = { idempotency = { namespace = "writers", key = w .. ":" .. n },
-                        items = { { product = { sku = "W" .. w .. "-" .. n }, create = {},
+                    requests[n] = { items = { { product = { sku = "W" .. w .. "-" .. n }, create = {},
                         set = { { attr = "core.gtin", value = "g" .. w .. "-" .. n } } } } }
                 end
-                local request = { requests = requests }
-                local cmd, err = h.async("batch", request)
+                local cmd, err = h.async("batch", { requests = requests })
                 test.is_nil(err)
-                pending[#pending + 1] = { cmd = cmd, request = request }
+                pending[#pending + 1] = cmd
             end
-            local retries = {}
-            for _, call in ipairs(pending) do
-                local cmd = call.cmd
+            for _, cmd in ipairs(pending) do
                 local deadline = time.after("120s")
                 local selected = channel.select({ cmd:response():case_receive(), deadline:case_receive() })
                 test.is_false(selected.channel == deadline, "writer timed out")
                 local _, err = cmd:result()
-                if err then
-                    test.eq(err:kind(), errors.CONFLICT)
-                    test.is_true(err:retryable())
-                    test.eq(err:details().code, "catalog_changed")
-                    retries[#retries + 1] = call.request
-                end
-            end
-            for _, request in ipairs(retries) do
-                local out = assert(h.call("batch", request))
-                test.eq(#out.results, 5)
-                for _, result in ipairs(out.results) do test.eq(result.outcomes[1].outcome, "created") end
+                test.is_nil(err)
             end
             local all = h.call("query", { family = "generic", limit = 200 })
             test.eq(#all.items, 30)

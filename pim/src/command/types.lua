@@ -20,6 +20,7 @@ type State = {
     -- attribute type's functions made of it, for every value the command sets.
     refined: { [integer]: { [string]: types.Refined } },
 }
+type Prepared = { generation: integer?, refined: { [integer]: { [string]: types.Refined } }, links: { [string]: { [string]: boolean } } }
 type PlanResult = { outcomes: { types.Outcome }, events: { types.Event }, ok: boolean }
 type Thread = { id: string, kind: string, source: string }
 type Attempt = { result: types.JsonObject, events: { types.Event }, expect: types.ThreadExpect?,
@@ -49,6 +50,7 @@ return {
     Built = Built,
     PendingTerm = PendingTerm,
     State = State,
+    Prepared = Prepared,
     PlanResult = PlanResult,
     Attempt = Attempt,
     Command = Command,

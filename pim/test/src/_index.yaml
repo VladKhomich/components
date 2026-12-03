@@ -173,7 +173,6 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
-      steps: app:steps
       types: kickside.pim:types
 
   - name: history_test
