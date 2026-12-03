@@ -14,7 +14,7 @@ import VisibilityEditor from './VisibilityEditor.vue'
 
 const props = defineProps<{ boardId: string; draft: Declaration; active: boolean; board?: BoardRow; busy: boolean }>()
 defineEmits<{ validity: [valid: boolean] }>()
-interface Grant { subject_id: string; subject_type?: 'user' | 'group'; full_name?: string; email?: string; access_mask: number; owner?: boolean }
+interface Grant { subject_id: string; subject_type: 'user' | 'group' | 'service'; full_name?: string; email?: string; access_mask: number; owner?: boolean }
 interface Capability { key: string; bit: number; label: string }
 const grants = ref<Grant[]>()
 const capabilities = ref<Capability[]>([])
@@ -23,10 +23,10 @@ const memberPeople = computed(() => (grants.value?.length ?? 0) - memberGroups.v
 const memberPreview = computed(() => [...(grants.value ?? [])]
   .sort((a, b) => Number(!!b.owner) - Number(!!a.owner) || b.access_mask - a.access_mask)
   .slice(0, 6).map(grant => ({ ...grant, permissions: memberPermissions(grant) })))
-const memberRefs = computed(() => memberPreview.value.map(grant => ({ id: grant.subject_id, kind: grant.subject_type ?? 'user' })))
-const names = usePrincipalNames(() => props.boardId, memberRefs)
+const memberRefs = computed(() => memberPreview.value.map(grant => ({ id: grant.subject_id, kind: grant.subject_type })))
+const { error: nameError, label } = usePrincipalNames(() => props.boardId, memberRefs)
 function memberName(grant: Grant) {
-  return grant.full_name || names.label({ id: grant.subject_id, kind: grant.subject_type ?? 'user', email: grant.email })
+  return grant.full_name || label({ id: grant.subject_id, kind: grant.subject_type, email: grant.email })
 }
 function memberPermissions(grant: Grant) {
   if (grant.owner) return 'Owner'
@@ -45,7 +45,8 @@ async function load() {
     ])
     if (!current()) return
     if (!data?.success || !Array.isArray(data.access)) throw new Error('Grants unavailable')
-    grants.value = data.access
+    const access: Grant[] = data.access
+    grants.value = access.filter(grant => grant.subject_type === 'user' || grant.subject_type === 'group')
     capabilities.value = model.data?.success && Array.isArray(model.data.capabilities) ? model.data.capabilities : []
   } catch {
     if (current()) { grants.value = undefined; grantsError.value = true }
@@ -72,6 +73,7 @@ watch(() => [props.active, props.boardId], () => { if (props.active) void load()
           <Tag v-if="member.permissions" class="kx-tag-sm" severity="secondary" :value="member.permissions" />
         </li>
       </ul>
+      <p v-if="nameError" class="work-settings-row kx-err" role="alert">{{ nameError }}</p>
       <p v-if="grants && grants.length > memberPreview.length" class="work-settings-row work-muted work-small">
         See all {{ grants.length }} people and groups under Share board.
       </p>
