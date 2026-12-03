@@ -162,7 +162,7 @@ The library stores messages, base templates, parts, and image assets. Messages, 
 
 Each edit appends an event to the library component’s thread. Create, update, base change, reset, and restore events carry the resulting resource snapshot. Content across both faces and the description is limited to 512 KiB per resource. The projection updates the library, reference index, and History together. The resource revision is its subject version, and `seq` is its position on the shared library thread. Unedited packaged originals start at revision zero.
 
-The `library_sync` job reads the projection sequence and templates in one transaction before publishing the Jet sets. Core Jobs retries retryable publication failures. Each runtime checks its own Jet marker against the template sequence in the shared database. A read behind the committed sequence returns retryable `mail_library_publishing`.
+The `library_sync` job reads the projection sequence and templates in one transaction before publishing the Jet sets. Core Jobs retries retryable publication failures. Sends and send previews compare the selected message's sequence in the projection with the current runtime's Jet marker and render from its live sets. Direct body sends check the Standard base's sequence. A revision ahead of the marker returns retryable `mail_library_publishing`. An edit to another resource can publish while the selected message continues to render using its live base and parts.
 
 Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces.
 

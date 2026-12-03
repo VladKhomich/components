@@ -14,6 +14,27 @@ entries:
     capacity_board: app:capacity_board
     capacity_repo: kickside.work.planning.persist:capacity_repo
     planning_db: kickside.work.planning.persist:db
+- name: estimate_fields_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work_planning_estimates}
+  source: file://estimate_fields_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    board: app:estimate_fields_board
+    contract: app:estimate_fields_contract
+- name: estimate_fields_board
+  kind: library.lua
+  source: file://estimate_fields_board.lua
+  modules: [json]
+  imports:
+    client: kickside.work:client
+    contract: app:estimate_fields_contract
+    types: kickside.work.planning:types
+    work: kickside.work:types
+- name: estimate_fields_contract
+  kind: library.lua
+  source: file://estimate_fields_contract.lua
 - name: close_token_test
   kind: function.lua
   meta: {type: test, suite: work_planning_close_token}

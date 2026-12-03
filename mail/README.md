@@ -7,9 +7,10 @@ Mail sends email from an installation-managed address through an installed deliv
 
 
 Library edits append to the component thread. History follows the 365-day event
-retention window. The library sync job publishes committed templates on its worker node. A stale
-reader returns retryable `mail_library_publishing` and wakes its local publisher.
-Retrying after that node catches up renders the current templates.
+retention window. The library sync job publishes committed templates on its worker node.
+Sends and send previews use the live template set on the current node. If the selected
+template revision is still publishing, retryable `mail_library_publishing` tells callers
+to retry after publication.
 Mail explicitly gives a library sync job three attempts. Jobs resolves its default
 attempts from Settings inside the enqueue transaction.
 
