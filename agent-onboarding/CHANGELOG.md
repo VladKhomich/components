@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.16](https://github.com/kicksideai/components/compare/agent-onboarding-v0.1.15...agent-onboarding-v0.1.16) (2026-12-03)
+
+
+### Bug Fixes
+
+* **agent-onboarding:** declare the view base path without a leading slash ([#523](https://github.com/kicksideai/components/issues/523)) ([7b5c840](https://github.com/kicksideai/components/commit/7b5c84059af0a1f059939aff55d3c873ccf27769))
+
 ## [0.1.15](https://github.com/kicksideai/components/compare/agent-onboarding-v0.1.14...agent-onboarding-v0.1.15) (2026-11-24)
 
 

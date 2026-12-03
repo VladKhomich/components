@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.32](https://github.com/kicksideai/components/compare/pim-v0.1.31...pim-v0.1.32) (2026-12-03)
+
+
+### Bug Fixes
+
+* **pim:** re-plan a command when the catalog head advances during it ([#524](https://github.com/kicksideai/components/issues/524)) ([5a70071](https://github.com/kicksideai/components/commit/5a7007136b8972d68d1d1e50029127447730630a))
+
 ## [0.1.31](https://github.com/kicksideai/components/compare/pim-v0.1.30...pim-v0.1.31) (2026-12-03)
 
 
