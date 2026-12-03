@@ -6,8 +6,8 @@ local test = require("test")
 local time = require("time")
 local fixture = require("fixture")
 local steps = require("steps")
+local probe = require("probe")
 local database = require("database")
-local policy = require("policy")
 local rollup = require("rollup")
 local schema = require("schema")
 local rollup_fixture = require("rollup_fixture")
@@ -46,8 +46,9 @@ local function define()
                 scope = function() error("unexpected plugin scope") end,
                 predicate = function() error("unexpected predicate") end,
             }
-            local previous = assert(schema.compile(nil, declaration, 1, {}, checks))
-            local next_schema = assert(schema.compile(previous, declaration, 2, {}, checks))
+            local defaults = steps.policy_defaults()
+            local previous = assert(schema.compile(nil, declaration, 1, {}, checks, defaults))
+            local next_schema = assert(schema.compile(previous, declaration, 2, {}, checks, defaults))
             local field = assert(schema.model(previous).fields.count.rollup)
             field.where = invalid_predicate()
             local changed, err = rollup.changed(previous, next_schema)
@@ -125,7 +126,7 @@ local function define()
             local n = assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }))
             test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1 AND seq > $2",
                 { h.id, seq })), 2, "both edits record history before replay")
-            local pruned = steps.retention_prune(h.id, policy.DEFAULTS, 100)
+            local pruned = steps.retention_prune(h.id, 100)
             test.is_false(pruned.more)
             tx = assert(db:begin())
             assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
@@ -154,17 +155,13 @@ local function define()
                 end
             end
             test.eq(((assert(steps.get(h, p)).item :: Map).values :: Map).total, 1999)
-            local concurrent = steps.parallel(h, {
-                { ops = { { op = "create", type = "child", parent = p, values = { points = 1 } } } },
-                { ops = { { op = "create", type = "child", parent = p, values = { points = 1 } } } },
-            })
-            local accepted = 0
-            for _, result in ipairs(concurrent) do
-                local o = (result.outcomes :: { Map })[1]
-                if o.status == "applied" then accepted = accepted + 1; ids[#ids + 1] = o.item :: string
-                else test.eq(o.status, "invalid"); test.eq((o.findings :: { Map })[1].code, "children_limit") end
-            end
-            test.eq(accepted, 1)
+            local child = { op = "create", type = "child", parent = p, values = { points = 1 } }
+            probe.arm(h.id, { method = "apply", request = { ops = { child } } })
+            local result, err = steps.apply(h, { child })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(err:details().code, "head_changed")
+            test.eq(#probe.calls(h.id), 2)
             test.eq(((assert(steps.get(h, p)).item :: Map).values :: Map).total, 2000)
             local q = steps.create(h, "parent")
             local moved = assert(steps.apply(h, { { op = "parent", item = ids[1], parent = q }, { op = "parent", item = ids[2], parent = q } }))

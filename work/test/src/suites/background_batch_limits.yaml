@@ -7,8 +7,8 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://../background_batch_limits_test.lua
   method: run
-  modules: [sql]
-  imports:
+  modules: [funcs, sql]
+  imports: &background_batch_imports
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
@@ -18,3 +18,10 @@ entries:
     gates: app:bulk_threads_fixture
     durations: kickside.work.domain:process_time
     limits: kickside.work.settings:limits
+- name: work_setting_definition_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://../background_batch_limits_test.lua
+  method: setting_definition
+  modules: [funcs, sql]
+  imports: *background_batch_imports

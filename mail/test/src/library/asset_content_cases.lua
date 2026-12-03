@@ -8,6 +8,7 @@ local base64 = require("base64")
 local contract = require("contract")
 local time = require("time")
 local json = require("json")
+local registry = require("registry")
 local lookup = require("lookup")
 local settings = require("settings")
 local fixtures = require("fixtures")
@@ -22,6 +23,41 @@ local function register(support)
     local prune_through = support.prune_through
     local define = support.define
     local setup_actor = support.setup_actor
+
+    test.it("returns a usage read error for a committed asset command", function()
+        local image = {kind = "asset", name = "asset-usage-fault", upload_id = upload("image/gif", gif()),
+            command_id = uuid.v4()}
+        state.owned[1] = image
+        local snapshot = assert(registry.snapshot())
+        local original = assert(snapshot:get("kickside.mail.read:usage"))
+        local faulted = assert(snapshot:get(original.id))
+        faulted.data.source = assert(faulted.data.source:gsub("return M%s*$", [[
+            local used_by = M.used_by
+            function M.used_by(item)
+                if item.name == "asset-usage-fault" then
+                    return nil, errors.new({kind = errors.UNAVAILABLE, retryable = true,
+                        message = "Asset usage is unavailable", details = {code = "fixture_usage_unavailable"}})
+                end
+                return used_by(item)
+            end
+            return M
+        ]]))
+        local changes = snapshot:changes()
+        assert(changes:update(faulted))
+        assert(changes:apply())
+        local result, err = fixtures.call(state.editor, "add_asset", image)
+        local restore = assert(registry.snapshot()):changes()
+        assert(restore:update(original))
+        assert(restore:apply())
+
+        test.is_nil(result)
+        test.eq(errors.UNAVAILABLE, assert(err):kind())
+        test.is_true(err:retryable())
+        test.eq("fixture_usage_unavailable", err:details().code)
+        local replayed = call("add_asset", image)
+        test.eq(1, replayed.revision)
+        test.eq(0, #replayed.used_by.messages)
+    end)
 
     test.it("reads the current immutable asset version through the library byte reader", function()
         local packaged = call("asset_content", {name = "logo"})

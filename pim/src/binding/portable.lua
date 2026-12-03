@@ -124,7 +124,7 @@ end
 function M.import_into(args: types.PortableArgs): types.PortableResult
     local catalog_id, storage, err = destination(args)
     if err or not catalog_id or not storage then return fail(err :: error) end
-    local id_map, import_err = import.start(catalog_id, storage, args)
+    local id_map, import_err = import.run(catalog_id, storage, args)
     if import_err or not id_map then return fail(import_err :: error) end
     return { success = true, id_map = id_map, warnings = {} }
 end

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: work_native_errors_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://native_errors_test.lua
+  method: run
+  modules: [funcs, registry, security, sql]
+  imports: &native_error_imports
+    test: wippy.test:test
+    db: kickside.work.persist:db
+- name: work_database_probe
+  kind: function.lua
+  source: file://native_errors_test.lua
+  method: database_probe
+  modules: [funcs, registry, security, sql]
+  imports: *native_error_imports
+- name: work_database_probe_call
+  kind: security.policy
+  policy:
+    resources: [app:work_database_probe]
+    actions: [funcs.call]
+    effect: allow

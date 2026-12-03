@@ -21,13 +21,16 @@ function M.resolve(request: { from: string?, to: string?, item: string? }, today
     return { from = first, to = last }, nil
 end
 
-function M.monday(date: string): string
-    local day = assert(time.parse(FORMAT, date))
-    return day:add(-WEEKDAY[day:format("Mon")] * DAY):format(FORMAT)
+function M.monday(date: string): (string?, error?)
+    local day, err = time.parse(FORMAT, date)
+    if not day then return nil, err end
+    return day:add(-WEEKDAY[day:format("Mon")] * DAY):format(FORMAT), nil
 end
 
-function M.shift(date: string, days: integer): string
-    return assert(time.parse(FORMAT, date)):add(days * DAY):format(FORMAT)
+function M.shift(date: string, days: integer): (string?, error?)
+    local day, err = time.parse(FORMAT, date)
+    if not day then return nil, err end
+    return day:add(days * DAY):format(FORMAT), nil
 end
 
 return M

@@ -19,8 +19,8 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    probe: app:schema_guard_probe
     database: kickside.work.persist:db
-    policy: kickside.work.domain:policy
     rollup: kickside.work.domain:rollup
     schema: kickside.work.domain:schema
     rollup_fixture: app:rollup_fixture
@@ -248,6 +248,7 @@ entries:
     budget: kickside.work.read:budget
     job_deadline: kickside.work.command:deadline
     clock: kickside.work.domain:clock
+    policy: kickside.work.domain:policy
 - name: retired_item_budgets_engine_test
   kind: function.lua
   meta:
@@ -265,7 +266,6 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     limits: kickside.work.settings:limits
-    policy: kickside.work.domain:policy
     retention_repo: kickside.work.persist:retention_repo
     clock: kickside.work.domain:clock
 - name: rollup_engine_test
@@ -302,7 +302,6 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     rows: kickside.work.persist:retention_repo
-    policy: kickside.work.domain:policy
 - name: stage_runs_unit_test
   kind: function.lua
   meta:

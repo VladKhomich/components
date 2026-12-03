@@ -7,13 +7,12 @@ local steps=require("steps")
 local database = require("database")
 local limits=require("limits")
 local retention_repo = require("retention_repo")
-local policy = require("policy")
 local sql=require("sql")
 local clock=require("clock")
 local function define()
     test.describe("retired items, protected reads and projection budgets",function()
         local limit_keys: { string } = {}
-        for key in pairs(limits.DEFINITIONS) do limit_keys[#limit_keys + 1] = key end
+        for key in pairs(limits.KEYS) do limit_keys[#limit_keys + 1] = key end
         local hold_settings, reset_settings = steps.held_settings(limit_keys)
         test.after_each(reset_settings)
         test.it("migrates past a retained retired tombstone and rebuild skips purged identities",function()
@@ -82,7 +81,7 @@ local function define()
             end
             local now = clock.deadline(0, time.now():add(366 * 24 * time.HOUR))
             local db = assert(database.open())
-            local cutoff = steps.retention_visit(db, h.id, policy.DEFAULTS, now).cutoffs
+            local cutoff = steps.retention_visit(db, h.id, now).cutoffs
             local tx = assert(db:begin())
             local cursor: string? = nil
             local generations, approvals, exhausted = false, false, false

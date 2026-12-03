@@ -35,7 +35,9 @@ end
 
 local function transaction<T>(read_only: boolean, run: (Transaction, boolean) -> (T?, error?)): (T?, error?)
     return M.with_db(function(db: sql.DB): (T?, error?)
-        local sqlite = db:type() == sql.type.SQLITE
+        local dialect, type_err = db:type()
+        if type_err then return nil, type_err end
+        local sqlite = dialect == sql.type.SQLITE
         local tx, err = db:begin()
         if err or not tx then return nil, err end
         if read_only and not sqlite then

@@ -18,10 +18,6 @@ end
 function M.read(): (types.Policy?, error?)
     local values, err = M.namespace("kickside.work")
     if err or not values then return nil, err end
-    for _, key in ipairs({ "audit", "audit_days", "trash_days", "tombstone_days", "interval_days" }) do
-        if values[key] == nil then return nil, errors.new({ details = { code = "contract_unavailable" },  kind = errors.UNAVAILABLE, message = "setting kickside.work." .. key .. " is unavailable" }) end
-    end
-    local effective, verr = policy.effective(values, nil)
-    return effective, verr
+    return policy.effective(values, nil)
 end
 return M

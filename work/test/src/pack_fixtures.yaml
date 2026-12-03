@@ -37,12 +37,15 @@ entries:
     type: kickside.automation
     title: Stage consumer
     reconfigurable: true
+    exportable: true
     actions: [reconfigure]
     inputs:
       type: object
       required:
       - board_id
       properties:
+        title:
+          type: string
         board_id:
           type: string
       additionalProperties: false

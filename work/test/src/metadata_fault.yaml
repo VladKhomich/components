@@ -39,7 +39,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [app:probe_work_write_access]
+    producers: [app:probe_work_write_access, app:reject_work_metadata]
   policy:
     resources: [app:real_component_metadata]
     actions: [contract.open, registry.get]
@@ -48,6 +48,8 @@ entries:
   kind: function.lua
   method: run
   modules: [contract]
+  security:
+    policies: [app:fixture_component_open]
   source: |
     local contract = require("contract")
     return {run = function(input)

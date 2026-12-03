@@ -103,7 +103,7 @@ function M.writes(plans: { types.OpPlan }, indices: { integer }, ops: { types.Op
         if #plan.events > 0 then
             local write = by_group[plan.group]
             if not write then
-                write = { group = plan.group, events = {}, ops = {}, caller_expect = false }
+                write = { group = plan.group, events = {}, ops = {} }
                 if plan.group ~= FREE then
                     write.expect_subject = plan.group
                     write.expect_version = plan.expected
@@ -116,10 +116,6 @@ function M.writes(plans: { types.OpPlan }, indices: { integer }, ops: { types.Op
             if plan.guards then
                 write.guards = write.guards or {}
                 for subject, version in pairs(plan.guards) do write.guards[subject] = version end
-            end
-            local caller_version = ops[i].op == "comment" and ops[i].expect_comment_version or ops[i].expect_version
-            if caller_version ~= nil and write.expect_subject and #write.ops == 0 then
-                write.caller_expect = true
             end
             for _, e in ipairs(plan.events) do write.events[#write.events + 1] = e end
             write.ops[#write.ops + 1] = i

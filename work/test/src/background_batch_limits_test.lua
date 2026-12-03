@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test=require("test")
 local scoped = require("scoped")
+local funcs = require("funcs")
 local jobs = require("jobs")
 local fixture=require("fixture")
 local steps=require("steps")
@@ -14,7 +15,7 @@ local function define()
         local held: fixture.Handle?
         test.after_each(function()
             if held then
-                for key in pairs(limits.DEFINITIONS) do assert(held.call("unset_setting",{namespace="kickside.work",key=key})) end
+                for key in pairs(limits.KEYS) do assert(held.call("unset_setting",{namespace="kickside.work",key=key})) end
                 held=nil
             end
         end)
@@ -128,4 +129,24 @@ local function define()
         end)
     end)
 end
-return {run=test.run_cases(define)}
+
+local function setting_definition()
+    test.describe("operational setting definitions", function()
+        test.it("uses the integer bounds supplied by Settings", function()
+            local definition = { schema = { type = "integer", minimum = 2, maximum = 1500 } }
+            local accepted, accept_err = funcs.call("kickside.work.settings:validate", {
+                key = "storage_batch", value = 1001, definition = definition,
+            })
+            local rejected, reject_err = funcs.call("kickside.work.settings:validate", {
+                key = "storage_batch", value = 1, definition = definition,
+            })
+            test.is_nil(accept_err)
+            test.is_true((assert(accepted) :: { valid: boolean }).valid)
+            test.is_nil(rejected)
+            test.eq(assert(reject_err):kind(), errors.INVALID)
+            test.eq(reject_err:details().code, "invalid_setting")
+        end)
+    end)
+end
+
+return { run = test.run_cases(define), setting_definition = test.run_cases(setting_definition) }

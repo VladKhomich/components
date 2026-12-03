@@ -7,7 +7,6 @@ local database = require("database")
 local defaults = require("defaults")
 local json = require("json")
 local jobs = require("jobs")
-local logger = require("logger")
 local local_types = require("local_types")
 local plugin_call = require("plugin_call")
 local plugin_rows = require("plugin_rows")
@@ -61,7 +60,7 @@ function M.reconcile(board_id: string): error?
     if refresh_err then return refresh_err end
     if job then
         local _, wake_err = jobs.nudge_workers()
-        if wake_err then logger:warn("Work plugin job wake failed", { board_id = board_id, error = tostring(wake_err) }) end
+        return wake_err
     end
     return nil
 end
@@ -208,7 +207,7 @@ function M.rebuild(request: local_types.PluginRebuild): ({ seq: integer? }?, err
     local client, err = read_threads.open()
     if err or not client then return nil, err end
     local subject = "plugin:" .. request.plugin
-    local seq, serr = threads.append(client, board_id, { { group = subject, ops = {}, caller_expect = true,
+    local seq, serr = threads.append(client, board_id, { { group = subject, ops = {},
         expect_subject = "schema", expect_version = request.schema_version, events = { {
             type = consts.EVENTS.PLUGIN_REBUILD, subject = subject, trace_context = request.trace_context,
             body = { plugin = request.plugin },

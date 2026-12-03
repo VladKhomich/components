@@ -80,6 +80,36 @@ end
 
 local function publication()
     test.describe("Work metadata publication", function()
+        test.it("returns the metadata service outcome from the post-commit hook", function()
+            local funcs = require("funcs")
+            local board = fixture.board({bare = true})
+            assert(board.call("update", {title = "Committed title"}))
+            local service = assert(registry.get("kickside.component.binding:component_service_impl"))
+            local refuses_metadata = service.data.contracts[1].methods.set_meta == "app:reject_work_metadata"
+            local result, err = funcs.call("kickside.work.binding:projection_committed", {thread_id = board.id})
+            if refuses_metadata then
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "fixture_metadata_unavailable")
+            else
+                test.is_nil(err)
+                test.is_true(assert(result).published)
+            end
+        end)
+
+        test.it("returns an error when a committed relation hint cannot be decoded", function()
+            local funcs = require("funcs")
+            local board = fixture.board({bare = true})
+            local result, err = funcs.call("kickside.work.binding:projection_committed", {
+                thread_id = board.id,
+                range = {to_seq = 1},
+                events = {{seq = 1, type = "kickside.work.events:item.linked", body = false}},
+            })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "row_corrupt")
+        end)
+
         test.it("keeps a board update committed when publishing metadata fails", function()
             local board = fixture.board({bare = true})
             local updated, err = board.call("update", {title = "Committed title"})
@@ -94,8 +124,48 @@ local function publication()
     end)
 end
 
+local function wake()
+    test.describe("Work projection job wake", function()
+        test.it("returns a retryable wake error after the fold commits", function()
+            local funcs = require("funcs")
+            local source = assert(registry.get("kickside.work.persist:projection"))
+            local target = "app:projection_wake_probe"
+            local fold = "app:projection_fold_stub"
+            local jobs = "app:projection_jobs_stub"
+            local data = source.data
+            data.imports.jobs = jobs
+            data.imports.board_fold = fold
+            local changes = assert(registry.snapshot()):changes()
+            changes:create({id = fold, kind = "library.lua", data = {source = [[
+                return {fold = function(_, _, _, _, _, to_seq)
+                    return {last_seq = to_seq, reindex_job = "fixture reindex"}
+                end}
+            ]]}})
+            changes:create({id = jobs, kind = "library.lua", data = {source = [[
+                return {wake_job = function()
+                    return nil, errors.new({kind = errors.UNAVAILABLE, retryable = true,
+                        message = "fixture wake unavailable", details = {code = "fixture_wake_failed"}})
+                end}
+            ]]}})
+            changes:create({id = target, kind = source.kind, data = data})
+            assert(changes:apply())
+            local result, err = funcs.call(target, {thread_id = uuid.v4(), range = {to_seq = 1}})
+            local cleanup = assert(registry.snapshot()):changes()
+            cleanup:delete(target)
+            cleanup:delete(jobs)
+            cleanup:delete(fold)
+            assert(cleanup:apply())
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.is_true(err:retryable())
+            test.eq(err:details().code, "fixture_wake_failed")
+        end)
+    end)
+end
+
 return {
     run = test.run_cases(define),
     configuration = test.run_cases(configuration),
     publication = test.run_cases(publication),
+    wake = test.run_cases(wake),
 }

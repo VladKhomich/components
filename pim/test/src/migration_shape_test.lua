@@ -64,7 +64,7 @@ local function define()
             test.not_nil(definition:find("catalog_id, state, state_at", 1, true))
             test.not_nil(definition:find("state <> 'live'", 1, true))
         end)
-        test.it("keeps the pending release page's position in its frozen command alone", function()
+        test.it("resumes release jobs from a product cursor without a stored page", function()
             local db = assert(database.open())
             local statement = db:type() == "postgres" and
                 "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'kickside_pim_release_job'" or
@@ -73,7 +73,7 @@ local function define()
             assert(db:release())
             local names: { [string]: boolean } = {}
             for _, column in ipairs(columns) do names[column.name] = true end
-            test.is_true(names.batch)
+            test.is_nil(names.batch)
             test.is_true(names.after_product)
             test.is_nil(names.batch_after)
         end)

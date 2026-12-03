@@ -7,7 +7,7 @@ entries:
   meta: { type: test, suite: kickside_work_delivery, timeout: 600s }
   source: file://stage_delivery_test.lua
   method: run
-  modules: [uuid, json, channel, time]
+  modules: [uuid, json, channel, time, registry]
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -15,7 +15,6 @@ entries:
     rows: app:rows
     jobs: kickside.core.jobs:jobs
     clock: kickside.work.domain:clock
-    policy: kickside.work.domain:policy
 - name: stage_delivery_actor
   kind: function.lua
   source: file://stage_delivery_actor.lua

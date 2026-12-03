@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: work_plugin_errors_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://plugin_errors_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    test: wippy.test:test
+    authoring: kickside.work.plugins:authoring
+    catalog: kickside.work.plugins:catalog
+    guards: kickside.work.plugins:guards
+    scopes: kickside.work.plugins:scopes
+    search: kickside.work.plugins:search
+    types: kickside.work:types

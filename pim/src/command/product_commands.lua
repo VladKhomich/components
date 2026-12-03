@@ -50,8 +50,8 @@ end
 
 -- import_items(catalog_id, request) replays exported products during catalog import:
 -- the write path with each value's original source kept. Needs ADMIN.
-function M.import_items(catalog_id: string, request: types.ApplyRequest): (types.ApplyResult?, error?)
-    return execute(catalog_id, request, true)
+function M.import_items(catalog_id: string, request: types.ApplyRequest, deadline: types.Deadline): (types.ApplyResult?, error?)
+    return execute(catalog_id, request, true, deadline)
 end
 
 local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: string,

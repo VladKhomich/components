@@ -82,23 +82,25 @@ local function define()
 
         extension_case("keeps plugin activation and configuration on the board that names them", function()
             local a, b = pair()
-            local entry = { use = "app:work_plugin" }
-            assert(a.call("apply_schema", { declaration = { plugins = { entry }, fields = { { code = "external", type = "app:work_type", index = "number" } } },
-                plugin_configs = { ["app:work_plugin"] = { threshold = 3 } } }))
-            local _, unlisted = b.call("apply_schema", { declaration = { fields = { { code = "external", type = "app:work_type", index = "number" } } } })
+            local plugin = "example.dispatch:plugin"
+            local entry = { use = plugin }
+            local fields = { { code = "external", type = "example.dispatch:dispatch_code", index = "key" } }
+            assert(a.call("apply_schema", { declaration = { plugins = { entry }, fields = fields },
+                plugin_configs = { [plugin] = { code = "north" } } }))
+            local _, unlisted = b.call("apply_schema", { declaration = { fields = fields } })
             test.eq((unlisted :: error):details().code, "plugin_seam_unowned")
             for _, plugin in ipairs((assert(b.call("get_schema", {})) :: Map).plugins :: { Map }) do test.eq(plugin.active, false) end
-            assert(b.call("apply_schema", { declaration = { plugins = { entry } }, plugin_configs = { ["app:work_plugin"] = { threshold = 8 } } }))
+            assert(b.call("apply_schema", { declaration = { plugins = { entry } }, plugin_configs = { [plugin] = { code = "south" } } }))
             local pa = ((assert(a.call("get_schema", {})) :: Map).plugins :: { Map })[1]
             local pb = ((assert(b.call("get_schema", {})) :: Map).plugins :: { Map })[1]
             test.is_true(pa.attachment_id ~= pb.attachment_id)
-            test.eq((pa.config :: Map).threshold, 3)
-            test.eq((pb.config :: Map).threshold, 8)
-            assert(a.call("configure_plugin", { plugin = "app:work_plugin", config = { threshold = 5 } }))
+            test.eq((pa.config :: Map).code, "north")
+            test.eq((pb.config :: Map).code, "south")
+            assert(a.call("configure_plugin", { plugin = plugin, config = { code = "west" } }))
             pa = ((assert(a.call("get_schema", {})) :: Map).plugins :: { Map })[1]
             pb = ((assert(b.call("get_schema", {})) :: Map).plugins :: { Map })[1]
-            test.eq((pa.config :: Map).threshold, 5)
-            test.eq((pb.config :: Map).threshold, 8)
+            test.eq((pa.config :: Map).code, "west")
+            test.eq((pb.config :: Map).code, "south")
         end)
 
         extension_case("takes plugin config from the board over the app settings of the plugin", function()
