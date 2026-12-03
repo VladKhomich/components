@@ -12,7 +12,7 @@ export default defineConfig({
   base: '',
   plugins: [
     vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('wc-') } } }),
-    wippyComponentPlugin({ required: true }),
+    wippyComponentPlugin({ required: true, lazyEntries: ['index'] }),
   ],
   build: {
     target: 'es2022',

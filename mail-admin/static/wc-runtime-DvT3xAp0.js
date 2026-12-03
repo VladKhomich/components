@@ -1,4 +1,4 @@
-import { ref as E, createApp as pt, inject as z, onMounted as dt, onUnmounted as ft, watch as mt, renderSlot as U, createCommentVNode as yt, h as _t, Teleport as bt } from "vue";
+import { ref as E, createApp as pt, onMounted as dt, onUnmounted as ft, watch as mt, inject as M, renderSlot as U, createCommentVNode as yt, h as _t, Teleport as bt } from "vue";
 import { addCollection as vt } from "@iconify/vue";
 import { config as D, addIcons as gt, on as Ct, applyThemeMode as P, host as wt, hostCss as St, loadCss as Et } from "@wippy-fe/proxy";
 import { getActivePinia as Pt, createPinia as Lt, setActivePinia as Tt } from "pinia";
@@ -13,7 +13,7 @@ function B(t) {
 }
 var kt = Object.defineProperty, it = (t) => {
   throw TypeError(t);
-}, xt = (t, e, i) => e in t ? kt(t, e, { enumerable: !0, configurable: !0, writable: !0, value: i }) : t[e] = i, h = (t, e, i) => xt(t, typeof e != "symbol" ? e + "" : e, i), st = (t, e, i) => e.has(t) || it("Cannot " + i), It = (t, e, i) => (st(t, e, "read from private field"), i ? i.call(t) : e.get(t)), Nt = (t, e, i) => e.has(t) ? it("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, i), Mt = (t, e, i, s) => (st(t, e, "write to private field"), e.set(t, i), i), zt = [
+}, xt = (t, e, i) => e in t ? kt(t, e, { enumerable: !0, configurable: !0, writable: !0, value: i }) : t[e] = i, h = (t, e, i) => xt(t, typeof e != "symbol" ? e + "" : e, i), st = (t, e, i) => e.has(t) || it("Cannot " + i), It = (t, e, i) => (st(t, e, "read from private field"), i ? i.call(t) : e.get(t)), zt = (t, e, i) => e.has(t) ? it("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, i), Nt = (t, e, i, s) => (st(t, e, "write to private field"), e.set(t, i), i), Mt = [
   "themeConfigUrl",
   "primeVueCssUrl",
   "markdownCssUrl",
@@ -58,7 +58,7 @@ function Ut(t, e) {
   i && nt(t, i, "@wippy-fe/css-variables-bridge");
 }
 function Dt(t, e) {
-  const s = (e ?? zt).map(async (n) => {
+  const s = (e ?? Mt).map(async (n) => {
     const o = St[n];
     if (!o)
       return console.warn(`[wippy-fe/webcomponent-core] hostCss key "${n}" is undefined — skipping. Remove it from hostCssKeys if the CSS was removed.`), null;
@@ -232,7 +232,7 @@ var Yt = class {
   }
 }, A, qt = class extends HTMLElement {
   constructor() {
-    super(), h(this, "_internals"), h(this, "_contentObserver", null), h(this, "_initialized", !1), h(this, "_container", null), Nt(this, A, null), h(this, "_attachment", 0), h(this, "_reactive", null), h(this, "_lastProps", null), h(this, "_lastErrors", []), h(this, "_lastContent", null), h(this, "_themeUnsub", null), h(this, "_hostVisible", null), this._internals = this.attachInternals(), this._hostVisible = B(this);
+    super(), h(this, "_internals"), h(this, "_contentObserver", null), h(this, "_initialized", !1), h(this, "_container", null), zt(this, A, null), h(this, "_attachment", 0), h(this, "_reactive", null), h(this, "_lastProps", null), h(this, "_lastErrors", []), h(this, "_lastContent", null), h(this, "_themeUnsub", null), h(this, "_hostVisible", null), this._internals = this.attachInternals(), this._hostVisible = B(this);
   }
   /**
    * Override to provide the component's configuration.
@@ -331,7 +331,7 @@ var Yt = class {
     const t = ++this._attachment;
     this._internals.states.add("loading");
     try {
-      const e = this.constructor.wippyConfig, i = this._initialized, s = It(this, A) ?? Mt(this, A, this.shadowRoot ?? this.attachShadow({ mode: e.shadowMode ?? "open" }));
+      const e = this.constructor.wippyConfig, i = this._initialized, s = It(this, A) ?? Nt(this, A, this.shadowRoot ?? this.attachShadow({ mode: e.shadowMode ?? "open" }));
       let n;
       if (this._container)
         n = this._container;
@@ -462,6 +462,9 @@ function Gt(t) {
   return t.dataset.wippyPanelId ?? null;
 }
 var Qt = Object.defineProperty, Xt = (t, e, i) => e in t ? Qt(t, e, { enumerable: !0, configurable: !0, writable: !0, value: i }) : t[e] = i, _ = (t, e, i) => Xt(t, typeof e != "symbol" ? e + "" : e, i);
+function Le(t, e) {
+  return { lazyConfig: t, mountLifecycle: !0, lazyUi: e };
+}
 function j(t, e, i) {
   const s = t.createElement("div"), n = i ? e.failed : e.loading;
   s.dataset.lazyState = i ? "failed" : "loading", s.setAttribute("role", i ? "alert" : "status"), s.setAttribute("aria-label", n), s.style.cssText = "display:grid;place-items:center;text-align:center;";
@@ -477,25 +480,25 @@ function j(t, e, i) {
   return s;
 }
 var ot = /* @__PURE__ */ Symbol("wippy:emit"), at = /* @__PURE__ */ Symbol("wippy:props"), Zt = /* @__PURE__ */ Symbol("wippy:props_error"), te = /* @__PURE__ */ Symbol("wippy:content"), ee = /* @__PURE__ */ Symbol("wippy:panel-id"), ie = /* @__PURE__ */ Symbol("wippy:layout-bus"), se = /* @__PURE__ */ Symbol("wippy:host"), lt = /* @__PURE__ */ Symbol("wippy:host-visibility");
-function Le() {
-  const t = z(at);
+function Te() {
+  const t = M(at);
   if (!t)
     throw new Error("useProps() must be called inside a WippyVueElement");
   return t;
 }
-function Te() {
-  const t = z(ot);
+function Ae() {
+  const t = M(ot);
   if (!t)
     throw new Error("useEvents() must be called inside a WippyVueElement");
   return t;
 }
 function ne() {
-  const t = z(lt);
+  const t = M(lt);
   if (!t)
     throw new Error("useHostVisibility() must be called inside a WippyVueElement");
   return t;
 }
-function Ae(t) {
+function Ve(t) {
   const e = ne();
   let i = !1, s = null, n = !1;
   function o() {
@@ -530,7 +533,7 @@ function K(t, e) {
     L.get(t) === s && L.delete(t);
   }), s;
 }
-var Ve = class extends qt {
+var Re = class extends qt {
   constructor() {
     super(...arguments), _(this, "_vueApp", null), _(this, "_mountingApp", !1), _(this, "_mountState", "idle"), _(this, "_feedback", null), _(this, "_propsRef", E({})), _(this, "_errorsRef", E([])), _(this, "_contentRef", E(null)), _(this, "_hostVisibilityRef", E(null)), _(this, "_bridgeAbort", null);
   }
@@ -702,8 +705,8 @@ function I(t) {
   t.style.top = `${-window.scrollY - e.top}px`, t.style.left = `${-window.scrollX - e.left}px`;
 }
 const R = /* @__PURE__ */ new Set(), $ = /* @__PURE__ */ new WeakMap();
-let q = !1, N = !1;
-const J = ["w-theme-dark", "w-theme-light"], T = "data-wippy-theme-root", M = /* @__PURE__ */ new WeakMap();
+let q = !1, z = !1;
+const J = ["w-theme-dark", "w-theme-light"], T = "data-wippy-theme-root", N = /* @__PURE__ */ new WeakMap();
 function he(t) {
   const e = [];
   let i = t ? t.parentNode : null;
@@ -730,13 +733,13 @@ function pe(t, e, i) {
   const o = new MutationObserver(n);
   for (const a of s)
     o.observe(a, { attributes: !0, attributeFilter: ["class", T] });
-  M.set(t, o);
+  N.set(t, o);
 }
 function ht(t) {
-  M.get(t)?.disconnect(), M.delete(t);
+  N.get(t)?.disconnect(), N.delete(t);
 }
 function de() {
-  N = !1;
+  z = !1;
   for (const t of R) {
     if (!t.isConnected) {
       for (const e of Array.from(t.children))
@@ -748,7 +751,7 @@ function de() {
   }
 }
 function G() {
-  N || (N = !0, requestAnimationFrame(de));
+  z || (z = !0, requestAnimationFrame(de));
 }
 function fe(t) {
   const e = document.createElement("div");
@@ -836,15 +839,16 @@ function _e() {
     X(this);
   };
 }
-const Re = {
+const Oe = {
   install: (t) => {
     me(), ye(), _e(), t.use(At, { theme: "none" });
   }
 };
 export {
-  Re as P,
-  Ve as W,
-  Le as a,
-  Te as b,
-  Ae as u
+  Oe as P,
+  Re as W,
+  Te as a,
+  Ae as b,
+  Le as l,
+  Ve as u
 };

@@ -1,16 +1,19 @@
-import "vue";
-import "./wc-runtime-UUwuoPn6.js";
-import "pinia";
-import { e as o } from "./element-y3HJ4Nny.js";
+import { W as i, l as o } from "./wc-runtime-DvT3xAp0.js";
+import { s as n } from "./styles-D06CzbHK.js";
 import { define as r } from "@wippy-fe/proxy";
-const t = o(
-  () => import("./mount-C0t95G-S.js").then((e) => e.config),
-  { type: "object", properties: { route: { type: "string", default: "" } } }
-);
-async function a() {
-  return t;
+const s = { type: "object", properties: { route: { type: "string", default: "" } } };
+class e extends i {
+  static get wippyConfig() {
+    return { propsSchema: s, hostCssKeys: ["themeConfigUrl", "primeVueCssUrl", "iframeCssUrl"], inlineCss: n };
+  }
+  static get vueConfig() {
+    return o(() => import("./mount-BTZPgUYX.js").then((t) => t.config), { surface: "page", loading: "Loading…", failed: "Could not load Mail administration. Reload the page to try again.", timeout: 3e4 });
+  }
 }
-r(import.meta.url, t);
+async function f() {
+  return e;
+}
+r(import.meta.url, e);
 export {
-  a as webComponent
+  f as webComponent
 };

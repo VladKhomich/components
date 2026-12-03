@@ -1,4 +1,4 @@
-import { u, P as k } from "./wc-runtime-UUwuoPn6.js";
+import { u, P as k } from "./wc-runtime-DvT3xAp0.js";
 import { defineComponent as f, ref as n, openBlock as o, createElementBlock as t, createElementVNode as l, createVNode as c, unref as s, createTextVNode as m } from "vue";
 import { host as g } from "@wippy-fe/proxy";
 import d from "primevue/button";

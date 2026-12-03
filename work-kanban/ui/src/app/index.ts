@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-import { define, WippyVueElement, type WippyElementConfig, type WippyPropsSchema, type WippyVueElementConfig } from '@wippy-fe/webcomponent-vue'
+import { define, lazyVueConfig, WippyVueElement, type WippyElementConfig, type WippyPropsSchema } from '@wippy-fe/webcomponent-vue'
 import pkg from '../../package.json'
 import issueStyles from '../issue/styles.css?inline'
 import presentationStyles from '../presentation/styles.css?inline'
@@ -17,8 +17,8 @@ class KanbanElement extends WippyVueElement<{ route: string }, { navigate: Navig
     }
   }
 
-  static get vueConfig(): WippyVueElementConfig {
-    return { lazyConfig: () => import('./kanban-page').then(module => module.config), mountLifecycle: true }
+  static get vueConfig() {
+    return lazyVueConfig(() => import('./kanban-page').then(module => module.config), { surface: 'page', loading: 'Loading…', failed: 'Could not load Kanban. Reload the page to try again.', timeout: 30000 })
   }
 }
 
