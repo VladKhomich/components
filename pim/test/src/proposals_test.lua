@@ -198,9 +198,12 @@ local function define()
         test.it("refuses acceptance after a proposed attribute code is reused", function()
             local h = fixture.catalog()
             local function change(attributes: { Map }): Map
-                return assert(h.call("apply_schema", { declaration = {
+                local result = assert(h.call("apply_schema", { declaration = {
                     aspects = { { namespace = "core", attributes = attributes } },
                 } })) :: Map
+                steps.rebuilt(h)
+                steps.checked(h)
+                return result
             end
             local function get(): types.GetResult
                 return assert(h.call("get", { product = { sku = "REVIEW" } })) :: types.GetResult
