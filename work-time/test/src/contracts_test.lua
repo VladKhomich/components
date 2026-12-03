@@ -2,7 +2,6 @@
 local json = require("json")
 local registry = require("registry")
 local contract = require("contract")
-local funcs = require("funcs")
 local time = require("time")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -13,6 +12,7 @@ local test = require("test")
 
 local PLUGIN = "kickside.work.time:plugin"
 local TRAITS = "kickside.work.time.traits:"
+local SECURITY = "kickside.work.time.security:"
 
 local M = {}
 
@@ -83,6 +83,32 @@ M.run = test.run_cases(function()
             end
         end)
 
+        test.it("offers a separate public policy for the exact Time tools", function()
+            local id = SECURITY .. "tool_access"
+            local policy = assert(registry.get(id))
+            test.eq(policy.kind, "security.policy")
+            test.eq(policy.meta.title, "Work Time tools")
+            test.eq(policy.meta.surface, "kickside.work.time")
+            test.eq(policy.meta.intent, "tool_access")
+            test.is_nil(policy.meta.private)
+            test.eq(#(policy.data.groups or {}), 0)
+            for _, included in ipairs(assert(registry.get(SECURITY .. "module_access")).meta.includes) do
+                test.neq(included, id)
+            end
+            for _, target in ipairs(assert(registry.get(SECURITY .. "user_security_scope")).data.targets) do
+                test.neq(target.entry, id)
+            end
+            local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLUGIN))
+            local tools = assert(binding:describe(table.create(0, 1))).capabilities.tools
+            local expected = {}
+            for _, tool in ipairs(tools) do expected[tool.id] = true end
+            for _, resource in ipairs(policy.data.policy.resources) do
+                test.is_true(expected[resource] == true, resource)
+                expected[resource] = nil
+            end
+            test.is_nil(next(expected))
+        end)
+
         test.it("runs tools and HTTP with the same authenticated worklog ownership and validation", function()
             local owner = scoped.admin()
             local board = scoped.board(owner)
@@ -95,12 +121,11 @@ M.run = test.run_cases(function()
                 return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
             end)
             local item = steps.create(board, "task")
-            local caller = scoped.member()
+            local caller = scoped.member(true)
             assert(board.call("grant", { subject_id = caller.id, mask = 3 }))
-            local exec = funcs.new():with_actor(caller.actor):with_scope(caller.scope)
             local input = { board_id = board.id, item = item, minutes = 10, key = "tool",
                 work_date = time.now():utc():format("2006-01-02") }
-            local result, err = exec:call(TRAITS .. "log_time", input)
+            local result, err = caller.call("tool.log_time", input)
             assert(result, steps.detail(err))
             test.is_true(result.success)
             local entry = assert(registry.get(TRAITS .. "log_time"))
@@ -153,6 +178,18 @@ M.run = test.run_cases(function()
             local path = route .. "/time/worklogs"
             local input = { item = item, minutes = 15, key = "board-write",
                 work_date = time.now():utc():format("2006-01-02") }
+            local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLUGIN))
+            local tools = assert(binding:describe(table.create(0, 1))).capabilities.tools
+            for _, tool in ipairs(tools) do
+                test.eq(writer.scope:evaluate(writer.actor, "registry.get", tool.id), "undefined", tool.id)
+                test.eq(writer.scope:evaluate(writer.actor, "registry.find", tool.id), "undefined", tool.id)
+                local output, err = writer.call("tool." .. tool.id:sub(#TRAITS + 1), { board_id = board.id })
+                test.is_nil(output, tool.id)
+                test.eq(assert(err):kind(), errors.PERMISSION_DENIED, tool.id)
+            end
+            local context = writer.http("GET", route .. "/time/context?item=" .. item)
+            test.eq(context.status, 200, context.raw)
+            test.is_true(context.body.data.can_log)
             local read_only = reader.http("POST", path, input)
             test.eq(read_only.status, 403, read_only.raw)
             local denied = outsider.http("POST", path, input)

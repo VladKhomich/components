@@ -9,8 +9,9 @@ local M = {}
 local ADMIN = "app.security:work_admin"
 local MEMBERS = "kickside.security.groups:members"
 
-function M.user(admin: boolean?, full_name: string?): security.Actor
+function M.user(admin: boolean?, full_name: string?, extra_group: string?): security.Actor
     local groups = admin and { MEMBERS, ADMIN } or { MEMBERS }
+    if extra_group then groups[#groups + 1] = extra_group end
     local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
     local created = assert(users:create_passwordless_user({
         email = uuid.v4() .. "@work.test", full_name = full_name or "Work test user",

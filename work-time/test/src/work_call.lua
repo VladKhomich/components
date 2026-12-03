@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Exercises the Work, component and thread contracts under the fixture session.
+-- Calls Work, component and thread contracts and Time tools under the fixture session.
 local contract = require("contract")
+local funcs = require("funcs")
 local registry = require("registry")
 local security = require("security")
 local component = require("component")
@@ -20,6 +21,8 @@ local function run(input: Map): (unknown, error?)
     local op = input.op :: string
     local id = input.board_id :: string?
     local request = (input.request or {}) :: Map
+    local tool = op:match("^tool%.(.+)$")
+    if tool then return funcs.call("kickside.work.time.traits:" .. tool, request) end
     if op == "automation_ports" then
         return registry.find({ ["meta.type"] = "kickside.automation.port" })
     end
