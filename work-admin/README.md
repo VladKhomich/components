@@ -47,6 +47,8 @@ administration rights. Its two helper routes are:
   and resolves up to 200 user/group references through the scoped Directory
   contract. It accepts `{ "refs": [{ "type": "user", "id": "…" }] }` and returns
   `invalid_principal_refs` for malformed batches.
+  The Access summary lists direct user and group grants. If name lookup fails,
+  the summary displays the error alongside any names supplied with the grants.
 
 Board listing, metadata, schema plans/applies, plugin configuration, pack
 discovery/plans/applies and migration resume use Work's published endpoints.
