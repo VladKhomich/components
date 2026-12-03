@@ -10,6 +10,7 @@ entries:
     imports:
       content: kickside.mail.read:content
       delivery: kickside.mail.read:delivery
+      error_envelope: kickside.contract:error_envelope
       transports: kickside.mail.read:transports
       config: kickside.mail.domain:config
       identity: kickside.execution:execution_identity

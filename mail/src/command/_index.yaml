@@ -55,6 +55,7 @@ entries:
     source: file://live.lua
     imports:
       database: kickside.mail.persist:db
+      error_envelope: kickside.contract:error_envelope
       live: kickside.mail.render:live
       originals: kickside.mail.render:originals
       library_reader: kickside.mail.persist:library_reader

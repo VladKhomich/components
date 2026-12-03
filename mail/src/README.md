@@ -31,9 +31,13 @@ Supply a nonempty `to` list and either a `template` with its `vars`, or a `subje
 
 Send validates and renders the message, commits it with a delivery job, and returns `{message_id, status = "queued"}`. An optional `idempotency_key` of up to 2048 bytes names the write for that sender while its log row exists. Repeating the key and message content returns the original ID and current status. Different content with the same key returns `idempotency_conflict`.
 
+If a notification fails after the send commits, the native error has `details.code = "mail_notification_failed"`, `details.committed = true`, `details.message_id`, and `details.status`. `details.cause` carries the notification error. The HTTP error also exposes `committed`, `message_id`, and `status` at the top level. Automation writes expose the same details under `error.details`. Use the message ID to check Activity or replay the original input with the same idempotency key.
+
 Read the log entry with `get_message(message_id)`. Subscribe to the payload-free `mail.activity` invalidation before reading, then refetch on each hint. A retry keeps `status = "queued"` and records the attempt and `next_attempt_at`. A committed `sent` or `failed` status and its `finished_at` are the completion signal. The durable read remains authoritative if a listener misses a hint. It becomes `sent` when the provider accepts the message, with a provider ID if supplied, or `failed` with a structured `last_error`. If a job ends without recording an outcome, `delivery_interrupted` indicates that the provider may have accepted the email. Only callers with **Read all mail delivery logs** see `driver_id`, `provider_message_id`, and a sanitized provider excerpt in `last_error.provider_detail` when present. `list_messages({limit, status?, since?, cursor?})` gives most recent entries first. Dates and `since` use Unix milliseconds. Use the returned `next_cursor` for the next page. The log stores metadata, recipient addresses including Bcc, and attachment references until expiry. Queued mail retains its rendered bodies for delivery. Sent mail discards them on completion. Failed mail keeps its rendered bodies for resend until the log row expires. Expiry defaults to 30 days after completion and follows `log_retention_days`. Provider excerpts omit addresses and words echoed from the subject and rendered bodies. Jobs stores a failure code.
 
 On the first attempt the worker pins the active binding. Each attempt checks that the binding is still admitted and that the sender still holds **Send mail**. It passes the message ID to providers with idempotency support. For retryable rate limits, timeouts, provider unavailability, or sends already in progress, Mail allows up to 32 attempts with exponential delays from one second to five minutes. A provider retry hint can extend an interval up to 15 minutes. When the HTTP client reports a retryable error without a response, Mail records `provider_transport_failed`. If a non-idempotent transport might have accepted the request before communication failed, Mail records `delivery_uncertain` and leaves it for an administrator to check.
+
+If a notification fails after settlement, the worker returns the committed Jobs completion and a separate `notification_error` diagnostic.
 
 The `notice` template supplies plain-text and HTML parts. Set `subject` and any combination of an opening message, headings, paragraphs, labeled details, a web action link, or an inline image. Use `MailGetTemplate` for its variable schema and `MailPreview` for the rendered parts.
 
@@ -168,6 +172,8 @@ Install the same template declarations on all nodes. Modules that ship a templat
 
 Core Jobs gives a publication job up to three attempts and records an exhausted or permanent failure as a dead job with its error under the Mail library owner. Committed edits remain available through the library read model after projection. The next template edit schedules publication from the committed library. At boot, Mail enqueues publication if the live marker is behind the committed template sequence.
 
+If the boot reconciliation queues publication and the worker wake fails, the boot result carries `details.notification_error` alongside its success status. The publication job remains queued in Core Jobs.
+
 A message selects its base as data. The base provides a `body()` block and the message supplies that block's content. Include a part by its absolute Jet name and pass its inputs as the context.
 
 ```jet
@@ -296,6 +302,7 @@ mail_library_read_denied          The principal lacks component READ on the Mail
 mail_library_thread_missing       The Mail library's component thread could not be found.
 mail_library_write_denied         The principal lacks component WRITE on the Mail library.
 mail_message_unavailable          Mail could not read the message needed by the operation.
+mail_notification_failed          A Mail write committed and a follow-up notification failed.
 mail_original_changed             The installed original differs from the reviewed source.
 mail_original_not_editable        The original's module has not granted Mail overlay access.
 mail_preview_digest_failed        Mail could not identify the reviewed draft.
