@@ -178,17 +178,25 @@ function M.require_write(): error?
     return require_access(component_types.ACCESS.WRITE, "write")
 end
 
-local function fence(ex: database.Executor, snapshot_seq: integer?): error?
-    local mark, err = live_repo.get(ex)
-    if err then return err end
-    return live.fence(mark.template_seq :: integer, snapshot_seq)
-end
-
-function M.require_live(): error?
-    local _, err = database.with_db(function(ex: database.Executor): (boolean?, error?)
-        return true, fence(ex)
+function M.live_resource(key: types.ResourceKey): (types.Resource?, error?, types.OriginalMap?)
+    local originals, err = originals_reader.list()
+    if err then return nil, err end
+    local selected, select_err = database.with_db(function(ex: database.Executor): (types.Resource?, error?)
+        local item, lookup_err = lookup_in(ex, key, originals[resource.subject(key)])
+        if lookup_err then
+            if key.kind == "message" and errors.is(lookup_err, errors.NOT_FOUND) then
+                return nil, resource.error(errors.NOT_FOUND, "template_not_found", "Mail template is not declared: " .. key.name)
+            end
+            return nil, lookup_err
+        end
+        if item.archived then
+            return nil, resource.error(errors.NOT_FOUND, "mail_template_archived", "This mail template is archived", item)
+        end
+        local fenced = live.fence(item.seq or 0)
+        if fenced then return nil, fenced end
+        return item, nil
     end)
-    return err
+    return selected, select_err, originals
 end
 
 function M.live_message(name: unknown): (types.Resource?, error?, types.OriginalMap?)
@@ -198,26 +206,7 @@ function M.live_message(name: unknown): (types.Resource?, error?, types.Original
     local key = {kind = "message", name = name}
     local invalid = resource.check_key(key)
     if invalid then return nil, invalid end
-    local originals, err = originals_reader.list()
-    if err then return nil, err end
-    local selected, select_err = database.with_db(function(ex: database.Executor): (types.Resource?, error?)
-        local before, mark_err = live_repo.get(ex)
-        if mark_err then return nil, mark_err end
-        local item, lookup_err = lookup_in(ex, key, originals[resource.subject(key)])
-        if lookup_err then
-            if errors.is(lookup_err, errors.NOT_FOUND) then
-                return nil, resource.error(errors.NOT_FOUND, "template_not_found", "Mail template is not declared: " .. name)
-            end
-            return nil, lookup_err
-        end
-        if item.archived then
-            return nil, resource.error(errors.NOT_FOUND, "mail_template_archived", "This mail template is archived", item)
-        end
-        local fenced = fence(ex, before.template_seq :: integer)
-        if fenced then return nil, fenced end
-        return item, nil
-    end)
-    return selected, select_err, originals
+    return M.live_resource(key)
 end
 
 function M.get(input: types.ResourceKey): (types.Resource?, error?)

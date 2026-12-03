@@ -50,10 +50,10 @@ function M.marker(overlay: registry.Snapshot?): (integer?, error?)
     return marker and marker.data.seq :: integer?, nil
 end
 
-function M.fence(seq: integer, snapshot_seq: integer?): error?
+function M.fence(seq: integer): error?
     local published, err = M.marker()
     if err then return err end
-    if published == seq and (snapshot_seq == nil or snapshot_seq == seq) then return nil end
+    if published and published >= seq then return nil end
     return errors.new({kind = errors.UNAVAILABLE, retryable = true, message = "Mail library templates are publishing",
         details = {code = "mail_library_publishing", template_seq = seq, published = published or -1}})
 end
