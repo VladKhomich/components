@@ -9,6 +9,8 @@ local library_fixtures = require("library_fixtures")
 local notify = require("mail_notify")
 local notifier = require("notifier")
 local jobs = require("jobs")
+local outbox = require("outbox")
+local message_repo = require("message_repo")
 
 local PART = "realtime-failed-broadcast"
 local FAULT = "fixture.refuse_library"
@@ -70,6 +72,27 @@ return {run = test.run_cases(function()
             test.eq(errors.TIMEOUT, assert(wake_err):kind())
             test.eq("Job wake timed out", wake_err:message())
             test.is_true(wake_err:retryable())
+        end)
+
+        test.it("returns a typed activity notification error after settlement commits", function()
+            local complete, finish, activity = jobs.complete_tx, message_repo.finish, notify.activity
+            local expected = {run_history_settled = true}
+            local fault = errors.new({kind = errors.UNAVAILABLE, retryable = true, message = "Activity unavailable"})
+            jobs.complete_tx = function() return expected, nil end
+            message_repo.finish = function() return true, nil end
+            notify.activity = function() return fault end
+            local refusal = errors.new({kind = errors.INVALID, retryable = false, message = "Provider refused mail"})
+            local completion, err = outbox.settle({id = "fixture-message", job_id = "fixture-job", attempts = 1,
+                subject = "Fixture settlement"}, {token = "fixture-lease", execution_seq = 1}, nil, refusal, false)
+            jobs.complete_tx, message_repo.finish, notify.activity = complete, finish, activity
+
+            test.is_nil(completion)
+            test.eq(errors.UNAVAILABLE, assert(err):kind())
+            local details = err:details()
+            test.eq("mail_notification_failed", details.code)
+            test.is_true(details.committed)
+            test.eq("fixture-message", details.message_id)
+            test.is_true(details.cause.retryable)
         end)
     end)
 end)}

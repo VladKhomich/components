@@ -57,3 +57,12 @@ entries:
       mail_notify: kickside.mail.command:notify
       notifier: kickside.core.retention:notifier
       jobs: kickside.core.jobs:jobs
+      outbox: kickside.mail.command:outbox
+      message_repo: kickside.mail.persist:message_repo
+  - name: retention_notice
+    kind: library.lua
+    source: file://retention_notice.lua
+    modules: [security]
+    imports:
+      database: kickside.mail.persist:db
+      notifier: kickside.core.retention:notifier

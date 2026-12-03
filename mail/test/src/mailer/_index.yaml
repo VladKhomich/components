@@ -141,6 +141,7 @@ entries:
     imports:
       policy: kickside.mail.domain:policy
       jobs: kickside.core.jobs:jobs
+      retention_notice: app.mail_realtime:retention_notice
   - name: delivery_retry_cases
     kind: library.lua
     source: file://delivery_retry_cases.lua

@@ -119,3 +119,31 @@ entries:
     test: wippy.test:test
     http: app:templates_http_fixture
     handlers: app:templates_handlers_under_test
+- name: fail_template_instantiate
+  kind: function.lua
+  source: file://apply_failure.lua
+  method: instantiate
+  imports:
+    board: app:templates_catalog_board
+    catalog: kickside.work.templates.command:catalog
+  security:
+    policies: &templates_db [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]
+- name: fail_template_action
+  kind: function.lua
+  source: file://apply_failure.lua
+  method: write
+  imports:
+    board: app:templates_catalog_board
+    action: kickside.work.templates.binding:write
+  security:
+    policies: *templates_db
+- name: apply_failure_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates}
+  source: file://apply_failure_test.lua
+  method: run
+  modules: [funcs, security, uuid]
+  imports:
+    test: wippy.test:test
+    scoped: app:scoped
+    steps: app:steps

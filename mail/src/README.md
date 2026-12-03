@@ -31,6 +31,8 @@ Supply a nonempty `to` list and either a `template` with its `vars`, or a `subje
 
 Send validates and renders the message, commits it with a delivery job, and returns `{message_id, status = "queued"}`. An optional `idempotency_key` of up to 2048 bytes names the write for that sender while its log row exists. Repeating the key and message content returns the original ID and current status. Different content with the same key returns `idempotency_conflict`.
 
+If a notification fails after the send commits, the native error has `details.code = "mail_notification_failed"`, `details.committed = true`, `details.message_id`, and `details.status`. `details.cause` carries the notification error. The HTTP error also exposes `committed`, `message_id`, and `status` at the top level. Automation writes expose the same details under `error.details`. Use the message ID to check Activity or replay the original input with the same idempotency key.
+
 Read the log entry with `get_message(message_id)`. Subscribe to the payload-free `mail.activity` invalidation before reading, then refetch on each hint. A retry keeps `status = "queued"` and records the attempt and `next_attempt_at`. A committed `sent` or `failed` status and its `finished_at` are the completion signal. The durable read remains authoritative if a listener misses a hint. It becomes `sent` when the provider accepts the message, with a provider ID if supplied, or `failed` with a structured `last_error`. If a job ends without recording an outcome, `delivery_interrupted` indicates that the provider may have accepted the email. Only callers with **Read all mail delivery logs** see `driver_id`, `provider_message_id`, and a sanitized provider excerpt in `last_error.provider_detail` when present. `list_messages({limit, status?, since?, cursor?})` gives most recent entries first. Dates and `since` use Unix milliseconds. Use the returned `next_cursor` for the next page. The log stores metadata, recipient addresses including Bcc, and attachment references until expiry. Queued mail retains its rendered bodies for delivery. Sent mail discards them on completion. Failed mail keeps its rendered bodies for resend until the log row expires. Expiry defaults to 30 days after completion and follows `log_retention_days`. Provider excerpts omit addresses and words echoed from the subject and rendered bodies. Jobs stores a failure code.
 
 On the first attempt the worker pins the active binding. Each attempt checks that the binding is still admitted and that the sender still holds **Send mail**. It passes the message ID to providers with idempotency support. For retryable rate limits, timeouts, provider unavailability, or sends already in progress, Mail allows up to 32 attempts with exponential delays from one second to five minutes. A provider retry hint can extend an interval up to 15 minutes. When the HTTP client reports a retryable error without a response, Mail records `provider_transport_failed`. If a non-idempotent transport might have accepted the request before communication failed, Mail records `delivery_uncertain` and leaves it for an administrator to check.
@@ -162,6 +164,8 @@ The library stores messages, base templates, parts, and image assets. Messages, 
 
 Each edit appends an event to the library component’s thread. Create, update, base change, reset, and restore events carry the resulting resource snapshot. Content across both faces and the description is limited to 512 KiB per resource. The projection updates the library, reference index, and History together. The resource revision is its subject version, and `seq` is its position on the shared library thread. Unedited packaged originals start at revision zero.
 
+If waking the Jobs worker fails after a library edit commits, the native error has `details.code = "mail_notification_failed"`, `details.committed = true`, and the edit's `details.seq`.
+
 The `library_sync` job reads the projection sequence and templates in one transaction before publishing the Jet sets. Core Jobs retries retryable publication failures. Sends and send previews compare the selected message's sequence in the projection with the current runtime's Jet marker and render from its live sets. Direct body sends check the Standard base's sequence. A revision ahead of the marker returns retryable `mail_library_publishing`. An edit to another resource can publish while the selected message continues to render using its live base and parts.
 
 Install the same template declarations on all nodes. Modules that ship a template grant `kickside.mail.security:local_publisher` registry read access to its declaration and, for editable originals, overlay access to its Jet faces.
@@ -185,7 +189,7 @@ Use `preview` to render a saved message or review a draft against a selected mes
 
 History pages list one item per retained event in descending sequence order. Request `read_revision` or `restore` with the History item’s `seq`. Core retains library events for 365 days under the component policy. A request for a pruned event returns `mail_revision_pruned`. Restore appends a new event with the selected historical content. Reset uses the currently shipped original.
 
-Mail broadcasts topic-only `mail.library` and `mail.activity` invalidations after writes commit. Subscribers read the affected view through the API using their own access. A refusal or missing realtime binding leaves the write successful. The publication job records a reported refusal in its completed run result. Broadcast transport and internal errors, retention notice failures, and Jobs wake failures reach the caller or job after the write commits.
+Mail broadcasts topic-only `mail.library` and `mail.activity` invalidations after writes commit. Subscribers read the affected view through the API using their own access. A refusal or missing realtime binding leaves the write successful. The publication job records a reported refusal in its completed run result as a native error envelope, preserving the kind, message, retry policy and details. Broadcast transport and internal errors, retention notice failures, and Jobs wake failures reach the caller or job after the write commits.
 
 ## Library images
 
@@ -296,6 +300,7 @@ mail_library_read_denied          The principal lacks component READ on the Mail
 mail_library_thread_missing       The Mail library's component thread could not be found.
 mail_library_write_denied         The principal lacks component WRITE on the Mail library.
 mail_message_unavailable          Mail could not read the message needed by the operation.
+mail_notification_failed          A Mail write committed and a follow-up notification failed.
 mail_original_changed             The installed original differs from the reviewed source.
 mail_original_not_editable        The original's module has not granted Mail overlay access.
 mail_preview_digest_failed        Mail could not identify the reviewed draft.

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local database = require("database")
+local error_envelope = require("error_envelope")
 local live = require("live")
 local originals = require("originals")
 local reader = require("library_reader")
@@ -32,7 +33,11 @@ function M.reconcile(boot: boolean?, after_seq: integer?): (boolean?, error?)
     if err then return nil, err end
     if queued then
         local wake_err = notify.nudge()
-        if wake_err then return nil, wake_err end
+        if wake_err then
+            return nil, error_envelope.wrap(wake_err, "Mail library synchronization was queued with a notification failure", {
+                code = "mail_notification_failed", committed = true,
+            })
+        end
     end
     return queued, nil
 end
