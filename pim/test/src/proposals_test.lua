@@ -447,7 +447,16 @@ local function define()
                 else
                     faults.arm(h.id, scenario.timing == "before append" and "revoke_on_append" or "revoke_before_read", declaration)
                 end
-                local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
+                local request = { proposal_id = p.proposal_id, decision = "accept" }
+                local out, err = h.call("decide", request)
+                if scenario.timing == "before append" then
+                    test.is_nil(out)
+                    test.eq(assert(err):kind(), errors.CONFLICT)
+                    test.is_true(err:retryable())
+                    test.eq(err:details().code, "catalog_changed")
+                    test.eq(err:details().reason, "head_mismatch")
+                    out, err = h.call("decide", request)
+                end
                 test.is_nil(out)
                 test.eq(assert(err):details().code, "schema_generation_conflict")
                 test.eq(version(h, "RDG"), prior_version)

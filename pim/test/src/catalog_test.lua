@@ -333,19 +333,33 @@ local function define()
             for w = 1, 6 do
                 local requests = {}
                 for n = 1, 5 do
-                    requests[n] = { items = { { product = { sku = "W" .. w .. "-" .. n }, create = {},
+                    requests[n] = { idempotency = { namespace = "writers", key = w .. ":" .. n },
+                        items = { { product = { sku = "W" .. w .. "-" .. n }, create = {},
                         set = { { attr = "core.gtin", value = "g" .. w .. "-" .. n } } } } }
                 end
-                local cmd, err = h.async("batch", { requests = requests })
+                local request = { requests = requests }
+                local cmd, err = h.async("batch", request)
                 test.is_nil(err)
-                pending[#pending + 1] = cmd
+                pending[#pending + 1] = { cmd = cmd, request = request }
             end
-            for _, cmd in ipairs(pending) do
+            local retries = {}
+            for _, call in ipairs(pending) do
+                local cmd = call.cmd
                 local deadline = time.after("120s")
                 local selected = channel.select({ cmd:response():case_receive(), deadline:case_receive() })
                 test.is_false(selected.channel == deadline, "writer timed out")
                 local _, err = cmd:result()
-                test.is_nil(err)
+                if err then
+                    test.eq(err:kind(), errors.CONFLICT)
+                    test.is_true(err:retryable())
+                    test.eq(err:details().code, "catalog_changed")
+                    retries[#retries + 1] = call.request
+                end
+            end
+            for _, request in ipairs(retries) do
+                local out = assert(h.call("batch", request))
+                test.eq(#out.results, 5)
+                for _, result in ipairs(out.results) do test.eq(result.outcomes[1].outcome, "created") end
             end
             local all = h.call("query", { family = "generic", limit = 200 })
             test.eq(#all.items, 30)

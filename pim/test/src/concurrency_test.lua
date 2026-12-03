@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Races through the head check: concurrent commands serialize, exactly one of
--- two conflicting commands wins, the loser answers from the winner's state, and
--- no write is lost while a schema change or rebuild runs.
+-- Concurrent commands serialize at the head guard. Retried requests validate
+-- against the winning state, including while a schema change or rebuild runs.
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -35,6 +34,20 @@ local function together(h: fixture.Handle, calls: { { unknown } }): { { out: Map
     return results
 end
 
+local function with_caller_retry(h: fixture.Handle, calls: { { unknown } }): { { out: Map?, err: error? } }
+    local results = together(h, calls)
+    for i, result in ipairs(results) do
+        local err = result.err
+        if err and err:details().code == "catalog_changed" then
+            test.eq(err:kind(), errors.CONFLICT)
+            test.is_true(err:retryable())
+            local call = calls[i]
+            result.out, result.err = h.call(call[1] :: string, call[2])
+        end
+    end
+    return results
+end
+
 local function outcomes(results: { { out: Map?, err: error? } }): { string }
     local out: { string } = {}
     for i, r in ipairs(results) do
@@ -53,7 +66,7 @@ local function define()
     test.describe("conflicting commands", function()
         test.it("creates a sku once when two commands race", function()
             local h = fixture.catalog()
-            local out = outcomes(together(h, { apply_item({ product = { sku = "RACE" }, create = {} }), apply_item({ product = { sku = "RACE" }, create = {} }) }))
+            local out = outcomes(with_caller_retry(h, { apply_item({ product = { sku = "RACE" }, create = {} }), apply_item({ product = { sku = "RACE" }, create = {} }) }))
             test.eq(table.concat(out, ","), "conflict,created")
             test.eq(assert(steps.get(h, "RACE")).product.version, 1)
         end)
@@ -62,7 +75,7 @@ local function define()
             local h = fixture.catalog()
             fixture.boot(h)
             local v = steps.version(h, "RDG-moss-40")
-            local out = outcomes(together(h, {
+            local out = outcomes(with_caller_retry(h, {
                 apply_item({ product = { sku = "RDG-moss-40" }, expect_version = v, set = { { attr = "core.gtin", value = "race-a" } } }),
                 apply_item({ product = { sku = "RDG-moss-40" }, expect_version = v, set = { { attr = "core.gtin", value = "race-b" } } }) }))
             test.eq(table.concat(out, ","), "conflict,updated")
@@ -72,7 +85,7 @@ local function define()
         test.it("gives a unique value to one of two claimants", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local out = outcomes(together(h, {
+            local out = outcomes(with_caller_retry(h, {
                 apply_item({ product = { sku = "RDG-moss-40" }, expect_version = "any", set = { { attr = "core.gtin", value = "only-one" } } }),
                 apply_item({ product = { sku = "RDG-moss-41" }, expect_version = "any", set = { { attr = "core.gtin", value = "only-one" } } }) }))
             test.eq(table.concat(out, ","), "conflict,updated")
@@ -85,7 +98,7 @@ local function define()
             local function child(sku: string): { unknown }
                 return apply_item({ product = { sku = sku }, create = { parent = { sku = "RDG-moss" } }, set = { { attr = "core.size", value = 88 } } })
             end
-            test.eq(table.concat(outcomes(together(h, { child("A88"), child("B88") })), ","), "conflict,created")
+            test.eq(table.concat(outcomes(with_caller_retry(h, { child("A88"), child("B88") })), ","), "conflict,created")
         end)
 
         test.it("applies an idempotent command once when its key races itself", function()
@@ -111,7 +124,7 @@ local function define()
             local function suggestion(value: string): Map
                 return { items = { { product = { sku = "RDG" }, set = { { attr = "core.care", value = value } } } } }
             end
-            local submissions = together(h, { { "propose", suggestion("First") }, { "propose", suggestion("Second") } })
+            local submissions = with_caller_retry(h, { { "propose", suggestion("First") }, { "propose", suggestion("Second") } })
             local admitted, limited = 0, 0
             for _, submission in ipairs(submissions) do
                 if submission.out then admitted = admitted + 1 end
@@ -169,7 +182,7 @@ local function define()
 
         test.it("applies both of two unguarded schema changes", function()
             local h = fixture.catalog()
-            local results = together(h, { { "apply_schema", { declaration = { vocabularies = { { code = "one" } } } } }, { "apply_schema", { declaration = { vocabularies = { { code = "two" } } } } } })
+            local results = with_caller_retry(h, { { "apply_schema", { declaration = { vocabularies = { { code = "one" } } } } }, { "apply_schema", { declaration = { vocabularies = { { code = "two" } } } } } })
             for _, r in ipairs(results) do test.is_nil(r.err) end
             local schema = h.call("get_schema", {})
             test.eq(schema.schema_generation, 3)
@@ -183,7 +196,7 @@ local function define()
             local calls: { { unknown } } = { { "apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
                 { code = "care", type = "kickside.pim.types:text", default = "Clean with a damp cloth.", index = "key" } } } } } } } }
             for n = 1, 6 do calls[#calls + 1] = apply_item({ product = { sku = "DURING-" .. n }, create = {}, set = { { attr = "core.care", value = "kept-" .. n } } }) end
-            for _, r in ipairs(together(h, calls)) do test.is_nil(r.err) end
+            for _, r in ipairs(with_caller_retry(h, calls)) do test.is_nil(r.err) end
             steps.rebuilt(h)
             test.eq(#h.call("query", { family = "generic", limit = 50 }).items, 6)
             test.eq(#h.call("query", { where = { field = "core.care", op = "eq", value = "kept-3" } }).items, 1)
@@ -201,7 +214,7 @@ local function define()
                 for n = 1, 5 do items[n] = { product = { sku = "B" .. w .. "-" .. n }, create = {} } end
                 calls[w] = { "apply", { items = items } }
             end
-            for _, r in ipairs(together(h, calls)) do test.is_nil(r.err) end
+            for _, r in ipairs(with_caller_retry(h, calls)) do test.is_nil(r.err) end
             steps.rebuilt(h)
             local db = assert(database.open())
             local c = assert(database.catalog(db, h.id))

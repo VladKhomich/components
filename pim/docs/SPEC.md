@@ -55,9 +55,9 @@ entries (editors, link views, panels).
    change rows and tombstones (§5.8), which removes rows and never adds
    state.
 2. **Serialized acceptance.** A command validates against the projection at
-   thread head `S` and appends with `expect = { head = S }`; a concurrent
-   append makes it retry, so every invariant is checked against exactly the
-   state it extends, on both engines, without a PIM lock.
+   thread head `S` and appends once with `expect = { head = S }`. Every invariant
+   is checked against the state the append extends. The caller or Core Jobs
+   retries a losing command.
 3. **Read your writes.** A command returns after the projection covers its
    append. Every read reports `as_of` and accepts `min_seq`.
 4. **Stable meaning.** An attribute id never changes representation; equality,
@@ -115,6 +115,7 @@ Native error codes identify conditions across entrypoints. Local infrastructure 
 
 | Condition | Native kind | Code | Retryability |
 |---|---|---|---|
+| Command loses its append guard or races while saving an unchanged receipt | `CONFLICT` | `catalog_changed` | true |
 | Missing contract or client | `UNAVAILABLE` | `contract_unavailable` | retryable at coded infrastructure boundaries |
 | Missing or malformed persisted column | `INTERNAL` | `row_corrupt` | false |
 | Settings read returns no usable result | `UNAVAILABLE` | `settings_unavailable` | true |
@@ -818,11 +819,11 @@ Steps:
    independent of repeated references.
 5. Build events; an unchanged item appends nothing. `independent` keeps
    failed items' outcomes; `atomic` fails the whole command.
-6. Append with `expect = { head = S }`. On `head_mismatch` go to 2 if the
-   schema generation changed, else 3. The command retains normalized values and
-   resolved link targets between head conflicts in one generation and discards
-   that preparation when the winning generation changes. It answers `busy` at
-   the command deadline (5 s).
+6. Append once with `expect = { head = S }`. A matching receipt from a concurrent
+   delivery returns its stored result. Otherwise a head or version mismatch
+   returns retryable `CONFLICT` (`catalog_changed`) with the Threads reason in
+   `details.reason`. A caller retry prepares and validates against the current
+   projection.
 7. Catch up to the appended `max_seq`; return outcomes with versions and seq.
 
 Outcomes: `created | updated | unchanged | conflict | invalid | forbidden`
@@ -1398,7 +1399,7 @@ Proposals expire after 30 days, including pending proposals.
 | Failure | Behavior |
 |---|---|
 | Command retried after timeout within the receipt replay window | idempotency key returns the stored receipt |
-| Concurrent writers | head CAS retry, then `busy` |
+| Concurrent writers | retryable `catalog_changed` conflict when the append guard fails |
 | Projection batch redelivered | skipped by `applied_seq` |
 | Plugin type/link/check unavailable | command `unavailable` / finding; never accepted silently |
 | Scope error | query fails, never widens |

@@ -776,26 +776,34 @@ local function schema_evolution()
         local h = catalog()
         tree(h)
         local version = get(h, LEAF).product.version
-        local schema, serr = h.async("apply_schema", { expected_generation = 2, declaration = { aspects = {
+        local schema_request = { expected_generation = 2, declaration = { aspects = {
             { namespace = "item", attributes = { { code = "spare", type = TYPE .. "text", index = "key" } } },
-        } } })
+        } } }
+        local schema, serr = h.async("apply_schema", schema_request)
         assert(schema, tostring(serr))
-        local write, werr = h.async("apply", { items = {
+        local write_request = { items = {
             { product = { sku = LEAF }, expect_version = version, set = { { attr = "item.size", value = 43 } } },
             { product = { sku = ROOT }, expect_version = "any", set = { { attr = "item.spare", value = "racing write" } } },
-        } })
+        } }
+        local write, werr = h.async("apply", write_request)
         assert(write, tostring(werr))
         for _, pending in ipairs({ schema, write }) do
             local deadline = time.after("30s")
             local ready = channel.select({ pending:response():case_receive(), deadline:case_receive() })
             assert(ready.channel ~= deadline, "concurrent command timed out")
         end
-        local schema_reply, schema_err = schema:result()
-        assert(schema_reply and not schema_err, tostring(schema_err))
-        local write_reply, write_err = write:result()
-        assert(write_reply and not write_err, tostring(write_err))
-        test.eq(schema_reply:data().generation, 3)
-        local applied = write_reply:data() :: types.ApplyResult
+        local function resolve(pending, op, request)
+            local reply, err = pending:result()
+            if err then
+                test.eq(err:kind(), errors.CONFLICT)
+                test.is_true(err:retryable())
+                test.eq(err:details().code, "catalog_changed")
+                return assert(h.call(op, request))
+            end
+            return assert(reply):data()
+        end
+        test.eq(resolve(schema, "apply_schema", schema_request).generation, 3)
+        local applied = resolve(write, "apply", write_request) :: types.ApplyResult
         test.is_true(applied.applied)
         outcome(applied.outcomes[1], "updated")
         outcome(applied.outcomes[2], "updated")
