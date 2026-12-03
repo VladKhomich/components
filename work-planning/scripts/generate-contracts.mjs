@@ -177,7 +177,7 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
     title: Work Planning
     surface: ${namespace}
     intent: module_access
-    includes: [${['module_runtime', 'member_endpoints', 'member_ui', 'tool_access'].map(name => quote(security + ':' + name)).join(', ')}]
+    includes: [${['module_runtime', 'member_endpoints', 'member_ui'].map(name => quote(security + ':' + name)).join(', ')}]
   groups: []
   policy:
     resources:
@@ -226,8 +226,8 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
     effect: allow
 - name: tool_access
   kind: security.policy
-  meta: {private: true}
   groups: []
+  meta: { title: Work Planning tools, surface: ${namespace}, intent: tool_access }
   policy:
     resources:
     - ${toolMethods.map(op => traits + ':' + op.method).join('\n    - ')}

@@ -192,7 +192,7 @@ await writeBlock('src/security/_index.yaml', `- name: module_access
     title: Work Time
     surface: ${namespace}
     intent: module_access
-    includes: [${['module_runtime', 'member_endpoints', 'tool_access'].map(name => quote(security + ':' + name)).join(', ')}]
+    includes: [${['module_runtime', 'member_endpoints'].map(name => quote(security + ':' + name)).join(', ')}]
   groups: []
   policy:
     resources:
@@ -231,8 +231,8 @@ ${resources(routes.map(endpoint))}
     effect: allow
 - name: tool_access
   kind: security.policy
-  meta: {private: true}
   groups: []
+  meta: { title: Work Time tools, surface: ${namespace}, intent: tool_access }
   policy:
     resources:
 ${resources(tools.map(op => traits + ':' + op.entry))}

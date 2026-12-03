@@ -74,7 +74,7 @@ end
 return { run = test.run_cases(function()
     test.describe("Planning read transports", function()
         test.it("returns workload totals for caller-visible unfinished work and preserves capacity", function()
-            local admin, reader = scoped.admin(), scoped.member()
+            local admin, reader = scoped.admin("app:planning_tools"), scoped.member(true)
             local h = board(admin, reader)
             local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local assignment = { board = h.id, item = sprint }
@@ -111,7 +111,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("returns roadmap field mappings to a board reader", function()
-            local admin, reader = scoped.admin(), scoped.member()
+            local admin, reader = scoped.admin(), scoped.member(true)
             local h = board(admin, reader)
             local result = read(reader, "roadmap", { board_id = h.id })
             test.eq(canonical.encode(result), canonical.encode({ types = {
@@ -121,7 +121,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("includes the Planning milestone when no epic types are configured", function()
-            local admin, reader = scoped.admin(), scoped.member()
+            local admin, reader = scoped.admin(), scoped.member(true)
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local request = { board_id = h.id }
@@ -135,7 +135,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("refuses members without board READ and does not expose a hidden sprint", function()
-            local admin, reader, outsider = scoped.admin(), scoped.member(), scoped.member()
+            local admin, reader, outsider = scoped.admin("app:planning_tools"), scoped.member(true), scoped.member(true)
             local h = board(admin, reader)
             local sprint = steps.create(h, "sprint", { planning_name = "Private sprint", planning_goal = "private" })
             local workload = { board_id = h.id, sprint_id = sprint }
@@ -163,7 +163,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("enforces input shapes and registers agent and read-scoped MCP tools", function()
-            local member = scoped.member()
+            local member = scoped.member(true)
             local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLANNING .. "plugin"))
             local described = assert(binding:describe(table.create(0, 1)))
             local expected = { workload = "WorkReadWorkload", roadmap = "WorkReadRoadmap" }

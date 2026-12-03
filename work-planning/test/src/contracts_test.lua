@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
 local http_client = require("http_client")
 local json = require("json")
 local registry = require("registry")
@@ -15,6 +14,7 @@ local canonical = require("canonical")
 
 local TRAITS = "kickside.work.planning.traits:"
 local PLANNING = "kickside.work.planning:"
+local SECURITY = "kickside.work.planning.security:"
 
 local METHODS = {
     plan_sprint = "WorkPlanSprint",
@@ -100,6 +100,52 @@ return { run = test.run_cases(function()
             exact("kickside.work.planning.security:member_endpoints", PLANNING_ENDPOINTS)
         end)
 
+        test.it("offers a separate public policy for the exact Planning tools", function()
+            local id = SECURITY .. "tool_access"
+            local policy = assert(registry.get(id))
+            test.eq(policy.kind, "security.policy")
+            test.eq(policy.meta.title, "Work Planning tools")
+            test.eq(policy.meta.surface, "kickside.work.planning")
+            test.eq(policy.meta.intent, "tool_access")
+            test.is_nil(policy.meta.private)
+            test.eq(#(policy.data.groups or {}), 0)
+            for _, included in ipairs(assert(registry.get(SECURITY .. "module_access")).meta.includes) do
+                test.neq(included, id)
+            end
+            for _, target in ipairs(assert(registry.get(SECURITY .. "user_security_scope")).data.targets) do
+                test.neq(target.entry, id)
+            end
+            local expected = {}
+            for method in pairs(METHODS) do expected[TRAITS .. method] = true end
+            for _, resource in ipairs(policy.data.policy.resources) do
+                test.is_true(expected[resource] == true, resource)
+                expected[resource] = nil
+            end
+            test.is_nil(next(expected))
+        end)
+
+        test.it("requires a tool grant while members retain Planning HTTP and panel access", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PLANNING .. "pack")
+            steps.ready(h)
+            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            for method in pairs(METHODS) do
+                local id = TRAITS .. method
+                test.eq(member.scope:evaluate(member.actor, "registry.get", id), "undefined", id)
+                test.eq(member.scope:evaluate(member.actor, "registry.find", id), "undefined", id)
+                local output, err = member.call("tool." .. method, { board_id = h.id })
+                test.is_nil(output, id)
+                test.eq(assert(err):kind(), errors.PERMISSION_DENIED, id)
+            end
+            local reply = member.http("POST", "/api/work/planning/roadmap", { board_id = h.id })
+            test.eq(reply.status, 200, reply.raw)
+            local schema = member.http("POST", member.route(h.id, "get_schema"), { include_extensions = true })
+            test.eq(schema.status, 200, schema.raw)
+            local panels = {}
+            for _, panel in ipairs(schema.body.data.extensions or {}) do panels[panel.id] = true end
+            test.is_true(panels[PLANNING .. "sprints_panel"])
+        end)
+
         test.it("requires authentication and maps invalid requests on all eight endpoints", function()
             local outsider, member = scoped.outsider(), scoped.member()
             for id in pairs(PLANNING_ENDPOINTS) do
@@ -150,7 +196,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("runs the tool under the caller and emits the same validation and receipt as HTTP", function()
-            local admin, writer, reader = scoped.admin(), scoped.member(), scoped.member()
+            local admin, writer, reader = scoped.admin(), scoped.member(true), scoped.member(true)
             local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PLANNING .. "pack")
             steps.ready(h)
             assert(h.call("grant", { subject_id = writer.id, mask = 3 }))
@@ -159,13 +205,11 @@ return { run = test.run_cases(function()
             local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local payload = { board_id = h.id, sprint_id = sprint, key = "plan",
                 changes = { { item = item, expected_version = 1, sprint_id = sprint } } }
-            local read_executor = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
-            local denied, denied_err = read_executor:call(TRAITS .. "plan_sprint", payload)
+            local denied, denied_err = reader.call("tool.plan_sprint", payload)
             test.is_nil(denied)
             assert(denied_err)
             test.eq(denied_err:kind(), errors.PERMISSION_DENIED)
-            local actor = funcs.new():with_actor(writer.actor):with_scope(writer.scope)
-            local planned, err = actor:call(TRAITS .. "plan_sprint", payload)
+            local planned, err = writer.call("tool.plan_sprint", payload)
             assert(planned, steps.detail(err))
             test.is_true(planned.success)
             test.is_true(planned.applied)
@@ -178,7 +222,7 @@ return { run = test.run_cases(function()
             test.is_true(reply.body.data.replayed)
             test.eq(reply.body.data.seq, planned.seq)
             payload.capacity = { unit = "minutes" }
-            local _, tool_err = actor:call(TRAITS .. "plan_sprint", payload)
+            local _, tool_err = writer.call("tool.plan_sprint", payload)
             assert(tool_err)
             test.eq(tool_err:kind(), errors.INVALID)
             test.eq(writer.http("POST", route, payload).status, 400)

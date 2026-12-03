@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: work_time_contracts, timeout: 120s}
   source: file://contracts_test.lua
   method: run
-  modules: &modules [json, registry, funcs, time, contract]
+  modules: &modules [json, registry, time, contract]
   imports: &imports
     test: wippy.test:test
     scoped: app:scoped

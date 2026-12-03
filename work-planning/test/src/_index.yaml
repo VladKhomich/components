@@ -310,7 +310,7 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: run
-  modules: [contract, registry, security]
+  modules: [contract, funcs, registry, security]
   imports:
     component: kickside.component:component
     component_envelope: kickside.component:envelope
@@ -320,6 +320,14 @@ entries:
   imports:
     fixture: app:fixture
     steps: app:steps
+- name: planning_tools
+  kind: security.scope
+  policies: []
+- name: planning_tools_composition
+  kind: registry.entry
+  meta: {type: kickside.security.group_composition}
+  group_id: app:planning_tools
+  policies: [kickside.work.planning.security:tool_access]
 - name: work_agent_tools
   kind: security.scope
   policies: []
@@ -327,7 +335,7 @@ entries:
   kind: registry.entry
   meta: {type: kickside.security.group_composition}
   group_id: app:work_agent_tools
-  policies: [kickside.work.security:work_tools, app:work_agent_fixture_calls]
+  policies: [kickside.work.security:work_tools, kickside.work.planning.security:tool_access, app:work_agent_fixture_calls]
 - name: work_agent_fixture_calls
   kind: security.policy
   policy:

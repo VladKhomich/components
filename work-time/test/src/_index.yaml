@@ -228,6 +228,14 @@ entries:
 - name: work_admin
   kind: security.scope
   policies: []
+- name: time_tools
+  kind: security.scope
+  policies: []
+- name: time_tools_composition
+  kind: registry.entry
+  meta: {type: kickside.security.group_composition}
+  group_id: app:time_tools
+  policies: [kickside.work.time.security:tool_access]
 - name: work_admin_composition
   kind: registry.entry
   meta:
@@ -243,6 +251,7 @@ entries:
   method: run
   modules:
   - contract
+  - funcs
   - registry
   - security
   imports:

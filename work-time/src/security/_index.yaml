@@ -10,7 +10,6 @@ entries:
   - {entry: 'kickside.work.time.security:module_access', path: '.groups +='}
   - {entry: 'kickside.work.time.security:module_runtime', path: '.groups +='}
   - {entry: 'kickside.work.time.security:member_endpoints', path: '.groups +='}
-  - {entry: 'kickside.work.time.security:tool_access', path: '.groups +='}
 # BEGIN generated from src/domain/vocabulary.json
 - name: module_access
   kind: security.policy
@@ -18,7 +17,7 @@ entries:
     title: Work Time
     surface: kickside.work.time
     intent: module_access
-    includes: ['kickside.work.time.security:module_runtime', 'kickside.work.time.security:member_endpoints', 'kickside.work.time.security:tool_access']
+    includes: ['kickside.work.time.security:module_runtime', 'kickside.work.time.security:member_endpoints']
   groups: []
   policy:
     resources:
@@ -80,8 +79,8 @@ entries:
     effect: allow
 - name: tool_access
   kind: security.policy
-  meta: {private: true}
   groups: []
+  meta: { title: Work Time tools, surface: kickside.work.time, intent: tool_access }
   policy:
     resources:
     - kickside.work.time.traits:log_time
