@@ -18,7 +18,9 @@ local function run_check(compiled: types.Compiled, item: types.Product, lineage:
         findings[#findings + 1] = { code = "check_unavailable", check = check.binding, message = "check runner unavailable" }
         return
     end
-    local out, err = run(check.binding, { config = check.config, view = snapshot.values_for(compiled, item, lineage, check.reads),
+    local view, view_err = snapshot.values_for(compiled, item, lineage, check.reads)
+    if not view then return view_err end
+    local out, err = run(check.binding, { config = check.config, view = view,
         product = { product_id = item.product_id, sku = item.sku, family = item.family, level = item.level },
         previous_status = previous_status, proposed_status = proposed_status }, deadline_ns)
     if err and (err:details() or {}).code == "check_timeout" then return err end
@@ -71,19 +73,23 @@ end
 
 -- requirement returns the findings of one requirement set for an item.
 function M.requirement(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, req: types.Requirement,
-    contexts: { types.Ctx }?): { types.Finding }
+    contexts: { types.Ctx }?): ({ types.Finding }?, error?)
     local findings: { types.Finding } = {}
     for _, ctx in ipairs(contexts or req.contexts) do
         for _, code in ipairs(req.require) do
             local attr = compiled.attributes[code]
-            local r = attr and resolve.resolve(compiled, item, lineage, attr, ctx)
+            local r, err
+            if attr then r, err = resolve.resolve(compiled, item, lineage, attr, ctx) end
+            if err then return nil, err end
             if not r or r.value == nil then
                 findings[#findings + 1] = { code = "missing", attribute = code, context = label(ctx) }
             end
         end
         for _, code in ipairs(req.authored) do
             local attr = compiled.attributes[code]
-            local r = attr and resolve.resolve(compiled, item, lineage, attr, ctx)
+            local r, err
+            if attr then r, err = resolve.resolve(compiled, item, lineage, attr, ctx) end
+            if err then return nil, err end
             if not r or r.value == nil or r.fallback or r.state == "default" then
                 findings[#findings + 1] = { code = "not_authored", attribute = code, context = label(ctx) }
             end
@@ -94,7 +100,7 @@ end
 
 -- locale_complete checks the family's applicable requirements for one locale.
 -- A requirement without a locale applies in every locale.
-function M.locale_complete(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, locale: string): boolean
+function M.locale_complete(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, locale: string): (boolean?, error?)
     local applicable = false
     local family = compiled.families[item.family]
     for _, req in ipairs(family.requirements) do
@@ -104,7 +110,9 @@ function M.locale_complete(compiled: types.Compiled, item: types.Product, lineag
         end
         if #contexts > 0 then
             applicable = true
-            if #M.requirement(compiled, item, lineage, req, contexts) > 0 then return false end
+            local findings, err = M.requirement(compiled, item, lineage, req, contexts)
+            if not findings then return nil, err end
+            if #findings > 0 then return false end
         end
     end
     return applicable
@@ -149,11 +157,12 @@ end
 
 -- item returns findings per requirement set of the item's family; view-wide
 -- check findings belong to every set.
-function M.item(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, view_wide: { types.Finding }): domain_types.Readiness
+function M.item(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, view_wide: { types.Finding }): (domain_types.Readiness?, error?)
     local out: domain_types.Readiness = {}
     local family = compiled.families[item.family]
     for _, req in ipairs(family and family.requirements or {}) do
-        local findings = M.requirement(compiled, item, lineage, req)
+        local findings, err = M.requirement(compiled, item, lineage, req)
+        if not findings then return nil, err end
         for _, f in ipairs(view_wide) do findings[#findings + 1] = f end
         out[req.id] = findings
     end
@@ -163,7 +172,7 @@ end
 -- channel returns the findings that keep an item from a channel, and nil for an
 -- item outside the families the channel carries.
 function M.channel(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, channel: types.Channel,
-    view_wide: { types.Finding }): { types.Finding }?
+    view_wide: { types.Finding }): ({ types.Finding }?, error?)
     if channel.families then
         local carried = false
         for _, f in ipairs(channel.families) do if f == item.family then carried = true end end
@@ -178,7 +187,9 @@ function M.channel(compiled: types.Compiled, item: types.Product, lineage: types
         if not req then
             findings[#findings + 1] = { code = "no_requirement_set", set = id }
         else
-            for _, f in ipairs(M.requirement(compiled, item, lineage, req)) do
+            local required, err = M.requirement(compiled, item, lineage, req)
+            if not required then return nil, err end
+            for _, f in ipairs(required) do
                 f.set = id
                 findings[#findings + 1] = f
             end

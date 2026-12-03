@@ -91,6 +91,17 @@ local function define()
         end)
     end)
     test.describe("resolution", function()
+        test.it("returns a native error when a compiled scope names an unknown dimension", function()
+            local c = schema.with_index(assert(schema.compile(nil, DECL, { type_of = type_of })))
+            local name = c.attributes["core.name"]
+            c.dimensions = {}
+            local root = { product_id = "r", level = 0, family = "shoe", document = {} }
+            local result, err = resolve.resolve(c, root :: unknown, { [0] = root :: unknown }, name, { locale = "en" })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(err:details().code, "internal")
+        end)
+
         test.it("falls back through the chain, inherits by level and stops at cleared", function()
             local c = schema.with_index(assert(schema.compile(nil, DECL, { type_of = type_of })))
             local name = c.attributes["core.name"]

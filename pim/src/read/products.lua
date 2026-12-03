@@ -75,7 +75,8 @@ function M.get(catalog_id: string, request: types.GetRequest): (types.GetResult?
         if lerr or not lineage then return nil, lerr end
         local view: { [string]: types.ResolvedValue } = {}
         for code, attr in pairs(compiled.attributes) do
-            local r = resolve.resolve(compiled, p, lineage, attr, request.context)
+            local r, resolve_err = resolve.resolve(compiled, p, lineage, attr, request.context)
+            if not r then return nil, resolve_err end
             if r.state ~= "not_applicable" then
                 view[code] = { state = r.state, value = r.value, source = r.source, ctx = r.ctx,
                     owner = r.owner and r.owner.product_id or nil }
@@ -311,7 +312,8 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
                     if lerr or not lineage then return nil, lerr end
                     local values: { [string]: types.Value } = {}
                     for _, attr in ipairs(columns) do
-                        local res = resolve.resolve(compiled, p, lineage, attr, q.context)
+                        local res, resolve_err = resolve.resolve(compiled, p, lineage, attr, q.context)
+                        if not res then return nil, resolve_err end
                         if res.value ~= nil then values[attr.code] = res.value end
                     end
                     item.values = values
@@ -345,14 +347,17 @@ function M.explain(catalog_id: string, request: types.ExplainRequest): (types.Ex
         if err or not p then return nil, err end
         local lineage, lerr = product_repo.lineage(tx, catalog_id, p)
         if lerr or not lineage then return nil, lerr end
-        local r = resolve.resolve(compiled, p, lineage, attr, request.context)
+        local r, resolve_err = resolve.resolve(compiled, p, lineage, attr, request.context)
+        if not r then return nil, resolve_err end
+        local candidates, candidate_err = resolve.candidates(compiled, attr, request.context)
+        if not candidates then return nil, candidate_err end
         local findings: { [string]: { types.Finding } }? = nil
         if p.is_item == 1 then
             local ferr: error?
             findings, ferr = readiness(tx, catalog, p)
             if ferr then return nil, ferr end
         end
-        return { attribute = attr.code, candidates = resolve.candidates(compiled, attr, request.context),
+        return { attribute = attr.code, candidates = candidates,
             resolution = { state = r.state, value = r.value, source = r.source, ctx = r.ctx, owner = r.owner and r.owner.product_id or nil },
             findings = findings }, nil
     end)
