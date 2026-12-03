@@ -239,7 +239,7 @@ local function compile_fields(prev: types.Compiled?, decl: types.Declaration, ch
 end
 
 -- A process keeps its generation only while its codes still bind to the same field IDs.
-local function same_process_fields(p: types.Process, before: { [string]: types.Field }, after: { [string]: types.Field }): boolean
+local function same_process_fields(p: types.Process, before: { [string]: types.Field }, after: { [string]: types.Field }): (boolean, error?)
     local used: { [string]: boolean } = {}
     for _, code in ipairs(process.fields_used(p)) do used[code] = true end
     for _, state in ipairs(p.states) do
@@ -250,9 +250,13 @@ local function same_process_fields(p: types.Process, before: { [string]: types.F
         local release = state.release_when
         local source = release and release.approvals and release.approvals.from or state.awaiting
         if source and source.field then used[source.field] = true end
-        predicates.inspect(release and release.when, used, 1)
+        local _, err = predicates.inspect(release and release.when, used, 1)
+        if err then return false, err end
     end
-    for _, transition in ipairs(p.transitions) do predicates.inspect(transition.when, used, 1) end
+    for _, transition in ipairs(p.transitions) do
+        local _, err = predicates.inspect(transition.when, used, 1)
+        if err then return false, err end
+    end
     for code in pairs(used) do
         if (before[code] and before[code].id) ~= (after[code] and after[code].id) then return false end
     end
@@ -268,7 +272,11 @@ local function compile_processes(prev: types.Compiled?, decl: types.Declaration,
     for _, d in ipairs((decl.processes or {})) do
         local p, perr = process.compile(d, by_key, held[d.id], generation)
         if perr or not p then return nil, perr end
-        if p.generation ~= generation and not same_process_fields(p, before, by_key) then p.generation = generation end
+        if p.generation ~= generation then
+            local same, err = same_process_fields(p, before, by_key)
+            if err then return nil, err end
+            if not same then p.generation = generation end
+        end
         out[#out + 1] = p
     end
     return out, nil
