@@ -18,9 +18,11 @@ requests replayable.
 | `POST /work/boards/{id}/templates/instantiate` | Create one item from a version under an explicit Work idempotency key. |
 | `WorkListTemplates`, `WorkPublishTemplate`, `WorkArchiveTemplate`, `WorkInstantiateTemplate` | The same operations as agent tools; publish and archive require board ADMIN. |
 
-A request records the Work command it issued. A retry with the same key
-replays that result while Work retains the command's receipt; after the receipt
-is pruned the retry is refused with `template_replay_unavailable`. Templates
+A request records the Work command it issues. If a transient Work failure
+leaves the command uncommitted, callers and Automation can retry it immediately
+with the same key. A committed command replays its result while Work retains
+its receipt. After the receipt is pruned, a replay is refused with
+`template_replay_unavailable`. Templates
 reads Work only through `kickside.work:client` and the plugin feed, and keeps
 its own rows keyed by the exact Work attachment id. Disabling the plugin on a
 board closes its catalog to new work; deleting the board removes it.

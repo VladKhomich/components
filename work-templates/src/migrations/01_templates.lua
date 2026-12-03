@@ -12,12 +12,12 @@ local UP = {
         (attachment_id, archived, template_id, version) WHERE archived > 0]],
     [[CREATE TABLE kickside_work_templates_request (
         board_id text NOT NULL, actor_id text NOT NULL, key text NOT NULL,
-        request text NOT NULL, claimed_at bigint NOT NULL, seq bigint,
+        request text NOT NULL, claimed_at bigint, seq bigint,
         PRIMARY KEY (board_id, actor_id, key))]],
     [[CREATE INDEX kickside_work_templates_request_expiry ON kickside_work_templates_request
         (board_id, seq, actor_id, key) WHERE seq IS NOT NULL]],
     [[CREATE INDEX kickside_work_templates_claim_expiry ON kickside_work_templates_request
-        (claimed_at, board_id, actor_id, key) WHERE seq IS NULL]],
+        (claimed_at, board_id, actor_id, key) WHERE seq IS NULL AND claimed_at IS NOT NULL]],
     [[CREATE TABLE kickside_work_templates_retirement (
         id integer PRIMARY KEY CHECK (id = 1), cursor text NOT NULL)]],
 }

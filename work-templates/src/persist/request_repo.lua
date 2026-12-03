@@ -4,18 +4,25 @@ local json = require("json")
 local work = require("work")
 local M = {}
 local CLAIM_LEASE_MS = 60 * 1000
+type Stored = { request: work.ApplyRequest, encoded: string, released: boolean }
 
-function M.get(ex: db.Executor, board: string, actor: string, key: string): (work.ApplyRequest?, error?)
-    local rows, err = ex:query([[SELECT request FROM kickside_work_templates_request
+function M.get(ex: db.Executor, board: string, actor: string, key: string): (Stored?, error?)
+    local rows, err = ex:query([[SELECT request, CASE WHEN seq IS NULL AND claimed_at IS NULL THEN 1 ELSE 0 END AS released
+        FROM kickside_work_templates_request
         WHERE board_id = $1 AND actor_id = $2 AND key = $3]], { board, actor, key })
     if err or not rows or not rows[1] then return nil, err end
-    local request, decode_err = json.decode(rows[1].request :: string)
-    return request :: work.ApplyRequest?, decode_err
+    local row = rows[1]
+    local encoded = row.request :: string
+    local request, decode_err = json.decode(encoded)
+    if decode_err then return nil, decode_err end
+    return { request = request :: work.ApplyRequest, encoded = encoded, released = row.released == 1 }, nil
 end
 
 function M.claim(ex: db.Executor, board: string, actor: string, key: string, request: string, now: integer): (boolean?, error?)
     local result, err = ex:execute([[INSERT INTO kickside_work_templates_request (board_id, actor_id, key, request, claimed_at)
-        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (board_id, actor_id, key) DO NOTHING]], { board, actor, key, request, now })
+        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (board_id, actor_id, key) DO UPDATE SET claimed_at = excluded.claimed_at
+        WHERE kickside_work_templates_request.seq IS NULL AND kickside_work_templates_request.claimed_at IS NULL
+        AND kickside_work_templates_request.request = excluded.request]], { board, actor, key, request, now })
     return result and result.rows_affected == 1, err
 end
 
@@ -25,9 +32,15 @@ function M.complete(ex: db.Executor, board: string, actor: string, key: string, 
     return err == nil, err
 end
 
-function M.refused(ex: db.Executor, board: string, actor: string, key: string): (boolean, error?)
+function M.release(ex: db.Executor, board: string, actor: string, key: string, claimed_at: integer): (boolean, error?)
+    local _, err = ex:execute([[UPDATE kickside_work_templates_request SET claimed_at = NULL
+        WHERE board_id = $1 AND actor_id = $2 AND key = $3 AND seq IS NULL AND claimed_at = $4]], { board, actor, key, claimed_at })
+    return err == nil, err
+end
+
+function M.refused(ex: db.Executor, board: string, actor: string, key: string, claimed_at: integer): (boolean, error?)
     local _, err = ex:execute([[DELETE FROM kickside_work_templates_request
-        WHERE board_id = $1 AND actor_id = $2 AND key = $3 AND seq IS NULL]], { board, actor, key })
+        WHERE board_id = $1 AND actor_id = $2 AND key = $3 AND seq IS NULL AND claimed_at = $4]], { board, actor, key, claimed_at })
     return err == nil, err
 end
 
@@ -71,7 +84,7 @@ end
 
 function M.next_claim_deadline(ex: db.Executor): (integer?, error?)
     local rows, err = ex:query([[SELECT claimed_at FROM kickside_work_templates_request
-        WHERE seq IS NULL ORDER BY claimed_at LIMIT 1]])
+        WHERE seq IS NULL AND claimed_at IS NOT NULL ORDER BY claimed_at LIMIT 1]])
     return rows and rows[1] and (rows[1].claimed_at :: integer) + CLAIM_LEASE_MS, err
 end
 
