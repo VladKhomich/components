@@ -17,6 +17,7 @@ entries:
   imports:
     test: wippy.test:test
     session: app:session
+    job_wait: app:job_wait
 - name: pack_entries
   kind: security.policy
   groups:

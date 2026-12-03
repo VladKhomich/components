@@ -4,6 +4,7 @@ local scoped = require("scoped")
 local fixture = require("fixture")
 local identifiers = require("identifiers")
 local probe = require("probe")
+local steps = require("steps")
 local registry = require("registry")
 
 local PACK = "app.pack_catalog:kanban_pack"
@@ -13,6 +14,7 @@ local function install(admin: scoped.Session): string
     local result = assert(admin.call("create", {
         idempotency_key = fixture.fresh_prefix(), pack = PACK, starter = false,
     }))
+    steps.pack_done(result.job_id)
     return result.board_id :: string
 end
 
@@ -38,12 +40,17 @@ local function define()
             local request = { board_id = id, pack = NEXT, expected_generation = 1, key = "revoked" }
             paused = id
             probe.set_pause(id, "before_schema")
-            local _, interrupted = installer.call("pack_apply", request)
-            test.eq(assert(interrupted):details().code, "pack_test_interrupted")
+            local started = assert(installer.call("pack_apply", request))
+            steps.wait_for_job(started.job_id, function(job): boolean return job.last_error ~= nil end)
+            local locator = { operation_id = started.operation_id }
+            test.eq(assert(installer.call("move_status", locator, id)).error_code, "pack_test_interrupted")
             assert(owner.call("revoke", { subject_id = installer.id }, id))
             assert(owner.call("grant", { subject_id = installer.id, mask = 3 }, id))
             local _, denied = installer.call("pack_apply", request)
             test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            probe.set_pause(id, "ready")
+            steps.wait_for_slot(started.job_id)
+            test.eq(assert(owner.call("move_status", locator, id)).status, "failed")
             test.eq(assert(owner.call("get_schema", {}, id)).generation, 1)
         end)
 
@@ -54,12 +61,18 @@ local function define()
             local request = { board_id = id, pack = NEXT, expected_generation = 1, key = "view-race" }
             paused = id
             probe.set_pause(id, "before_schema")
-            local _, interrupted = admin.call("pack_apply", request)
-            test.eq(assert(interrupted):details().code, "pack_test_interrupted")
+            local started = assert(admin.call("pack_apply", request))
+            steps.wait_for_job(started.job_id, function(job): boolean return job.last_error ~= nil end)
+            local locator = { operation_id = started.operation_id }
+            test.eq(assert(admin.call("move_status", locator, id)).error_code, "pack_test_interrupted")
             assert(admin.call("save_view", { view_id = view_id, view = { type = "list", columns = { "note" } } }, id))
             probe.set_pause(id, "ready")
-            local _, conflict = admin.call("pack_apply", request)
-            test.eq(assert(conflict):kind(), errors.CONFLICT)
+            steps.wait_for_job(started.job_id, function(job): boolean
+                return type(job.last_error) == "string" and job.last_error:find("context subject version mismatch", 1, true) ~= nil
+            end)
+            local conflict = assert(admin.call("move_status", locator, id))
+            test.eq(conflict.status, "failed")
+            test.eq(conflict.error_code, "version_mismatch")
             test.eq(assert(admin.call("get_view", { view_id = view_id }, id)).view.columns[1], "note")
         end)
 
@@ -74,7 +87,8 @@ local function define()
             local result = assert(admin.call("pack_apply", {
                 board_id = id, pack = NEXT, expected_generation = 1, key = "automation-upgrade",
             }))
-            test.eq(result.status, "done")
+            steps.pack_done(result.job_id)
+            test.eq(assert(admin.call("move_status", { operation_id = result.operation_id }, id)).status, "done")
             local automation = assert(identifiers.resource(id, "automation", "stages"))
             local artifact = assert(admin.call("automation_artifact", { id = automation }))
             test.eq(artifact.spec.input.board_id, target.id)

@@ -5,9 +5,9 @@ Work Planning requires `kickside/work` 0.1.52 or newer for reads that stay
 consistent across index rebuilds.
 
 Install `kickside.work.planning:pack` through Work pack plan and apply. On a new
-board, Work board creation can install it in the same request. Installation
-requires board ADMIN. Agents can use Work's administration trait to list, plan,
-and apply the pack.
+board, Work board creation can queue the installation. Installation requires
+board ADMIN. Agents can list, plan, and apply the pack through Work's
+administration trait and follow its operation ID with WorkMoveStatus.
 
 Activating Planning adds the Sprint and Milestone types to the board. Both
 carry `planning_name`, `planning_start`, `planning_end`, and optional

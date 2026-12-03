@@ -55,10 +55,13 @@ function M.run(input: types.Input): (unknown, error?)
             if batch_err:kind() == errors.CONFLICT and (batch_err:details() or {}).code == "head_changed" then
                 batch_err = job_types.error_with_retryable(batch_err, true)
             end
-            local permanent = job_types.is_deterministic_kind(batch_err:kind()) or (batch_err:kind() == errors.INTERNAL and batch_err:retryable() == false)
+            local permanent = job_types.is_deterministic_kind(batch_err:kind())
+                or ((out.kind == "pack" or batch_err:kind() == errors.INTERNAL) and batch_err:retryable() == false)
             local current, cerr = owner(input.payload)
             if cerr or not current then return nil, cerr end
-            local rerr = operation_commands.update(current, permanent and "failed" or "running", (batch_err:details() or {}).code :: string?)
+            local details = batch_err:details() or {}
+            local code = details.code or (out.kind == "pack" and details.reason or nil)
+            local rerr = operation_commands.update(current, permanent and "failed" or "running", code :: string?)
             if rerr then return nil, rerr end
             return nil, batch_err
         end

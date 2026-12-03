@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { latestRequest } from '@kickside/ui-kit/latestRequest'
 import { computed, ref, watch, type Ref } from 'vue'
+import { work } from '../../api'
 import { availablePack, packChoice, planUpgrade, upgradeRequest, type PackPlan, type PackRequest, type PackResult } from '../../packs'
 import { formatApiError } from '../../transport'
 import type { Schema } from '../../types'
@@ -36,7 +37,7 @@ export function usePackReview(context: {
   const showPlan = ref(false), reviewError = ref('')
   const operation = ref<PackOperation>(), operationError = ref('')
   const result = computed(() => operation.value?.result)
-  const inProgress = computed(() => !!result.value && result.value.status !== 'done')
+  const inProgress = computed(() => result.value?.status === 'pending' || result.value?.status === 'running')
   const dirty = computed(() => !!request.value || context.schemaDirty())
   const canManage = computed(() => !busy.value && !dirty.value && !context.migrationPending() && !inProgress.value)
   const plan = computed(() => showPlan.value ? preview.value : undefined)
@@ -125,7 +126,7 @@ export function usePackReview(context: {
     const response = await settings.packApply(boardId, request, key)
     if (context.boardId() !== boardId) return
     operation.value = { request, key, result: response, draft }
-    await context.applied(response.generation, draft)
+    if (response.status === 'done') await context.applied(response.generation, draft)
   }
   async function apply() {
     if (!canApply.value || !reviewed.value) return false
@@ -139,18 +140,30 @@ export function usePackReview(context: {
       return false
     } finally { busy.value = false }
   }
-  async function continueInstallation() {
+  async function checkInstallation() {
     const pending = operation.value
-    if (!pending || !inProgress.value || busy.value || !context.authorized()) return
+    if (!pending || busy.value || !context.authorized()) return
+    const boardId = context.boardId()
     busy.value = true
     operationError.value = ''
-    try { await applyRequest(pending.request, pending.key, pending.draft) }
-    catch (e) { operationError.value = formatApiError(e, 'Could not continue the pack installation.') }
+    try {
+      if (pending.result.status === 'failed') {
+        await applyRequest(pending.request, pending.key, pending.draft)
+        return
+      }
+      const status = await work.packStatus(boardId, pending.result.operation_id)
+      if (operation.value !== pending || context.boardId() !== boardId) return
+      pending.result = { ...pending.result, ...status }
+      if (status.status === 'done') await context.applied(pending.result.generation, pending.draft)
+    }
+    catch (e) {
+      if (context.boardId() === boardId) operationError.value = formatApiError(e, 'Could not read the pack installation status.')
+    }
     finally { busy.value = false }
   }
   return {
     choices, loading, error, load, installing, installPack, installChoice, canManage, title, installed, upgradeAvailable, upgradeReason,
     request, preview, plan, reviewError, isReviewed, canApply, plugins, result, inProgress, operationError,
-    install, upgrade, review, apply, continueInstallation, changed, invalidate, clearReviewError, clear, reset,
+    install, upgrade, review, apply, checkInstallation, changed, invalidate, clearReviewError, clear, reset,
   }
 }

@@ -103,7 +103,8 @@ local function board(): (fixture.Handle, Call, string)
         pack = PACK, expected_generation = 1, key = "maintainer-pipeline-pack", starter = false,
     })
     assert(installed, steps.detail(install_err))
-    test.eq(installed.status, "done")
+    steps.pack_done(installed.job_id)
+    test.eq(steps.call(h, "move_status", { operation_id = installed.operation_id }).status, "done")
     local owner, owner_id = fixture.user(h, "member")
     assert(h.call("grant", { subject_id = owner_id, mask = 3 }))
     return h, owner, owner_id

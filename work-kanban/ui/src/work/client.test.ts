@@ -14,7 +14,9 @@ describe('the Work HTTP client', () => {
   })
 
   it('sends the exact packed create request, omitting a blank prefix and keeping the retry key', async () => {
-    const request = vi.fn(async () => ({ data: { success: true, data: { board_id: 'b', generation: 1 } } }))
+    const request = vi.fn(async ({ url }: { url: string }) => ({ data: { success: true,
+      data: url.endsWith('/move_status') ? { status: 'done' } : { board_id: 'b', generation: 1, operation_id: 'op' },
+    } }))
     const work = createWorkClient(request)
     const draft = newBoardRequest('  Delivery  ', '  ', '1.0.0', 'key')
     await work.createBoard(draft)
@@ -23,7 +25,8 @@ describe('the Work HTTP client', () => {
       title: 'Delivery', pack: kanbanPack, version: '1.0.0', starter: false, idempotency_key: 'key',
     }
     const call = { method: 'post', url: '/api/v1/work/boards', data }
-    expect(request.mock.calls).toEqual([[call], [call]])
+    const status = { method: 'post', url: '/api/v1/work/boards/b/move_status', data: { operation_id: 'op' } }
+    expect(request.mock.calls).toEqual([[call], [status], [call], [status]])
     expect(newBoardRequest('Delivery', ' OPS ', '1.0.0', 'key')).toEqual({ ...data, declaration: { key_prefix: 'OPS' } })
   })
 

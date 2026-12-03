@@ -266,6 +266,7 @@ entries:
     actors: app:actors
     fixture: app:fixture
     gateway: app:gateway_url
+    steps: app:steps
 - name: rows
   kind: library.lua
   meta:

@@ -25,7 +25,7 @@ change it. Enter or leaving the field saves the change, and Escape discards
 the draft. Work supplies the available transitions and field permissions.
 
 The **New board** dialog uses Work's board creation capability, installs
-`kickside.work.kanban:pack` version 1.0.0 and opens the created board.
+`kickside.work.kanban:pack` version 1.0.0 and opens the board after the pack job completes.
 The pack supplies the board app binding and creates an empty board. Work
 generates a key prefix when the dialog leaves it blank.
 

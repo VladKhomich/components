@@ -497,6 +497,7 @@ entries:
     scoped: app:scoped
     fixture: app:fixture
     probe: app:pack_pause_fixture
+    steps: app:steps
 
 - name: stage_runs_test
   kind: function.lua

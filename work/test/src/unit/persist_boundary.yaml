@@ -15,6 +15,7 @@ entries:
     clock: kickside.work.domain:clock
     fixture: app:fixture
     scoped: app:scoped
+    steps: app:steps
 - name: persist_configuration_test
   kind: function.lua
   meta: {type: test, suite: kickside_work}

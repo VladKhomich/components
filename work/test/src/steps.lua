@@ -201,6 +201,12 @@ function M.wait_for_slot(id: string)
     end)
 end
 
+function M.pack_done(id: string)
+    M.wait_for_slot(id)
+    local job = assert(jobs.get_job(id))
+    assert(job.status == "pending" and job.last_error == nil, json.encode(job))
+end
+
 function M.board_job(board_id: string, job_type: string): string
     local found = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, { job_type = job_type }, 1))
     return assert(found[1], "missing " .. job_type .. " job for " .. board_id).id

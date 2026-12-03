@@ -396,7 +396,7 @@ type SchemaResult = { generation: integer, class: string, changes: { SchemaChang
 type SchemaPlanResult = { generation: integer, class: string, changes: { SchemaChange }, refused: { SchemaChange }, migration: string? }
 type ResumeMigrationRequest = { board_id: string }
 type ResumeMigrationResult = { resumed: boolean, job_id: string }
-type CreateResult = { board_id: string, title: string, generation: integer?, replayed: boolean }
+type CreateResult = { board_id: string, title: string, generation: integer?, operation_id: string?, job_id: string?, replayed: boolean }
 type BoardSummary = {
     access: BoardAccess, ui_app: string?,
     board_id: string, title: string, description: string, icon: string, key_prefix: string?, item_count: integer?, open_count: integer?, completed_count: integer?, trashed_count: integer?, generation: integer?, status: string?,
@@ -407,7 +407,7 @@ type ConfigureRequest = { trace_context: TraceContext?, board_id: string, plugin
 type ConfigureResult = { attachment_id: string, seq: integer?, as_of: integer? }
 type BulkRequest = { board_id: string, key: string, query: QueryRequest, ops_template: { Op } }
 type OperationLocator = { deadline: string?, board_id: string, operation_id: string?, bulk_id: string?, move_id: string? }
-type OperationStatus = { bulk_id: string?, move_id: string?, job_id: string, status: string, total: integer, processed: integer,
+type OperationStatus = { bulk_id: string?, move_id: string?, operation_id: string?, job_id: string, status: string, total: integer, processed: integer,
     applied: integer, unchanged: integer, invalid: integer, denied: integer, conflict: integer, unavailable: integer, error_code: string?, item: string?, items: { string }? }
 type MoveMap = { type: { [string]: string }?, state: { [string]: string }?, fields: { [string]: string | boolean }?, relations: { [string]: string }? }
 type MoveRequest = { board_id: string, item: string, to_board: string, key: string?, map: MoveMap }

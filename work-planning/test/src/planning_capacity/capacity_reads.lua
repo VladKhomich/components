@@ -187,8 +187,9 @@ local function define()
                 item_types = { { id = "epic", process = "delivery", fields = { "title", "due_date", "progress" } } },
                 processes = { { id = "delivery", initial = "open", states = { { id = "open", category = "started" } } } },
             })
-            assert(h.call("pack_apply", { pack = PACK, expected_generation = 1, key = "planning",
-                plugin_configs = { [PLUGIN] = { epic_types = { "epic" }, epic_due_field = "due_date" } } }))
+            local started = steps.call(h, "pack_apply", { pack = PACK, expected_generation = 1, key = "planning",
+                plugin_configs = { [PLUGIN] = { epic_types = { "epic" }, epic_due_field = "due_date" } } })
+            steps.wait_for_job(started.job_id :: string, true)
             local fields = assert(report(admin, "roadmap", { board_id = h.id })).types
             test.eq(fields.epic.start, "planning_start")
             test.eq(fields.epic.finish, "due_date")

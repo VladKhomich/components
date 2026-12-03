@@ -16,6 +16,7 @@ local SPRINTS = "kickside.work.planning:sprints"
 local function create_board(admin: scoped.Session): fixture.Handle
     local created, err = admin.call("create", { idempotency_key = uuid.v4(), pack = PACK })
     assert(created, steps.detail(err))
+    steps.wait_for_job(created.job_id, true)
     local id = created.board_id :: string
     return { id = id, prefix = assert(admin.call("get_schema", {}, id)).key_prefix :: string, actor = admin.actor, executor = admin,
         call = function(method: string, request: unknown): (unknown, error?) return admin.call(method, request, id) end }
@@ -215,7 +216,9 @@ local function define()
             assert(plan, steps.detail(err))
             test.eq(#plan.conflicts, 0)
             test.eq(plan.generation, 2)
-            test.eq(assert(admin.call("pack_apply", request)).status, "done")
+            local started = assert(admin.call("pack_apply", request))
+            steps.wait_for_job(started.job_id, true)
+            test.eq(assert(admin.call("move_status", { operation_id = started.operation_id }, request.board_id)).status, "done")
             local schema = assert(board.call("get_schema", {}))
             local fields = assert(find(schema.compiled.item_types, "bug", "id")).fields
             test.eq(table.concat(fields, ","), "title,planning_sprint,planning_milestone")
@@ -517,8 +520,10 @@ local function define()
             local owner = scoped.admin("app:work_agent_tools")
             local board = scoped.board(owner, { key_prefix = fixture.fresh_prefix() })
             local schema = steps.call(board, "get_schema", {})
-            test.eq(assert(board.call("pack_apply", { pack = PACK, expected_generation = schema.generation,
-                key = "planning-trait" })).status, "done")
+            local started = steps.call(board, "pack_apply", { pack = PACK, expected_generation = schema.generation,
+                key = "planning-trait" })
+            steps.wait_for_job(started.job_id :: string, true)
+            test.eq(steps.call(board, "move_status", { operation_id = started.operation_id }).status, "done")
             local executor = funcs.new():with_actor(owner.actor):with_scope(owner.scope)
             local agent, err = executor:call("app:compile_work_agent", { board_id = board.id })
             assert(agent, steps.detail(err))

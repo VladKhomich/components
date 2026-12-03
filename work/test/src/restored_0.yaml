@@ -14,3 +14,4 @@ entries:
     scoped: app:scoped
     fixture: app:fixture
     probe: app:pack_pause_fixture
+    steps: app:steps

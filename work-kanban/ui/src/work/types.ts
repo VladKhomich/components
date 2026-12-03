@@ -72,5 +72,6 @@ export interface CreateBoardResult {
   board_id: string
   title: string
   generation?: number
+  operation_id?: string
   replayed: boolean
 }

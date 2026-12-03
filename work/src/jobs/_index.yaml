@@ -400,6 +400,7 @@ entries:
   - registry
   - time
   imports:
+    operation_status: kickside.work.domain:operations
     job_types: kickside.core.jobs:types
     outcomes: kickside.work.domain:outcomes
     threads: kickside.work.command:threads

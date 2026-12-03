@@ -486,7 +486,6 @@ entries:
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:schema_output_publish
-    - kickside.work.security:pack_batch_call
 - name: update
   kind: function.lua
   meta:
@@ -738,7 +737,6 @@ entries:
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
-    - kickside.work.security:pack_batch_call
 - name: pack_fleet
   kind: function.lua
   source: file://packs.lua

@@ -108,7 +108,7 @@ local function define()
             local pack = { pack = NS .. "pack", expected_generation = 1 }
             test.eq(call(h, "pack_plan", pack).version, "1.0.0")
             pack.key = "install-change-review"
-            call(h, "pack_apply", pack)
+            steps.pack_done(call(h, "pack_apply", pack).job_id)
             steps.wait_for("Change Review pack view", function(): boolean
                 return #call(h, "list_views", {}).views == 1
             end)

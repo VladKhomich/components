@@ -459,20 +459,6 @@ entries:
   meta: {private: true, service_only: true}
   policy: {resources: [set_meta, delete], actions: [contract.call], effect: allow}
 
-- name: pack_batch_call
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.binding:create
-    - kickside.work.binding:pack_apply
-  policy:
-    resources:
-    - kickside.work.jobs:operation_batch
-    actions: funcs.call
-    effect: allow
-
 - name: plugin_rebuild_call
   kind: security.policy
   meta: { private: true, service_only: true, producers: [kickside.work.binding:configure_plugin] }

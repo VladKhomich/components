@@ -260,7 +260,13 @@ local function cases()
                 plugin_configs = { ["app:ui_plugin"] = { threshold = 2 } } }
             test.not_nil(call("WorkPackPlan", request).digest)
             request.key = uuid.v4()
-            test.eq(call("WorkPackApply", request).status, "done")
+            local started = call("WorkPackApply", request)
+            local status
+            wait_for_job(empty.board_id, function(): boolean
+                status = call("WorkMoveStatus", { board_id = empty.board_id, operation_id = started.operation_id })
+                return status.status == "done" or status.status == "failed"
+            end)
+            test.eq(status.status, "done", json.encode(status))
             test.not_nil(call("WorkConfigurePlugin", { board_id = empty.board_id, plugin = "app:ui_plugin", config = { threshold = 3 } }).attachment_id)
             test.eq(call("WorkListPackBoards", { pack = request.pack }).boards[1].board_id, empty.board_id)
         end)

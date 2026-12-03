@@ -28,6 +28,7 @@ function M.until_ready(owner_id: string, check: () -> boolean): boolean
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
     local seen = snapshot(ids)
+    ready = check()
     while not ready do
         if channel.select({ ticks:case_receive(), until_at:case_receive() }).channel == until_at then break end
         local current = snapshot(ids)

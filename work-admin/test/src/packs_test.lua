@@ -4,13 +4,26 @@ local session = require("session")
 local json = require("json")
 local uuid = require("uuid")
 local registry = require("registry")
+local job_wait = require("job_wait")
 type Map = { [string]: unknown }
 local function path(id: string, method: string): string return "/work/boards/" .. id .. "/" .. method end
+local function installed(owner: session.Session, board_id: string, operation_id: string)
+    local status: Map = {}
+    assert(job_wait.until_ready(board_id, function(): boolean
+        local reply = owner.post(path(board_id, "move_status"), { operation_id = operation_id })
+        test.eq(reply.status, 200, json.encode(reply.body))
+        status = reply.body.data
+        return status.status == "done" or status.status == "failed"
+    end), "pack operation did not settle")
+    test.eq(status.status, "done", json.encode(status))
+end
 local function create(owner: session.Session, pack: string?, starter: boolean): string
     local reply = owner.post("/work/boards", { title = "Packed board", pack = pack, starter = starter,
         declaration = { key_prefix = "P" .. uuid.v4():gsub("-", ""):sub(1, 8):upper() }, idempotency_key = (uuid.v4()) })
     test.eq(reply.status, 200, json.encode(reply.body))
-    return reply.body.data.board_id :: string
+    local created = reply.body.data
+    if pack then installed(owner, created.board_id, created.operation_id) end
+    return created.board_id :: string
 end
 local function cases()
     test.describe("pack wizard and upgrade HTTP requests", function()
@@ -94,7 +107,10 @@ local function cases()
                 plugin_configs = { ["app:ui_plugin"] = { threshold = 7 } }, idempotency_key = uuid.v4() }
             local created = owner.post("/work/boards", request)
             test.eq(created.status, 200, json.encode(created.body))
-            test.eq(owner.post("/work/boards", request).body.data.board_id, created.body.data.board_id)
+            local replay = owner.post("/work/boards", request).body.data
+            test.eq(replay.board_id, created.body.data.board_id)
+            test.eq(replay.operation_id, created.body.data.operation_id)
+            installed(owner, created.body.data.board_id, created.body.data.operation_id)
             local view = owner.post(path(created.body.data.board_id, "get_schema"), {}).body.data
             test.eq(view.plugins[1].plugin, "app:ui_plugin"); test.eq(view.plugins[1].config.threshold, 7)
             local id = create(owner, nil, false)
@@ -103,7 +119,8 @@ local function cases()
             local planned = owner.post(path(id, "pack_plan"), install)
             test.eq(planned.status, 200, json.encode(planned.body)); test.eq(#planned.body.data.refused, 0)
             local applied = owner.post(path(id, "pack_apply"), install)
-            test.eq(applied.status, 200, json.encode(applied.body)); test.eq(applied.body.data.status, "done")
+            test.eq(applied.status, 200, json.encode(applied.body))
+            installed(owner, id, applied.body.data.operation_id)
             local installed = owner.post(path(id, "get_schema"), {}).body.data
             test.eq(installed.pack.id, "app.pack_catalog:configured_pack"); test.eq(installed.plugins[1].config.threshold, 9)
         end)
@@ -135,7 +152,9 @@ local function cases()
                 request.key = uuid.v4()
                 test.eq(reader.post(path(id, "pack_apply"), request).status, 403)
                 local applied = owner.post(path(id, "pack_apply"), request)
-                test.eq(applied.status, 200, json.encode(applied.body)); test.eq(applied.body.data.status, "done")
+                test.eq(applied.status, 200, json.encode(applied.body))
+                installed(owner, id, applied.body.data.operation_id)
+                test.eq(reader.post(path(id, "move_status"), { operation_id = applied.body.data.operation_id }).status, 403)
                 local after = owner.post(path(id, "get_schema"), {}).body.data
                 test.eq(after.pack.version, "2.0.0"); test.is_false(after.outdated)
                 test.eq(after.declaration.fields[1].title, "Pack title")

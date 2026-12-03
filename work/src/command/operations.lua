@@ -35,7 +35,7 @@ function M.get(board_id: string, id: string?, kind: string?, key: string?): (wor
 end
 
 function M.owner(request: work_types.OperationLocator, kind: string): (work_types.OperationRow?, error?)
-    local err = writer.require_access(request.board_id, writer.write_access())
+    local err = writer.require_access(request.board_id, kind == "pack" and writer.admin_access() or writer.write_access())
     if err then return nil, err end
     local owner, oerr = M.get(request.board_id, request.operation_id or request.bulk_id or request.move_id, nil, nil)
     if oerr then return nil, oerr end

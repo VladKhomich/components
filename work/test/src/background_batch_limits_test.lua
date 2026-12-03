@@ -104,11 +104,13 @@ local function define()
             end
             local request = { pack = "app.pack_catalog:kanban_next_pack", key = "one-step", expected_generation = 1 }
             local started = steps.call(h, "pack_apply", request)
-            test.eq(started.status, "running")
+            test.is_true(({ pending = true, running = true, done = true })[started.status] == true)
             local job_id = started.job_id :: string
             steps.wait_for_slot(job_id)
             test.is_true(assert(jobs.get_job(job_id)).execution_seq >= 2)
-            test.eq(steps.call(h, "pack_apply", request).status, "done")
+            local replay = steps.call(h, "pack_apply", request)
+            test.eq(replay.status, "done")
+            test.eq(replay.operation_id, started.operation_id)
             test.eq(steps.call(h, "get_schema", {}).pack.version, "2.0.0")
         end)
         test.it("validates install throughput controls and preserves defaults",function()

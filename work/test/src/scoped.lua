@@ -10,6 +10,7 @@ local http_client = require("http_client")
 local gateway = require("gateway")
 local actors = require("actors")
 local fixture = require("fixture")
+local steps = require("steps")
 
 local M = {}
 
@@ -73,7 +74,9 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     local created, err = session.call("create", { idempotency_key = (uuid.v4()), title = "Scoped board",
         declaration = first, pack = pack })
     assert(not err, tostring(err))
-    local board_id = (created :: Json).board_id :: string
+    local result = created :: Json
+    if pack then steps.pack_done(result.job_id :: string) end
+    local board_id = result.board_id :: string
     return {
         id = board_id, prefix = prefix, actor = session.actor, executor = session,
         call = function(op: string, request: unknown): (unknown, error?) return session.call(op, request, board_id) end,

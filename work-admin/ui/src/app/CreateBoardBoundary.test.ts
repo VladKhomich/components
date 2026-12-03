@@ -21,13 +21,18 @@ it('sends the wizard create body through the declared HTTP boundary then updates
   expect(w.emitted('created')).toEqual([['created']]); w.unmount()
 })
 
-it('includes exact initial plugin configuration in the packed creation HTTP body', async () => {
+it('sends exact plugin configuration and opens the board after pack installation', async () => {
+  let statusReads = 0
   const { default: SelectButton } = await import('primevue/selectbutton')
   vi.mocked(api.get).mockResolvedValue({ data: { success: true, data: { packs: [{ id: 'app:pack', title: 'Delivery', version: '1.0.0', icon: '', description: '', requires: ['app:plugin'], plugins: [{ plugin: 'app:plugin', installed: true, title: 'Delivery setup', config_schema: { type: 'object', properties: { folder: { type: 'string', title: 'Folder' } } } }] }] } } })
   vi.mocked(api.post).mockImplementation(async (path: string, body: unknown) => {
+    if (path === '/api/v1/work/boards/configured/move_status') {
+      expect(body).toEqual({ operation_id: 'installation' })
+      return { data: { success: true, data: { status: ++statusReads === 1 ? 'pending' : 'done' } } }
+    }
     expect(path).toBe('/api/v1/work/boards')
     expect(body).toEqual({ title: 'Configured board', declaration: { key_prefix: 'WORK' }, idempotency_key: expect.any(String), pack: 'app:pack', version: '1.0.0', starter: false, plugin_configs: { 'app:plugin': { folder: 'Documents' } } })
-    return { data: { success: true, data: { board_id: 'configured' } } }
+    return { data: { success: true, data: { board_id: 'configured', operation_id: 'installation' } } }
   })
   const w = mount(CreateBoard, { props: { visible: true } }); await flushPromises()
   await w.get('#board-title').setValue('Configured board'); await w.get('form').trigger('submit')
@@ -36,5 +41,8 @@ it('includes exact initial plugin configuration in the packed creation HTTP body
   const form = schemaForm(w)
   await form.change({ folder: 'Documents' }); await form.report()
   await w.get('form').trigger('submit'); await flushPromises()
-  expect(w.emitted('created')).toEqual([['configured']]); w.unmount()
+  expect(w.emitted('created')).toBeUndefined()
+  await vi.waitFor(() => expect(w.emitted('created')).toEqual([['configured']]))
+  expect(statusReads).toBe(2)
+  w.unmount()
 })

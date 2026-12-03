@@ -37,8 +37,9 @@ function M.board(caller)
         } } },
         visibility = { field = "visibility_level", bypass = "admin", levels = { { id = "private", holders = {} } } },
     })
-    assert(h.call("pack_apply", { pack = M.PACK, expected_generation = 1, key = "planning",
-        plugin_configs = { [M.PLUGIN] = { issue_types = { "task" }, points_field = "estimate" } } }))
+    local started = steps.call(h, "pack_apply", { pack = M.PACK, expected_generation = 1, key = "planning",
+        plugin_configs = { [M.PLUGIN] = { issue_types = { "task" }, points_field = "estimate" } } })
+    steps.wait_for_job(started.job_id :: string, true)
     return h
 end
 

@@ -56,6 +56,20 @@ local function draft(title: string): Map
     return { idempotency_key = (uuid.v4()), title = title, pack = PACK, version = "1.0.0", starter = false }
 end
 
+local function installed(owner, created: Map): string
+    local board = created.board_id :: string
+    local status: Map = {}
+    assert(job_wait.until_ready(board, function(): boolean
+        status = ok(owner.http("POST", BOARDS .. "/" .. board .. "/move_status", { operation_id = created.operation_id }))
+        return status.status == "done" or status.status == "failed"
+    end), "pack operation did not settle")
+    test.eq(status.status, "done", json.encode(status))
+    return board
+end
+local function create_board(owner, title: string): string
+    return installed(owner, ok(owner.http("POST", BOARDS, draft(title))))
+end
+
 local function apply(owner, board: string, op: Map): Map
     local reply = ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply", { ops = { op }, mode = "atomic" }))
     return reply.outcomes[1] :: Map
@@ -92,9 +106,9 @@ local function define()
 
         test.it("creates the Kanban pack without activating plugins or declaring planning periods", function()
             local owner = session("admin")
-            local board = ok(owner.http("POST", BOARDS, {
+            local board = installed(owner, ok(owner.http("POST", BOARDS, {
                 idempotency_key = (uuid.v4()), title = "Independent Kanban", pack = PACK, version = "1.0.0",
-            })).board_id :: string
+            })))
             local schema = ok(owner.http("POST", BOARDS .. "/" .. board .. "/get_schema", {}))
             for _, kind in ipairs(schema.compiled.item_types) do
                 test.is_true(kind.id ~= "sprint" and kind.id ~= "milestone", kind.id)
@@ -134,11 +148,12 @@ local function define()
             local member = session("member")
             local request = draft("Delivery")
             local first = ok(admin.http("POST", BOARDS, request))
-            local board = first.board_id :: string
+            local board = installed(admin, first)
             local replay = ok(admin.http("POST", BOARDS, request))
             test.eq(replay.board_id, board)
             test.eq(replay.replayed, true)
-            local second = ok(admin.http("POST", BOARDS, draft("Operations"))).board_id :: string
+            test.eq(replay.operation_id, first.operation_id)
+            local second = create_board(admin, "Operations")
             local first_page = ok(admin.http("GET", BOARDS .. SCOPE .. "&limit=1"))
             test.eq(#first_page.boards, 1)
             test.not_nil(first_page.next)
@@ -170,7 +185,7 @@ local function define()
 
         test.it("runs grouped Work queries and renders search placement changes", function()
             local owner = session("admin")
-            local board = ok(owner.http("POST", BOARDS, draft("Grouped items"))).board_id :: string
+            local board = create_board(owner, "Grouped items")
             ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
                 declaration = { plugins = { { use = PLANNING }, { use = SEARCH }, { use = "test.kanban:search_plugin" } },
                     scopes = { "kickside.work.search:text" } },
@@ -215,7 +230,7 @@ local function define()
 
         test.it("uses the Time binding in a Kanban scope filter", function()
             local owner = session("admin")
-            local board = ok(owner.http("POST", BOARDS, draft("Logged time"))).board_id :: string
+            local board = create_board(owner, "Logged time")
             local path = BOARDS .. "/" .. board
             local plugin = "kickside.work.time:plugin"
             ok(owner.http("POST", path .. "/apply_schema", {
@@ -243,7 +258,7 @@ local function define()
 
         test.it("admits only readable items into counts, cursor pages and linked endpoints", function()
             local owner, reader = session("admin"), session("member")
-            local board = ok(owner.http("POST", BOARDS, draft("Access controls"))).board_id :: string
+            local board = create_board(owner, "Access controls")
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", {}))
             local epic

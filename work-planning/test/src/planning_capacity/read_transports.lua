@@ -24,8 +24,9 @@ local function board(admin, reader)
         item_types = { { id = "epic", process = "delivery", fields = { "title", "due_date" } } },
         processes = { { id = "delivery", initial = "open", states = { { id = "open", category = "backlog" } } } },
     })
-    assert(h.call("pack_apply", { pack = PLANNING .. "pack", expected_generation = 1, key = "planning",
-        plugin_configs = { [PLANNING .. "plugin"] = { epic_types = { "epic" }, epic_due_field = "due_date" } } }))
+    local started = steps.call(h, "pack_apply", { pack = PLANNING .. "pack", expected_generation = 1, key = "planning",
+        plugin_configs = { [PLANNING .. "plugin"] = { epic_types = { "epic" }, epic_due_field = "due_date" } } })
+    steps.wait_for_job(started.job_id :: string, true)
     assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
     local schema = steps.call(h, "get_schema", {})
     assert(h.call("apply_schema", {

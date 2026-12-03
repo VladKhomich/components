@@ -93,7 +93,10 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     return surface(resumed)
 end
 function M.status(request: domain.OperationLocator): (domain.OperationStatus?, error?)
-    local owner, err = operation_commands.owner(request, "move")
+    if request.move_id and request.operation_id then
+        return nil, failure.invalid("supply one operation id")
+    end
+    local owner, err = operation_commands.owner(request, request.operation_id and "pack" or "move")
     if err or not owner then return nil, err end
     return surface(owner)
 end

@@ -421,11 +421,12 @@ onUnmounted(() => { stop(); beginRead(); beginReview(); beginCounts(); pack.inva
 
           <div v-if="authorized && schema" class="work-settings-body">
             <section v-if="pack.result" class="work-notice work-stack work-tight" aria-label="Pack installation">
-              <p v-if="pack.inProgress" role="status">Pack installation status <strong>{{ humanize(pack.result.status) }}</strong></p>
-              <p v-else role="status">Pack applied.</p>
+              <p v-if="pack.result.status === 'done'" role="status">Pack applied.</p>
+              <p v-else role="status">Pack installation status <strong>{{ humanize(pack.result.status) }}</strong></p>
               <p class="work-small">Operation <code>{{ pack.result.operation_id }}</code> · Job <code>{{ pack.result.job_id }}</code></p>
+              <p v-if="pack.result.error_code" class="work-small">Error code <code>{{ pack.result.error_code }}</code></p>
               <p v-if="pack.operationError" class="kx-err" role="alert">{{ pack.operationError }}</p>
-              <div v-if="pack.inProgress"><Button label="Continue pack installation" severity="secondary" outlined :loading="busy" :disabled="busy" @click="pack.continueInstallation" /></div>
+              <div v-if="pack.inProgress || pack.result.status === 'failed'"><Button :label="pack.inProgress ? 'Check pack status' : 'Retry pack installation'" severity="secondary" outlined :loading="busy" :disabled="busy" @click="pack.checkInstallation" /></div>
             </section>
             <p v-if="stale" class="work-notice" role="alert">Someone saved new settings while you were editing. Discard this draft to load their changes.</p>
             <div v-if="migrationPending" class="work-notice">

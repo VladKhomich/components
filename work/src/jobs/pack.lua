@@ -10,6 +10,7 @@ local component = require("component")
 local registry = require("registry")
 local identifiers = require("identifiers")
 local operation_commands = require("operation_commands")
+local operation_status = require("operation_status")
 local commands = require("commands")
 local values = require("values")
 local clock = require("clock")
@@ -24,7 +25,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
     local plan = owner.data.plan :: commands.StoredPackPlan
-    local total = 1 + #plan.views + #plan.automations + 1 + (owner.data.starter and 1 or 0)
+    local total = operation_status.pack_steps(owner)
     local through = math.min(owner.processed + settings.pack_steps_per_run, total)
     while owner.processed < through do
         if owner.deadline and clock.passed(owner.deadline, time.now()) then return false, nil end

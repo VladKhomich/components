@@ -14,7 +14,7 @@ class n extends e {
     };
   }
   static get vueConfig() {
-    return { lazyConfig: () => import("./kanban-page-tS_3WA0U.js").then((a) => a.L).then((a) => a.config), mountLifecycle: !0 };
+    return { lazyConfig: () => import("./kanban-page-VhyC4Gw8.js").then((a) => a.L).then((a) => a.config), mountLifecycle: !0 };
   }
 }
 async function x() {

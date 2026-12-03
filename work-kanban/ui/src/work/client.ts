@@ -18,11 +18,11 @@ export class WorkError extends Error {
   readonly code?: string
   readonly retryable: boolean
 
-  constructor(body?: Failure, readonly status?: number) {
-    super(status === 403 ? 'You do not have access to do that.'
+  constructor(body?: Failure, readonly status?: number, message?: string) {
+    super(message ?? (status === 403 ? 'You do not have access to do that.'
       : status === 404 ? 'That board or issue is no longer available.'
       : status ? 'Work could not complete the request. Try again.'
-      : 'Could not reach Work. Check your connection and try again.')
+      : 'Could not reach Work. Check your connection and try again.'))
     this.name = 'WorkError'
     this.code = body?.code ?? body?.details?.code ?? body?.kind
     this.retryable = body?.retryable ?? body?.details?.retryable ?? (status === undefined || status >= 500)
@@ -70,7 +70,21 @@ export function createWorkClient(request: Request) {
       return read('get', `${base}/boards?${scope}${continuation}`)
     },
     packs: () => read<PackCatalog>('get', `${base}/packs`),
-    createBoard: (body: CreateBoardRequest) => read<CreateBoardResult>('post', `${base}/boards`, body),
+    async createBoard(body: CreateBoardRequest): Promise<CreateBoardResult> {
+      const created = await read<CreateBoardResult>('post', `${base}/boards`, body)
+      if (!created.operation_id) return created
+      const deadline = Date.now() + 30_000
+      do {
+        const result = await boardRead<{ status: string; error_code?: string }>(
+          created.board_id, 'move_status', { operation_id: created.operation_id })
+        if (result.status === 'done') return created
+        if (result.status === 'failed' || result.status === 'cancelled') {
+          throw new WorkError({ code: result.error_code }, 422, 'Pack installation did not complete.')
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      } while (Date.now() < deadline)
+      throw new WorkError({ retryable: true }, undefined, 'The pack is still installing. Retry to check its progress.')
+    },
     schema: (board: string) => boardRead<BoardSchema>(board, 'get_schema', { include_extensions: true }),
     boardRead,
     runView: <T>(id: string, body: unknown) => read<T>('post', `${base}/views/${encodeURIComponent(id)}/run`, body),

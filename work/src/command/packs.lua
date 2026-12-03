@@ -5,7 +5,6 @@ local receipts = require("receipts")
 local operation_commands = require("operation_commands")
 local failure = require("failure")
 local writer = require("writer")
-local funcs = require("funcs")
 local jobs = require("jobs")
 local operations = require("operations")
 local plugin_lifecycle = require("plugin_lifecycle")
@@ -48,11 +47,12 @@ function M.apply(request: work_types.PackRequest): (work_types.PackResult?, erro
         if oerr or not owner then return nil, oerr end
     end
     if owner.actor_id ~= writer.actor_id() then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "pack installation belongs to its installing admin", details = { code = "operation_identity_mismatch" } }) end
-    if owner.status ~= "done" then
-        local _, err = funcs.call("kickside.work.jobs:operation_batch", { board_id = request.board_id, operation_id = owner.operation_id })
+    if owner.status == "failed" then
+        owner, oerr = operation_commands.resume(owner)
+        if oerr or not owner then return nil, oerr end
+    elseif owner.status ~= "done" then
         local _, werr = jobs.wake_job(owner.job_id, { control = true, ensure_due = true })
         if werr then return nil, werr end
-        if err then return nil, err end
     end
     local current, rerr = operation_commands.get(request.board_id, owner.operation_id, nil, nil)
     if rerr or not current then return nil, rerr end

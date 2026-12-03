@@ -30,7 +30,7 @@ async function fixture(mode: string, missing = false, width = 1500, input: { has
   page.setDefaultTimeout(5000)
   const errors: string[] = [], requests: { path: string; body: Record<string, unknown> }[] = []
   page.on('pageerror', e => errors.push(e.message))
-  let view = schema(), hold = false, held: Route | undefined, createdTitle = '', description = '', discoveryAttempts = 0, packApplies = 0
+  let view = schema(), hold = false, held: Route | undefined, createdTitle = '', description = '', discoveryAttempts = 0
   let boardTitle = 'Delivery', boardApp: string | undefined
   const plugin = {
     plugin: 'fixture:enhancements', title: 'Board enhancements', description: 'Adds tools for planning and tracking work on this board.',
@@ -93,9 +93,11 @@ async function fixture(mode: string, missing = false, width = 1500, input: { has
       automations: [{ id: 'review-notification' }], traits: ['app:review_trait'], plugins: [plugin.plugin],
     })
     if (path.endsWith('/pack_apply')) {
-      packApplies++
+      return reply({ operation_id: 'operation-12', job_id: 'job-34', status: 'pending', generation: 2 })
+    }
+    if (path.endsWith('/move_status')) {
       view = { ...view, generation: 2 }
-      return reply({ operation_id: 'operation-12', job_id: 'job-34', status: packApplies === 1 ? 'pending' : 'done', generation: 2 })
+      return reply({ operation_id: 'operation-12', status: 'done' })
     }
     if (path.endsWith('/state_counts')) return reply({ task: { todo: 2, doing: 1 } })
     if (path.endsWith('/configure_plugin')) {
@@ -856,7 +858,7 @@ it('retries pack discovery inside New board and explains an invalid pack', async
   } finally { await page.close() }
 }, 30000)
 
-it('recovers pack discovery and continues the frozen operation with the same key', async () => {
+it('recovers pack discovery and checks the accepted operation by id', async () => {
   const { page, requests } = await fixture('install-pack')
   try {
     await page.getByRole('button', { name: 'Install pack', exact: true }).click()
@@ -871,12 +873,13 @@ it('recovers pack discovery and continues the frozen operation with the same key
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click()
     const operation = page.getByRole('region', { name: 'Pack installation' })
     for (const text of ['Pending', 'operation-12', 'job-34']) await operation.getByText(text, { exact: true }).waitFor()
-    await operation.getByRole('button', { name: 'Continue pack installation' }).click()
+    await operation.getByRole('button', { name: 'Check pack status' }).click()
     await operation.getByText('Pack applied.', { exact: true }).waitFor()
     const applied = requests.filter(r => r.path.endsWith('/pack_apply'))
-    expect(applied).toHaveLength(2)
+    expect(applied).toHaveLength(1)
     expect(applied[0].body.key).toEqual(expect.any(String))
-    expect(applied[0].body).toEqual(applied[1].body)
+    expect(requests.filter(r => r.path.endsWith('/move_status')).map(r => r.body))
+      .toEqual([{ operation_id: 'operation-12' }])
   } finally { await page.close() }
 }, 30000)
 

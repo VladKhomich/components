@@ -112,34 +112,29 @@ function M.create(input: domain.CreateRequest): (domain.CreateResult?, error?)
     local completed = held.context and held.context.work_creation_result
     if completed then
         local result = completed :: domain.CreateResult
-        return { board_id = result.board_id, title = result.title, generation = result.generation, replayed = true }, nil
+        return { board_id = result.board_id, title = result.title, generation = result.generation,
+            operation_id = result.operation_id, job_id = result.job_id, replayed = true }, nil
     end
 
     local client, client_err = read_threads.open()
     if client_err or not client then return nil,client_err end
     local _, converge_err = client:ensure_thread({component_id=board_id,impl_id=consts.BOARD_IMPL,thread_class=consts.THREAD_CLASS})
     if converge_err then return nil,converge_err end
-    local generation: integer? = nil
+    local result: domain.CreateResult = { board_id = board_id, title = title, replayed = found == true }
     if input.pack then
         local installed, perr = packs.apply({ board_id = board_id, pack = input.pack, version = input.version,
             starter = input.starter, plugin_configs = input.plugin_configs, expected_generation = 0, key = "create/" .. board_id, declaration = input.declaration, trace_context = input.trace_context })
         if perr or not installed then return nil, perr end
-        generation = installed.generation
+        result.generation = installed.generation
+        result.operation_id = installed.operation_id
+        result.job_id = installed.job_id
     else
         local applied, serr = schema_commands.apply_schema({ trace_context = input.trace_context, board_id = board_id, declaration = initial, plugin_configs = input.plugin_configs, key = "create/" .. board_id })
         if serr or not applied then return nil, errors.wrap(serr or errors.new({ kind = errors.INTERNAL, retryable = false, message = "operation returned no result", details = { code = "internal" } }), "initial schema failed") end
-        generation = applied.generation
+        result.generation = applied.generation
     end
-    local result: domain.CreateResult = { board_id = board_id, title = title, generation = generation, replayed = found == true }
-    -- Absence of a result means initialization is still recoverable. Publish
-    -- completion with the fingerprint, independently of expiring schema receipts.
-    local current, read_context_err = service:get_access_context({component_id=board_id,access_mask=component.ACCESS.ADMIN,include_context=true})
-    if read_context_err then return nil,read_context_err :: error end
-    local current_err = envelope.error_of(current :: component_types.ServiceEnvelope,"get_access_context")
-    if current_err then return nil,current_err end
-    local completed_context = current :: component_types.AccessContextResult
-    local _, complete_err = component.update(board_id,{{type="PATCH_CONTEXT",payload={patch={work_creation=fingerprint,work_creation_result=result}}}},
-        {expected_revision=completed_context.context_revision})
+    -- Merge the creation receipt independently of the pack job's context updates.
+    local _, complete_err = component.update(board_id,{{type="PATCH_CONTEXT",payload={patch={work_creation_result=result}}}})
     if complete_err then return nil,complete_err :: error end
     return result, nil
 end

@@ -18,7 +18,8 @@ export interface PackPlan extends SchemaPlan {
   traits?: string[]
   plugins?: string[]
 }
-export interface PackResult { operation_id: string; job_id: string; status: string; generation: number }
+export interface PackStatus { status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled'; error_code?: string }
+export interface PackResult extends PackStatus { operation_id: string; job_id: string; generation: number }
 
 export function packChoice(pack: Pack) {
   const problem = availablePack(pack) ? pack.plugins.find(plugin => plugin.problem && plugin.installed)?.problem : pack.problem

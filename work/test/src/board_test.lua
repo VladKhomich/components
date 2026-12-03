@@ -13,9 +13,11 @@ local function define()
             local owner, reader, hidden_owner = scoped.admin(), scoped.member(), scoped.admin()
             local app, alternate = "app:tracker_ui", "app:alternate_ui"
             local function create(session: scoped.Session, key: string, ui_app: string?, pack: string?): string
-                return assert(session.call("create", {
+                local created = assert(session.call("create", {
                     idempotency_key = key, title = key, ui_app = ui_app, pack = pack,
-                })).board_id
+                }))
+                if pack then steps.pack_done(created.job_id) end
+                return created.board_id
             end
             local first = create(owner, "Tracker board", app)
             local second = create(owner, "Pack board", nil, "app.pack_catalog:tracker_pack")
