@@ -107,6 +107,12 @@ function M.moved(board: fixture.Handle, move: Map)
     assert(status.status == "done", json.encode(status))
 end
 
+function M.packed(board: fixture.Handle, operation_id: string, job_id: string)
+    wait_jobs({ job_id }, "pack " .. operation_id)
+    local status = M.call(board, "move_status", { operation_id = operation_id })
+    assert(status.status == "done", json.encode(status))
+end
+
 function M.deleted(board: fixture.Handle, id: string, job_id: string?, start: (() -> ())?)
     local until_at = time.now():add(60 * time.SECOND)
     local function exists(): boolean

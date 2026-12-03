@@ -10,6 +10,7 @@ local http_client = require("http_client")
 local gateway = require("gateway")
 local actors = require("actors")
 local fixture = require("fixture")
+local steps = require("steps")
 
 local M = {}
 
@@ -65,11 +66,14 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     local created, err = session.call("create", { idempotency_key = (uuid.v4()), title = "Scoped board",
         declaration = first, pack = pack })
     assert(not err, tostring(err))
-    local board_id = (created :: Json).board_id :: string
-    return {
+    local result = created :: Json
+    local board_id = result.board_id :: string
+    local board: fixture.Handle = {
         id = board_id, prefix = prefix,
         call = function(op: string, request: unknown): (unknown, error?) return session.call(op, request, board_id) end,
     }
+    if pack then steps.packed(board, result.operation_id :: string, result.job_id :: string) end
+    return board
 end
 
 -- member is a user of the platform Members group.

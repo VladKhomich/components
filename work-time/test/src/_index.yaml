@@ -310,6 +310,7 @@ entries:
     actors: app:actors
     fixture: app:fixture
     gateway: app:gateway_url
+    steps: app:steps
 - name: steps
   kind: library.lua
   source: file://steps.lua
