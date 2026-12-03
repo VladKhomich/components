@@ -18,6 +18,10 @@ entries:
     kind: ns.dependency
     version: "*"
     component: wippy/views
+  - name: dep.migration
+    kind: ns.dependency
+    version: "*"
+    component: wippy/migration
   - name: dep.settings
     kind: ns.dependency
     version: "*"
