@@ -21,6 +21,7 @@ local function catalog(): fixture.Handle
             } },
         } } },
     } } } } }))
+    steps.rebuilt(h)
     return h
 end
 
