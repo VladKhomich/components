@@ -21,6 +21,8 @@ type Request = {
 }
 type Signal = { type: string, role: string, body: {board_id: string, change_kind: string}, external: {external_source: string, external_id: string} }
 type Result = { last_seq: integer, patch: { token: string, reconcile_after: string, reconcile_epoch: integer | false }? }
+type Flip = { item_id: string, updated_seq: integer, original: integer? }
+type Batch = { result: Result, flips: { Flip } }
 
 local function run(input: Request): (Result?, error?)
     local body = input.projection.body
@@ -45,12 +47,14 @@ local function run(input: Request): (Result?, error?)
     end
     local restricted = current.compiled.visibility ~= nil
     local now_ms = time.now():unix_nano() // 1000000
-    local signals: { Signal } = {}
-    local result, err = storage.with_db(function(db: storage.DB): (Result?, error?)
-        return storage.with_tx(db, function(tx: storage.Transaction): (Result?, error?)
+    local batch, err = storage.with_db(function(db: storage.DB): (Batch?, error?)
+        return storage.with_tx(db, function(tx: storage.Transaction): (Batch?, error?)
+            local flips: { Flip } = {}
             local _, lock_err = attachment_repo.fence(tx, position)
             if lock_err then
-                if lock_err:kind() == errors.NOT_FOUND then return { last_seq = input.range.to_seq }, nil end
+                if lock_err:kind() == errors.NOT_FOUND then
+                    return { result = { last_seq = input.range.to_seq }, flips = flips }, nil
+                end
                 return nil, lock_err
             end
             local epoch = body.reconcile_epoch or nil
@@ -73,20 +77,8 @@ local function run(input: Request): (Result?, error?)
                     if current then
                         local total, total_err = aggregate_repo.total(tx, position.attachment_id, item_id)
                         if total_err then return nil, total_err end
-                        if total and total.entry_count > 0 then
-                            local over = estimate.over(total.minutes, total.entry_count, original)
-                            if over ~= total.over_estimate then
-                                total.over_estimate = over
-                                local _, save_err = aggregate_repo.replace_total(tx, position, item_id, total)
-                                if save_err then return nil, save_err end
-                                if not restricted then
-                                    signals[#signals + 1] = {
-                                        type = "kickside.work.time.events:time.over_estimate", role = "system",
-                                        body = { board_id = position.board_id, change_kind = "estimate" },
-                                        external = { external_source = "kickside.work.time", external_id = "estimate/" .. item_id .. "/" .. change.updated_seq },
-                                    }
-                                end
-                            end
+                        if total and estimate.over(total.minutes, total.entry_count, original) ~= total.over_estimate then
+                            flips[#flips + 1] = { item_id = item_id, updated_seq = change.updated_seq, original = original :: integer? }
                         end
                     end
                 end
@@ -105,19 +97,58 @@ local function run(input: Request): (Result?, error?)
                 else epoch, after = nil, "" end
             end
             return {
-                patch = { token = page.token, reconcile_after = after, reconcile_epoch = epoch or false },
-                last_seq = page.done and not epoch and input.range.to_seq or input.range.from_seq - 1,
+                result = {
+                    patch = { token = page.token, reconcile_after = after, reconcile_epoch = epoch or false },
+                    last_seq = page.done and not epoch and input.range.to_seq or input.range.from_seq - 1,
+                },
+                flips = flips,
             }, nil
         end)
     end)
-    if not result then return nil, err end
-    if #signals > 0 then
+    if not batch then return nil, err end
+    if #batch.flips == 0 then return batch.result, nil end
+
+    -- Keep the recorded flags available for replay until Threads accepts the signals.
+    if not restricted then
+        local signals: { Signal } = {}
+        for i, flip in ipairs(batch.flips) do
+            signals[i] = {
+                type = "kickside.work.time.events:time.over_estimate", role = "system",
+                body = { board_id = position.board_id, change_kind = "estimate" },
+                external = { external_source = "kickside.work.time",
+                    external_id = "estimate/" .. flip.item_id .. "/" .. flip.updated_seq },
+            }
+        end
         local _, signal_err = funcs.call("kickside.work.time.command:threads", {
             method = "append", attachment = position.attachment_id, events = signals,
         })
         if signal_err then return nil, signal_err end
     end
-    return result, nil
+
+    return storage.with_db(function(db: storage.DB): (Result?, error?)
+        return storage.with_tx(db, function(tx: storage.Transaction): (Result?, error?)
+            local _, lock_err = attachment_repo.fence(tx, position)
+            if lock_err then return nil, lock_err end
+            for _, flip in ipairs(batch.flips) do
+                local fence, fence_err = item_repo.fence(tx, position.attachment_id, flip.item_id)
+                if fence_err and not errors.is(fence_err, errors.NOT_FOUND) then return nil, fence_err end
+                -- A newer estimate belongs to its own feed observation.
+                if fence and fence.original_minutes == flip.original then
+                    local total, total_err = aggregate_repo.total(tx, position.attachment_id, flip.item_id)
+                    if total_err then return nil, total_err end
+                    if total then
+                        local over = estimate.over(total.minutes, total.entry_count, fence.original_minutes)
+                        if over ~= total.over_estimate then
+                            total.over_estimate = over
+                            local _, save_err = aggregate_repo.replace_total(tx, position, flip.item_id, total)
+                            if save_err then return nil, save_err end
+                        end
+                    end
+                end
+            end
+            return batch.result, nil
+        end)
+    end)
 end
 
 return { run = run }

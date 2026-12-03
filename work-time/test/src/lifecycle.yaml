@@ -18,7 +18,7 @@ entries:
   meta: {type: test, suite: work_time_lifecycle, timeout: 240s}
   source: file://lifecycle_test.lua
   method: run
-  modules: [time, json]
+  modules: [time, json, registry, store]
   imports:
     scoped: app:scoped
     steps: app:steps
@@ -31,3 +31,26 @@ entries:
     test: wippy.test:test
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: estimate_append_faults
+  kind: store.memory
+- name: fail_estimate_append_once
+  kind: function.lua
+  source: file://estimate_append_fault.lua
+  method: append
+  modules: [contract, store]
+  security:
+    policies: [app:estimate_append_fixture_open, app:estimate_append_fault_access]
+- name: estimate_append_fixture_open
+  kind: security.policy
+  meta: {private: true}
+  policy:
+    resources: [app:estimate_append_native]
+    actions: [contract.open, registry.get]
+    effect: allow
+- name: estimate_append_fault_access
+  kind: security.policy
+  meta: {private: true}
+  policy:
+    resources: [app:estimate_append_faults]
+    actions: [store.get, store.key.get, store.key.delete]
+    effect: allow
