@@ -8,7 +8,11 @@ import AdminRoot from './app/AdminRoot.vue'
 import SettingsApp from './app/SettingsApp.vue'
 import packageJson from '../package.json'
 
-vi.mock('@wippy-fe/webcomponent-vue', () => ({ WippyVueElement: class {}, define: vi.fn() }))
+vi.mock('@wippy-fe/webcomponent-vue', () => ({
+  WippyVueElement: class {},
+  define: vi.fn(),
+  lazyVueConfig: (lazyConfig: unknown, lazyUi: unknown) => ({ lazyConfig, mountLifecycle: true, lazyUi }),
+}))
 
 it('mounts exactly the admin and settings components on System with both host inputs', () => {
   const { entries } = parse(readFileSync('../src/_index.yaml', 'utf8'))
@@ -39,6 +43,7 @@ it('loads each root component and its plugins on first connect', async () => {
   for (const [load, root] of [[webComponent, AdminRoot], [settingsComponent, SettingsApp]] as const) {
     const { vueConfig } = await load()
     expect(vueConfig).not.toHaveProperty('rootComponent')
+    expect(vueConfig.lazyUi).toMatchObject({ surface: 'page', loading: expect.stringMatching(/\S/), failed: expect.stringMatching(/\S/) })
     const config = await vueConfig.lazyConfig!()
     expect(config.rootComponent).toBe(root)
     expect(config.plugins).toHaveLength(1)

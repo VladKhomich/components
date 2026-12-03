@@ -1,9 +1,7 @@
-import "vue";
-import "./wc-runtime-UUwuoPn6.js";
-import "pinia";
-import { e as i } from "./element-5YeCskF_.js";
-import { define as o } from "@wippy-fe/proxy";
-const e = i(() => import("./settings-config-8Q8lGGcI.js").then((t) => t.config), {
+import { W as i, l as o } from "./wc-runtime-DvT3xAp0.js";
+import { s } from "./styles-KZs8BiWT.js";
+import { define as n } from "@wippy-fe/proxy";
+const r = {
   type: "object",
   properties: {
     "board-id": { type: "string", default: "", description: "Board to administer." },
@@ -11,11 +9,19 @@ const e = i(() => import("./settings-config-8Q8lGGcI.js").then((t) => t.config),
     route: { type: "string", description: "Section and selected row in System." },
     embedded: { type: "boolean", default: !1, description: "Fits in a System detail pane." }
   }
-});
-async function d() {
+};
+class e extends i {
+  static get wippyConfig() {
+    return { propsSchema: r, hostCssKeys: ["themeConfigUrl", "primeVueCssUrl", "iframeCssUrl"], inlineCss: s };
+  }
+  static get vueConfig() {
+    return o(() => import("./settings-config-BrVfoXxG.js").then((t) => t.config), { surface: "page", loading: "Loading board settings…", failed: "Could not load the board settings. Reload the page to try again.", timeout: 3e4 });
+  }
+}
+async function c() {
   return e;
 }
-o(import.meta.url, e);
+n(import.meta.url, e);
 export {
-  d as webComponent
+  c as webComponent
 };

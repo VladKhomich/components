@@ -12,7 +12,7 @@ const moduleRoot = fileURLToPath(new URL('.', import.meta.url))
 const shellProvided = Object.keys(hostImportMap.imports)
 
 export default defineConfig({
-  plugins: [vue({ template: { compilerOptions: { isCustomElement: (t) => t.startsWith('wc-') || t.startsWith('kickside-') } } }), wippyComponentPlugin()],
+  plugins: [vue({ template: { compilerOptions: { isCustomElement: (t) => t.startsWith('wc-') || t.startsWith('kickside-') } } }), wippyComponentPlugin({ required: true, lazyEntries: ['admin', 'settings'] })],
   // Lib builds don't auto-replace process.env; provide it so deps that read
   // NODE_ENV don't throw "process is not defined" in the browser/shadow DOM.
   define: {

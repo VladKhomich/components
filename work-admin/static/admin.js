@@ -1,16 +1,19 @@
-import "vue";
-import "./wc-runtime-UUwuoPn6.js";
-import "pinia";
-import { e as o } from "./element-5YeCskF_.js";
-import { define as r } from "@wippy-fe/proxy";
-const t = o(
-  () => import("./admin-config-Q8La1HfA.js").then((e) => e.config),
-  { type: "object", properties: { route: { type: "string", default: "" } } }
-);
-async function c() {
-  return t;
+import { W as o, l as i } from "./wc-runtime-DvT3xAp0.js";
+import { s as r } from "./styles-KZs8BiWT.js";
+import { define as n } from "@wippy-fe/proxy";
+const s = { type: "object", properties: { route: { type: "string", default: "" } } };
+class e extends o {
+  static get wippyConfig() {
+    return { propsSchema: s, hostCssKeys: ["themeConfigUrl", "primeVueCssUrl", "iframeCssUrl"], inlineCss: r };
+  }
+  static get vueConfig() {
+    return i(() => import("./admin-config-CXFGx5G3.js").then((t) => t.config), { surface: "page", loading: "Loading…", failed: "Could not load Work administration. Reload the page to try again.", timeout: 3e4 });
+  }
 }
-r(import.meta.url, t);
+async function f() {
+  return e;
+}
+n(import.meta.url, e);
 export {
-  c as webComponent
+  f as webComponent
 };

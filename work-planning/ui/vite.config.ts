@@ -11,7 +11,7 @@ const moduleRoot = fileURLToPath(new URL('.', import.meta.url))
 const shellProvided = Object.keys(hostImportMap.imports)
 
 export default defineConfig({
-  plugins: [vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('wc-') || tag.startsWith('kickside-') } } }), wippyComponentPlugin()],
+  plugins: [vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('wc-') || tag.startsWith('kickside-') } } }), wippyComponentPlugin({ required: true, lazyEntries: ['sprints'] })],
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     'process.env': '{}',

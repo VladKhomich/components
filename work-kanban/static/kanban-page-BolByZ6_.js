@@ -1,4 +1,4 @@
-import { u as fn, a as zn, b as Nn, P as Vn } from "./wc-runtime-CwXakTlw.js";
+import { u as fn, a as zn, b as Nn, P as Vn } from "./wc-runtime-BpDdIfjm.js";
 import { defineComponent as Fe, openBlock as m, createElementBlock as _, createElementVNode as Q, createVNode as H, unref as r, toDisplayString as he, renderSlot as It, createTextVNode as Qe, createCommentVNode as U, createBlock as X, createSlots as vn, withCtx as Re, normalizeClass as Ye, shallowRef as ue, ref as z, onScopeDispose as tt, shallowReactive as jn, watch as re, inject as Wn, provide as Dn, resolveDynamicComponent as bn, Fragment as $e, renderList as Ne, computed as Y, onErrorCaptured as Un, mergeProps as mn, h as jt, nextTick as Ue, useId as Lt, onMounted as Hn, Teleport as Et, normalizeStyle as lt, isMemoSame as Kn, withDirectives as ft, vShow as ht, withModifiers as dt, defineAsyncComponent as it, onDeactivated as Jn, onActivated as Gn, KeepAlive as Tt } from "vue";
 import { api as pn, on as Wt, loadByTagName as hn } from "@wippy-fe/proxy";
 import { Icon as Le } from "@iconify/vue";
@@ -2051,7 +2051,7 @@ const Ni = ["aria-label"], Vi = {
   },
   emits: ["openIssue", "prefetchIssue", "cancelPrefetch", "moveForm", "accessLost"],
   setup(e, { expose: t, emit: a }) {
-    const n = it(() => import("./BacklogEditor-uxEKaaaG.js")), o = it(() => import("./BacklogTable-BiOwSSw4.js")), i = e, c = a, u = ue([]), b = /* @__PURE__ */ new Map(), v = z(""), s = z(), S = z(), B = z(), L = ue(), ee = ue(/* @__PURE__ */ new Set()), P = ue(), $ = ue(), g = ue(), N = Y(() => i.board.access.read && i.board.access.write), G = Y(() => Nt(i.schema.extensions, i.board.access)), J = zi({
+    const n = it(() => import("./BacklogEditor-CmHtuKcd.js")), o = it(() => import("./BacklogTable-zmLYPcQt.js")), i = e, c = a, u = ue([]), b = /* @__PURE__ */ new Map(), v = z(""), s = z(), S = z(), B = z(), L = ue(), ee = ue(/* @__PURE__ */ new Set()), P = ue(), $ = ue(), g = ue(), N = Y(() => i.board.access.read && i.board.access.write), G = Y(() => Nt(i.schema.extensions, i.board.access)), J = zi({
       board: () => i.board,
       schema: () => i.schema,
       tab: () => i.route.tab,
@@ -2909,7 +2909,7 @@ const vo = ["data-issue-full", "data-issue-open"], bo = ["inert"], mo = ["id", "
 }, Mo = /* @__PURE__ */ Fe({
   __name: "KanbanPage",
   setup(e) {
-    const t = it(() => import("./CreateIssue-BraERsb7.js")), a = it(() => import("./FieldControl-CcQtKLjN.js")), n = () => import("./IssueDrawer-D9t_HUWT.js"), o = it(n), i = it(() => import("./NewBoardDialog-CDM64EU-.js")), c = zn(), u = Lt(), b = Nn(), v = z(), s = Y((k) => {
+    const t = it(() => import("./CreateIssue-Cmvx-xCk.js")), a = it(() => import("./FieldControl-ZnO1qlLs.js")), n = () => import("./IssueDrawer-CvS7DfC4.js"), o = it(n), i = it(() => import("./NewBoardDialog-DYgUbZPp.js")), c = zn(), u = Lt(), b = Nn(), v = z(), s = Y((k) => {
       const M = cn(v.value ?? c.value.route, k);
       return M?.board === k?.board && M?.tab === k?.tab && M?.issue === k?.issue ? k : M;
     });
