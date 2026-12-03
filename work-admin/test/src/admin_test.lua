@@ -142,7 +142,8 @@ local function cases()
             local owner = session.admin()
             local id = board(owner)
             local group_id = "kickside.security.groups:members"
-            local shared = owner.post("/component-access/share/" .. id, {
+            local share_path = "/component-access/share/" .. id
+            local shared = owner.post(share_path, {
                 subject_type = "group", subject_id = group_id, access_mask = 1,
             })
             test.eq(shared.status, 200, json.encode(shared.body))
@@ -160,14 +161,17 @@ local function cases()
             local endpoint = path(id, "principal_labels")
             local refs = { { type = "user", id = grants.user }, { type = "group", id = grants.group } }
             local labels = owner.post(endpoint, { refs = refs })
+            refs[#refs + 1] = { type = "service", id = grants.service }
+            local mixed = owner.post(endpoint, { refs = refs })
+            local revoked = owner.post(share_path, { subject_type = "group", subject_id = group_id, action = "revoke" })
+            test.eq(revoked.status, 200, json.encode(revoked.body))
+
             test.eq(labels.status, 200, json.encode(labels.body))
             local by_type = {}
             for _, principal in ipairs(labels.body.data.principals) do by_type[principal.type] = principal.label end
             test.eq(by_type.user, "Work test user")
             test.eq(by_type.group, "Member")
 
-            refs[#refs + 1] = { type = "service", id = grants.service }
-            local mixed = owner.post(endpoint, { refs = refs })
             test.eq(mixed.status, 400, json.encode(mixed.body))
             test.eq(mixed.body.details.code, "invalid_principal_refs")
         end)
