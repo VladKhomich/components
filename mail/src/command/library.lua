@@ -4,6 +4,7 @@ local time = require("time")
 local uuid = require("uuid")
 local events = require("events")
 local database = require("database")
+local error_envelope = require("error_envelope")
 local library = require("library")
 local usage_reader = require("usage")
 local history = require("history")
@@ -87,7 +88,11 @@ local function result(threads_api: types.LibraryThreads, operation: string, requ
         end
     end
     local notify_err = notify.nudge()
-    if notify_err then return nil, notify_err end
+    if notify_err then
+        return nil, error_envelope.wrap(notify_err, "Mail library edit was committed with a notification failure", {
+            code = "mail_notification_failed", committed = true, seq = seq,
+        })
+    end
     local receipt: types.LibrarySaveResult = {seq = seq, projected = true, committed = true, items = {}}
     if operation == "delete" then return receipt, nil end
     local items, read_err = database.with_db(function(ex: database.Executor): ({[integer]: types.Resource}?, error?)

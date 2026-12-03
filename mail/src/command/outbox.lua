@@ -93,7 +93,11 @@ function M.settle(row: types.MessageRow, lease: types.Lease, delivered: types.Tr
         notify_err = error_envelope.cleanup(function() return nil, notify.nudge() end, notify_err,
             "Mail job notification failed")
     end
-    if notify_err then return nil, notify_err end
+    if notify_err then
+        return nil, error_envelope.wrap(notify_err, "Mail delivery settlement was committed with a notification failure", {
+            code = "mail_notification_failed", committed = true, message_id = row.id,
+        })
+    end
     return completion, nil
 end
 

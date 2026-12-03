@@ -14,6 +14,9 @@ local function fail(res: http.Response, err: error, status: integer?)
     local body = http_errors.response(err)
     local detail = err:details() or {}
     body.code = detail.code or err:kind()
+    if detail.code == "mail_notification_failed" and detail.committed == true then
+        body.committed, body.message_id, body.status = detail.committed, detail.message_id, detail.status
+    end
     res:set_status(status or http_errors.classify(err))
     res:write_json(body)
 end
