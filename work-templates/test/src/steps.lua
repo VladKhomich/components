@@ -6,9 +6,15 @@ local jobs = require("jobs")
 local process = require("process")
 local registry = require("registry")
 local fixture = require("fixture")
+local delivery_identity = require("delivery_identity")
 
 type Map = { [string]: unknown }
+type Call = (string, unknown) -> (unknown, error?)
 local M = {}
+
+local CONTRACT = "kickside.work.templates:templates"
+local PLUGIN = "kickside.work.templates:plugin"
+local ACTION = "kickside.work.templates:action"
 
 function M.detail(err: unknown): string
     if err == nil then return "no error" end
@@ -115,6 +121,45 @@ end
 function M.get(h: fixture.Handle, id: string, include: { string }?): (Map?, error?)
     local out, err = h.call("get", { item = { id = id }, include = include })
     return out :: Map?, err
+end
+
+function M.invoke(call: Call, method: string, input: Map): (unknown, error?)
+    return call("contract_request", { contract = CONTRACT, method = method, value = input })
+end
+
+function M.activate(h: fixture.Handle): string
+    assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
+    local state = M.call(h, "plugin_context", { plugin = PLUGIN })
+    if state.lifecycle.state == "pending" then
+        M.plugins_settled(h.id)
+        state = M.call(h, "plugin_context", { plugin = PLUGIN })
+    end
+    assert(state.lifecycle.state == "ready", "Templates attachment did not become ready")
+    return assert(state.attachment_id) :: string
+end
+
+function M.publish(h: fixture.Handle, title: string, values: Map?): Map
+    local result, err = M.invoke(h.call, "publish", { board_id = h.id, template_id = "weekly", title = title,
+        override_fields = { "title" }, preset = { op = "create", type = "task", values = values or { title = title } } })
+    assert(result, M.detail(err))
+    return result :: Map
+end
+
+function M.instantiate(h: fixture.Handle, template: Map, key: string, overrides: Map?): (unknown, error?)
+    return M.invoke(h.call, "instantiate", { board_id = h.id, template_id = "weekly", version = template.version,
+        key = key, overrides = overrides })
+end
+
+function M.deliver(h: fixture.Handle, template: Map, occurrence: string, attempt: integer, caller: Call?): Map
+    local origin = "fixture-automation"
+    local keys = delivery_identity.keys({ automation_id = origin, drive_key = "weekly" },
+        { item_key = occurrence, dedup_key = occurrence, op = "upsert", attempt_generation = attempt })
+    local result, err = (caller or h.call)("contract_request", { contract = "kickside.data:writable", binding = ACTION, method = "write",
+        value = { config = { board_id = h.id, template_id = "weekly", version = template.version },
+            input = { overrides = { title = "Recurring result" } }, sink_op = "upsert",
+            identity_key = keys.identity_key, idempotency_key = keys.idempotency_key, origin = origin } })
+    assert(result, M.detail(err))
+    return result :: Map
 end
 
 return M

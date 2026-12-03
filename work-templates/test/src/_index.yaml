@@ -267,6 +267,7 @@ entries:
   imports:
     fixture: app:fixture
     jobs: kickside.core.jobs:jobs
+    delivery_identity: kickside.automation:delivery_identity
 - name: realtime_notify
   kind: function.lua
   source: file://realtime.lua
@@ -297,20 +298,9 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: run
-  modules: &work_call_modules [contract, security, funcs]
-  imports: &work_call_imports
+  modules: [contract, security, funcs]
+  imports:
     component: kickside.component:component
-    catalog: kickside.work.templates.command:catalog
-    action: kickside.work.templates.binding:write
-    catalog_board: app:templates_catalog_board
-- name: fail_template_apply
-  kind: function.lua
-  source: file://work_call.lua
-  method: fail_template_apply
-  modules: *work_call_modules
-  imports: *work_call_imports
-  security:
-    policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]
 - name: templates_test
   kind: function.lua
   meta: {type: test, suite: work_templates}
@@ -322,7 +312,6 @@ entries:
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
-    delivery_identity: kickside.automation:delivery_identity
     gateway: app:gateway_url
     catalog: kickside.work.templates.persist:catalog_repo
     requests: kickside.work.templates.persist:request_repo
@@ -347,7 +336,8 @@ entries:
   policy:
     resources:
     - app:work_call
-    - app:fail_template_apply
+    - app:fail_template_instantiate
+    - app:fail_template_action
     actions:
     - funcs.call
     - funcs.security
