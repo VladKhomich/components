@@ -17,6 +17,8 @@ Sprint totals can use Planning membership across an index rebuild and require
 a fresh report after a Work content change.
 Worklog lists default to oldest first. Set `sort=newest` to reverse the order.
 Report continuation tokens are encrypted and each page checks current access.
+The `kickside.work.time:encryption_key` requirement selects the host
+environment variable for continuation tokens and defaults to `ENCRYPTION_KEY`.
 The `time.context` method and `GET /work/boards/{board}/time/context` return
 effective rounding, entry visibility, and inclusive UTC date bounds. Pass
 `item` to check logging eligibility for a specific visible, live item.

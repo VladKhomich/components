@@ -2,6 +2,17 @@
 version: '1.0'
 namespace: app
 entries:
+- name: cursor_key_test
+  kind: function.lua
+  meta: {type: test, suite: work_cursor_key}
+  source: file://cursor_key_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    cursor: kickside.work.read:cursor_codec
+    test: wippy.test:test
+  security:
+    policies: [kickside.work.security:secret_key_access]
 - name: rollup_fold_test
   kind: function.lua
   meta:

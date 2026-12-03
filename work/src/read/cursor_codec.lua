@@ -2,6 +2,7 @@
 local base64 = require("base64")
 local crypto = require("crypto")
 local env = require("env")
+local secret_cipher = require("secret_cipher")
 local M = {}
 
 local function unavailable(): error
@@ -15,11 +16,11 @@ local function invalid(): error
 end
 
 local function key(): (string?, error?)
-    local hex, err = env.get("ENCRYPTION_KEY")
-    if err or not hex or #hex ~= 64 or hex:find("[^%x]") then return nil, unavailable() end
-    return (hex:gsub("%x%x", function(pair: string): string
-        return string.char(tonumber(pair, 16) :: integer)
-    end)), nil
+    local variable, err = env.get("kickside.work:encryption_key_variable")
+    if err or not variable then return nil, unavailable() end
+    local secret, key_err = secret_cipher.load_key(variable)
+    if key_err or not secret then return nil, unavailable() end
+    return secret, nil
 end
 
 function M.seal(value: string, context: string): (string?, error?)
