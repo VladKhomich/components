@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.17](https://github.com/kicksideai/components/compare/work-planning-v0.1.16...work-planning-v0.1.17) (2026-12-03)
+
+
+### Bug Fixes
+
+* **work:** publish follow migration status on boards ([#526](https://github.com/kicksideai/components/issues/526)) ([647685a](https://github.com/kicksideai/components/commit/647685a4bbc3ae83abffcf689db8d1a9cdb4d2af))
+
 ## [0.1.16](https://github.com/kicksideai/components/compare/work-planning-v0.1.15...work-planning-v0.1.16) (2026-12-03)
 
 

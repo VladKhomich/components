@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.60](https://github.com/kicksideai/components/compare/work-v0.1.59...work-v0.1.60) (2026-12-03)
+
+
+### Bug Fixes
+
+* **work:** order retention checkpoint row locks ([#528](https://github.com/kicksideai/components/issues/528)) ([b8d0538](https://github.com/kicksideai/components/commit/b8d053873fea6976abf70d6b517cbb7a209be559))
+* **work:** publish follow migration status on boards ([#526](https://github.com/kicksideai/components/issues/526)) ([647685a](https://github.com/kicksideai/components/commit/647685a4bbc3ae83abffcf689db8d1a9cdb4d2af))
+
 ## [0.1.59](https://github.com/kicksideai/components/compare/work-v0.1.58...work-v0.1.59) (2026-12-03)
 
 
