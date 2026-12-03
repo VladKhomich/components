@@ -116,7 +116,7 @@ end)
 
 local run_without_provider_policies = test.run_cases(function()
     test.describe("optional capability provider policies", function()
-        test.it("returns the sprint reference authorization error when the provider policy is removed", function()
+        test.it("returns authorization errors when estimate and sprint reference provider grants are missing", function()
             local admin = scoped.admin()
             local board = setup(admin, true)
             local now = time.now():utc()
@@ -128,9 +128,10 @@ local run_without_provider_policies = test.run_cases(function()
                 time_original_minutes = 90, time_remaining_minutes = 60 })
             ok(planning(admin, "set_capacity", { board_id = board.id, sprint_id = sprint,
                 expected_version = 0, unit = "minutes", rows = { { person = admin.id, amount = 120 } } }))
-            local report = ok(planning(admin, "check_capacity", { board_id = board.id, sprint_id = sprint }))
-            test.is_false(report.estimates_available)
-            test.eq(report.total.capacity, 120)
+            local reply = planning(admin, "check_capacity", { board_id = board.id, sprint_id = sprint })
+            test.eq(reply.status, 403, reply.raw)
+            test.eq(reply.body.kind, errors.PERMISSION_DENIED, reply.raw)
+            test.is_false(reply.body.retryable)
 
             local route = "/" .. board.id .. "/time/"
             local logged, log_err = board.call("time.create", {

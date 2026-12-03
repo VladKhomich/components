@@ -67,10 +67,10 @@ end
 
 function M.estimates(board_id: string): (types.EstimateFields?, error?)
     local definition, err = contract.get("kickside.work.time:estimate_fields")
-    if errors.is(err, errors.NOT_FOUND) or errors.is(err, errors.PERMISSION_DENIED) then return nil, nil end
+    if errors.is(err, errors.NOT_FOUND) then return nil, nil end
     if not definition then return nil, err end
     local capability, open_err = definition:open()
-    if errors.is(open_err, errors.NOT_FOUND) or errors.is(open_err, errors.PERMISSION_DENIED) then return nil, nil end
+    if errors.is(open_err, errors.NOT_FOUND) then return nil, nil end
     if not capability then return nil, open_err end
     local result, field_err = capability:fields({ board_id = board_id })
     if field_err then return nil, field_err :: error end
