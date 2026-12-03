@@ -103,7 +103,9 @@ let handlers = ''
 for (const op of operations) {
   if (!op.output) continue
   const write = ['create', 'edit', 'delete'].includes(op.method)
-  const policies = write ? [...storagePolicies, security + ':worklog_threads_call'] : storagePolicies
+  const policies = [...storagePolicies]
+  if (write) policies.push(security + ':worklog_threads_call')
+  if (['list', 'totals'].includes(op.method)) policies.push(security + ':secret_key_access')
   const groups = ['create', 'edit', 'totals', 'context'].includes(op.method)
     ? '    groups: [kickside.work.planning.security:sprint_reference_providers]\n' : ''
   const policy = ['context', 'estimate_fields'].includes(op.method) ? '' : `    policies: [${policies.join(', ')}]\n`

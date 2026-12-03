@@ -54,12 +54,16 @@ entries:
     reference: kickside.work.planning.read:sprint_reference
     schemas: kickside.work.planning.domain:schemas
     roadmap: kickside.work.planning.read:roadmap
+  security:
+    policies: [kickside.work.planning.security:secret_key_access]
 - name: handle_close
   kind: function.lua
   source: file://contracts.lua
   method: close
   modules: [json]
   imports: *contract_imports
+  security:
+    policies: [kickside.work.planning.security:secret_key_access]
 - name: handle_plan_sprint
   kind: function.lua
   source: file://contracts.lua
@@ -145,3 +149,5 @@ entries:
     schemas: kickside.work.planning.domain:schemas
     types: kickside.work.planning:types
     work: kickside.work:types
+  security:
+    policies: [kickside.work.planning.security:secret_key_access]

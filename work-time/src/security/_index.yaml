@@ -92,6 +92,13 @@ entries:
     actions: [registry.get, registry.find, funcs.call]
     effect: allow
 # END generated
+- name: secret_key_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.time:encryption_key_variable]
+    actions: [env.get]
+    effect: allow
 - name: db_config_access
   kind: security.policy
   meta: {private: true, service_only: true}

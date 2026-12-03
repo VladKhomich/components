@@ -48,5 +48,6 @@ entries:
     board: kickside.work.planning.read:board
     canonical_json: kickside.contract:canonical_json
     client: kickside.work:client
+    secret_cipher: kickside.contract:secret_cipher
     types: kickside.work.planning:types
     work: kickside.work:types

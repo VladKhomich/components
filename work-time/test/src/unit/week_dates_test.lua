@@ -3,6 +3,7 @@ local test = require("test")
 local cursor = require("cursor")
 local windows = require("windows")
 local time = require("time")
+local registry = require("registry")
 
 return { run = test.run_cases(function()
     test.describe("Work Time week dates", function()
@@ -28,6 +29,41 @@ return { run = test.run_cases(function()
             test.not_nil(err)
             test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "invalid_query")
+        end)
+    end)
+
+    test.describe("Work Time cursor encryption key", function()
+        local key = "kickside.work.time:encryption_key_variable"
+        local original: registry.Entry?
+        test.after_each(function()
+            if original then
+                local changes = assert(registry.snapshot()):changes()
+                changes:update(original)
+                assert(changes:apply())
+                original = nil
+            end
+        end)
+
+        test.it("opens cursors with the declared key and reports an unavailable key", function()
+            local token, seal_err = cursor.seal({ person = "person", day = "2026-02-28" }, "key-test")
+            test.is_nil(seal_err)
+            test.eq(assert(cursor.open(assert(token), "key-test")).day, "2026-02-28")
+
+            local missing = assert(registry.get(key))
+            test.eq(missing.kind, "env.variable")
+            test.eq(missing.data.default, "ENCRYPTION_KEY")
+            local policy = assert(registry.get("kickside.work.time.security:secret_key_access"))
+            test.eq(policy.data.policy.resources[2], "ENCRYPTION_KEY")
+            original = assert(registry.get(key))
+            missing.data.default = "WORK_TIME_TEST_MISSING_ENCRYPTION_KEY"
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(missing)
+            assert(changes:apply())
+
+            local position, err = cursor.open(assert(token), "key-test")
+            test.is_nil(position)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "cursor_unavailable")
         end)
     end)
 end) }

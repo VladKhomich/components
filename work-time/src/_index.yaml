@@ -33,6 +33,18 @@ entries:
 - name: db_config
   kind: registry.entry
   meta: {private: true, db_id: ''}
+- name: key_storage
+  kind: env.storage.os
+- name: encryption_key_variable
+  kind: env.variable
+  storage: kickside.work.time:key_storage
+  default: ENCRYPTION_KEY
+- name: encryption_key
+  kind: ns.requirement
+  default: ENCRYPTION_KEY
+  targets:
+  - {entry: 'kickside.work.time:encryption_key_variable', path: .default}
+  - {entry: 'kickside.work.time.security:secret_key_access', path: '.policy.resources +='}
 - name: client
   kind: library.lua
   source: file://client.lua

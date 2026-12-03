@@ -5,6 +5,7 @@ local canonical_json = require("canonical_json")
 local client = require("client")
 local crypto = require("crypto")
 local env = require("env")
+local secret_cipher = require("secret_cipher")
 local security = require("security")
 local types = require("types")
 local work = require("work")
@@ -20,13 +21,14 @@ end
 function M.token(snapshot: types.Snapshot, token: string?): (string?, error?)
     local actor = security.actor()
     if not actor then return nil, board.problem(errors.PERMISSION_DENIED, "authentication_required", "Authentication required.") end
-    local hex, err = env.get("ENCRYPTION_KEY")
-    if err or not hex or #hex ~= 64 or hex:find("[^%x]") then
+    local variable, err = env.get("kickside.work.planning:encryption_key_variable")
+    if err or not variable then
         return nil, board.problem(errors.UNAVAILABLE, "planning_token_unavailable", "Sprint preview protection is unavailable.")
     end
-    local key = hex:gsub("%x%x", function(pair: string): string
-        return string.char(tonumber(pair, 16) :: integer)
-    end)
+    local key, key_err = secret_cipher.load_key(variable)
+    if key_err or not key then
+        return nil, board.problem(errors.UNAVAILABLE, "planning_token_unavailable", "Sprint preview protection is unavailable.")
+    end
     if #snapshot.members == 0 then snapshot.members = {} end
     local digest, digest_err = canonical_json.hash(snapshot)
     if not digest then return nil, digest_err end

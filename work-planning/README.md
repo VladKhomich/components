@@ -39,6 +39,9 @@ to the caller and that snapshot. Completed and canceled issues stay on the
 source sprint. Trash is excluded from rollover and keeps its membership if
 restored later.
 
+The `kickside.work.planning:encryption_key` requirement selects the host
+environment variable for preview tokens and defaults to `ENCRYPTION_KEY`.
+
 Preview requires live board WRITE, visibility of the entire live sprint
 membership, and write access to the membership field on each unfinished issue.
 On boards with item restrictions, a proof that exceeds Work's 10,000-match

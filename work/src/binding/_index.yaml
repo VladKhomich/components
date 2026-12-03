@@ -417,7 +417,7 @@ entries:
   imports: *view_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config, kickside.work.security:secret_key_access]
 
 
 - name: get_view
@@ -581,7 +581,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:plugin_feed_db, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:plugin_feed_db, kickside.work.security:prune_boundary_read, kickside.work.security:database_config, kickside.work.security:secret_key_access]
 - name: list_changes
   kind: function.lua
   source: file://board.lua
@@ -589,7 +589,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read, kickside.work.security:database_config, kickside.work.security:secret_key_access]
 - name: list_history
   kind: function.lua
   source: file://board.lua
@@ -611,7 +611,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: &search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
+    policies: &cursor_search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config, kickside.work.security:secret_key_access]
 - name: count
   kind: function.lua
   source: file://board.lua
@@ -619,7 +619,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: *search_policies
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
 - name: board_service
   kind: contract.binding
   meta:
@@ -668,7 +668,7 @@ entries:
   source: file://board.lua
   method: list_links
   security:
-    policies: [kickside.work.security:database_config]
+    policies: [kickside.work.security:database_config, kickside.work.security:secret_key_access]
   imports: *board_imports
 - name: list_comments
   kind: function.lua
@@ -684,7 +684,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: *search_policies
+    policies: *cursor_search_policies
 - name: configure_plugin
   kind: function.lua
   meta:

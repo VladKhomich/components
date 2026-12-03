@@ -4,6 +4,7 @@ local uuid = require("uuid")
 local contract = require("contract")
 local funcs = require("funcs")
 local http_client = require("http_client")
+local registry = require("registry")
 local gateway = require("gateway")
 local scoped = require("scoped")
 local fixture = require("fixture")
@@ -135,6 +136,40 @@ local function define()
     end)
 
     test.describe("sprint close contract", function()
+        local key = "kickside.work.planning:encryption_key_variable"
+        local original: registry.Entry?
+        test.after_each(function()
+            if original then
+                local changes = assert(registry.snapshot()):changes()
+                changes:update(original)
+                assert(changes:apply())
+                original = nil
+            end
+        end)
+
+        test.it("previews with the declared key and reports an unavailable key", function()
+            local owner = scoped.admin()
+            local board = create_board(owner)
+            local request = { board_id = board.id, sprint_id = sprint(board, "sprint", true) }
+            test.not_nil(assert(planning(owner, "plan_close", request)).token)
+
+            local missing = assert(registry.get(key))
+            test.eq(missing.kind, "env.variable")
+            test.eq(missing.data.default, "ENCRYPTION_KEY")
+            local policy = assert(registry.get("kickside.work.planning.security:secret_key_access"))
+            test.eq(policy.data.policy.resources[2], "ENCRYPTION_KEY")
+            original = assert(registry.get(key))
+            missing.data.default = "WORK_PLANNING_TEST_MISSING_ENCRYPTION_KEY"
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(missing)
+            assert(changes:apply())
+
+            local preview, err = planning(owner, "plan_close", request)
+            test.is_nil(preview)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "planning_token_unavailable")
+        end)
+
         test.it("declares the same signed preview in plan output and close input", function()
             local owner = scoped.admin()
             local contract = assert(owner.call("declaration", { id = SPRINTS })).data
