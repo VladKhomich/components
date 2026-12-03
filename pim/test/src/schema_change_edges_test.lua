@@ -316,6 +316,7 @@ local function define()
             local h = booted()
             local out = assert(apply(h, { aspects = { { namespace = "core", attributes = { { code = "related", type = "kickside.pim.types:reference", cardinality = "set", scope = { "locale" } } } } } }))
             test.eq(out.class, "additive")
+            steps.rebuilt(h)
             local target = assert(steps.get(h, "RDG-moss")).product.product_id
             test.eq(steps.one(h, { product = { sku = "RDG" }, expect_version = "any", set = { { attr = "core.related", value = { { ref = { "product", target } } } } } }).outcome, "invalid")
             test.eq(steps.one(h, { product = { sku = "RDG" }, expect_version = "any", set = { { attr = "core.related", ctx = { locale = "en" }, value = { { ref = { "product", target } } } } } }).outcome, "updated")
