@@ -117,7 +117,7 @@ entries:
     title: First-agent onboarding
     description: Choose capabilities and create a personal agent.
     tag_name: kickside-agent-onboarding
-    base_path: /kickside-agent-onboarding
+    base_path: kickside-agent-onboarding
     entry_point: index.js
     announced: true
     auto_register: true
