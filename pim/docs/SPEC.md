@@ -285,6 +285,8 @@ Other link-kind targets are resolved by their owner ([link targets](PLUGINS.md#k
    an explicit clear stops before this step.
 
 Provenance: `{ level: own | inherited, context, fallback, default, source }`.
+A compiled scope that names an unknown dimension returns `INTERNAL` with code
+`internal`.
 
 ### 2.7 Evaluation
 
@@ -504,6 +506,8 @@ use stable attribute ids:
 
 Item tables derive entirely from `product` + schema and can always be
 rebuilt. Indexed columns ≤ 400 per catalog.
+An invalid generated identifier or stored table base returns `INTERNAL` with
+code `internal`.
 
 ### 5.5 Projection
 

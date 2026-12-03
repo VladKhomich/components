@@ -37,14 +37,15 @@ local function key(ctx: types.Ctx, scope: { string }): string
 end
 
 -- values_for resolves the given attributes in every served context.
-function M.values_for(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, codes: { string }): { [string]: types.ContextValues }
+function M.values_for(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, codes: { string }): ({ [string]: types.ContextValues }?, error?)
     local out: { [string]: types.ContextValues } = {}
     for _, code in ipairs(codes) do
         local attr = compiled.attributes[code]
         if attr and resolve.owner(compiled, item, lineage, attr) then
             local by_ctx: types.ContextValues = {}
             for _, ctx in ipairs(served(compiled, attr.scope)) do
-                local r = resolve.resolve(compiled, item, lineage, attr, ctx)
+                local r, err = resolve.resolve(compiled, item, lineage, attr, ctx)
+                if not r then return nil, err end
                 if r.value ~= nil then by_ctx[key(ctx, attr.scope)] = r.value end
             end
             out[code] = by_ctx
@@ -55,7 +56,8 @@ end
 
 -- build returns the snapshot with the term refs (vocabulary:code) and the link
 -- refs per kind it carries, for the release to label.
-function M.build(compiled: types.Compiled, item: types.Product, lineage: types.Lineage): (types.Snapshot, { [string]: boolean }, { [string]: { [string]: boolean } })
+function M.build(compiled: types.Compiled, item: types.Product, lineage: types.Lineage):
+    (types.Snapshot?, { [string]: boolean }?, { [string]: { [string]: boolean } }?, error?)
     local snap: types.Snapshot = { product_id = item.product_id, sku = item.sku, family = item.family, parent_id = item.parent_id,
         root_id = item.root_id, level = item.level, version = item.version, status = item.status, values = {}, terms = {} }
     local refs: { [string]: boolean } = {}
@@ -65,7 +67,8 @@ function M.build(compiled: types.Compiled, item: types.Product, lineage: types.L
             local by_ctx: types.ContextValues = {}
             local provided = false
             for _, ctx in ipairs(served(compiled, attr.scope)) do
-                local r = resolve.resolve(compiled, item, lineage, attr, ctx)
+                local r, err = resolve.resolve(compiled, item, lineage, attr, ctx)
+                if not r then return nil, nil, nil, err end
                 if r.value ~= nil then
                     by_ctx[key(ctx, attr.scope)] = r.value
                     provided = true

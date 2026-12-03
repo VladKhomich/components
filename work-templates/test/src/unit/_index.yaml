@@ -79,6 +79,46 @@ entries:
     catalog_writer: kickside.work.templates.command:catalog
     canonical: kickside.contract:canonical_json
     delivery_identity: kickside.automation:delivery_identity
+- name: templates_http_fixture
+  kind: library.lua
+  source: |
+    local M = { CONTENT = { JSON = "application/json" }, STATUS = { OK = 200, UNAUTHORIZED = 401 } }
+    function M.request()
+        return {
+            body = function()
+                return nil, errors.new({ kind = errors.UNAVAILABLE, message = "request body unavailable",
+                    details = { code = "request_body_unavailable" } })
+            end,
+            param = function() return "test-board" end,
+        }
+    end
+    function M.response()
+        return {
+            set_content_type = function() end,
+            set_status = function(_, status) M.status = status end,
+            write_json = function(_, payload) M.payload = payload end,
+        }
+    end
+    return M
+- name: templates_handlers_under_test
+  kind: library.lua
+  source: file://handlers_under_test.lua
+  modules: [json]
+  imports:
+    client: kickside.work.templates:client
+    types: kickside.work.templates:types
+    http_errors: kickside.contract:http_errors
+    http: app:templates_http_fixture
+    security: app:templates_catalog_security
+- name: templates_http_errors_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates_http_errors}
+  source: file://http_errors_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    http: app:templates_http_fixture
+    handlers: app:templates_handlers_under_test
 - name: fail_template_instantiate
   kind: function.lua
   source: file://apply_failure.lua

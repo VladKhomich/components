@@ -45,7 +45,11 @@ end
 
 function M.read(): (types.OperationalLimits?, error?)
     local values, err = defaults.namespace("kickside.work")
-    if err or not values then return nil, err end
+    if err then return nil, err end
+    if not values then
+        return nil, errors.new({ kind = errors.INTERNAL, message = "Work operational settings are missing",
+            details = { code = "settings_missing" } })
+    end
     local out: { [string]: integer } = {}
     for key in pairs(M.KEYS) do
         local value = values[key]
