@@ -4,16 +4,6 @@ local security = require("security")
 local component = require("component")
 local funcs = require("funcs")
 
-local function fail_template_apply(req)
-    local catalog = require("catalog")
-    local action = require("action")
-    local catalog_board = require("catalog_board")
-    return catalog_board.fail_apply(function()
-        if req.method == "write" then return action.write(req.value) end
-        return catalog.instantiate(req.value, "request")
-    end, req.after_commit)
-end
-
 local function run(input)
     local op, id, req = input.op, input.board_id, input.request or {}
     if op == "grant" or op == "revoke" then
@@ -28,7 +18,6 @@ local function run(input)
     if op == "components" then
         return component.query({ component_ids = { req.component_id }, limit = 1 })
     end
-    if op == "fail_template_apply" then return funcs.call("app:fail_template_apply", req) end
     local contract_id, binding, method, value = "kickside.work:board", nil, op, req
     if op == "contract_request" then
         contract_id, binding, method, value = req.contract, req.binding, req.method, req.value
@@ -42,4 +31,4 @@ local function run(input)
     return service[method](service, value)
 end
 
-return { run = run, fail_template_apply = fail_template_apply }
+return { run = run }
