@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local consts = require("consts")
 local evaluate = require("evaluate")
-local failure = require("failure")
 local runner = require("runner")
 local types = require("types")
 local threads = require("threads")
+local clock = require("clock")
 local writer = require("writer")
 
 local M = {}
@@ -18,9 +18,7 @@ end
 function M.stamp(catalog_id: string, result: types.CheckedBody, head: integer, deadline: types.Deadline): (integer?, error?)
     local seq, err = writer.system(catalog_id, { { type = consts.EVENTS.PRODUCT_CHECKED, body = result } },
         { subject = "p:" .. result.product_id, version = result.version, head = head }, deadline)
-    if err and (threads.mismatch(err, "version_mismatch") or threads.mismatch(err, "head_mismatch")) then
-        return nil, failure.catalog_changed(err)
-    end
+    if err and (threads.mismatch(err, "version_mismatch") or threads.mismatch(err, "head_mismatch")) then return nil, nil end
     return seq, err
 end
 

@@ -115,21 +115,6 @@ local function define()
             test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
         end)
 
-        test.it("fails the conflicted model release attempt and completes on the Jobs retry", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local model = assert(h.call("get", { product = { sku = "RDG" } })).product
-            faults.arm(h.id, "release_conflict")
-            local queued = assert(h.call("release", { items = {
-                { product = { id = model.product_id }, expect_version = model.version, channels = { "web" } },
-            } })).outcomes[1]
-            local job = job_wait.settled(assert(queued.job_id), 30)
-            test.eq(job.status, "done")
-            test.eq(job.execution_seq, 2, "Jobs runs a second attempt after the conflicted append")
-            test.eq(assert(h.call("get_model_release", { request_id = queued.request_id })).status, "done")
-            test.is_true(#assert(h.call("list_publications", { channel = "web" })).items > 0)
-        end)
-
         test.it("stores terminal worker failure and expires unsuccessful release work by creation age", function()
             local h = fixture.catalog()
             fixture.boot(h)

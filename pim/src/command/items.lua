@@ -24,6 +24,7 @@ local M = {}
 
 local EV = consts.EVENTS
 
+-- Preparation belongs to one command and survives head conflicts in its generation.
 -- enforce runs the family's write-enforced checks owned at the candidate's
 -- level over its state as the item would leave it, as the caller; a finding
 -- rejects the item before the command's state changes. Restore never comes
@@ -353,7 +354,7 @@ end
 -- source's audit switch) is decided here and carried in the product events.
 
 function M.plan(db: persist_types.Executor, catalog: types.CatalogState, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
-    deadline_ns: integer, proposal: boolean?): (command_types.PlanResult?, error?)
+    deadline_ns: integer, prepared: command_types.Prepared?, proposal: boolean?): (command_types.PlanResult?, error?)
     local source, access_err = domain_items.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end
     local st = item_state.new_state(db, catalog, actor, source, deadline_ns)
@@ -362,6 +363,12 @@ function M.plan(db: persist_types.Executor, catalog: types.CatalogState, request
     if perr then return nil, perr end
     st.import = request.import == true
     st.proposal = proposal == true
+    if prepared then
+        if prepared.generation ~= catalog.generation then
+            prepared.generation, prepared.refined, prepared.links = catalog.generation, {}, {}
+        end
+        st.refined, st.links = prepared.refined, prepared.links
+    end
     local ferr = item_patch.refine(st)
     if ferr then return nil, ferr end
     local terr = item_patch.read_terms(st)

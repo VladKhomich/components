@@ -96,7 +96,6 @@ local function names(h: fixture.Handle)
         { attr = "copy.name", ctx = { language = "de" }, value = "Ridgeline Wanderstiefel" },
         { attr = "copy.description", ctx = US, value = EN_COPY },
     } }).outcome, "updated")
-    steps.checked(h)
 end
 
 local function release(h: fixture.Handle, sku: string, channel: string?): types.Outcome
@@ -407,7 +406,6 @@ local function define()
             local ids = import_catalog(supplier)
             names(h)
             test.eq(edit(h, ROOT, { set = { { attr = "copy.description", ctx = DE, value = DE_COPY } } }).outcome, "updated")
-            steps.checked(h)
             test.eq(edit(h, SKU, { status = "active", set = { { attr = "logistics.case_pack", value = 6 } } }).outcome, "updated")
 
             local online = release(h, SKU, "online")
@@ -446,7 +444,6 @@ local function define()
 
             -- An ancestor edit changes the resolved snapshot without changing the leaf's version.
             test.eq(edit(h, ROOT, { set = { { attr = "copy.description", ctx = DE, value = "Überarbeiteter Produkttext." } } }).outcome, "updated")
-            steps.checked(h)
             test.eq(read(h, SKU).product.version, snapshot.version)
             local next_wholesale = release(h, SKU, "wholesale")
             test.eq(next_wholesale.outcome, "released")

@@ -26,12 +26,13 @@ local function execute(catalog_id: string, request: types.ApplyRequest, import: 
     local access_err = writer.require_access(catalog_id, import and component.ACCESS.ADMIN or component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     if import then request.import = true end
+    local prepared: command_types.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency,
         receipts.apply_fingerprint(request), request.trace_context,
         function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
             if conflict then return nil, conflict end
-            local planned, perr = items.plan(db, catalog, request, writer.actor_id(), settings, deadline_ns)
+            local planned, perr = items.plan(db, catalog, request, writer.actor_id(), settings, deadline_ns, prepared)
             if perr or not planned then return nil, perr end
             local result = { outcomes = planned.outcomes, applied = planned.ok or mode == "independent" }
             if mode == "atomic" and not planned.ok then return { result = result, events = {} }, nil end

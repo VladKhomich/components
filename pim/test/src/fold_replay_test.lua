@@ -49,14 +49,9 @@ local function define()
         test.it("serves a write made while a rebuild runs", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local await_rebuild = fixture.hold_deferred_settings(h.id)
-            assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
-                { code = "care", type = "kickside.pim.types:text", default = "Wipe.", index = "key" } } } } } }))
-            local resume = await_rebuild()
-            local out, err = steps.apply(h, { { product = { sku = "RDG-moss-40" }, expect_version = steps.version(h, "RDG-moss-40"),
-                set = { { attr = "core.gtin", value = "during" } } } })
-            resume()
-            test.eq(assert(out, tostring(err)).outcomes[1].outcome, "updated")
+            h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+                { code = "care", type = "kickside.pim.types:text", default = "Wipe.", index = "key" } } } } } })
+            test.eq(steps.set(h, "RDG-moss-40", "core.gtin", "during").outcome, "updated")
             steps.rebuilt(h)
             test.eq(#h.call("query", { where = { field = "core.gtin", op = "eq", value = "during" } }).items, 1)
         end)

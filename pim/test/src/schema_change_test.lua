@@ -354,7 +354,6 @@ local function define()
                 aspects = { { namespace = "logistics", attributes = { { code = "weight_g", type = "kickside.pim.types:integer", index = "number" } } } },
                 families = { catalog_fixture.footwear_own({ "core.gtin", "logistics.net_weight", "logistics.weight_g" }) } } })
             test.is_nil(err)
-            steps.rebuilt(h)
             local page = h.call("query", { family = "footwear", limit = 50 })
             local items = {}
             for _, row in ipairs(page.items) do
@@ -371,7 +370,6 @@ local function define()
                 remove = { attributes = { "logistics.net_weight" } },
                 families = { catalog_fixture.footwear_own({ "core.gtin", "logistics.weight_g" }, nil, "logistics.weight_g") } } })
             test.is_nil(err)
-            steps.rebuilt(h)
             out, err = h.call("apply_schema", { declaration = {
                 aspects = { { namespace = "logistics", attributes = { { id = id, code = "net_weight", type = "kickside.pim.types:integer", index = "number" } } } },
                 families = { catalog_fixture.footwear_own({ "core.gtin", "logistics.net_weight" }) } } })
