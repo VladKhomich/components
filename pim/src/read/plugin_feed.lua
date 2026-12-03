@@ -12,7 +12,6 @@ local json = require("json")
 local types = require("types")
 local persist_types = require("persist_types")
 local values=require("values")
-local failure=require("failure")
 local read_types = require("read_types")
 local M = {}
 local TOKEN_SCHEMA = { type = "object", required = { "projection_id", "start_seq", "bootstrapping" }, additionalProperties = false,

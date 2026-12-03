@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local failure = require("failure")
-local failure=require("failure")
 -- Term edits and merges use the command's sequential state and ordinary product edits.
 local consts = require("consts")
 local values = require("values")
