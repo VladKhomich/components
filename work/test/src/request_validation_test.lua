@@ -36,6 +36,15 @@ local function define()
                 test.eq(err:details().code,"bulk_template_item")
             end
         end)
+        test.it("requires exactly one move or pack operation id", function()
+            local h = scoped.board(scoped.admin())
+            for _, locator in ipairs({ {}, { move_id = "move", operation_id = "pack" } }) do
+                local result, err = h.call("move_status", locator)
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_operation_locator")
+            end
+        end)
         test.it("validates every contract method before reading request members", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
