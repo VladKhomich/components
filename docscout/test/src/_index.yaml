@@ -742,7 +742,7 @@ entries:
     suite: docscout_success
   source: file://success_test.lua
   method: run
-  modules: [funcs, security, contract, registry, json, uuid, time, sql, http_client]
+  modules: [funcs, security, contract, registry, json, uuid, time, process, sql, http_client]
   imports:
     reconcile: kickside.security:trigger_reconcile
     test: wippy.test:test

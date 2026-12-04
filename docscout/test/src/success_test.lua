@@ -7,6 +7,7 @@ local registry = require("registry")
 local json = require("json")
 local uuid = require("uuid")
 local time = require("time")
+local process = require("process")
 local sql = require("sql")
 local http_client = require("http_client")
 local users = require("users")
@@ -49,9 +50,19 @@ local function configuration(): any
     config.stages.extract.model = "class:docscout-success"
     return config
 end
+local function wait_for_projector()
+    -- The supervised projector starts asynchronously after boot migrations.
+    local deadline = time.now():add(30 * time.SECOND)
+    while time.now():before(deadline) do
+        if process.registry.lookup("kickside.security.service:scope_projection.service") then return end
+        time.sleep("50ms")
+    end
+    error("scope projection service did not register within 30s")
+end
 return { run = test.run_cases(function()
     test.describe("Successful public callers", function()
         test.before_all(function()
+            wait_for_projector()
             local projected, err = reconcile.trigger()
             test.is_nil(err, tostring(err)); test.not_nil(projected)
         end)
