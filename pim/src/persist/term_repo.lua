@@ -46,6 +46,12 @@ function M.read(db: persist_types.Executor, catalog_id: string, refs: { types.Te
             out[#out + 1] = term
         end
     end
+    -- The database does not order IN results, and references may span batches.
+    -- Sort once after decoding so every caller sees the same tuple order.
+    table.sort(out, function(a: persist_types.Term, b: persist_types.Term): boolean
+        if a.vocabulary ~= b.vocabulary then return a.vocabulary < b.vocabulary end
+        return a.code < b.code
+    end)
     return out, nil
 end
 

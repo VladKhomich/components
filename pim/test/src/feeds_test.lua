@@ -9,6 +9,8 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local database = require("database")
 local types = require("types")
+local term_repo = require("term_repo")
+local persist_types = require("persist_types")
 local scoped = require("scoped")
 
 
@@ -46,6 +48,47 @@ local function define()
                 end
             end
             test.is_true(found)
+        end)
+
+        test.it("orders referenced terms by vocabulary and code regardless of read order and batches", function()
+            local calls = 0
+            local db = { query = function(_self, _statement, _params)
+                calls = calls + 1
+                if calls == 1 then
+                    return { { vocabulary = "materials", code = "rubber", labels = "{}", retired = 0 },
+                             { vocabulary = "colors", code = "slate", labels = "{}", retired = 0 } }, nil
+                end
+                return { { vocabulary = "colors", code = "moss", labels = "{}", retired = 0 } }, nil
+            end }
+            local refs: { types.TermRef } = {}
+            for _ = 1, 10001 do refs[#refs + 1] = { vocabulary = "colors", code = "moss" } end
+            local rows = assert(term_repo.read((db :: unknown) :: persist_types.Executor, "catalog", refs))
+            test.eq(calls, 2)
+            test.eq(#rows, 3)
+            test.eq(rows[1].vocabulary .. ":" .. rows[1].code, "colors:moss")
+            test.eq(rows[2].vocabulary .. ":" .. rows[2].code, "colors:slate")
+            test.eq(rows[3].vocabulary .. ":" .. rows[3].code, "materials:rubber")
+        end)
+
+        test.it("emits the same ordered terms for multi-vocabulary products", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            for _ = 1, 2 do
+                local page = assert(h.call("list_changes", {})) :: types.ChangesResult
+                local found = false
+                for _, row in ipairs(page.items) do
+                    if row.sku == "RDG-moss-40" then
+                        local terms = assert(row.terms)
+                        test.eq(#terms, 4)
+                        test.eq(terms[1].vocabulary .. ":" .. terms[1].code, "categories:hiking")
+                        test.eq(terms[2].vocabulary .. ":" .. terms[2].code, "colors:moss")
+                        test.eq(terms[3].vocabulary .. ":" .. terms[3].code, "materials:nylon")
+                        test.eq(terms[4].vocabulary .. ":" .. terms[4].code, "materials:rubber")
+                        found = true
+                    end
+                end
+                test.is_true(found)
+            end
         end)
 
         test.it("reports term label changes through the state feed", function()

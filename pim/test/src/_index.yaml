@@ -231,6 +231,8 @@ entries:
       fixture: app:fixture
       database: app:database
       types: kickside.pim:types
+      term_repo: kickside.pim.persist:term_repo
+      persist_types: kickside.pim.persist:types
 
   - name: location_target
     kind: contract.binding
