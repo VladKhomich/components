@@ -50,6 +50,33 @@ local function define()
             db:release()
         end)
 
+        test.it("keeps an expired key reserved until its owner is retired", function()
+            local board = fixture.board()
+            local db = assert(sql.get("app:db"))
+            local tx = assert(db:begin())
+            local expired_id, replacement_id = uuid.v4(), uuid.v4()
+            local key = "expired-transaction-key"
+            local context = assert(json.encode({ captured_at = "2000-01-01T00:00:00Z" }))
+            assert(operations.insert(tx, board.id, expired_id, "bulk", key, "old", board.actor:id(), context, {}))
+            assert(operations.cancel(tx, board.id, expired_id))
+            local cutoff = clock.timestamp(time.now())
+            local visible, lookup_err = operations.get(tx, db:type(), board.id, nil, "bulk", key, cutoff)
+            test.is_nil(lookup_err)
+            test.is_nil(visible)
+            local inserted, insert_err = operations.insert(tx, board.id, replacement_id, "bulk", key, "new",
+                board.actor:id(), context, {})
+            test.is_nil(insert_err)
+            test.is_false(inserted)
+            local candidate = assert(operations.retirement_candidate(tx, db:type(), board.id, cutoff))
+            test.eq(candidate.operation_id, expired_id)
+            test.eq(candidate.eligible, 1)
+            test.is_true(assert(operations.delete_retirable(tx, db:type(), board.id, expired_id, cutoff)))
+            test.is_true(assert(operations.insert(tx, board.id, replacement_id, "bulk", key, "new",
+                board.actor:id(), context, {})))
+            assert(tx:rollback())
+            db:release()
+        end)
+
         test.it("holds an expired operation key until the retention owner releases it", function()
             local board = fixture.board()
             local key = "retained-operation-key"
@@ -80,7 +107,16 @@ local function define()
             end
             test.eq(assert(err):kind(), errors.CONFLICT)
             test.eq(err:details().code, "idempotency_conflict")
-            test.eq(steps.count_rows("kickside_work_operation", board.id), 1)
+            -- Retention may release the owner between the conflict and this lookup.
+            local check = assert(sql.get("app:db"))
+            local owner, lookup_err = operations.get(check, check:type(), board.id, nil, "bulk", key)
+            check:release()
+            test.is_nil(lookup_err)
+            if owner then
+                test.eq(owner.operation_id, expired_id)
+                test.eq(owner.kind, "bulk")
+                test.eq(owner.status, "cancelled")
+            end
 
             steps.retention_sweep(function(): boolean
                 return steps.count_rows("kickside_work_operation", board.id) == 0
