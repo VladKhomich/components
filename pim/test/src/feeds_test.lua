@@ -48,6 +48,27 @@ local function define()
             test.is_true(found)
         end)
 
+        test.it("emits the same ordered terms for multi-vocabulary products", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            for _ = 1, 2 do
+                local page = assert(h.call("list_changes", {})) :: types.ChangesResult
+                local found = false
+                for _, row in ipairs(page.items) do
+                    if row.sku == "RDG-moss-40" then
+                        local terms = assert(row.terms)
+                        test.eq(#terms, 4)
+                        test.eq(terms[1].vocabulary .. ":" .. terms[1].code, "categories:hiking")
+                        test.eq(terms[2].vocabulary .. ":" .. terms[2].code, "colors:moss")
+                        test.eq(terms[3].vocabulary .. ":" .. terms[3].code, "materials:nylon")
+                        test.eq(terms[4].vocabulary .. ":" .. terms[4].code, "materials:rubber")
+                        found = true
+                    end
+                end
+                test.is_true(found)
+            end
+        end)
+
         test.it("reports term label changes through the state feed", function()
             local h = fixture.catalog()
             fixture.boot(h)

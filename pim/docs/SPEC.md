@@ -1229,6 +1229,7 @@ the boundary remains valid, including when several withdrawals share a sequence.
 
 A family-filtered change feed seeks directly into each requested family's
 ordered changes and merges bounded pages in the feed's `(updated_seq, product_id)` order.
+Each upsert’s `terms` array is ordered by vocabulary and then term code.
 
 | Surface | Kind | Contract |
 |---|---|---|
