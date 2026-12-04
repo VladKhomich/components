@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.19](https://github.com/kicksideai/components/compare/work-planning-v0.1.18...work-planning-v0.1.19) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** load Mail, PIM and Work admin, Kanban, Planning and Search elements through lazyVueConfig ([#531](https://github.com/kicksideai/components/issues/531)) ([a6c8b3f](https://github.com/kicksideai/components/commit/a6c8b3f2269cea603126157d9e539184c0289b35))
+
 ## [0.1.18](https://github.com/kicksideai/components/compare/work-planning-v0.1.17...work-planning-v0.1.18) (2026-12-03)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.29](https://github.com/kicksideai/components/compare/pim-admin-v0.1.28...pim-admin-v0.1.29) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** load Mail, PIM and Work admin, Kanban, Planning and Search elements through lazyVueConfig ([#531](https://github.com/kicksideai/components/issues/531)) ([a6c8b3f](https://github.com/kicksideai/components/commit/a6c8b3f2269cea603126157d9e539184c0289b35))
+
 ## [0.1.28](https://github.com/kicksideai/components/compare/pim-admin-v0.1.27...pim-admin-v0.1.28) (2026-12-03)
 
 
