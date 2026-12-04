@@ -195,7 +195,8 @@ local function cases()
         test.it("declares the Mail settings block on the delivery component", function()
             local block = assert(registry.get("kickside.mail.admin:delivery_block"))
             test.eq(block.meta.type, "kickside.settings:block")
-            local namespaces = {"kickside.mail", "kickside.mail.resend", "kickside.mail.sendgrid", "kickside.mail.mailgun"}
+            local namespaces = {"kickside.mail", "kickside.mail.resend", "kickside.mail.sendgrid", "kickside.mail.mailgun",
+                "kickside.mail.ses"}
             local function claims_all(actual: unknown)
                 local declared = actual :: {string}
                 test.eq(#namespaces, #declared)

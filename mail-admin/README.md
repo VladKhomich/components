@@ -67,8 +67,8 @@ the Liquid grammar over HTML highlights template expressions inside markup.
 Integrations, rendered by `kickside-mail-delivery`. Drivers declare Settings
 definitions only and have no Settings entry of their own: the block claims
 `kickside.mail` and the first-party driver namespaces (`kickside.mail.resend`,
-`kickside.mail.sendgrid`, `kickside.mail.mailgun`) in `namespaces:` and passes
-the same list in `config`.
+`kickside.mail.sendgrid`, `kickside.mail.mailgun`, `kickside.mail.ses`) in
+`namespaces:` and passes the same list in `config`.
 
 The block lists the transports Mail admits from `GET /api/v1/mail/delivery`,
 each with its readiness and setup issue, and switches the service from a

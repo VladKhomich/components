@@ -94,6 +94,7 @@ MODULE_RULES = {
     "kickside.mail.resend": {"layers": {"transport": "transport"}},
     "kickside.mail.sendgrid": {"layers": {"transport": "transport"}},
     "kickside.mail.mailgun": {"layers": {"transport": "transport"}},
+    "kickside.mail.ses": {"layers": {"transport": "transport"}},
     "kickside.work": {"layers": {"plugins": "persist"}},
     # Built-in field type declarations; their ids are stored in catalog declarations.
     "kickside.pim": {"layers": {"plugins": "persist"}, "folders": {"types"}},

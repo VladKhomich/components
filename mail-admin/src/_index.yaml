@@ -133,9 +133,11 @@ entries:
   - kickside.mail.resend
   - kickside.mail.sendgrid
   - kickside.mail.mailgun
+  - kickside.mail.ses
   config:
     namespaces:
     - kickside.mail
     - kickside.mail.resend
     - kickside.mail.sendgrid
     - kickside.mail.mailgun
+    - kickside.mail.ses
