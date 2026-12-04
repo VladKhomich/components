@@ -64,7 +64,20 @@ local function define()
 
             local request = { key = key, query = {}, ops_template = { { op = "set", values = { title = "Reuse" } } } }
             local result, err = board.call("bulk", request)
-            test.is_nil(result)
+            if result then
+                -- The installed sweeper may release this old owner before the call.
+                -- Success is valid only if that exact owner has already gone.
+                test.is_nil(err)
+                local check = assert(sql.get("app:db"))
+                local previous, lookup_err = operations.get(check, check:type(), board.id, expired_id)
+                check:release()
+                test.is_nil(lookup_err)
+                test.is_nil(previous, "the expired owner must be removed before the key is reused")
+                test.is_true(result.bulk_id ~= expired_id)
+                steps.wait_for_slot(result.job_id :: string)
+                test.eq(steps.call(board, "bulk_status", { bulk_id = result.bulk_id }).status, "done")
+                return
+            end
             test.eq(assert(err):kind(), errors.CONFLICT)
             test.eq(err:details().code, "idempotency_conflict")
             test.eq(steps.count_rows("kickside_work_operation", board.id), 1)
