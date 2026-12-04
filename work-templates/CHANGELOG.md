@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/kicksideai/components/compare/work-templates-v0.1.2...work-templates-v0.1.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **work-templates:** expose administrator template publishing ([#533](https://github.com/kicksideai/components/issues/533)) ([62f4ff1](https://github.com/kicksideai/components/commit/62f4ff11f96ceaba03e91709a5e619baa2d9f100))
+
 ## [0.1.2](https://github.com/kicksideai/components/compare/work-templates-v0.1.1...work-templates-v0.1.2) (2026-12-03)
 
 
