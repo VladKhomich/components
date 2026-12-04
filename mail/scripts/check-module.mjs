@@ -21,7 +21,7 @@ async function exists(path) {
 async function checkStructure() {
   const checker = resolve(root, '../scripts/check_structure.py')
   const args = ['-B', checker, root, '--greenfield', basename(root)]
-  const peers = ['../mail-admin', '../../providers/mail-resend', '../../providers/mail-sendgrid', '../../providers/mail-mailgun']
+  const peers = ['../mail-admin', '../../providers/mail-resend', '../../providers/mail-sendgrid', '../../providers/mail-mailgun', '../../providers/mail-ses']
   for (const path of peers) {
     const peer = resolve(root, path)
     if (await exists(resolve(peer, 'wippy.yaml'))) args.push('--peer', peer)
