@@ -99,8 +99,21 @@ entries:
 - name: threads_write
   kind: security.policy
   meta: {private: true, service_only: true}
-  policy: {resources: [ensure_thread, find, catch_up_projection, append_events, prune_boundary], actions: [contract.call], effect: allow}
+  policy: {resources: [ensure_thread, find, catch_up_projection, append_events, find_event_by_external, prune_boundary], actions: [contract.call], effect: allow}
 - name: publish
+  kind: security.policy
+  meta:
+    title: Work Templates publishing
+    surface: kickside.work.templates
+    intent: module_management
+  groups: []
+  policy:
+    resources:
+    - kickside.work.templates.api:publish.endpoint
+    - kickside.work.templates.api:archive.endpoint
+    actions: access
+    effect: allow
+- name: publish_events
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:

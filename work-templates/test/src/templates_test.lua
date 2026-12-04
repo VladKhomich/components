@@ -127,6 +127,81 @@ return { run = test.run_cases(function()
         end)
     end)
 
+    test.describe("Work Templates administration HTTP", function()
+        local function publication(): Map
+            return { template_id = "weekly", title = "Weekly review", key = "http-publish",
+                preset = { op = "create", type = "task", values = { title = "Review the week" } },
+                override_fields = { "title" } }
+        end
+
+        test.it("publishes once per key, lists and instantiates the version, and archives it", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            activate(board)
+            local path = admin.route(board.id, "templates")
+            local input = publication()
+            local first = admin.http("POST", path .. "/publish", input)
+            test.eq(first.status, 200, first.raw)
+            test.is_true(first.body.success)
+            local version = first.body.data.version
+            test.eq(first.body.data.template_id, input.template_id)
+            test.not_nil(version)
+
+            local replay = admin.http("POST", path .. "/publish", input)
+            test.eq(replay.status, 200, replay.raw)
+            test.eq(replay.body.data.version, version)
+
+            local list = admin.http("GET", path)
+            test.eq(list.status, 200, list.raw)
+            test.eq(#list.body.data.templates, 1)
+            test.eq(list.body.data.templates[1].version, version)
+            test.eq(list.body.data.templates[1].preset.values.title, "Review the week")
+            local pinned = { template_id = input.template_id, version = version }
+            local created = admin.http("POST", path .. "/instantiate", {
+                template_id = pinned.template_id, version = pinned.version, key = "http-published-create",
+                overrides = { title = "Review next week" },
+            })
+            test.eq(created.status, 200, created.raw)
+            local outcome = created.body.data.outcomes[1]
+            test.eq(outcome.status, "applied")
+            test.eq(assert(steps.get(board, outcome.item)).item.values.title, "Review next week")
+
+            local archived = admin.http("POST", path .. "/archive", pinned)
+            test.eq(archived.status, 200, archived.raw)
+            test.eq(archived.body.data.version, version)
+            test.is_true(archived.body.data.archived)
+            local active = admin.http("GET", path)
+            test.eq(active.status, 200, active.raw)
+            test.eq(#active.body.data.templates, 0)
+        end)
+
+        test.it("requires the management capability even for a member with board ADMIN", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local board = scoped.board(admin)
+            activate(board)
+            assert(board.call("grant", { subject_id = member.id, mask = 8 }))
+            local path = admin.route(board.id, "templates")
+            local published = admin.http("POST", path .. "/publish", publication())
+            test.eq(published.status, 200, published.raw)
+            test.eq(member.http("POST", path .. "/publish", publication()).status, 403)
+            test.eq(member.http("POST", path .. "/archive", {
+                template_id = published.body.data.template_id, version = published.body.data.version,
+            }).status, 403)
+        end)
+
+        test.it("returns a typed error for an invalid preset", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            activate(board)
+            local invalid = publication()
+            invalid.preset = { op = "update", type = "task" }
+            local response = admin.http("POST", admin.route(board.id, "templates/publish"), invalid)
+            test.eq(response.status, 400, response.raw)
+            test.eq(response.body.kind, errors.INVALID)
+            test.eq(response.body.details.code, "invalid_shape")
+        end)
+    end)
+
     test.describe("Work templates", function()
         test.it("creates fixture boards under the installed Work administrator role", function()
             local board = scoped.board(scoped.admin())

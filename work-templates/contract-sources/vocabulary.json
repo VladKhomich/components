@@ -190,6 +190,12 @@
         },
         "override_fields": {
           "$work_ref": "templates_override_fields"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Optional idempotency key scoped to the caller and board."
         }
       },
       "required": [
@@ -516,56 +522,8 @@
       "additionalProperties": false
     },
     {
-      "type": "object",
-      "properties": {
-        "board_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 255,
-          "description": "Exact Work board component id."
-        },
-        "template_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "pattern": "^[a-z][a-z0-9_-]*$",
-          "description": "Board-local template id."
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 255,
-          "description": "Display title for this version."
-        },
-        "description": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2048,
-          "description": "Display description for this version."
-        },
-        "preset": {
-          "$work_ref": "starter_create_preset"
-        },
-        "override_fields": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40,
-            "pattern": "^[a-z][a-z0-9_]*$",
-            "description": "Stable Work schema code."
-          },
-          "uniqueItems": true,
-          "maxItems": 200,
-          "description": "Field codes whose preset values an instantiation may replace or supply."
-        }
-      },
-      "required": [
-        "template_id",
-        "title",
-        "preset"
-      ],
-      "additionalProperties": false
+      "$work_ref": "templates_publish",
+      "optional_board_id": true
     },
     {
       "type": "object",

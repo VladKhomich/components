@@ -22,7 +22,7 @@ entries:
   meta: {private: true}
   source: file://threads.lua
   method: run
-  modules: [contract, security, time]
+  modules: [contract, security, time, json]
   imports:
     types: kickside.work.templates:types
     work: kickside.work:types
@@ -34,7 +34,7 @@ entries:
     - kickside.work.templates.security:threads_contract
     - kickside.work.templates.security:threads_write
     - kickside.work.templates.security:threads_frame
-    - kickside.work.templates.security:publish
+    - kickside.work.templates.security:publish_events
     - kickside.work.templates.security:prune_boundary
     - kickside.work.templates.security:db_access
     - kickside.work.templates.security:db_config_access
