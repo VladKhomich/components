@@ -85,10 +85,18 @@ function M.publish(input: types.Publish): (types.Record?, error?)
     if size_err then return nil, size_err end
     local attachment, read_err = db.with_db(function(handle) return repo.attachment(handle, input.board_id) end)
     if read_err or not attachment then return nil, read_err or inactive() end
-    local _, append_err = funcs.call(THREADS, { attachment = attachment, record = record,
+    local external_id: string?
+    if input.key then
+        local actor = security.actor()
+        if not actor then return nil, problem(errors.PERMISSION_DENIED, "access_denied", "authentication required") end
+        local key_err: error?
+        external_id, key_err = canonical.hash({ actor:id(), input.key })
+        if key_err then return nil, key_err end
+    end
+    local published, append_err = funcs.call(THREADS, { attachment = attachment, record = record, external_id = external_id,
         event = "kickside.work.templates.events:template.published" })
     if append_err then return nil, append_err end
-    return record, nil
+    return published :: types.Record?, nil
 end
 
 function M.archive(input: types.Pinned): (types.Archive?, error?)

@@ -15,8 +15,15 @@ requests replayable.
 | Surface | Use |
 | --- | --- |
 | `GET /work/boards/{id}/templates` | List the board's active versions and their statically readable defaults. |
+| `POST /work/boards/{id}/templates/publish` | Publish with `template_id`, `title`, and a starter create `preset`. Accepts optional `description`, `override_fields`, and `key`. Returns the immutable version. |
+| `POST /work/boards/{id}/templates/archive` | Archive the exact `template_id` and `version`. |
 | `POST /work/boards/{id}/templates/instantiate` | Create one item from a version under an explicit Work idempotency key. |
 | `WorkListTemplates`, `WorkPublishTemplate`, `WorkArchiveTemplate`, `WorkInstantiateTemplate` | The same operations as agent tools; publish and archive require board ADMIN. |
+
+Assign `kickside.work.templates.security:publish` (Work Templates publishing)
+to an administrator role with module access. Publish and archive also require
+ADMIN on the board. A publish key replays the original version for the same
+caller and board while Core Threads retains the publication event.
 
 The HTTP endpoints report request-body read failures with their native error
 kind and any supplied details.

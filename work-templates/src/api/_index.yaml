@@ -27,3 +27,25 @@ entries:
   method: POST
   func: instantiate
   path: /work/boards/{id}/templates/instantiate
+- name: publish
+  kind: function.lua
+  source: file://handlers.lua
+  method: publish
+  modules: *handler_modules
+  imports: *handler_imports
+- name: publish.endpoint
+  kind: http.endpoint
+  method: POST
+  func: publish
+  path: /work/boards/{id}/templates/publish
+- name: archive
+  kind: function.lua
+  source: file://handlers.lua
+  method: archive
+  modules: *handler_modules
+  imports: *handler_imports
+- name: archive.endpoint
+  kind: http.endpoint
+  method: POST
+  func: archive
+  path: /work/boards/{id}/templates/archive

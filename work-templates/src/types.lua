@@ -4,7 +4,8 @@ type Map = domain.JsonObject
 type BoardRequest = { board_id: string }
 type Pinned = { board_id: string, template_id: string, version: string }
 type Preset = { op: string, type: string, parent: string?, state: string?, values: Map? }
-type Publish = { board_id: string, template_id: string, title: string, description: string?, preset: Preset, override_fields: { string }? }
+type Publish = { board_id: string, template_id: string, title: string, description: string?,
+    preset: Preset, override_fields: { string }?, key: string? }
 type Instantiate = { board_id: string, template_id: string, version: string, key: string, overrides: Map? }
 type Record = {
     template_id: string, version: string, title: string, description: string?,
@@ -28,7 +29,7 @@ type WriteResult = WriteSuccess | WriteFailure
 type Fact = { template_id: string, version: string, schema_generation: integer }
 type Projection = { thread_id: string, events: { { seq: integer, type: string, body: Fact } },
     projection: { body: Map }, range: { to_seq: integer } }
-type ThreadRequest = { attachment: string, event: string?, record: Record?, boundary: boolean? }
+type ThreadRequest = { attachment: string, event: string?, record: Record?, external_id: string?, boundary: boolean? }
 
 type TemplatesClient = {
     list: (TemplatesClient, unknown) -> (List?, error?),

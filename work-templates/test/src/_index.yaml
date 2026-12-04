@@ -47,6 +47,7 @@ entries:
   - kickside.security.groups:members
   policies:
   - kickside.work.security:work_admin
+  - kickside.work.templates.security:publish
 - name: dep.test
   kind: ns.dependency
   version: '*'

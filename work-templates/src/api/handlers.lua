@@ -43,5 +43,7 @@ end
 
 return {
     list = endpoint(function(handle, input) return handle:list(input) end),
+    publish = endpoint(function(handle, input) return handle:publish(input) end),
+    archive = endpoint(function(handle, input) return handle:archive(input) end),
     instantiate = endpoint(function(handle, input) return handle:instantiate(input) end),
 }
